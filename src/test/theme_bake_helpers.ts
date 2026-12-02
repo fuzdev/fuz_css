@@ -6,7 +6,7 @@
  * @module
  */
 
-import { createHash } from 'node:crypto';
+import { hash_blake3 } from '@fuzdev/fuz_util/hash_blake3.ts';
 
 import type { StyleVariable, Theme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
@@ -34,13 +34,16 @@ export const retuned_variables: Array<StyleVariable> = default_variables.map(
 );
 
 /**
- * A SHA-256 of `value` serialized with its `undefined` properties kept, so a
- * result's shape is pinned along with its values.
+ * A BLAKE3 of `value` serialized with its `undefined` properties kept, so a
+ * result's shape is pinned along with its values, and each number at 9
+ * significant digits, since engines' `Math` functions differ in the last bit.
  */
 export const to_theme_bake_digest = (value: unknown): string =>
-	createHash('sha256')
-		.update(JSON.stringify(value, (_k, v: unknown) => (v === undefined ? '<undefined>' : v)))
-		.digest('hex');
+	hash_blake3(
+		JSON.stringify(value, (_k, v: unknown) =>
+			v === undefined ? '<undefined>' : typeof v === 'number' ? Number(v.toPrecision(9)) : v
+		)
+	);
 
 /**
  * Bakes `theme` over `variables`, keeping the diagnostics whole and the

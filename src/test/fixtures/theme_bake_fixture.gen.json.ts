@@ -1,5 +1,5 @@
 import type { Gen } from '@fuzdev/gro';
-import { readdirSync } from 'node:fs';
+import { fs } from '@fuzdev/gro/fs.ts';
 
 import type { Theme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
@@ -21,13 +21,12 @@ const is_theme = (value: unknown): value is Theme =>
 	Array.isArray((value as Theme).variables);
 
 // every theme a `themes/` module exports, read from the directory so a new
-// module can't be left off a list
+// module can't be left off a list, in `list`'s name order
 const load_shipped_themes = async (): Promise<Array<Theme>> => {
 	const themes: Array<Theme> = [];
-	const dir = new URL('../../lib/themes/', import.meta.url);
-	for (const file of readdirSync(dir).sort()) {
-		if (!file.endsWith('.ts')) continue;
-		const mod: Record<string, unknown> = await import(new URL(file, dir).href);
+	for await (const { name } of fs.project.dir('src/lib/themes').list()) {
+		if (!name.endsWith('.ts')) continue;
+		const mod: Record<string, unknown> = await import(`../../lib/themes/${name}`);
 		for (const value of Object.values(mod)) if (is_theme(value)) themes.push(value);
 	}
 	return themes;
