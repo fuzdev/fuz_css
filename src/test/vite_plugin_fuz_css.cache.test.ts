@@ -12,11 +12,12 @@
  * @module
  */
 
-import { describe, test, assert, beforeEach } from 'vitest';
+import { describe, test, assert, beforeAll, afterAll, beforeEach } from 'vitest';
 import { build, type Rollup } from 'vite';
 import { hash as crypto_hash } from 'node:crypto';
 import { join } from 'node:path';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 
 import { vite_plugin_fuz_css } from '#lib/vite_plugin_fuz_css.ts';
 import { to_cache_version, type CachedExtraction } from '#lib/css_cache.ts';
@@ -24,17 +25,26 @@ import { default_fs_deps, default_fs_search_deps } from '#lib/deps_defaults.ts';
 import type { FsDeps, FsSearchDeps } from '#lib/deps.ts';
 import { is_ci } from '#lib/ci.ts';
 import {
-	vite_build_fixture_root as fixture_root,
-	filter_build_fixture_module as filter_fixture_file,
-	use_suite_cache_dir,
+	vite_build_fixture_root,
 	create_capturing_logger,
 	wait_for
 } from './vite_plugin_test_helpers.ts';
 
+// The plugin keeps its cache under the Vite root and these tests write it, so
+// they build a copy of the build fixture's sources in a temporary root.
+const fixture_root = await mkdtemp(join(tmpdir(), 'fuz_css_cache_mode_'));
+beforeAll(() =>
+	cp(join(vite_build_fixture_root, 'src'), join(fixture_root, 'src'), { recursive: true })
+);
+afterAll(() => rm(fixture_root, { recursive: true, force: true }));
+
+const filter_fixture_file = (path: string): boolean =>
+	path.startsWith(fixture_root + '/') && path.endsWith('.ts');
+
 const entry_path = join(fixture_root, 'src/main.ts');
 const variant_path = join(fixture_root, 'src/variant.ts');
 
-const cache_dir = use_suite_cache_dir(fixture_root, '.fuz/cache_test');
+const cache_dir = '.fuz/cache';
 const cache_root = join(fixture_root, cache_dir);
 const planted_path = join(cache_root, 'src/variant.ts.json');
 const entry_cache_path = join(cache_root, 'src/main.ts.json');

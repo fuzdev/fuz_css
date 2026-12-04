@@ -17,7 +17,8 @@ components (themes, color scheme controls), see [`fuz_ui`](../fuz_ui/CLAUDE.md).
 ```bash
 gro check     # typecheck, test, format check (run before committing)
 gro typecheck # typecheck only (faster iteration)
-gro test      # run tests (SKIP_EXAMPLE_TESTS=1 to skip slow integration tests)
+gro test      # run tests, skipping the example integration tests
+FUZ_CSS_EXAMPLE_TESTS=1 node_modules/.bin/gro test # also run them (Node gro: they npm install)
 gro gen       # regenerate theme.css and other .gen files
 gro build     # build the package for production
 ```
@@ -1027,7 +1028,8 @@ files or stand in for the dependency optimizer's output; the ws suite runs a
 listening server and speaks the `vite-hmr` protocol for the evaluation
 handshake. The three share their fixture roots, filters, polling, and
 capturing logger through `vite_plugin_test_helpers.ts`. Integration:
-`vite_plugin_examples.test.ts` (skip with `SKIP_EXAMPLE_TESTS=1`).
+`vite_plugin_examples.test.ts`, opt-in with `FUZ_CSS_EXAMPLE_TESTS=1` (CI sets
+it); it runs `npm install` and `npm pack`, so it runs on the Node gro.
 
 Component tests (`ContrastInput`, `KnobControl`, `RampStrip`, `ThemeEditor`,
 `resolved_color.svelte`, `root_color_scheme.svelte`,

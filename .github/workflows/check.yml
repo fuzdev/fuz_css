@@ -45,3 +45,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx @fuzdev/gro check --workspace --build --lint
+        env:
+          FUZ_CSS_EXAMPLE_TESTS: 1

@@ -10,8 +10,8 @@
  *    consumers get it (the examples resolve `file:../..`, which finds the
  *    repo's own `node_modules` and hides undeclared dependencies)
  *
- * These tests are slower due to npm install + vite build.
- * Skip with: SKIP_EXAMPLE_TESTS=1 gro test
+ * These tests are slow and install from the npm registry, so they're opt-in:
+ * `FUZ_CSS_EXAMPLE_TESTS=1 gro test` on the Node gro runs them, and CI sets it.
  *
  * @module
  */
@@ -25,13 +25,14 @@ import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 
 import { FUZ_CSS_PLACEHOLDER } from '#lib/css_placeholder_splice.ts';
 
-// Skip if SKIP_EXAMPLE_TESTS is set
-const SKIP = !!process.env.SKIP_EXAMPLE_TESTS;
+const SKIP = !process.env.FUZ_CSS_EXAMPLE_TESTS;
 
 const EXAMPLES_DIR = join(process.cwd(), 'examples');
 
 // Build the package before running example tests so examples get fresh dist/
-if (!SKIP) {
+if (SKIP) {
+	test.skip('the example builds run only with FUZ_CSS_EXAMPLE_TESTS=1', () => {});
+} else {
 	beforeAll(async () => {
 		execSync('npx svelte-package', { cwd: process.cwd(), stdio: 'pipe' });
 		// `svelte-package` leaves relative `.ts` specifiers in `dist`; with

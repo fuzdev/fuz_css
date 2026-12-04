@@ -1,6 +1,7 @@
-import { test, assert, describe, vi, afterEach } from 'vitest';
+import { test, assert, describe, vi, afterEach, afterAll } from 'vitest';
 import { join } from 'node:path';
-import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { mkdir, mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 
 import {
 	get_cache_path,
@@ -29,9 +30,12 @@ import {
 
 const deps = default_fs_deps;
 
-const TEST_DIR = '/tmp/fuz_css_cache_test';
-const PROJECT_ROOT = '/tmp/fuz_css_cache_test/project/';
-const CACHE_DIR = '/tmp/fuz_css_cache_test/project/.fuz/cache/css';
+// a directory of the run's own, so concurrent runs don't share it
+const TEST_DIR = await mkdtemp(join(tmpdir(), 'fuz_css_cache_test_'));
+afterAll(() => rm(TEST_DIR, { recursive: true, force: true }));
+const PROJECT_ROOT = join(TEST_DIR, 'project') + '/';
+const PROJECT_ROOT_NO_SLASH = PROJECT_ROOT.slice(0, -1);
+const CACHE_DIR = join(PROJECT_ROOT, '.fuz/cache/css');
 
 //
 // Test data factories
@@ -111,17 +115,17 @@ describe('get_cache_path', () => {
 	const cases = [
 		{
 			name: 'mirrors source structure',
-			source: '/tmp/fuz_css_cache_test/project/src/lib/Button.svelte',
+			source: PROJECT_ROOT + 'src/lib/Button.svelte',
 			expected: CACHE_DIR + '/src/lib/Button.svelte.json'
 		},
 		{
 			name: 'handles nested directories',
-			source: '/tmp/fuz_css_cache_test/project/src/routes/docs/colors/+page.svelte',
+			source: PROJECT_ROOT + 'src/routes/docs/colors/+page.svelte',
 			expected: CACHE_DIR + '/src/routes/docs/colors/+page.svelte.json'
 		},
 		{
 			name: 'handles source path at project root',
-			source: '/tmp/fuz_css_cache_test/project/file.ts',
+			source: PROJECT_ROOT + 'file.ts',
 			expected: CACHE_DIR + '/file.ts.json'
 		}
 	];
@@ -138,23 +142,22 @@ describe('get_cache_path', () => {
 	});
 
 	test('handles project root without trailing slash', () => {
-		const source = '/tmp/fuz_css_cache_test/project/src/lib/Button.svelte';
-		const root_no_slash = '/tmp/fuz_css_cache_test/project';
+		const source = PROJECT_ROOT + 'src/lib/Button.svelte';
 		assert.strictEqual(
-			get_cache_path(source, CACHE_DIR, root_no_slash),
+			get_cache_path(source, CACHE_DIR, PROJECT_ROOT_NO_SLASH),
 			CACHE_DIR + '/src/lib/Button.svelte.json'
 		);
 	});
 
 	test('produces same result with/without trailing slash', () => {
-		const source = '/tmp/fuz_css_cache_test/project/src/file.ts';
-		const with_slash = get_cache_path(source, CACHE_DIR, '/tmp/fuz_css_cache_test/project/');
-		const without_slash = get_cache_path(source, CACHE_DIR, '/tmp/fuz_css_cache_test/project');
+		const source = PROJECT_ROOT + 'src/file.ts';
+		const with_slash = get_cache_path(source, CACHE_DIR, PROJECT_ROOT);
+		const without_slash = get_cache_path(source, CACHE_DIR, PROJECT_ROOT_NO_SLASH);
 		assert.strictEqual(with_slash, without_slash);
 	});
 
 	test('handles deeply nested paths', () => {
-		const source = '/tmp/fuz_css_cache_test/project/a/b/c/d/e/file.svelte';
+		const source = PROJECT_ROOT + 'a/b/c/d/e/file.svelte';
 		const expected = CACHE_DIR + '/a/b/c/d/e/file.svelte.json';
 		assert.strictEqual(get_cache_path(source, CACHE_DIR, PROJECT_ROOT), expected);
 	});
