@@ -1,1 +1,0 @@
-export{t as component}from"../chunks/D12Mpvr5.js";
