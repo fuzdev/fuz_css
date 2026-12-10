@@ -234,7 +234,7 @@ const create_rejected_at_rule_diagnostic = (
 				where
 			} but the generator owns layering - it ships as written, as a sublayer of ${layer}`,
 			suggestion:
-				'Remove the @layer rule: base_css lands in fuz.base, and only top-level `@layer fuz.base` and `@layer fuz.preferences` blocks are recognized. Styles that need their own layers belong in your own stylesheet.',
+				'Remove the @layer rule: base_css lands in fuz.base, and only top-level `@layer fuz.base` and `@layer fuz.preferences` blocks are recognized. Styles that need their own layers belong in your own stylesheet, and overridable component defaults in the component stylesheet under `@layer fuz.components`.',
 			identifier: subject,
 			locations: null
 		};

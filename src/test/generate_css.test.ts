@@ -53,7 +53,10 @@ describe('generate_css', () => {
 		test('wraps output in the fuz.utilities layer with the order statement', () => {
 			const result = generate_css(make_options({ all_classes: new Set(['p_lg']) }));
 
-			assert.match(result.css, /^@layer fuz\.base, fuz\.preferences, fuz\.theme, fuz\.utilities;/);
+			assert.match(
+				result.css,
+				/^@layer fuz\.base, fuz\.components, fuz\.preferences, fuz\.theme, fuz\.utilities;/
+			);
 			assert_css_contains(result.css, '@layer fuz.utilities {');
 		});
 

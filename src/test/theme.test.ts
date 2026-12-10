@@ -1,8 +1,10 @@
 import { test, assert, describe, expectTypeOf } from 'vitest';
 
+import { readFileSync } from 'node:fs';
 import {
 	color_schemes,
 	compose_themes,
+	FUZ_LAYER_ORDER_STATEMENT,
 	render_style_variables,
 	render_theme_style,
 	to_theme_stance,
@@ -87,7 +89,7 @@ describe('render_theme_style', () => {
 		);
 		assert.strictEqual(
 			css,
-			`@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities;
+			`@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;
 @layer fuz.theme {
 :root {
 	color-scheme: dark;
@@ -471,7 +473,7 @@ const assert_theme_css_is_contained = (css: string): void => {
 };
 
 describe('render_theme_style over malformed themes', () => {
-	const WRAPPED_DARK_STANCE = `@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities;
+	const WRAPPED_DARK_STANCE = `@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;
 @layer fuz.theme {
 :root {
 	color-scheme: dark;
@@ -479,7 +481,7 @@ describe('render_theme_style over malformed themes', () => {
 }`;
 	const wrap_light = (
 		declarations: string
-	): string => `@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities;
+	): string => `@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;
 @layer fuz.theme {
 :root {
 	${declarations}
@@ -755,5 +757,27 @@ describe('color scheme types', () => {
 		expectTypeOf(color_schemes).toEqualTypeOf<Array<ColorSchemePreference>>();
 		expectTypeOf(to_theme_stance).returns.toEqualTypeOf<ColorScheme | null>();
 		assert.deepEqual(color_schemes, ['light', 'auto', 'dark']);
+	});
+});
+
+describe('FUZ_LAYER_ORDER_STATEMENT', () => {
+	const names = FUZ_LAYER_ORDER_STATEMENT.replace(/^@layer\s+|;$/g, '')
+		.split(',')
+		.map((n) => n.trim());
+
+	test('orders component defaults above the reset and below the preference mappings and utilities', () => {
+		assert.deepEqual(names, [
+			'fuz.base',
+			'fuz.components',
+			'fuz.preferences',
+			'fuz.theme',
+			'fuz.utilities'
+		]);
+	});
+
+	test('style.css and theme.css declare the same statement', () => {
+		for (const file of ['./src/lib/style.css', './src/lib/theme.css']) {
+			assert.include(readFileSync(file, 'utf8'), FUZ_LAYER_ORDER_STATEMENT, file);
+		}
 	});
 });

@@ -314,19 +314,32 @@ const el = document.createElement('dialog');`}
 		</ol>
 		<p>
 			Sections are emitted in that order inside <MdnLink path="Web/CSS/@layer" /> cascade layers:
-			defaults in <code>fuz.base</code>, OS user-preference mappings (like
-			<code>prefers-contrast</code>) in <code>fuz.preferences</code>, theme overrides in
-			<code>fuz.theme</code>, and utilities in <code>fuz.utilities</code>, so utilities beat the
-			reset by layer order (not specificity) and your own unlayered styles beat everything. The
-			exceptions are two <code>!important</code> declarations, which a layer makes outrank unlayered
-			styles too: <code>[hidden]</code>, and the <code>prefers-reduced-motion</code> mapping that
-			clears the <code>--duration_*</code> variables so a theme can't re-enable motion.
+			defaults in <code>fuz.base</code>, component libraries' defaults in
+			<code>fuz.components</code>, OS user-preference mappings (like <code>prefers-contrast</code>
+			and <code>forced-colors</code>) in <code>fuz.preferences</code>, theme overrides in
+			<code>fuz.theme</code>, and utilities in <code>fuz.utilities</code>, so a preference mapping
+			beats a component default (a component can't erase a forced-colors focus ring), utilities beat
+			all of them by layer order (not specificity), and your own unlayered styles beat everything.
+			The exceptions are two <code>!important</code> declarations, which a layer makes outrank
+			unlayered styles too: <code>[hidden]</code>, and the <code>prefers-reduced-motion</code>
+			mapping that clears the <code>--duration_*</code> variables so a theme can't re-enable motion.
 		</p>
 		<p>
 			If you use <code>@layer</code> for your own styles, declare fuz's layers first so yours come
-			later and win: <code>@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities, app;</code>.
+			later and win:
+			<code>@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities, app;</code>.
 			Without that line, fuz's layers are declared when its CSS loads, after any of yours, and beat
 			them.
+		</p>
+		<p>
+			fuz_css ships nothing in <code>fuz.components</code>. It's for a component's own default that
+			a class on it should override, like fuz_ui's <code>PopoverButton</code> container being
+			<code>inline-flex</code> unless given <code>display:flex</code>: written unlayered, even at
+			zero specificity with <code>:where()</code>, the default would beat
+			<code>fuz.utilities</code>, since an unlayered rule outranks every layer. A layer's place is
+			fixed where its name first appears, so start the component's stylesheet with fuz's full
+			statement; otherwise, loaded before fuz_css, <code>fuz.components</code> would land below
+			<code>fuz.base</code>.
 		</p>
 		<p>
 			Inside <code>fuz.utilities</code>, composites (<code>box</code>, <code>panel</code>,

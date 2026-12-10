@@ -21,12 +21,21 @@ export const color_schemes: Array<ColorSchemePreference> = ['light', 'auto', 'da
 
 /**
  * The fuz_css cascade layer order: defaults (variables + element styles) in
- * `fuz.base`, OS user-preference mappings (`prefers-contrast`,
+ * `fuz.base`, component libraries' overridable defaults in `fuz.components`,
+ * OS user-preference mappings (`prefers-contrast`, `forced-colors`,
  * `prefers-reduced-motion`) in `fuz.preferences`, theme overrides in
  * `fuz.theme`, generated utility classes in `fuz.utilities`. Layer order
- * beats specificity and source order, so the preference mappings win over
- * the defaults, theme overrides win over both regardless of head insertion
- * order, and consumers' unlayered styles beat everything.
+ * beats specificity and source order, so a component default beats the
+ * reset, the preference mappings beat both (a component can't erase a
+ * forced-colors focus ring), theme overrides beat those, utility classes
+ * beat all of them, and consumers' unlayered styles beat everything.
+ *
+ * fuz_css ships nothing in `fuz.components`. It's for a component's default
+ * that a class on it should override: written unlayered, even at zero
+ * specificity, it would beat `fuz.utilities`. A layer's place is fixed where
+ * its name first appears, so a component stylesheet using it starts with
+ * this statement; every fuz_css sheet does, so the order holds whichever
+ * loads first.
  *
  * Two deliberate exceptions, both `!important` declarations in a layer, which
  * outrank every later layer and unlayered styles: the `prefers-reduced-motion`
@@ -34,7 +43,7 @@ export const color_schemes: Array<ColorSchemePreference> = ['light', 'auto', 'da
  * and `[hidden]`.
  */
 export const FUZ_LAYER_ORDER_STATEMENT =
-	'@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities;';
+	'@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;';
 
 /**
  * The root selectors that put a page in each color scheme: `explicit` names

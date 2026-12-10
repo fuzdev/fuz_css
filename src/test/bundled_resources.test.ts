@@ -119,7 +119,7 @@ describe('create_bundled_resources', () => {
 			}
 			remainder = remainder
 				.replace(/\/\*[\s\S]*?\*\//g, '')
-				.replace('@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities;', '')
+				.replace('@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;', '')
 				.replace(/@layer fuz\.(base|preferences) \{/g, '')
 				.replace(/[\s}]/g, '');
 			assert.strictEqual(remainder, '');

@@ -119,10 +119,11 @@ combined and only used content is included. In utility-only mode, import
   `prefers-color-scheme: dark` for a root naming no scheme, so plain CSS
   follows the OS without JS
 - [`render_theme_style()`](src/lib/theme.ts) generates CSS into the
-  `fuz.theme` cascade layer (defaults live in `fuz.base`, OS user-preference
-  mappings like `prefers-contrast` and `forced-colors` in `fuz.preferences`
-  above them, generated
-  utility classes in `fuz.utilities`; consumers' unlayered styles beat
+  `fuz.theme` cascade layer (defaults live in `fuz.base`, component
+  libraries' overridable defaults in `fuz.components` above them (fuz_css
+  ships none), OS user-preference mappings like `prefers-contrast` and
+  `forced-colors` in `fuz.preferences` above those, generated utility
+  classes in `fuz.utilities`; consumers' unlayered styles beat
   everything except the two `!important` declarations in layers - the
   `prefers-reduced-motion` mapping, so a theme's durations can't re-enable
   motion, and `[hidden]`)

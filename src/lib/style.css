@@ -27,7 +27,7 @@ Notes:
 
 */
 
-@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities;
+@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;
 
 /* OS user-preference mappings live in fuz.preferences, above the fuz.base
 	defaults (so they beat them regardless of import order, including theme.css
@@ -136,10 +136,11 @@ Notes:
 	}
 }
 
-/* All other rules live in the fuz.base cascade layer: the preference mappings
-	beat them from fuz.preferences, theme overrides from fuz.theme, generated
-	utility classes from fuz.utilities, and consumers' unlayered styles beat
-	everything. The bundled generators unwrap these blocks and re-layer only
+/* All other rules live in the fuz.base cascade layer: component libraries'
+	defaults beat them from fuz.components (fuz_css ships none), the
+	preference mappings from fuz.preferences, theme overrides from fuz.theme,
+	generated utility classes from fuz.utilities, and consumers' unlayered
+	styles beat everything. The bundled generators unwrap these blocks and re-layer only
 	the rules a project uses. */
 @layer fuz.base {
 	*,

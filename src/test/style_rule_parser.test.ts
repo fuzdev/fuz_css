@@ -785,7 +785,9 @@ describe('untargetable rules', () => {
 	});
 
 	test('the shipped layer order statement parses to no rules and no diagnostics', () => {
-		const index = parse_style_css('@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities;');
+		const index = parse_style_css(
+			'@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;'
+		);
 		assert.strictEqual(index.rules.length, 0);
 		assert.strictEqual(index.diagnostics.length, 0);
 	});

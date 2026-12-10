@@ -375,8 +375,8 @@ describe('layer rules', () => {
 		],
 		[
 			'the order statement nested in a shipped block',
-			'@layer fuz.base { @layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities; }',
-			'@layer fuz.base, fuz.preferences, fuz.theme, fuz.utilities;'
+			'@layer fuz.base { @layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities; }',
+			'@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;'
 		]
 	])('%s is an error and ships as written', (_name, css, emitted) => {
 		const index = parse_style_css(css);
@@ -389,7 +389,7 @@ describe('layer rules', () => {
 
 	test('the shipped wrappers and order statement are recognized, whitespace aside', () => {
 		const index = parse_style_css(
-			`@layer fuz.base,fuz.preferences,  fuz.theme, fuz.utilities;
+			`@layer fuz.base,fuz.components,  fuz.preferences, fuz.theme, fuz.utilities;
 			@layer  fuz.preferences  { @media (prefers-contrast: more) { :root { --x: 1; } } }
 			@layer fuz.base{ button { color: red; } }`
 		);
