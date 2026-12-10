@@ -1,5 +1,17 @@
 # @fuzdev/fuz_css
 
+## 0.84.0
+
+### Minor Changes
+
+- break: add a `fuz.components` cascade layer, making the order `fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities`: a slot for a component library's defaults that a utility class should override, below the OS preference mappings so a component can't erase a forced-colors focus ring; fuz_css ships nothing in it. A stylesheet that uses it starts with the full order statement. A project declaring fuz's layers itself adds `fuz.components` to its statement, and a `base_css` still carrying the old four-layer statement is now a `base_css_layer` error ([789e28b](https://github.com/fuzdev/fuz_css/commit/789e28b))
+
+### Patch Changes
+
+- fix: the Vite plugin doesn't write the extraction cache in Vite's `test` mode ([7d067fe](https://github.com/fuzdev/fuz_css/commit/7d067fe))
+  
+  The plugin trusts a cache entry whose content hash matches without re-checking its payload, so the cache is build input. In Vite's `test` mode (Vitest's default) the plugin still reads `cache_dir` but never writes an entry or deletes one, so a sandbox that denies the test runner the directory's writes costs a test run nothing. Not writing doesn't keep test code out of the cache - only such a denial does. Vitest run in another mode (`--mode`, or a project's `mode` or `test.mode`) writes the cache as before.
+
 ## 0.83.0
 
 ### Minor Changes
