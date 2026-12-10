@@ -1,5 +1,14 @@
 # @fuzdev/fuz_css
 
+## 0.85.0
+
+### Minor Changes
+
+- Update dependencies (BREAKING CHANGES) ([f7a552d](https://github.com/fuzdev/fuz_css/commit/f7a552d))
+  
+  Breaking dependency changes:
+  - @fuzdev/fuz_util: 0.83.0 → 0.87.0 (minor)
+
 ## 0.84.0
 
 ### Minor Changes
