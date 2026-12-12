@@ -145,7 +145,7 @@ export type StyleVariable = s.Infer<typeof StyleVariable>;
  * `'dark'` themes render that single appearance in both color schemes.
  */
 export const ThemeScheme = s.message(
-	s.one_of(['dual', 'light', 'dark']),
+	s.literals(['dual', 'light', 'dark']),
 	"expected 'dual', 'light', or 'dark'"
 );
 export type ThemeScheme = s.Infer<typeof ThemeScheme>;
