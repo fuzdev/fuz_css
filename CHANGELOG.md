@@ -1,5 +1,11 @@
 # @fuzdev/fuz_css
 
+## 0.86.0
+
+### Minor Changes
+
+- deps: peer on `@fuzdev/fuz_schema` `>=0.8.0`, whose `literals` (renamed from `one_of`) `variable.ts` builds its schemas with ([1269c28](https://github.com/fuzdev/fuz_css/commit/1269c28))
+
 ## 0.85.0
 
 ### Minor Changes
