@@ -43,10 +43,11 @@
 		</div>
 	</section>
 	<section class="width_atmost_sm p_sm border_radius_md shadow_xs text-align:center">
-		fuz_css is part of the Fuz stack, <br /> see
-		<a href="https://www.fuz.dev/">fuz.dev</a>
-		and
-		<a href="https://github.com/fuzdev" rel="noopener">github.com/fuzdev</a>
+		fuz_css is part of the <a href="https://www.fuz.dev/stack">Fuz stack</a>, <br /> see the
+		<a href="https://www.fuz.dev/blog/1-fuz-is-a-free-software-stack-for-human-agency">
+			intro post
+		</a>
+		and <a href="https://github.com/fuzdev" rel="noopener">github.com/fuzdev</a>
 	</section>
 	<section class="p_xl border_radius_lg shadow_inset_bottom_xs">
 		<DocsFooter repo_url={site.repo_url} root_url={FUZ_DEV_URL}>
