@@ -18,7 +18,8 @@ and utility classes your code uses, for Svelte, React, Preact, Solid, and plain 
 
 Browse the [docs](https://css.fuz.dev/docs) at [css.fuz.dev](https://css.fuz.dev/),
 and try the [theme editor](https://css.fuz.dev/docs/themes#Theme-editor).
-More about the stack at [fuz.dev](https://www.fuz.dev/).
+fuz_css is part of the [Fuz stack](https://www.fuz.dev/stack)
+([intro post](https://www.fuz.dev/blog/1-fuz-is-a-free-software-stack-for-human-agency), [@fuzdev](https://github.com/fuzdev)).
 
 It's in early alpha with breaking changes ahead.
 Feedback and design input is welcome in
