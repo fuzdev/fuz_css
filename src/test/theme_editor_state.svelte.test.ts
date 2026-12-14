@@ -17,7 +17,7 @@ import {
 } from '#routes/theme_editor_state.svelte.ts';
 import { UNSAVED_THEME_NAME } from '#routes/theme_draft.svelte.ts';
 import type { Theme } from '#lib/variable.ts';
-import { compose_themes, render_theme_style } from '#lib/theme.ts';
+import { render_theme_style } from '#lib/theme.ts';
 import { check_theme } from '#lib/theme_check.ts';
 import { compile_theme } from '#lib/theme_compile.ts';
 import { resolve_theme_stance } from '#lib/theme_stance.ts';
@@ -598,52 +598,23 @@ describe('gates', () => {
 });
 
 describe('applied theme', () => {
-	const high: Theme = { name: 'high', variables: [{ name: 'chroma_scale', base: '1.5' }] };
-	const create_contrast_editor = (): ThemeEditorState =>
-		new ThemeEditorState({
-			themes: [base_theme, marquee_theme],
-			contrast_modifiers: { high }
-		});
-
 	test('a clean editor applies and picks its base', () => {
-		const editor = create_contrast_editor();
-		assert.strictEqual(editor.applied_theme, base_theme);
+		const editor = create_editor();
 		assert.strictEqual(editor.picked_theme, base_theme);
 		assert.deepEqual(editor.picker_themes, [base_theme, marquee_theme]);
 	});
 
 	test('a dirty editor applies and picks its draft, which joins the picker', () => {
-		const editor = create_contrast_editor();
+		const editor = create_editor();
 		editor.set_value(single_slot_default.name, '2', 'light');
-		assert.strictEqual(editor.applied_theme.name, UNSAVED_THEME_NAME);
+		assert.strictEqual(editor.picked_theme.name, UNSAVED_THEME_NAME);
 		// read outside a reactive context a derived recomputes, so compare by value
 		assert.deepEqual(editor.picked_theme, editor.draft);
 		assert.deepEqual(editor.picker_themes.at(-1), editor.draft);
 	});
 
-	test('the contrast modifier composes over the base, and over a draft under its stable name', () => {
-		const editor = create_contrast_editor();
-		editor.contrast_modifier = high;
-		assert.strictEqual(editor.applied_theme.name, 'base (high)');
-		// the picker still highlights the base, not the composition
-		assert.strictEqual(editor.picked_theme, base_theme);
-		editor.set_value(single_slot_default.name, '2', 'light');
-		assert.strictEqual(editor.applied_theme.name, UNSAVED_THEME_NAME);
-		assert.isDefined(editor.applied_theme.variables.find((v) => v.name === 'chroma_scale'));
-	});
-
-	test('the active modifier names the variables it sets over the draft', () => {
-		const editor = create_contrast_editor();
-		assert.isNull(editor.modifier_setting('chroma_scale'));
-		editor.contrast_modifier = high;
-		assert.strictEqual(editor.modifier_setting('chroma_scale'), 'high');
-		assert.isNull(editor.modifier_setting('shade_lightness_00'));
-		editor.contrast_modifier = null;
-		assert.isNull(editor.modifier_setting('chroma_scale'));
-	});
-
 	test('load_theme_guarded loads over a clean editor without asking', () => {
-		const editor = create_contrast_editor();
+		const editor = create_editor();
 		let asked = 0;
 		assert.isTrue(editor.load_theme_guarded(marquee_theme, () => (asked++, true)));
 		assert.strictEqual(asked, 0);
@@ -651,7 +622,7 @@ describe('applied theme', () => {
 	});
 
 	test('load_theme_guarded keeps a dirty draft when the discard is declined', () => {
-		const editor = create_contrast_editor();
+		const editor = create_editor();
 		editor.set_value(single_slot_default.name, '2', 'light');
 		let message = '';
 		assert.isFalse(editor.load_theme_guarded(marquee_theme, (m) => ((message = m), false)));
@@ -663,55 +634,28 @@ describe('applied theme', () => {
 	});
 
 	test('load_theme_guarded ignores the draft itself', () => {
-		const editor = create_contrast_editor();
+		const editor = create_editor();
 		editor.set_value(single_slot_default.name, '2', 'light');
 		assert.isFalse(editor.load_theme_guarded(editor.draft, () => true));
 		assert.isTrue(editor.dirty);
 	});
 
 	test('sync_applied_theme adopts an applied base by name', () => {
-		const editor = create_contrast_editor();
+		const editor = create_editor();
 		// a theme restored from storage is an equal value, not the same object
 		assert.isTrue(editor.sync_applied_theme(structuredClone(marquee_theme)));
 		assert.strictEqual(editor.base_theme, marquee_theme);
 		assert.strictEqual(editor.scheme, marquee_theme.scheme);
-		assert.isNull(editor.contrast_modifier);
-		assert.strictEqual(editor.applied_theme, marquee_theme);
-	});
-
-	test('sync_applied_theme adopts an applied contrast composition', () => {
-		const editor = create_contrast_editor();
-		const applied = compose_themes(marquee_theme, high);
-		assert.isTrue(editor.sync_applied_theme(applied));
-		assert.strictEqual(editor.base_theme, marquee_theme);
-		assert.strictEqual(editor.contrast_modifier, high);
-		assert.strictEqual(editor.applied_theme.name, applied.name);
-	});
-
-	test('sync_applied_theme clears a modifier the applied theme lacks', () => {
-		const editor = create_contrast_editor();
-		editor.contrast_modifier = high;
-		assert.isTrue(editor.sync_applied_theme(marquee_theme));
-		assert.isNull(editor.contrast_modifier);
+		assert.strictEqual(editor.picked_theme, marquee_theme);
 	});
 
 	test('sync_applied_theme leaves a dirty editor, the draft, and unknown themes alone', () => {
-		const editor = create_contrast_editor();
+		const editor = create_editor();
 		assert.isFalse(editor.sync_applied_theme({ name: 'stranger', variables: [] }));
 		assert.isFalse(editor.sync_applied_theme({ name: UNSAVED_THEME_NAME, variables: [] }));
 		assert.strictEqual(editor.based_on, base_theme.name);
 		editor.set_value(single_slot_default.name, '2', 'light');
 		assert.isFalse(editor.sync_applied_theme(marquee_theme));
 		assert.strictEqual(editor.based_on, base_theme.name);
-	});
-
-	test('the snapshot round-trips the contrast modifier, and tolerates one without it', () => {
-		const editor = create_contrast_editor();
-		editor.contrast_modifier = high;
-		const restored = create_contrast_editor();
-		restored.restore_snapshot(editor.to_snapshot());
-		assert.strictEqual(restored.contrast_modifier, high);
-		restored.restore_snapshot({ name: 'x', based_on: 'base', scheme: 'dual', overrides: [] });
-		assert.isNull(restored.contrast_modifier);
 	});
 });

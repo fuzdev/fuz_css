@@ -24,10 +24,15 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-const mount_editor = (): { editor: ThemeEditorState; container: HTMLElement } => {
+const mount_editor = (): {
+	editor: ThemeEditorState;
+	theme_state: ThemeState;
+	container: HTMLElement;
+} => {
 	const editor = new ThemeEditorState({ themes: [base_theme, marquee_theme] });
-	const container = mount(ThemeEditorHarness, { editor, theme_state: new ThemeState() });
-	return { editor, container };
+	const theme_state = new ThemeState();
+	const container = mount(ThemeEditorHarness, { editor, theme_state });
+	return { editor, theme_state, container };
 };
 
 const border_chroma_input = (container: HTMLElement): HTMLInputElement => {
@@ -65,6 +70,22 @@ describe('ThemeEditor', () => {
 		const input = border_chroma_input(container);
 		assert.strictEqual(input.value, '0.08');
 		assert.strictEqual(input.getAttribute('aria-label'), 'border_color_chroma');
+	});
+
+	test('high contrast disables the knobs it sets over the draft, with a note', () => {
+		const { theme_state, container } = mount_editor();
+		const get_notes = (): Array<string> =>
+			Array.from(container.querySelectorAll('.set-by'), (el) => el.textContent.trim());
+		assert.deepEqual(get_notes(), []);
+		theme_state.contrast = 'high';
+		flushSync();
+		const notes = get_notes();
+		assert.isNotEmpty(notes);
+		assert.isTrue(notes.every((note) => note === 'set by the high contrast modifier'));
+		assert.strictEqual(container.querySelectorAll('fieldset:disabled').length, notes.length);
+		theme_state.contrast = 'default';
+		flushSync();
+		assert.deepEqual(get_notes(), []);
 	});
 
 	test('the derived placeholder tracks its source knob', () => {

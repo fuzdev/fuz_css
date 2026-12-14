@@ -39,17 +39,17 @@ export const register_draft_caps_source = (source: DraftCapsSource | null): void
 
 /**
  * The docs site's `ThemeRoot` resolver: every theme gets its stance mirror
- * (`resolve_theme_stance`), and the editor draft, composed with a contrast
- * modifier or not, also gets the caps its compile recomputes, so the page
- * renders the draft as a build baking it would. The site's own themes
- * compile to no caps, alone or composed, so only the draft needs them.
+ * (`resolve_theme_stance`), and the editor draft also gets the caps its
+ * compile recomputes, so the page renders the draft as a build baking it
+ * would. The site's own themes compile to no caps, alone or composed, so only
+ * the draft needs them.
  *
  * @param theme - the theme `ThemeRoot` renders
  * @returns the theme with its derived data
  */
 export const resolve_site_theme = (theme: Theme): ResolvedTheme => {
 	const resolved = resolve_theme_stance(theme);
-	// a composed draft keeps the draft's name, and the modifiers move no caps
+	// `ThemeRoot` composes contrast over the result, and the modifiers move no caps
 	if (theme.name !== UNSAVED_THEME_NAME || !draft_caps_source) return resolved;
 	const caps = draft_caps_source();
 	return caps.length ? { ...resolved, caps } : resolved;

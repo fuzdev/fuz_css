@@ -1,11 +1,10 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { escape_js_string } from '@fuzdev/fuz_util/string.ts';
 
-import { compose_themes, pick_stance_slot, to_theme_stance } from '#lib/theme.ts';
+import { pick_stance_slot, to_theme_stance } from '#lib/theme.ts';
 import type { StyleVariable, Theme, ThemeScheme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
 import { theme_knob_by_name } from '#lib/knobs.ts';
-import type { ContrastModifiers } from '#lib/themes.ts';
 import type { ThemeCheckReport, ThemeGateEntry } from '#lib/theme_check.ts';
 import type { ThemeIssue } from '#lib/theme_validate.ts';
 import { compile_theme, type CompiledTheme } from '#lib/theme_compile.ts';
@@ -47,20 +46,11 @@ export interface ThemeEditorSnapshotData {
 	based_on: string;
 	scheme: ThemeScheme;
 	overrides: Array<[string, SlotOverride]>;
-	/** The active contrast modifier's name, absent or `null` for none. */
-	contrast?: string | null;
 }
 
 export interface ThemeEditorStateOptions {
 	/** The themes a draft can be based on. The first is the fallback base. */
 	themes: Array<Theme>;
-	/**
-	 * The modifier themes that compose over whatever is applied, usually
-	 * `contrast_modifiers`.
-	 *
-	 * @default null
-	 */
-	contrast_modifiers?: ContrastModifiers | null;
 }
 
 /**
@@ -90,28 +80,23 @@ export interface ThemeEditorStateOptions {
  * render while the stance holds - and a stanced draft over a dual base can't
  * ship both appearances.
  *
- * The editor also owns what the page applies: `applied_theme` is the dirty
- * draft or the base, composed with the active contrast modifier, and
+ * `picked_theme` is what the page applies, the dirty draft or the base, and
  * `sync_applied_theme` adopts a theme that was already applied when the
- * editor mounts.
+ * editor mounts. Contrast isn't the editor's: `ThemeRoot` composes the theme
+ * state's over whatever is applied.
  */
 export class ThemeEditorState {
 	readonly themes: Array<Theme>;
-	readonly contrast_modifiers: ContrastModifiers | null;
 
 	name: string = $state.raw(NEW_THEME_NAME);
 	/** The base theme's name - the first theme until another loads. */
 	based_on: string = $state.raw('');
 	scheme: ThemeScheme = $state.raw('dual');
 	readonly overrides: SvelteMap<string, SlotOverride> = new SvelteMap();
-	/** The modifier composed over the applied theme, `null` for none. */
-	contrast_modifier: Theme | null = $state.raw(null);
 
-	constructor(options: ThemeEditorStateOptions) {
-		const { themes, contrast_modifiers = null } = options;
+	constructor({ themes }: ThemeEditorStateOptions) {
 		if (!themes.length) throw new Error('ThemeEditorState requires at least one theme');
 		this.themes = themes;
-		this.contrast_modifiers = contrast_modifiers;
 		// start clean on the first theme, carrying its stance
 		this.based_on = themes[0]!.name;
 		this.scheme = themes[0]!.scheme ?? 'dual';
@@ -227,30 +212,8 @@ export class ThemeEditorState {
 		this.dirty ? [...this.themes, this.draft] : this.themes
 	);
 
-	/** The theme a picker highlights: what's applied, before the contrast modifier. */
+	/** The theme the page applies and a picker highlights: the draft once a knob moves, else the base. */
 	readonly picked_theme: Theme = $derived.by(() => (this.dirty ? this.draft : this.base_theme));
-
-	/**
-	 * What the page applies: the picked theme composed with the active
-	 * contrast modifier. A composed draft keeps the draft's stable name, since
-	 * `compose_themes` renames and pickers and persistence key on it.
-	 */
-	readonly applied_theme: Theme = $derived.by(() => {
-		const modifier = this.contrast_modifier;
-		if (!modifier) return this.picked_theme;
-		const composed = compose_themes(this.picked_theme, modifier);
-		return this.dirty ? { ...composed, name: UNSAVED_THEME_NAME } : composed;
-	});
-
-	/**
-	 * The active contrast modifier's name when it sets `name`, else `null`. The
-	 * modifier composes last, so it overrides the draft's value for that
-	 * variable and an edit to it changes nothing on the page.
-	 */
-	modifier_setting(name: string): string | null {
-		const modifier = this.contrast_modifier;
-		return modifier?.variables.some((v) => v.name === name) ? modifier.name : null;
-	}
 
 	/**
 	 * The draft compiled on every edit (`compile_theme`): its lint, and its
@@ -400,28 +363,20 @@ export class ThemeEditorState {
 
 	/**
 	 * Adopts a theme the page already applies - one persisted from an earlier
-	 * visit or picked elsewhere - so the editor's base and contrast modifier
-	 * match what's rendered instead of replacing it with the editor's own
-	 * defaults. Recognizes a base by name and a contrast composition by its
-	 * composed name. A dirty editor keeps its draft, and the draft itself or
-	 * an unknown theme leaves the editor as it is.
+	 * visit or picked elsewhere - so the editor's base matches what's rendered
+	 * instead of replacing it with the editor's own default. Recognizes a base
+	 * by name. A dirty editor keeps its draft, and the draft itself or an
+	 * unknown theme leaves the editor as it is.
 	 *
 	 * @returns whether the editor now matches `theme`
 	 * @mutates `this`
 	 */
 	sync_applied_theme(theme: Theme): boolean {
-		if (this.dirty || theme.name === UNSAVED_THEME_NAME) return false;
-		for (const base of this.themes) {
-			const modifier =
-				base.name === theme.name
-					? null
-					: this.#modifier_list.find((m) => compose_themes(base, m).name === theme.name);
-			if (modifier === undefined) continue;
-			this.load_theme(base);
-			this.contrast_modifier = modifier;
-			return true;
-		}
-		return false;
+		if (this.dirty) return false;
+		const base = this.themes.find((t) => t.name === theme.name);
+		if (!base) return false;
+		this.load_theme(base);
+		return true;
 	}
 
 	to_snapshot(): ThemeEditorSnapshotData {
@@ -429,12 +384,11 @@ export class ThemeEditorState {
 			name: this.name,
 			based_on: this.based_on,
 			scheme: this.scheme,
-			overrides: Array.from(this.overrides.entries()).map(([name, o]) => [name, { ...o }]),
-			contrast: this.contrast_modifier?.name ?? null
+			overrides: Array.from(this.overrides.entries()).map(([name, o]) => [name, { ...o }])
 		};
 	}
 
-	/** Restores a page snapshot: the name, base, overrides, and contrast modifier. */
+	/** Restores a page snapshot: the name, base, stance, and overrides. */
 	restore_snapshot(data: ThemeEditorSnapshotData): void {
 		this.name = data.name;
 		// a stale snapshot may reference a renamed/removed theme - fall back to
@@ -454,13 +408,6 @@ export class ThemeEditorState {
 			if (restored.base === undefined && restored.dark === undefined) continue;
 			this.overrides.set(name, restored);
 		}
-		this.contrast_modifier = this.#modifier_list.find((m) => m.name === data.contrast) ?? null;
-	}
-
-	// the modifiers as a list, empty with none configured
-	get #modifier_list(): Array<Theme> {
-		const m = this.contrast_modifiers;
-		return m ? [m.high] : [];
 	}
 }
 

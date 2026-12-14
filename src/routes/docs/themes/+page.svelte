@@ -1,7 +1,6 @@
 <script lang="ts" module>
 	import { BROWSER } from 'esm-env';
 
-	import { contrast_modifiers } from '#lib/themes.ts';
 	import {
 		ThemeEditorState,
 		create_rooted_theme_editor,
@@ -10,8 +9,7 @@
 	import { site_themes } from '#routes/site_themes.ts';
 	import { UNSAVED_THEME_NAME, register_draft_caps_source } from '#routes/theme_draft.svelte.ts';
 
-	const create_editor = (): ThemeEditorState =>
-		new ThemeEditorState({ themes: site_themes, contrast_modifiers });
+	const create_editor = (): ThemeEditorState => new ThemeEditorState({ themes: site_themes });
 
 	// one editor per browser session, so a draft survives navigating to another
 	// page and back by link - the page component is recreated, and the
@@ -22,7 +20,7 @@
 	// the session editor outlives the page, and so does its draft, applied on
 	// every page - so its caps source is registered once and never removed
 	const create_session_editor = (): ThemeEditorState => {
-		const editor = create_rooted_theme_editor({ themes: site_themes, contrast_modifiers });
+		const editor = create_rooted_theme_editor({ themes: site_themes });
 		register_draft_caps_source(() => editor.compiled.caps);
 		return editor;
 	};
@@ -32,6 +30,7 @@
 	import TomeContent from '@fuzdev/fuz_ui/TomeContent.svelte';
 	import { tome_get_by_slug } from '@fuzdev/fuz_ui/tome.ts';
 	import ColorSchemeInput from '@fuzdev/fuz_ui/ColorSchemeInput.svelte';
+	import ContrastInput from '@fuzdev/fuz_ui/ContrastInput.svelte';
 	import TomeLink from '@fuzdev/fuz_ui/TomeLink.svelte';
 	import TomeSectionHeader from '@fuzdev/fuz_ui/TomeSectionHeader.svelte';
 	import TomeSection from '@fuzdev/fuz_ui/TomeSection.svelte';
@@ -44,7 +43,6 @@
 	import type { Theme } from '#lib/variable.ts';
 	import ThemeEditor from '#routes/ThemeEditor.svelte';
 	import ThemePreview from '#routes/ThemePreview.svelte';
-	import ContrastInput from '#routes/ContrastInput.svelte';
 	import { snapshot } from '$app/navigation';
 
 	const LIBRARY_ITEM_NAME = 'themes';
@@ -58,14 +56,14 @@
 	const editor = BROWSER ? (session_editor ??= create_session_editor()) : create_editor();
 
 	// adopt whatever the page already applies - a theme persisted from an
-	// earlier visit, possibly a contrast composition - before the effect below
-	// starts writing; a dirty editor keeps its draft
+	// earlier visit - before the effect below starts writing; a dirty editor
+	// keeps its draft
 	editor.sync_applied_theme(theme_state.theme);
 
 	// the applied theme renders through the layout's ThemeRoot onto `:root`,
 	// so the whole page rethemes live, the editor included
 	$effect(() => {
-		theme_state.theme = editor.applied_theme;
+		theme_state.theme = editor.picked_theme;
 	});
 
 	// passed as ThemeInput's `select` (not `onselect`, which collides with the
@@ -100,11 +98,7 @@
 		<div class="row_wrap justify-content:flex-end align-items:flex-start gap_lg mb_flow">
 			<div>
 				<div class="title text-align:center pb_xs3">Contrast</div>
-				<ContrastInput
-					modifiers={contrast_modifiers}
-					selected={editor.contrast_modifier}
-					select={(modifier) => (editor.contrast_modifier = modifier)}
-				/>
+				<ContrastInput />
 			</div>
 			<div>
 				<div class="title text-align:center pb_xs3">Color scheme</div>

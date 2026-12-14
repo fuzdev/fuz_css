@@ -950,14 +950,15 @@ applied draft beside the stance mirror. The site's themes compile to no
 caps, alone or composed with the contrast modifier, and the modifier, which
 sets only the neutral-ramp `--contrast`, doesn't move a draft's caps
 (`theme_compile.test.ts` holds both). The editor state
-also owns what the page applies - the
-dirty draft or its base, composed with the active contrast modifier
-(`applied_theme`) - plus the
-shared discard guard (`load_theme_guarded`) and `sync_applied_theme`, which
-adopts a theme already applied at mount so a persisted theme or contrast
-composition isn't replaced by the editor's defaults. The themes page keeps
-one editor per browser session, so a draft survives in-app navigation, and
-only bridges `applied_theme` to fuz_ui's theme state. The editor's `output`
+also owns what the page applies - the dirty draft or its base
+(`picked_theme`) - plus the shared discard guard (`load_theme_guarded`) and
+`sync_applied_theme`, which adopts a theme already applied at mount so a
+persisted theme isn't replaced by the editor's default. Contrast is fuz_ui's
+`theme_state.contrast`, set by its `ContrastInput` and composed by
+`ThemeRoot`; `ThemeEditor` reads it only to disable the knobs the modifier
+sets. The themes page keeps one editor per browser session, so a draft
+survives in-app navigation, and only bridges `picked_theme` to fuz_ui's
+theme state. The editor's `output`
 and `draft` are wire themes; `compiled` carries the mirror and caps the
 rendered-CSS readout renders. The layout's fuz_ui `ThemeRoot` takes the
 site's themes (`themes`, from the leaf module
@@ -1032,7 +1033,7 @@ capturing logger through `vite_plugin_test_helpers.ts`. Integration:
 `vite_plugin_examples.test.ts`, opt-in with `FUZ_CSS_EXAMPLE_TESTS=1` (CI sets
 it); it runs `npm install` and `npm pack`, so it runs on the Node gro.
 
-Component tests (`ContrastInput`, `KnobControl`, `RampStrip`, `ThemeEditor`,
+Component tests (`KnobControl`, `RampStrip`, `ThemeEditor`,
 `resolved_color.svelte`, `root_color_scheme.svelte`,
 `theme_editor_state.rooted.svelte`) render in jsdom via a per-file
 `@vitest-environment jsdom` pragma - mounting through

@@ -4,9 +4,11 @@
 	import Code from '@fuzdev/fuz_code/Code.svelte';
 	import CopyToClipboard from '@fuzdev/fuz_ui/CopyToClipboard.svelte';
 	import Details from '@fuzdev/fuz_ui/Details.svelte';
+	import { theme_state_context } from '@fuzdev/fuz_ui/theme_state.svelte.ts';
 
 	import { render_theme_style } from '#lib/theme.ts';
-	import type { ThemeScheme } from '#lib/variable.ts';
+	import { contrast_modifiers } from '#lib/themes.ts';
+	import type { Theme, ThemeScheme } from '#lib/variable.ts';
 	import { theme_knobs, theme_knob_axes, type KnobAxis, type ThemeKnob } from '#lib/knobs.ts';
 	import type { ThemeGateEntry } from '#lib/theme_check.ts';
 	import { PALETTE_HUES } from '#lib/ramps.ts';
@@ -26,6 +28,18 @@
 	}: {
 		editor: ThemeEditorState;
 	} = $props();
+
+	const get_theme_state = theme_state_context.get();
+	const theme_state = $derived(get_theme_state());
+
+	// composed over the draft where the page renders it, so it overrides the
+	// draft's value for each variable it sets, and an edit to one wouldn't render
+	const contrast_modifier: Theme | null = $derived(
+		theme_state.contrast === 'default' ? null : contrast_modifiers[theme_state.contrast]
+	);
+
+	const to_set_by = (name: string): string | null =>
+		contrast_modifier?.variables.some((v) => v.name === name) ? contrast_modifier.name : null;
 
 	// the scheme whose slots edits write to: the one the page renders, read
 	// off the root class rather than derived from the 'auto' setting and the
@@ -97,7 +111,7 @@
 		value={editor.display_value(knob.name, editing_scheme)}
 		resolved={editor.resolved_value(knob.name, editing_scheme)}
 		changed={editor.changed(knob.name)}
-		set_by={editor.modifier_setting(knob.name)}
+		set_by={to_set_by(knob.name)}
 		onchange={(value) => editor.set_value(knob.name, value, editing_scheme)}
 		onreset={() => editor.reset(knob.name)}
 	/>

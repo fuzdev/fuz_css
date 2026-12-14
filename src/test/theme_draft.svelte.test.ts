@@ -5,10 +5,8 @@ import {
 	register_draft_caps_source,
 	resolve_site_theme
 } from '#routes/theme_draft.svelte.ts';
-import { compose_themes } from '#lib/theme.ts';
 import { compile_theme } from '#lib/theme_compile.ts';
 import { compute_scheme_mirror } from '#lib/theme_stance.ts';
-import { contrast_modifiers } from '#lib/themes.ts';
 import { base_theme } from '#lib/themes/base.ts';
 import { marquee_theme } from '#lib/themes/marquee.ts';
 import type { Theme } from '#lib/variable.ts';
@@ -42,15 +40,6 @@ describe('resolve_site_theme', () => {
 		assert.strictEqual(resolved.theme, draft);
 		assert.strictEqual(resolved.caps, caps);
 		assert.deepEqual(resolved.scheme_mirror, compute_scheme_mirror('dark'));
-	});
-
-	test('a draft composed with a contrast modifier, renamed back to the draft, gets the caps', () => {
-		register_draft_caps_source(() => caps);
-		const composed = {
-			...compose_themes(draft, contrast_modifiers.high),
-			name: UNSAVED_THEME_NAME
-		};
-		assert.strictEqual(resolve_site_theme(composed).caps, caps);
 	});
 
 	test('the source is read on every resolve, so it follows the draft', () => {
