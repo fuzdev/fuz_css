@@ -81,7 +81,11 @@
 			<TomeLink slug="chips" />, and a selected <code>.palette_X</code> button's fill use it.
 			<code>.palette_X</code> <TomeLink slug="buttons" /> label at 70, one step further, since their
 			own tint deepens behind the label as it's hovered and pressed. <code>check_theme</code> gates
-			all of these pairings at AA.
+			all of these pairings at AA, and stop 60 on the surfaces just above the page too: inline
+			<code>code</code>, a <code>.panel</code> or <code>aside</code>, a hovered row, and
+			<code>shade_10</code>. A surface on a surface, like a panel inside a panel, can take stop 60
+			under AA in the light scheme, so colored text there reads better at 70
+			(<code>.negative_70</code>).
 		</p>
 		<p>
 			Palette variables work for both text and backgrounds through utility classes:
@@ -172,6 +176,11 @@
 			every tone class, so a class name built at runtime colors them, but text needs a
 			<code>@fuz-classes</code> hint naming the intents a computed name
 			(<code>{'intent_{kind}'}</code>) can produce.
+		</p>
+		<p>
+			The intents are a closed set. For a meaning fuz_css doesn't name, use a palette letter
+			(<code>.palette_d</code>): an intent of your own would have no hue knob for a theme to move,
+			so the letter says everything it could.
 		</p>
 	</TomeSection>
 	<section class="box">

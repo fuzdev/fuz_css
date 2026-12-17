@@ -48,6 +48,7 @@ import {
 	type RampFamily
 } from './ramps.ts';
 import {
+	OVERLAY_ALPHAS,
 	numeric_scale_variants,
 	palette_variants,
 	intent_variants,
@@ -105,6 +106,14 @@ export const GATE_SELECTED_TEXT = 4.5;
  * it. An 8-bit raster quantizes both colors, so a rendered measurement lands
  * within about 0.15 of the ratio, and the gate reads it low more often than
  * high.
+ *
+ * Colored text also sits on the surfaces the base styles paint under text,
+ * so stop 60 is gated on each: `code`'s `ink_05` and the `ink_10` of a
+ * `.panel`, an `aside`, and a hovered row or summary, each composited over
+ * `shade_00`, and the raised `shade_10` - the last below `HIGH_CONTRAST`
+ * only, since the contrast bend darkens the raised surfaces while the
+ * palette holds. A surface on a surface (a panel in a panel) isn't gated;
+ * text there takes stop 70.
  */
 export const GATE_TONE_TEXT = 4.5;
 /**
@@ -214,6 +223,11 @@ const composite_over = (color: RgbUnit, alpha: number, backdrop: RgbUnit): RgbUn
 // alpha - for `--button_fill`, `--button_fill_hover`, and `--button_fill_active`
 const BUTTON_FILL_ALPHAS = { rest: 0.08, hover: 0.16, active: 0.24 } as const;
 
+// the `ink_NN` overlays `style.css` paints under text, as a wash toward the
+// text color composited over the page: `code` (`ink_05`), and asides, the
+// default `--panel_fill`, and hovered rows and summaries (`ink_10`)
+const TONE_TEXT_INK_SURFACES: ReadonlyArray<NumericScaleVariant> = ['05', '10'];
+
 // a hovered button's label in `style.css`:
 // `color-mix(in oklab, var(--text_color) 90%, var(--shade_max))`
 const BUTTON_HOVER_LABEL_WEIGHT = 0.9;
@@ -269,6 +283,9 @@ const REASON_COLOR_REFERENCE =
 	'authored color references a variable the gates cannot evaluate, so the gates reading it are skipped';
 const REASON_COLOR_ALPHA =
 	'authored color is translucent where the gates read an opaque color, so they are skipped';
+
+const REASON_INK_AUTHORED =
+	'authored overlay color is not one the gates evaluate, so the tone text gates on it are skipped';
 
 // the names of the color variables the gates can evaluate, beyond the aliases
 const PALETTE_STOP_MATCHER = new RegExp(`^palette_([a-j])_(${STOPS_PATTERN})$`, 'u');
@@ -631,6 +648,25 @@ export const check_theme = (theme: Theme, options: CheckThemeOptions = {}): Them
 		return undefined;
 	};
 
+	// an `ink_NN` overlay: a wash toward the text color, `darken_NN` in light
+	// and `lighten_NN` in dark (the stance's in both), or the theme's own
+	// value for either when it's a color the gates evaluate
+	const ink_color = (stop: NumericScaleVariant, scheme: ColorScheme): GateColor | null => {
+		const toward = (stance ?? scheme) === 'light' ? 'darken' : 'lighten';
+		for (const name of [`ink_${stop}`, `${toward}_${stop}`]) {
+			const value = resolver.authored(name, scheme);
+			if (value === undefined) continue;
+			const literal = parse_color_literal(value.trim());
+			return (
+				literal ?? record({ variable: name, value: value.trim(), reason: REASON_INK_AUTHORED })
+			);
+		}
+		return {
+			rgb: toward === 'darken' ? [0, 0, 0] : [1, 1, 1],
+			alpha: Number.parseInt(OVERLAY_ALPHAS[stop].hex, 16) / 255
+		};
+	};
+
 	const contrast = (a: RgbUnit, b: RgbUnit): number =>
 		wcag_contrast_ratio(clamp_rgb(a), clamp_rgb(b));
 
@@ -786,6 +822,22 @@ export const check_theme = (theme: Theme, options: CheckThemeOptions = {}): Them
 		const text_00 = neutral_color('text', '00', scheme);
 		const text_max = color_of('text_max', scheme)?.rgb ?? null;
 		const shade_max = color_of('shade_max', scheme)?.rgb ?? null;
+		// the surfaces colored text is gated on beyond the page: each ink overlay
+		// over the page, and `shade_10` below `HIGH_CONTRAST` - the contrast bend
+		// darkens the raised surfaces while the palette holds
+		const text_surfaces: Array<[surface: string, ground: RgbUnit]> = [];
+		if (shade_00) {
+			const page = clamp_rgb(shade_00);
+			for (const stop of TONE_TEXT_INK_SURFACES) {
+				const ink = ink_color(stop, scheme);
+				if (ink) {
+					const over_page = composite_over(clamp_rgb(ink.rgb), ink.alpha, page);
+					text_surfaces.push([`ink_${stop} over shade_00`, over_page]);
+				}
+			}
+		}
+		const shade_10 = high_contrast ? null : neutral_color('shade', '10', scheme);
+		if (shade_10) text_surfaces.push(['shade_10', shade_10]);
 		const fills: Array<[label: string, hue: number, multiplier: number]> = [];
 		for (const letter of palette_variants) {
 			const hue = num(`hue_${letter}`, scheme);
@@ -832,6 +884,15 @@ export const check_theme = (theme: Theme, options: CheckThemeOptions = {}): Them
 				if (tint) {
 					const on_tint = contrast(stop_60, tint);
 					push_contrast(`${label}_60 on ${label}_10`, on_tint, GATE_TONE_TEXT, scheme);
+				}
+				// the colored text on the surfaces the base styles paint under it
+				for (const [surface, ground] of text_surfaces) {
+					push_contrast(
+						`${label}_60 on ${surface}`,
+						contrast(stop_60, ground),
+						GATE_TONE_TEXT,
+						scheme
+					);
 				}
 				// the button label on its fills - faint tints of the
 				// fill stop over the page - at rest (focus keeps the rest fill),

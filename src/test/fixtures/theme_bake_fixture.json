@@ -1,7 +1,7 @@
 [
 	{
 		"name": "base",
-		"compiled": "ef0e15681e7d2d91498456fde17add84982517c91c5aaf4f2fa351a2d51d7956",
+		"compiled": "844e8047186d099cf4207ad88f0235d8de952088861fb2fecbfe571439b92177",
 		"baked_defaults": {
 			"resolved": "daf63dd987e7602cf837d75b5e031ad58d0062e54cdb71c7a94eb76e59723987",
 			"diagnostics": []
@@ -13,7 +13,7 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"base\" fails accessibility gates: gamut light palette_a_00 (0.005 against 0.0001); gamut light palette_a_05 (0.016 against 0.0001); gamut light palette_a_10 (0.029 against 0.0001); gamut light palette_a_20 (0.057 against 0.0001); gamut light palette_a_30 (0.034 against 0.0001); gamut light palette_c_00 (0.006 against 0.0001); gamut light palette_c_05 (0.015 against 0.0001); gamut light palette_c_10 (0.025 against 0.0001); and 89 more",
+					"message": "Baked theme \"base\" fails accessibility gates: gamut light palette_a_00 (0.005 against 0.0001); gamut light palette_a_05 (0.016 against 0.0001); gamut light palette_a_10 (0.029 against 0.0001); gamut light palette_a_20 (0.057 against 0.0001); gamut light palette_a_30 (0.034 against 0.0001); gamut light palette_c_00 (0.006 against 0.0001); gamut light palette_c_05 (0.015 against 0.0001); gamut light palette_c_10 (0.025 against 0.0001); and 95 more",
 					"suggestion": "Run compile_theme on the theme and read its report, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "base",
 					"locations": null
@@ -23,10 +23,20 @@
 	},
 	{
 		"name": "guestbook",
-		"compiled": "c6cc90e1c6541e23cd4397422dbd2ef6b710d4d304eeab225b08f77be9932fe9",
+		"compiled": "18abb6d23154847230b9b5fddb3ce2db251e794872f98961c9d4e26c29bf8c49",
 		"baked_defaults": {
 			"resolved": "c5ff72747e23327aa2011afecc32b40877a64ac9f0dc3ce61cbb9e5e50197f75",
-			"diagnostics": []
+			"diagnostics": [
+				{
+					"phase": "generation",
+					"code": "theme_gate_failed",
+					"level": "warning",
+					"message": "Baked theme \"guestbook\" fails accessibility gates: contrast light palette_a_60 on ink_05 over shade_00 (4.408 against 4.5); contrast light palette_a_60 on ink_10 over shade_00 (4.149 against 4.5); contrast light palette_a_60 on shade_10 (4.134 against 4.5); contrast light palette_b_60 on ink_05 over shade_00 (4.261 against 4.5); contrast light palette_b_60 on ink_10 over shade_00 (4.011 against 4.5); contrast light palette_b_60 on shade_10 (3.997 against 4.5); contrast light palette_c_60 on ink_10 over shade_00 (4.344 against 4.5); contrast light palette_c_60 on shade_10 (4.329 against 4.5); and 31 more",
+					"suggestion": "Run compile_theme on the theme and read its report, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"identifier": "guestbook",
+					"locations": null
+				}
+			]
 		},
 		"baked_retuned": {
 			"resolved": "c5ff72747e23327aa2011afecc32b40877a64ac9f0dc3ce61cbb9e5e50197f75",
@@ -35,7 +45,7 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"guestbook\" fails accessibility gates: gamut light palette_a_00 (0.005 against 0.0001); gamut light palette_a_05 (0.016 against 0.0001); gamut light palette_a_10 (0.029 against 0.0001); gamut light palette_a_20 (0.057 against 0.0001); gamut light palette_a_30 (0.034 against 0.0001); gamut light palette_c_00 (0.006 against 0.0001); gamut light palette_c_05 (0.015 against 0.0001); gamut light palette_c_10 (0.025 against 0.0001); and 95 more",
+					"message": "Baked theme \"guestbook\" fails accessibility gates: gamut light palette_a_00 (0.005 against 0.0001); gamut light palette_a_05 (0.016 against 0.0001); gamut light palette_a_10 (0.029 against 0.0001); gamut light palette_a_20 (0.057 against 0.0001); gamut light palette_a_30 (0.034 against 0.0001); gamut light palette_c_00 (0.006 against 0.0001); gamut light palette_c_05 (0.015 against 0.0001); gamut light palette_c_10 (0.025 against 0.0001); and 133 more",
 					"suggestion": "Run compile_theme on the theme and read its report, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "guestbook",
 					"locations": null
@@ -45,7 +55,7 @@
 	},
 	{
 		"name": "high contrast",
-		"compiled": "e4b0654239139c310b5da624cdc14a112fcacfc69f6752825e79f26edd812356",
+		"compiled": "67251bc39df8018f488ad851689d1f5e1ca5f9a5b1dbbffd489c38fdb6ce11ba",
 		"baked_defaults": {
 			"resolved": "73936d48ff071d9d317c7150df763603fc2f8f2ba879a8f36c2eb912df76e8dc",
 			"diagnostics": []
@@ -67,7 +77,7 @@
 	},
 	{
 		"name": "ledger",
-		"compiled": "777918acdb6e56c4a66f8bc0e3d2b075b5011f032b0591d66a4d758928270520",
+		"compiled": "1a5a8ef5e60faf0ecc012677440924b2921c0e4ab9515c224d8f57f17fa4673c",
 		"baked_defaults": {
 			"resolved": "ed49f88faa9c3e2d3e979fc9b22acad496199229d862bdb74ac7ae0d7695949b",
 			"diagnostics": []
@@ -79,7 +89,7 @@
 	},
 	{
 		"name": "marquee",
-		"compiled": "876b993391830106e49e004aeec4e07e519aca0b6608e291ef3b2ab2e52a8bbe",
+		"compiled": "9971204b4e7bd47099ad827bd674377e0d31b8be7a59db4c7f700213ac538282",
 		"baked_defaults": {
 			"resolved": "008b14c9afae9eef7c924d34677460d0056554cb85f2b58a55225277f42ad4e4",
 			"diagnostics": [
@@ -111,7 +121,7 @@
 	},
 	{
 		"name": "parchment",
-		"compiled": "bfd8cec1b0833495780bb9ba873145dbf1596a5123215e87d11a7dd69b76ba14",
+		"compiled": "3254800ecef7696e412ab69dd0588f62bb620e519831e3ff93d0d8826bc46e9e",
 		"baked_defaults": {
 			"resolved": "43c5f4043414c720a3a41769d8b8861ff66a8e9f5ea09086625800ecd62f1a14",
 			"diagnostics": []
@@ -123,7 +133,7 @@
 	},
 	{
 		"name": "pebble",
-		"compiled": "b9809c73e7dc87a04fc3a399a956b85e95282d956eb11fc4c1c816788c16c77c",
+		"compiled": "b23d818ceb507be5b6b699e30fbc6be38ea530739592ee4b8f6524eef29e6be6",
 		"baked_defaults": {
 			"resolved": "be7ce20105509b6b85e82bc5db2714a2d1fa75d4b3b5a4430c31d8d270d9ca33",
 			"diagnostics": []
@@ -135,7 +145,7 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"pebble\" fails accessibility gates: gamut light palette_a_00 (0.005 against 0.0001); gamut light palette_a_05 (0.016 against 0.0001); gamut light palette_a_10 (0.029 against 0.0001); gamut light palette_a_20 (0.057 against 0.0001); gamut light palette_a_30 (0.034 against 0.0001); gamut light palette_c_00 (0.006 against 0.0001); gamut light palette_c_05 (0.015 against 0.0001); gamut light palette_c_10 (0.025 against 0.0001); and 89 more",
+					"message": "Baked theme \"pebble\" fails accessibility gates: gamut light palette_a_00 (0.005 against 0.0001); gamut light palette_a_05 (0.016 against 0.0001); gamut light palette_a_10 (0.029 against 0.0001); gamut light palette_a_20 (0.057 against 0.0001); gamut light palette_a_30 (0.034 against 0.0001); gamut light palette_c_00 (0.006 against 0.0001); gamut light palette_c_05 (0.015 against 0.0001); gamut light palette_c_10 (0.025 against 0.0001); and 95 more",
 					"suggestion": "Run compile_theme on the theme and read its report, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "pebble",
 					"locations": null
@@ -145,7 +155,7 @@
 	},
 	{
 		"name": "phosphor",
-		"compiled": "77f5b088f6f605373280a336ecaab54a8cac60ec2bbf3e354b6f658a09ad4770",
+		"compiled": "96cbb33ba5c19b01d24ddd6cc865e7265e05c3fd0482fb7bb6d170f110aebed7",
 		"baked_defaults": {
 			"resolved": "3724eb69a10c604f6f81fe47f66b1cc384b7986d61957f05b329510cdc002895",
 			"diagnostics": []
@@ -167,7 +177,7 @@
 	},
 	{
 		"name": "signage",
-		"compiled": "2fe7e139ad53ecf306dd0e9f4a8c1f09b9a64f723a9e3e995bf27e065f1dffa4",
+		"compiled": "a2843a6c448855eb73f5adad092f414c0e4f217e17d0333ca15ef8e45df4e7c1",
 		"baked_defaults": {
 			"resolved": "01f80fc06eae0a906281437ea1188feafa0b989d68a49cd51d02550f2841458d",
 			"diagnostics": []
@@ -179,7 +189,7 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"signage\" fails accessibility gates: gamut light palette_a_00 (0.005 against 0.0001); gamut light palette_a_05 (0.016 against 0.0001); gamut light palette_a_10 (0.029 against 0.0001); gamut light palette_a_20 (0.057 against 0.0001); gamut light palette_a_30 (0.034 against 0.0001); gamut light palette_c_00 (0.006 against 0.0001); gamut light palette_c_05 (0.015 against 0.0001); gamut light palette_c_10 (0.025 against 0.0001); and 89 more",
+					"message": "Baked theme \"signage\" fails accessibility gates: gamut light palette_a_00 (0.005 against 0.0001); gamut light palette_a_05 (0.016 against 0.0001); gamut light palette_a_10 (0.029 against 0.0001); gamut light palette_a_20 (0.057 against 0.0001); gamut light palette_a_30 (0.034 against 0.0001); gamut light palette_c_00 (0.006 against 0.0001); gamut light palette_c_05 (0.015 against 0.0001); gamut light palette_c_10 (0.025 against 0.0001); and 95 more",
 					"suggestion": "Run compile_theme on the theme and read its report, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "signage",
 					"locations": null
@@ -189,7 +199,7 @@
 	},
 	{
 		"name": "zine",
-		"compiled": "6b39b12e09a7b26b760c5232b338d78535a80554712ef50aecbc4c8e5b875631",
+		"compiled": "7d0ed58572e6395e664a94b80d00f0c81035e39c65d29eb0d4c9950c899e247b",
 		"baked_defaults": {
 			"resolved": "e414506f22052b6294c887691c3aec76fa626d7c0342ee4dea4339a9267bb810",
 			"diagnostics": []

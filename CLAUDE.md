@@ -445,9 +445,16 @@ See [variables.ts](src/lib/variables.ts) for definitions,
   the letters and the intents alike - the button label against
   its rest (8% alpha over `shade_00`), hover (16%, with the hovered label's
   10% mix toward `shade_max`), and active (24%) fills, a press by mouse
-  (hovered label) and by keyboard (plain label) alike; what an exemplar or
-  composition knowingly gives up is declared as an exact exception in the
-  theme_check tests
+  (hovered label) and by keyboard (plain label) alike, and stop 60 on the
+  surfaces just above the page - `code`'s `ink_05` and the `ink_10` of
+  panels, asides, and hovered rows over `shade_00`, and `shade_10` below
+  `HIGH_CONTRAST` (the contrast bend darkens raised surfaces while the
+  palette holds); a surface on a surface isn't gated, and the docs send its
+  colored text to 70. What an exemplar or composition knowingly gives up is
+  declared as an exception in the theme_check tests (guestbook light's
+  colored text on surfaces, for now). The intents are a closed set: a
+  meaning fuz_css doesn't name takes a palette letter, since a custom
+  intent would have no hue knob
 - Tone classes: `.palette_a`…`.palette_j` put a hue in effect with no
   meaning, and `.intent_accent`/`_positive`/`_negative`/`_caution`/`_info`
   a meaning. Each puts its scale in effect as a tone, the `--tone_NN` stops,

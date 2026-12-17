@@ -574,6 +574,36 @@ describe('role variables', () => {
 	});
 });
 
+describe('authored ink overlays', () => {
+	const subject = 'accent_60 on ink_10 over shade_00';
+
+	test('an oklch literal is the overlay the tone text gates measure', () => {
+		const report = check({ name: 'ink_10', base: 'oklch(0 0 0 / 0.5)' });
+		assert.isTrue(report.complete);
+		const entry = get_entry(report, 'contrast', 'light', subject);
+		assert.isBelow(entry.value, get_entry(base_report, 'contrast', 'light', subject).value);
+		assert.isFalse(entry.pass);
+	});
+
+	test('the darken stop beneath the light ink is read the same way', () => {
+		const report = check({ name: 'darken_10', base: 'oklch(0 0 0 / 0.5)' });
+		assert.isFalse(get_entry(report, 'contrast', 'light', subject).pass);
+		// dark washes toward white through `lighten_10`, untouched
+		assert.deepEqual(
+			get_entry(report, 'contrast', 'dark', subject),
+			get_entry(base_report, 'contrast', 'dark', subject)
+		);
+	});
+
+	test('any other form lands in unchecked and drops the pairing', () => {
+		const report = check({ name: 'ink_10', base: '#0001' });
+		assert.isFalse(report.complete);
+		assert.isTrue(report.unchecked.some((u) => u.variable === 'ink_10'));
+		assert.isUndefined(find_entry(report, 'contrast', 'light', subject));
+		assert(find_entry(report, 'contrast', 'light', 'accent_60 on ink_05 over shade_00'));
+	});
+});
+
 describe('variables no gate reads', () => {
 	test('leave the report identical to the base theme', () => {
 		const report = check(
@@ -583,7 +613,7 @@ describe('variables no gate reads', () => {
 			// micro-surfaces whose pairing no gate models
 			{ name: 'border_color_20', base: '#0002' },
 			{ name: 'text_min', base: '#eee' },
-			{ name: 'ink_10', base: '#0001' },
+			{ name: 'ink_20', base: '#0001' },
 			{ name: 'caret_color', base: '#f00' },
 			{ name: 'selection_color', base: '#f003' },
 			{ name: 'scrollbar_thumb_color', base: '#888' },
