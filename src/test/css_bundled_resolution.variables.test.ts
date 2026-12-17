@@ -468,6 +468,37 @@ describe('resolve_css variable resolution', () => {
 			assert.include(result.theme_css, ':root.dark {');
 		});
 
+		test.each([
+			['no scheme class', [], [], false],
+			['dark', ['dark'], ['dark'], false],
+			['light', ['light'], ['light'], false],
+			['both', ['dark', 'light'], ['dark', 'light'], false],
+			['all base styles', [], ['dark', 'light'], true]
+		])('sections ship with the class that makes one: %s', (_label, classes, schemes, all) => {
+			const { style_rule_index, variable_graph } = create_test_fixtures(
+				`.dark:not(:root) { color: var(--color); }`,
+				[{ name: 'color', base: 'blue', dark: 'lightblue' }]
+			);
+			const result = resolve_css({
+				style_rule_index,
+				variable_graph,
+				detected_elements: new Set(),
+				detected_classes: new Set(classes),
+				detected_css_variables: new Set(['color']),
+				utility_variables_used: new Set(),
+				additional_elements: all ? 'all' : undefined
+			});
+			for (const scheme of ['dark', 'light']) {
+				assert.strictEqual(
+					result.theme_css.includes(`.${scheme}:not(:root) {`),
+					schemes.includes(scheme),
+					scheme
+				);
+			}
+			// the rule naming `:root` only inside `:not()` ships with its class too
+			assert.strictEqual(result.base_css !== '', schemes.includes('dark'));
+		});
+
 		test('empty variables produce empty string', () => {
 			const { style_rule_index, variable_graph } = create_test_fixtures(
 				`button { color: red; }`,

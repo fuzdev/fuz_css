@@ -25,10 +25,12 @@ import {
 	type VariableDependencyGraph,
 	resolve_variables_transitive,
 	render_theme_css,
+	render_scheme_section_css,
 	get_all_variable_names,
 	find_similar_variable
 } from './variable_graph.ts';
 import { FUZ_BAKED_THEME_LAYER, FUZ_LAYER_ORDER_STATEMENT } from './theme.ts';
+import { color_scheme_variants } from './variable_data.ts';
 import { render_variable_registrations } from './variable_registration.ts';
 
 /**
@@ -98,7 +100,7 @@ const find_similar_name = (name: string, known_names: Set<string>): string | nul
  * Result from CSS resolution.
  */
 export interface CssResolutionResult {
-	/** CSS for theme variables (base and dark) */
+	/** CSS for theme variables: base, dark, and the `.dark`/`.light` sections in use */
 	theme_css: string;
 	/** `@property` rules for the private ramp numbers in `theme_css`, which go outside any layer */
 	registrations_css: string;
@@ -405,7 +407,13 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 
 	// Step 4: Generate theme CSS
 	const { root_css, dark_css } = render_theme_css(variable_graph, resolved_variables);
-	const theme_css = [root_css, dark_css].filter(Boolean).join('\n\n');
+	// a section's variables ship with the class that makes one
+	const section_css = render_scheme_section_css(
+		variable_graph,
+		resolved_variables,
+		color_scheme_variants.filter((scheme) => include_all_base_css || detected_classes.has(scheme))
+	);
+	const theme_css = [root_css, dark_css, section_css].filter(Boolean).join('\n\n');
 	const registrations_css = render_variable_registrations(
 		Array.from(resolved_variables)
 			.filter((name) => variable_graph.variables.has(name))

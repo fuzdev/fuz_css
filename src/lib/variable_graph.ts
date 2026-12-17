@@ -14,6 +14,7 @@ import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
 
 import { default_variables } from './variables.ts';
 import {
+	COLOR_SCHEME_SECTIONS,
 	overlay_style_variable,
 	render_color_scheme_rules,
 	to_theme_stance,
@@ -26,6 +27,7 @@ import { contain_variable } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
 
 import type { VariablesOption } from './css_plugin_options.ts';
+import type { ColorScheme } from './variable_data.ts';
 
 /**
  * Information about a single style variable and its dependencies.
@@ -231,6 +233,81 @@ export const render_theme_css = (
 	}
 
 	return { root_css, dark_css };
+};
+
+/**
+ * Renders the variables a `.dark` or `.light` section re-resolves
+ * (`COLOR_SCHEME_SECTIONS`): the scheme-adaptive ones at the section's own
+ * slot, and everything that depends on them, whose value is otherwise
+ * computed on `:root` and inherited as the page's.
+ *
+ * Nothing else is declared, so the rest - a hue, a chroma scale, spacing -
+ * inherits, and a page's own value for one of those holds in its sections.
+ * The private numbers behind the declared ones come along, so a knob set on
+ * the section itself reaches them.
+ *
+ * @param graph - the variable dependency graph
+ * @param resolved_variables - set of variable names the stylesheet includes
+ * @param schemes - the schemes to render sections for
+ * @returns the CSS, or an empty string when there's nothing to render
+ */
+export const render_scheme_section_css = (
+	graph: VariableDependencyGraph,
+	resolved_variables: ReadonlySet<string>,
+	schemes: Iterable<ColorScheme>
+): string => {
+	const infos = [...resolved_variables].sort().flatMap((name) => graph.variables.get(name) ?? []);
+	const declared = to_scheme_dependent_names(infos);
+	const adaptive: Array<StyleVariableInfo> = [];
+	const derived: Array<string> = [];
+	for (const info of infos) {
+		if (!declared.has(info.name)) continue;
+		if (info.dark_value !== undefined) adaptive.push(info);
+		else derived.push(`\t--${info.name}: ${info.base_value};`);
+	}
+	if (!adaptive.length) return '';
+	const selectors: Array<string> = [];
+	const blocks: Array<string> = [];
+	for (const scheme of schemes) {
+		const selector = COLOR_SCHEME_SECTIONS[scheme];
+		selectors.push(selector);
+		const declarations = adaptive.map(({ name, base_value, dark_value }) => {
+			// a dark-only variable has no value in light, whatever the page inherits
+			const value = scheme === 'dark' ? dark_value : (base_value ?? 'initial');
+			return `\t--${name}: ${value};`;
+		});
+		blocks.push(`${selector} {\n${declarations.join('\n')}\n}`);
+	}
+	if (!selectors.length) return '';
+	if (derived.length) blocks.unshift(`${selectors.join(',\n')} {\n${derived.join('\n')}\n}`);
+	return blocks.join('\n\n');
+};
+
+// the variables whose value moves with the scheme: the adaptive ones, what
+// depends on them, and the private derived numbers those read
+const to_scheme_dependent_names = (infos: Array<StyleVariableInfo>): Set<string> => {
+	const by_name = new Map(infos.map((info) => [info.name, info]));
+	const dependents: Map<string, Array<string>> = new Map();
+	for (const { name, base_deps, dark_deps } of infos) {
+		for (const dep of [...base_deps, ...dark_deps]) {
+			const list = dependents.get(dep);
+			if (list) list.push(name);
+			else dependents.set(dep, [name]);
+		}
+	}
+	const names: Set<string> = new Set();
+	const queue = infos.filter((info) => info.dark_value !== undefined).map((info) => info.name);
+	for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+		if (names.has(name)) continue;
+		names.add(name);
+		queue.push(...(dependents.get(name) ?? []));
+		const { base_deps, dark_deps } = by_name.get(name)!;
+		for (const dep of [...base_deps, ...dark_deps]) {
+			const info = dep.startsWith('_') ? by_name.get(dep) : undefined;
+			if (info?.base_deps.size) queue.push(dep);
+		}
+	}
+	return names;
 };
 
 /**

@@ -89,13 +89,33 @@ describe('render_theme_style', () => {
 			css,
 			`@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;
 @layer fuz.theme {
-:root {
+:root, .dark:not(:root), .light:not(:root) {
 	color-scheme: dark;
 	--a: 1;
 	--b: 2;
 }
 }`
 		);
+	});
+
+	test('a theme renders on the page sections that name a scheme', () => {
+		const theme: Theme = {
+			name: 't',
+			variables: [{ name: 'shade_lightness_00', base: '0.9', dark: '0.2' }]
+		};
+		const css = render_theme_style(theme);
+		// base slots reach both kinds of section, dark slots the dark kind, and
+		// the OS preference neither, since a section names its scheme
+		assert.include(
+			css,
+			`:root, .dark:not(:root), .light:not(:root) {\n\t--shade_lightness_00: 0.9;`
+		);
+		assert.include(css, ':root.dark, .dark:not(:root) {\n\t--shade_lightness_00: 0.2;');
+		assert.include(css, ':root:not(.light) {');
+
+		const root_only = render_theme_style(theme, { sections: false });
+		assert.notInclude(root_only, '.dark:not(:root)');
+		assert.notInclude(render_theme_style(theme, { id: 'scope' }), ':not(:root)');
 	});
 
 	test('an id scope renders dark slots for both scheme-class placements', () => {
@@ -134,7 +154,10 @@ describe('render_theme_style', () => {
 		assert.notInclude(hostile, '</style');
 		assert.include(hostile, '#x\\7b \\7d \\3c \\2f style\\3e  {');
 		// an empty id scopes nothing
-		assert.include(render_theme_style(theme, { id: '' }), ':root {');
+		assert.include(
+			render_theme_style(theme, { id: '' }),
+			':root, .dark:not(:root), .light:not(:root) {'
+		);
 	});
 });
 
@@ -458,10 +481,20 @@ const assert_theme_css_is_contained = (css: string): void => {
 	assert.strictEqual(paren_depth, 0, 'every bracket closes');
 	for (const prelude of preludes) {
 		// bracket contents are skipped, so the OS-preference twin reads `@media`
-		// and `:root:not`
+		// and `:root:not`, and the sections `.dark:not`
 		// a layer is the default or any dotted name the renderer accepts
 		if (/^@layer [a-z_][\w-]*(?:\.[a-z_][\w-]*)*$/iu.test(prelude)) continue;
-		assert.include([':root', ':root.dark', '@media', ':root:not'], prelude);
+		assert.include(
+			[
+				':root, .dark:not, .light:not',
+				':root',
+				':root.dark, .dark:not',
+				':root.dark',
+				'@media',
+				':root:not'
+			],
+			prelude
+		);
 	}
 	for (const declaration of declarations) {
 		assert.match(declaration, /^(--[\w-]+|color-scheme):/);
@@ -471,7 +504,7 @@ const assert_theme_css_is_contained = (css: string): void => {
 describe('render_theme_style over malformed themes', () => {
 	const WRAPPED_DARK_STANCE = `@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;
 @layer fuz.theme {
-:root {
+:root, .dark:not(:root), .light:not(:root) {
 	color-scheme: dark;
 }
 }`;
@@ -479,7 +512,7 @@ describe('render_theme_style over malformed themes', () => {
 		declarations: string
 	): string => `@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;
 @layer fuz.theme {
-:root {
+:root, .dark:not(:root), .light:not(:root) {
 	${declarations}
 }
 }`;

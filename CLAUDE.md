@@ -119,6 +119,19 @@ combined and only used content is included. In utility-only mode, import
   dark scheme renders under `:root.dark` and again under
   `prefers-color-scheme: dark` for a root naming no scheme, so plain CSS
   follows the OS without JS
+- `.dark` and `.light` on any other element make a section in that scheme
+  (`COLOR_SCHEME_SECTIONS` in `theme.ts`): `render_scheme_section_css` in
+  `variable_graph.ts` declares the scheme-adaptive variables on it again with
+  everything that depends on them, and a `style.css` rule restates the ground,
+  text, and the rest of what `:root` paints. Only those are declared, so a hue or
+  chroma scale a page sets inherits, and setting one on the section re-derives
+  its colors and contrast floors. A variable an app sets on `:root` in its own
+  CSS doesn't reach a section if it depends on the scheme or the theme sets it
+  too, while a theme's does, since
+  `render_theme_style` renders on sections too (its `sections` option, which
+  `theme.css` turns off for the defaults). The bundled CSS carries a scheme's
+  section block only when that class is detected or every base style is
+  included. The `dark:`/`light:` modifiers follow the root alone
 - [`render_theme_style()`](src/lib/theme.ts) generates CSS into the
   `fuz.theme` cascade layer (defaults live in `fuz.base`, component
   libraries' overridable defaults in `fuz.components` above them (fuz_css
@@ -369,7 +382,8 @@ set the property on the element straight from markup, which is how a consumer
 reaches a contextual base hook (cataloged in `style_hooks.ts`) without a
 dedicated token class. The knobs and the tokens derived from them resolve on
 `:root`, so setting one on an element (`--space_scale:0.8`) changes nothing
-below it - knobs belong in a theme, hooks on elements.
+below it - knobs belong in a theme, hooks on elements. The exception is a
+color knob on a `.dark` or `.light` section, which re-derives there.
 
 ## Variable naming
 

@@ -191,6 +191,24 @@ Notes:
 		color-scheme: light;
 	}
 
+	/* a section in its own color scheme, which re-resolves the scheme's
+		variables (`render_scheme_section_css`) and restates what `:root` paints
+		and inherits from them. Not in `:where()`, so an `aside` or other element
+		with a background of its own paints the section's opaque ground instead */
+	.dark:not(:root),
+	.light:not(:root) {
+		background-color: var(--shade_00);
+		color: var(--text_color);
+		accent-color: var(--accent_50);
+		scrollbar-color: var(--scrollbar_thumb_color) var(--scrollbar_track_color);
+	}
+	.dark:not(:root) {
+		color-scheme: dark;
+	}
+	.light:not(:root) {
+		color-scheme: light;
+	}
+
 	body {
 		min-height: 100svh; /* the small viewport, so the floor never scrolls a short page under a mobile toolbar */
 		font-size: var(--font_size_md, 1.6rem); /* rem against `font-size: 62.5%`; the token follows `--font_size_scale` */

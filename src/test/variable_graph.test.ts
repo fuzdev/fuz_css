@@ -7,9 +7,12 @@ import {
 	build_variable_graph_from_options,
 	resolve_variables_transitive,
 	render_theme_css,
+	render_scheme_section_css,
 	get_all_variable_names,
 	find_similar_variable
 } from '#lib/variable_graph.ts';
+import { theme_knobs } from '#lib/knobs.ts';
+import type { ColorScheme } from '#lib/variable_data.ts';
 import type { StyleVariable, Theme } from '#lib/variable.ts';
 import type { GenerationDiagnostic } from '#lib/diagnostics.ts';
 import { scheme_adaptive_variables } from '#lib/scheme_adaptive_variables.ts';
@@ -611,6 +614,81 @@ describe('resolve_variables_transitive', () => {
 				assert.isTrue(result.variables.has(v), `Expected "${v}" in result`);
 			}
 		});
+	});
+});
+
+describe('render_scheme_section_css', () => {
+	const render = (variables: Array<StyleVariable>, schemes: Array<ColorScheme>): string =>
+		render_scheme_section_css(
+			build_variable_graph(variables),
+			new Set(variables.map((v) => v.name)),
+			schemes
+		);
+	const declared = (css: string): Array<string> =>
+		[...css.matchAll(/^\t(--\w+: .+);$/gmu)].map((m) => m[1]!);
+
+	test('declares what depends on the scheme and lets the rest inherit', () => {
+		const variables: Array<StyleVariable> = [
+			{ name: 'hue', base: '250' },
+			{ name: 'hue_role', base: 'var(--hue)' },
+			{ name: 'space', base: 'calc(2 * var(--space_scale))' },
+			{ name: 'space_scale', base: '1' },
+			{ name: 'lightness', base: '0.9', dark: '0.2' },
+			{ name: 'color', base: 'oklch(var(--lightness) 0 var(--hue_role))' },
+			{ name: 'role', base: 'var(--color)' }
+		];
+		assert.deepEqual(declared(render(variables, ['dark'])), [
+			'--color: oklch(var(--lightness) 0 var(--hue_role))',
+			'--role: var(--color)',
+			'--lightness: 0.2'
+		]);
+		assert.deepEqual(declared(render(variables, ['light'])).slice(-1), ['--lightness: 0.9']);
+	});
+
+	test('brings along the private derived numbers a declared variable reads', () => {
+		const variables: Array<StyleVariable> = [
+			{ name: 'contrast', base: '0' },
+			{ name: '_contrast', base: 'max(var(--contrast), 0)' },
+			{ name: 'ground', base: '0.9', dark: '0.2' },
+			{ name: '_ground', base: 'calc(var(--ground) + var(--_contrast))' }
+		];
+		assert.sameMembers(declared(render(variables, ['dark'])), [
+			'--_contrast: max(var(--contrast), 0)',
+			'--_ground: calc(var(--ground) + var(--_contrast))',
+			'--ground: 0.2'
+		]);
+	});
+
+	test('a dark-only variable has no value in a light section', () => {
+		const css = render([{ name: 'glow', dark: 'red' }], ['dark', 'light']);
+		assert.include(css, '.dark:not(:root) {\n\t--glow: red;\n}');
+		assert.include(css, '.light:not(:root) {\n\t--glow: initial;\n}');
+	});
+
+	test('renders nothing without a scheme or a scheme-adaptive variable', () => {
+		assert.strictEqual(render([{ name: 'a', base: '1', dark: '2' }], []), '');
+		assert.strictEqual(render([{ name: 'a', base: '1' }], ['dark', 'light']), '');
+	});
+
+	test('the default intent, neutral, and scale knobs inherit into a section', () => {
+		// a page that sets one in its own CSS would otherwise lose it there
+		const names = declared(render(default_variables, ['dark', 'light'])).map(
+			(d) => d.split(':')[0]!
+		);
+		for (const knob of theme_knobs) {
+			const { dark } = default_variables.find((v) => v.name === knob.name) ?? {};
+			if (knob.axis !== 'color' || dark !== undefined || !/^hue_|chroma_scale$/u.test(knob.name)) {
+				continue;
+			}
+			assert.notInclude(names, `--${knob.name}`);
+		}
+		for (const name of ['hue_accent', 'hue_neutral', 'chroma_scale', 'contrast']) {
+			assert.notInclude(names, `--${name}`);
+		}
+		// and every stop re-resolves
+		for (const name of ['accent_60', 'palette_c_00', 'shade_00', 'text_100', 'link_color']) {
+			assert.include(names, `--${name}`);
+		}
 	});
 });
 

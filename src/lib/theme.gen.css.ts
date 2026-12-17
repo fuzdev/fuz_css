@@ -2,6 +2,12 @@ import type { Gen } from '@fuzdev/gro';
 
 import { default_themes } from './themes.ts';
 import { render_style_variables } from './theme.ts';
+import { color_scheme_variants } from './variable_data.ts';
+import {
+	build_variable_graph,
+	get_all_variable_names,
+	render_scheme_section_css
+} from './variable_graph.ts';
 import { default_variables } from './variables.ts';
 import { render_variable_registrations } from './variable_registration.ts';
 
@@ -29,14 +35,26 @@ export const gen: Gen = ({ origin_path }) => {
 	// a theme can't carry
 	const theme_style = render_style_variables(default_variables, {
 		comments: true,
-		layer: 'fuz.base'
+		layer: 'fuz.base',
+		sections: false
 	});
+	const graph = build_variable_graph(default_variables);
+	const section_css = render_scheme_section_css(
+		graph,
+		get_all_variable_names(graph),
+		color_scheme_variants
+	);
 	const registrations = render_variable_registrations(default_variables.map((v) => v.name));
 
 	return `${banner}
 
 /* theme: ${theme.name} */
 ${theme_style}
+
+/* \`.dark\` and \`.light\` sections */
+@layer fuz.base {
+${section_css}
+}
 
 /* registered variables */
 ${registrations}

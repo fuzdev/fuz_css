@@ -82,6 +82,17 @@ export const render_color_scheme_rules = (
 		: `${explicit}\n@media ${preference} {\n${preferred}\n}`;
 };
 
+/**
+ * The selectors that put a section of a page in a color scheme: the root's
+ * scheme classes on any other element. The section re-resolves every
+ * scheme-dependent variable (`render_scheme_section_css`), so it renders as a
+ * page in that scheme does, whatever the page around it is.
+ */
+export const COLOR_SCHEME_SECTIONS: Readonly<Record<ColorScheme, string>> = {
+	dark: '.dark:not(:root)',
+	light: '.light:not(:root)'
+};
+
 const indent_css = (css: string): string => css.replace(/^(?=.)/gm, '\t');
 
 /**
@@ -151,6 +162,14 @@ export interface RenderStyleVariablesOptions {
 	 * layer name (`fuz.theme.baked`) falls back to the default.
 	 */
 	layer?: string | null;
+	/**
+	 * Whether the variables also render on the page's `.dark` and `.light`
+	 * sections (`COLOR_SCHEME_SECTIONS`), which declare the scheme-dependent
+	 * defaults themselves and so don't inherit a theme's values for them.
+	 * A theme scoped by `id` never does.
+	 * @default true
+	 */
+	sections?: boolean;
 }
 
 /**
@@ -317,7 +336,8 @@ const render_variables = (
 	const {
 		comments,
 		id,
-		layer: layer_option
+		layer: layer_option,
+		sections
 	} = (options ?? {}) as Unchecked<RenderStyleVariablesOptions>;
 	const with_comments = comments === true;
 	const layer =
@@ -336,14 +356,19 @@ const render_variables = (
 	// nothing declared - no variables, or every one of them empty or dropped
 	if (!rendered_base.length && !rendered_dark.length) return '';
 	const scope = typeof id === 'string' && id ? '#' + escape_css_identifier(id) : ':root';
+	const with_sections = scope === ':root' && sections !== false;
+	const { dark, light } = COLOR_SCHEME_SECTIONS;
+	const base_scope = with_sections ? `${scope}, ${dark}, ${light}` : scope;
 	const dark_declarations = rendered_dark.join('\n\t');
 	const blocks = [
-		rendered_base.length ? `${scope} {\n\t${rendered_base.join('\n\t')}\n}` : '',
+		rendered_base.length ? `${base_scope} {\n\t${rendered_base.join('\n\t')}\n}` : '',
 		rendered_dark.length
-			? render_color_scheme_rules(
-					'dark',
-					(root) => `${to_dark_scope(scope, root)} {\n\t${dark_declarations}\n}`
-				)
+			? render_color_scheme_rules('dark', (root) => {
+					// a section names its scheme, so it never follows the OS preference
+					const section =
+						with_sections && root === COLOR_SCHEME_ROOTS.dark.explicit ? `, ${dark}` : '';
+					return `${to_dark_scope(scope, root)}${section} {\n\t${dark_declarations}\n}`;
+				})
 			: ''
 	]
 		.filter(Boolean)
