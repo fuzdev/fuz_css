@@ -102,9 +102,11 @@
 			instead, one for surfaces and one for text.
 		</p>
 		<p>
-			Palette stops are adaptive: they switch between light and dark ramps based on color scheme.
-			There are no absolute variants; for a color that doesn't adapt, write the literal color or
-			define one custom property.
+			Palette stops are adaptive: they switch between light and dark ramps based on the color scheme
+			of the page, or of the
+			<TomeLink slug="themes" hash="Dark-and-light-sections">section</TomeLink> they're in. There
+			are no absolute variants; for a color that doesn't adapt, write the literal color or define
+			one custom property.
 		</p>
 		<ul class="palette unstyled pt_xl2">
 			{#each palette_variants as letter (letter)}

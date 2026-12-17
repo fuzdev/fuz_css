@@ -1396,6 +1396,9 @@ vite_plugin_fuz_css({
 			neither they follow the OS <MdnLink path="Web/CSS/@media/prefers-color-scheme" />, so they
 			work without JS. They add no specificity (the root selector is wrapped in
 			<code>:where()</code>), so a <code>hover:</code> class still wins while hovering in dark mode.
+			They read the root alone, so inside a
+			<TomeLink slug="themes" hash="Dark-and-light-sections">dark or light section</TomeLink> they
+			still follow the page. Classes built on variables follow the section.
 		</p>
 
 		<h4>Pseudo-element modifiers</h4>

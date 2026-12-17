@@ -28,7 +28,9 @@
 				<li>
 					supports <TomeLink slug="themes" /> as sets of style variables, baked in at build time or
 					swapped at runtime; dark mode isn't a theme but a
-					<MdnLink path="Web/CSS/color-scheme">color scheme</MdnLink> any theme can support
+					<MdnLink path="Web/CSS/color-scheme">color scheme</MdnLink> any theme can support, and
+					<TomeLink slug="themes" hash="Dark-and-light-sections">any part of a page</TomeLink> can
+					take its own
 				</li>
 				<li>
 					supports optional <TomeLink slug="classes">utility classes</TomeLink> with four types
