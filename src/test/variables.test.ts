@@ -12,6 +12,8 @@ import {
 	to_chroma_shape_name,
 	to_lightness_curve_name,
 	to_lightness_stop_name,
+	to_lightness_bound_name,
+	to_surface_luminance_name,
 	to_palette_chroma_name
 } from '#lib/ramps.ts';
 import { theme_knobs } from '#lib/knobs.ts';
@@ -60,6 +62,11 @@ test('the internal variables are exactly the ramp intermediates', () => {
 			`_palette_chroma_${stop}`
 		]),
 		'_shade_ground_chroma',
+		// the floors' surfaces and the lightness each text ramp has to reach
+		'_surface_luminance_raised',
+		'_surface_luminance_nested',
+		'_text_lightness_bound',
+		'_palette_lightness_bound',
 		// the contrast derivation: its inputs' merge, the ground end, and the
 		// neutral knobs it moves
 		'_contrast',
@@ -81,6 +88,10 @@ test('the internal variables are exactly the ramp intermediates', () => {
 				to_palette_chroma_name(stop)
 			]),
 			SHADE_GROUND_CHROMA_NAME,
+			to_surface_luminance_name(false),
+			to_surface_luminance_name(true),
+			to_lightness_bound_name('text'),
+			to_lightness_bound_name('palette'),
 			CONTRAST_NAME,
 			CONTRAST_PREFERENCE_NAME,
 			CONTRAST_GROUND_END_NAME,

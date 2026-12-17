@@ -26,7 +26,7 @@ export const guestbook_theme: Theme = {
 		{ name: 'shade_lightness_00', base: '0.923', dark: '0.24' },
 		// text is tuned for a white page by default; on a gray ground the mid
 		// stops wash, so the ramp pulls harder toward its ends
-		{ name: 'text_lightness_curve', base: '0.9', dark: '0.7' },
+		{ name: 'text_lightness_curve', base: '0.76', dark: '0.67' },
 		// the palette is tuned for a white page too, so by day its mid stops step
 		// down to keep colored text readable on the gray page and its panels
 		{ name: 'palette_lightness_curve', base: '1', dark: '0.76' },

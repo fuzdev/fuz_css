@@ -81,11 +81,17 @@
 			<TomeLink slug="chips" />, and a selected <code>.palette_X</code> button's fill use it.
 			<code>.palette_X</code> <TomeLink slug="buttons" /> label at 70, one step further, since their
 			own tint deepens behind the label as it's hovered and pressed. <code>check_theme</code> gates
-			all of these pairings at AA, and stop 60 on the surfaces just above the page too: inline
-			<code>code</code>, a <code>.panel</code> or <code>aside</code>, a hovered row, and
-			<code>shade_10</code>. A surface on a surface, like a panel inside a panel, can take stop 60
-			under AA in the light scheme, so colored text there reads better at 70
-			(<code>.negative_70</code>).
+			all of these pairings at AA.
+		</p>
+		<p>
+			From 60 up, a color reads as text on the page, on inline <code>code</code>, a
+			<code>.panel</code>, an <code>aside</code>, a hovered row, or <code>shade_10</code>, and on a
+			panel inside any of those. The CSS holds this for whatever ground and hues a theme sets: stop
+			60 is the stronger of the theme's ramp and the lightness that reaches 4.5:1 on the hardest of
+			those surfaces, and the stops past it shift to keep their order. High contrast raises it to
+			6:1 on a single surface, about 7.5:1 on the page in light. What it doesn't cover is
+			<code>--chroma_scale</code> above 1 or a stop a theme sets directly, so
+			<code>check_theme</code> still measures both.
 		</p>
 		<p>
 			Palette variables work for both text and backgrounds through utility classes:
@@ -142,8 +148,8 @@
 			<code>.intent_accent</code>, <code>.intent_positive</code>, <code>.intent_negative</code>,
 			<code>.intent_caution</code>, and <code>.intent_info</code> say what an element means, and the
 			element decides how to show it. On most elements the class colors the text at stop 60, the
-			stop that holds AA contrast against the page in every shipped theme, so an error message needs
-			no stop picked:
+			stop that reads as text on the page and the surfaces above it in any theme, so an error
+			message needs no stop picked:
 		</p>
 		<Code content={`<p class="intent_negative">Couldn't save that.</p>`} />
 		{#each intent_variants as intent (intent)}
@@ -215,8 +221,8 @@
 			</li>
 			<li>
 				<code>--contrast</code> - 0 to 1, how far the page ground moves toward white (light) or
-				near-black (dark), bending the shade and text curves with it; the high contrast modifier
-				sets 0.5, and the safe range stops at 0.75
+				near-black (dark), bending the shade and text curves with it and raising the contrast
+				colored text holds; the high contrast modifier sets 0.5, and the safe range stops at 0.75
 			</li>
 			<li>
 				<code>--shade_chroma_00</code> - the page ground's own tint, fading over the surfaces raised

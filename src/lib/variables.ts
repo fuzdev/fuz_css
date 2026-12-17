@@ -64,6 +64,10 @@ import {
 	render_chroma_stop_css,
 	render_shadow_tint_css,
 	render_lightness_stop_css,
+	render_floored_lightness_stop_css,
+	render_lightness_bound_css,
+	render_surface_luminance_css,
+	render_nested_surface_luminance_css,
 	render_neutral_stop_css,
 	render_ramp_color_css,
 	render_shade_ground_chroma_css,
@@ -79,6 +83,8 @@ import {
 	to_lightness_curve_name,
 	to_chroma_shape_name,
 	to_lightness_stop_name,
+	to_lightness_bound_name,
+	to_surface_luminance_name,
 	to_palette_chroma_name,
 	type LightnessRampKnobs,
 	type RampFamily
@@ -105,6 +111,13 @@ family builders - the loop templates the uniform families are built from
 
 // the stops between a ramp's endpoints; 00/100 are the endpoint knobs themselves
 const derived_lightness_stops: Array<NumericScaleVariant> = numeric_scale_variants.slice(1, -1);
+
+// a variable rendered per scheme, with a dark slot only when it differs
+const scheme_variable = (name: string, render: (scheme: ColorScheme) => string): StyleVariable => {
+	const base = render('light');
+	const dark = render('dark');
+	return dark === base ? { name, base } : { name, base, dark };
+};
 
 // a neutral ramp's contrast intermediates: the shade ground moved toward its
 // end, and the curve bent, by the effective contrast (see `contrast_lightness_knobs`)
@@ -145,10 +158,21 @@ const lightness_ramp_variables = (
 		dark: String(knobs.dark.curve)
 	},
 	...contrast_intermediate_variables(family),
-	...derived_lightness_stops.map((stop) => ({
-		name: to_lightness_stop_name(family, stop),
-		base: render_lightness_stop_css(family, stop)
-	}))
+	...(family === 'shade'
+		? derived_lightness_stops.map((stop) => ({
+				name: to_lightness_stop_name(family, stop),
+				base: render_lightness_stop_css(family, stop)
+			}))
+		: [
+				scheme_variable(to_lightness_bound_name(family), (scheme) =>
+					render_lightness_bound_css(family, scheme)
+				),
+				...derived_lightness_stops.map((stop) =>
+					scheme_variable(to_lightness_stop_name(family, stop), (scheme) =>
+						render_floored_lightness_stop_css(family, stop, scheme)
+					)
+				)
+			])
 ];
 
 // the full stop scale for one hue slot - a palette letter or an intent
@@ -336,7 +360,7 @@ export const default_variables: Array<StyleVariable> = [
 		name: 'contrast',
 		base: String(CONTRAST),
 		summary:
-			'0 to 1, the fraction of the way the ground moves from its lightness toward white in light and near-black in dark, bending the shade and text curves with it; the high-contrast modifier sets 0.5'
+			'0 to 1, the fraction of the way the ground moves from its lightness toward white in light and near-black in dark, bending the shade and text curves with it and raising the contrast floors under text; the high-contrast modifier sets 0.5'
 	},
 	// the OS preference input, set only by `style.css`'s `prefers-contrast` mapping
 	{ name: CONTRAST_PREFERENCE_NAME, base: '0' },
@@ -451,6 +475,10 @@ export const default_variables: Array<StyleVariable> = [
 	// the ground tint the near-ground stops read: `shade_chroma_00` held to
 	// sRGB at the ground's lightness (see `shade_ground_chroma`)
 	{ name: SHADE_GROUND_CHROMA_NAME, base: render_shade_ground_chroma_css() },
+	// the hardest surfaces text sits on, which the text ramps' floors read
+	scheme_variable(to_surface_luminance_name(false), render_surface_luminance_css),
+	scheme_variable(to_surface_luminance_name(true), render_nested_surface_luminance_css),
+
 	// Tinted shade scale (00-100)
 	...neutral_scale_variables('shade'),
 
@@ -513,7 +541,7 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'text_color', base: 'var(--text_80)' },
 	...lightness_ramp_variables('text', TEXT_LIGHTNESS_KNOBS),
 	...neutral_scale_variables('text'),
-	{ name: 'text_disabled', base: 'var(--text_50)' },
+	{ name: 'text_disabled', base: 'var(--text_40)' },
 
 	/* decoration */
 	// hook on the page background (`:root`) for gradient skies, vignettes, and

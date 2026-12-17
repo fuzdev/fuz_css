@@ -178,9 +178,14 @@
 		<ul>
 			<li><code>text_00</code> - surface-side endpoint: essentially invisible on surface</li>
 			<li>
-				<code>text_10</code>-<code>text_30</code> - very subtle/faint text: watermarks, hints
+				<code>text_10</code>-<code>text_30</code> - faint marks that don't need to be read:
+				watermarks
 			</li>
-			<li><code>text_50</code> - disabled text: <code>text_disabled</code></li>
+			<li><code>text_40</code> - disabled text: <code>--text_disabled</code></li>
+			<li>
+				<code>text_50</code> - muted text, like captions and hints: the first stop that holds AA
+				contrast (4.5:1)
+			</li>
 			<li><code>text_80</code> - default body text: <code>--text_color</code></li>
 			<li><code>text_90</code>-<code>text_100</code> - high emphasis/headings</li>
 			<li>
@@ -188,9 +193,16 @@
 			</li>
 		</ul>
 		<p>
+			From <code>text_50</code> up, the scale reads on the page and on any one surface above it:
+			inline <code>code</code>, a <code>.panel</code>, or <code>shade_10</code>. That's part of the
+			CSS rather than a rule to follow. The stop is at least as strong as the theme's own ground
+			calls for, whatever the ground, and at high contrast it rises to 7:1. On a surface inside a
+			surface, like a panel in a panel, use <code>text_60</code>.
+		</p>
+		<p>
 			The text scale is separate from the shade scale because text and backgrounds have different
 			contrast requirements. Use <code>text_*</code> for text colors and <code>shade_*</code> for
-			backgrounds. For colored text, use <code>color_a_50</code> etc.
+			backgrounds. For colored text, use <code>color_a_60</code> etc.
 		</p>
 		<div class="panel">
 			{#each text_scale_variants as variant (variant)}

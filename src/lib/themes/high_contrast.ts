@@ -8,7 +8,9 @@ import { HIGH_CONTRAST } from '../ramps.ts';
  * surfaces stay close to it, the default control border moves toward a
  * stronger shade stop - past 3:1 against the ground without pinning a border
  * color - and the bent text curve pulls the text stops toward the end. The
- * theme's ground, cast, palette, and roles stay its own, only strengthened:
+ * contrast floors rise too (`CONTRAST_FLOORS`), strengthening links and
+ * colored text where the theme's own ramp falls short, and links underline.
+ * The theme's ground, cast, hues, and roles stay its own, only strengthened:
  * the ground moves only part way to the end, so a tinted ground keeps part of
  * its tint.
  *
@@ -23,5 +25,9 @@ import { HIGH_CONTRAST } from '../ramps.ts';
  */
 export const high_contrast_theme: Theme = {
 	name: 'high contrast',
-	variables: [{ name: 'contrast', base: String(HIGH_CONTRAST) }]
+	variables: [
+		{ name: 'contrast', base: String(HIGH_CONTRAST) },
+		// a link ends up closer to the body text around it, so it's underlined too
+		{ name: 'text_decoration', base: 'underline' }
+	]
 };

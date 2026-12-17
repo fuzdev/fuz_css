@@ -21,6 +21,7 @@ import {
 	SHADE_LIGHTNESS_KNOBS,
 	TEXT_LIGHTNESS_KNOBS,
 	ramp_lightness,
+	floored_ramp_lightness,
 	to_lightness_stop_name
 } from '#lib/ramps.ts';
 
@@ -140,6 +141,7 @@ describe('create_theme_resolver defaults', () => {
 			// the derived stops ride the intermediates; the far ends stay the knobs
 			const shade_knobs = { ...shade, lightness_00: ground, curve: shade_curve };
 			const text_knobs = { ...text, curve: text_curve };
+			const bound = resolver.resolve('_text_lightness_bound', scheme)!;
 			for (const stop of ['10', '50', '90'] as const) {
 				assert.closeTo(
 					resolver.resolve(to_lightness_stop_name('shade', stop), scheme)!,
@@ -148,7 +150,7 @@ describe('create_theme_resolver defaults', () => {
 				);
 				assert.closeTo(
 					resolver.resolve(to_lightness_stop_name('text', stop), scheme)!,
-					ramp_lightness(text_knobs, stop),
+					floored_ramp_lightness('text', text_knobs, stop, bound, scheme),
 					1e-12
 				);
 			}

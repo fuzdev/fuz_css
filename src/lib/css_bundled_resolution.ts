@@ -29,6 +29,7 @@ import {
 	find_similar_variable
 } from './variable_graph.ts';
 import { FUZ_BAKED_THEME_LAYER, FUZ_LAYER_ORDER_STATEMENT } from './theme.ts';
+import { render_variable_registrations } from './variable_registration.ts';
 
 /**
  * Threshold for string similarity to suggest typo corrections.
@@ -99,6 +100,8 @@ const find_similar_name = (name: string, known_names: Set<string>): string | nul
 export interface CssResolutionResult {
 	/** CSS for theme variables (base and dark) */
 	theme_css: string;
+	/** `@property` rules for the private ramp numbers in `theme_css`, which go outside any layer */
+	registrations_css: string;
 	/** CSS for base styles (from `style.css`), destined for `fuz.base` */
 	base_css: string;
 	/** CSS for the OS user-preference mappings, destined for `fuz.preferences` */
@@ -403,6 +406,11 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	// Step 4: Generate theme CSS
 	const { root_css, dark_css } = render_theme_css(variable_graph, resolved_variables);
 	const theme_css = [root_css, dark_css].filter(Boolean).join('\n\n');
+	const registrations_css = render_variable_registrations(
+		Array.from(resolved_variables)
+			.filter((name) => variable_graph.variables.has(name))
+			.sort()
+	);
 
 	// Step 5: Generate base CSS from matched rules, split by destination layer
 	const layered_css = render_base_css_by_layer(style_rule_index, included_rule_indices);
@@ -411,6 +419,7 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 
 	return {
 		theme_css,
+		registrations_css,
 		base_css,
 		preferences_css,
 		resolved_variables,
@@ -453,6 +462,11 @@ export const render_bundled_css = (
 	const { include_theme = true, include_base = true, theme_overlay_css = null } = options;
 
 	const parts: Array<string> = [];
+
+	if (include_theme && result.registrations_css) {
+		parts.push('/* Registered Variables */');
+		parts.push(result.registrations_css);
+	}
 
 	// Theme section - default variables belong to the base layer;
 	// `render_theme_style` overrides them from the higher `fuz.theme` layer

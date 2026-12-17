@@ -18,6 +18,9 @@ import {
 	GATE_FILL_TEXT,
 	GATE_SELECTED_TEXT,
 	GATE_TONE_TEXT,
+	GATE_TONE_TEXT_HIGH_CONTRAST,
+	GATE_MUTED_TEXT,
+	GATE_MUTED_TEXT_HIGH_CONTRAST,
 	GATE_BORDER,
 	GATE_BORDER_HIGH_CONTRAST,
 	GATE_BORDER_DIVIDER
@@ -139,13 +142,33 @@ describe('check_theme', () => {
 		}
 	});
 
-	test('tone text on shade_10 is gated below high contrast only', () => {
-		const on_shade_10 = (report: ThemeCheckReport): number =>
-			report.entries.filter((e) => e.subject.endsWith('_60 on shade_10')).length;
-		assert.isAbove(on_shade_10(check_theme(base_theme)), 0);
+	test('text is gated on the same surfaces at every contrast, higher on single ones under high', () => {
+		const thresholds = (report: ThemeCheckReport, subject: string): Array<number> =>
+			report.entries.filter((e) => e.subject === subject).map((e) => e.threshold);
+		const rest = check_theme(base_theme);
 		const high = check_theme(high_contrast_theme);
-		assert.strictEqual(on_shade_10(high), 0);
-		assert(high.entries.some((e) => e.subject === 'palette_c_60 on ink_10 over shade_00'));
+		for (const surface of ['ink_05 over shade_00', 'ink_10 over shade_00', 'shade_10']) {
+			const tone = `palette_c_60 on ${surface}`;
+			const muted = `text_50 on ${surface}`;
+			assert.deepEqual(thresholds(rest, tone), [GATE_TONE_TEXT, GATE_TONE_TEXT]);
+			assert.deepEqual(thresholds(high, tone), [
+				GATE_TONE_TEXT_HIGH_CONTRAST,
+				GATE_TONE_TEXT_HIGH_CONTRAST
+			]);
+			assert.deepEqual(thresholds(rest, muted), [GATE_MUTED_TEXT, GATE_MUTED_TEXT]);
+			assert.deepEqual(thresholds(high, muted), [
+				GATE_MUTED_TEXT_HIGH_CONTRAST,
+				GATE_MUTED_TEXT_HIGH_CONTRAST
+			]);
+		}
+		// a surface in a surface holds AA for colored text, and isn't promised for muted
+		for (const surface of ['ink_10 over ink_10', 'ink_10 over shade_10']) {
+			for (const report of [rest, high]) {
+				const tone = thresholds(report, `palette_c_60 on ${surface}`);
+				assert.deepEqual(tone, [GATE_TONE_TEXT, GATE_TONE_TEXT]);
+				assert.deepEqual(thresholds(report, `text_50 on ${surface}`), []);
+			}
+		}
 	});
 
 	test('high contrast passes every gate', () => {
@@ -447,6 +470,40 @@ describe('the gamut clamp', () => {
 	});
 });
 
+describe('contrast floors', () => {
+	test('no ground, hues, ramps, or contrast leave the text stops under their floors', () => {
+		// every knob the floors read or have to survive, with no chroma multiplier
+		// above 1, over the grounds a theme can plausibly take
+		let seed = 11;
+		const random = (min: number, max: number): string => {
+			seed = (seed * 16807) % 2147483647;
+			return (min + (seed / 2147483647) * (max - min)).toFixed(3);
+		};
+		// the surfaces the floors read, so not a chip's own tint
+		const held = /^(?:palette_[a-j]_60|text_50) on (?:shade|ink)_|^(?:palette|text)_lightness$/u;
+		for (let i = 0; i < 150; i++) {
+			const theme: Theme = {
+				name: `random ${i}`,
+				variables: [
+					...palette_variants.map((letter) => ({ name: `hue_${letter}`, base: random(0, 360) })),
+					{ name: 'palette_f_chroma_scale', base: '1' },
+					{ name: 'hue_neutral', base: random(0, 360) },
+					{ name: 'neutral_chroma', base: random(0, 0.06) },
+					{ name: 'shade_chroma_00', base: random(0, 0.04) },
+					{ name: 'shade_lightness_00', base: random(0.84, 1), dark: random(0.05, 0.32) },
+					{ name: 'shade_lightness_curve', base: random(0.9, 1.5) },
+					{ name: 'text_lightness_curve', base: random(0.6, 1.6) },
+					{ name: 'palette_lightness_curve', base: random(0.6, 1.6) },
+					{ name: 'palette_chroma_max', base: random(0.05, 0.3) },
+					{ name: 'contrast', base: i % 3 ? random(0, 0.75) : '0.5' }
+				]
+			};
+			const failed = check_theme(theme).entries.filter((e) => !e.pass && held.test(e.subject));
+			assert.deepEqual(failed, [], JSON.stringify(theme));
+		}
+	});
+});
+
 describe('scheme stance', () => {
 	test('a dark stance evaluates the same reality in both schemes', () => {
 		const report = check_theme({ name: 't', variables: [], scheme: 'dark' });
@@ -484,7 +541,8 @@ describe('scheme stance', () => {
 		expect_subject('text_80 on shade_05', GATE_BODY_TEXT);
 		expect_subject('text_80 on shade_10', GATE_BODY_TEXT);
 		expect_subject('text_00 on shade_70', GATE_SELECTED_TEXT);
-		expect_subject('text_50 on shade_00', GATE_SUBTLE_TEXT);
+		expect_subject('text_40 on shade_00', GATE_SUBTLE_TEXT);
+		expect_subject('text_50 on shade_00', GATE_MUTED_TEXT);
 		expect_subject('border_color vs shade_00', GATE_BORDER);
 		expect_subject('border_color_30 over shade_00', GATE_BORDER_DIVIDER);
 		expect_subject('accent_60 on shade_00', GATE_LINK);
@@ -627,7 +685,15 @@ describe('contrast modifier compositions', () => {
 				name: 'top',
 				variables: [{ name: 'contrast', base: String(top) }]
 			});
-			const added = check_theme(at_top).entries.filter((e) => !e.pass && !own.has(key(e)));
+			// a palette that clips by design (a chroma multiplier above 1) clips
+			// other stops as its floor moves them
+			const clips = [...own].some((k) => k.includes(' gamut palette_'));
+			const added = check_theme(at_top).entries.filter(
+				(e) =>
+					!e.pass &&
+					!own.has(key(e)) &&
+					!(clips && e.gate === 'gamut' && e.subject.includes('palette_'))
+			);
 			assert.deepEqual(added, [], `${base.name} at contrast ${top}`);
 		}
 	});
@@ -638,9 +704,7 @@ describe('contrast modifier compositions', () => {
 		// the stretched ground an input's sunken fill barely separates from the page
 		for (const base of bases) {
 			const report = check_theme(compose_themes(base, high_contrast_theme));
-			const body = report.entries.filter(
-				(e) => e.threshold === GATE_BODY_TEXT && e.subject.endsWith(' on shade_00')
-			);
+			const body = report.entries.filter((e) => e.subject === 'text_80 on shade_00');
 			// the control border, however a theme sets it - `check_theme` raises
 			// its floor at high contrast, so the entry carries the 3:1 threshold
 			const borders = report.entries.filter((e) => e.subject === 'border_color vs shade_00');

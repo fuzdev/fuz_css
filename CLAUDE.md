@@ -142,15 +142,21 @@ combined and only used content is included. In utility-only mode, import
   spelled with a leading underscore - the ramp stops
   (`--_palette_lightness_30`, `--_chroma_shape_50`, `--_palette_chroma_50`,
   from the `to_*_name` helpers in `ramps.ts`), the clamped ground tint
-  `--_shade_ground_chroma`, and the contrast intermediates (`--_contrast`,
+  `--_shade_ground_chroma`, the contrast intermediates (`--_contrast`,
   `--_contrast_ground_end`, `--_shade_lightness_00`,
-  `--_shade_lightness_curve`, `--_text_lightness_curve`) - plus one private
+  `--_shade_lightness_curve`, `--_text_lightness_curve`), and the floor
+  intermediates (`--_surface_luminance_raised`/`_nested`,
+  `--_text_lightness_bound`, `--_palette_lightness_bound`) - plus one private
   input, `--_contrast_preference`, which only `style.css`'s
   `prefers-contrast` mapping sets. `STYLE_VARIABLE_NAME_MATCHER`
   rejects the spelling, so `parse_theme`/`validate_theme` refuse a theme that
   sets one, `render_theme_style` drops one from a theme's variables, and the
   resolver ignores one there; `default_variables` declares them without
-  passing through the schema
+  passing through the schema. They're all numbers, and the generated CSS and
+  `theme.css` register each with `@property`
+  ([variable_registration.ts](src/lib/variable_registration.ts)), so one
+  computes once instead of substituting its whole `calc()` into every color
+  that reads it
 - Derived data stays out of the wire `Theme`: a theme is only what was
   authored (`name`, `summary`, `scheme`, `variables`), and what it implies
   travels beside it as `ThemeDerived` (`theme.ts`) - the stance's
@@ -404,6 +410,19 @@ See [variables.ts](src/lib/variables.ts) for definitions,
   monochrome, and lightness-moved themes stay in gamut with nothing
   recomputed, baked or at runtime; only a chroma multiplier above 1 leaves
   it, which is also how a one-hue theme takes the headroom its hue has
+- Contrast floors hold text readable in the CSS on any ground
+  (`CONTRAST_FLOORS` in `ramps.ts`): `text_50` at 4.5:1 on the hardest single
+  surface (of `shade_10` and an `ink_10` wash over the page), rising to 7 at
+  `HIGH_CONTRAST`, and stop 60 of every hue at 4.5 there, rising to 6, plus
+  4.5 on a surface inside a surface. The floored stop is the stronger of its
+  ramp and a bound solved from the surface's luminance, and the stops past it
+  rescale to the far end. The bound is proven over hues rather than tuned:
+  luminance is `lightness^3` times a factor the gamut clamp keeps within
+  `HUE_LUMINANCE`. Colored text stops at 6 because the ratio costs the chroma
+  that tells hues apart. Outside the promise, so still gated: a chroma
+  multiplier above 1, a stop a theme sets directly, and its own `panel_fill`.
+  The default text curves clear the floor on the base theme's ground, so the
+  floor only moves other themes
 - One contrast knob over the neutral ramps: `--contrast` (0 to 1, default 0)
   moves the shade ground that fraction of the way from its
   `--shade_lightness_00` toward a per-scheme end (1 in light, 0.1 in dark,
@@ -412,8 +431,8 @@ See [variables.ts](src/lib/variables.ts) for definitions,
   0.66 for text, 0.33 for shade so raised surfaces stay near the ground),
   through the private
   `--_shade_lightness_00`/`--_shade_lightness_curve`/`--_text_lightness_curve`
-  the stops read in place of the knobs; the palette and the text endpoints
-  stay the theme's. The control border role's default is the one derived
+  the stops read in place of the knobs; the palette's knobs and the text endpoints
+  stay the theme's, and the contrast floors rise. The control border role's default is the one derived
   role: `shade_30` mixed in oklab toward `shade_50` by
   `min(1, 0.25 + 1.5 * --_contrast)` (`BORDER_CONTRAST_STOPS`,
   `BORDER_CONTRAST_REST_SHARE`, `BORDER_CONTRAST_GAIN`, the gain derived so
@@ -429,8 +448,8 @@ See [variables.ts](src/lib/variables.ts) for definitions,
   no theme silences the OS, stanced themes included. Picking the modifier
   sets the knob, last-wins, replacing a theme's own `contrast`, a higher one
   included. The knob's safe range (`knobs.ts`) stops at 0.75: the gates
-  hold to about 0.88 (marquee's text stops leave sRGB from about 0.9), but
-  past 0.75 the ground is within a step of white or near-black, so the sunken
+  hold past it in every theme but marquee, whose tinted text stops leave sRGB
+  just above, but past 0.75 the ground is within a step of white or near-black, so the sunken
   input fill stops reading, a tinted ground loses its cast in light, and
   every theme's surfaces converge, for little more text contrast
 - Per-slot chroma character: `--palette_a_chroma_scale`…`_j_` and intent
@@ -449,11 +468,9 @@ See [variables.ts](src/lib/variables.ts) for definitions,
   its rest (8% alpha over `shade_00`), hover (16%, with the hovered label's
   10% mix toward `shade_max`), and active (24%) fills, a press by mouse
   (hovered label) and by keyboard (plain label) alike, and stop 60 on the
-  surfaces just above the page - `code`'s `ink_05` and the `ink_10` of
-  panels, asides, and hovered rows over `shade_00`, and `shade_10` below
-  `HIGH_CONTRAST` (the contrast bend darkens raised surfaces while the
-  palette holds); a surface on a surface isn't gated, and the docs send its
-  colored text to 70. What an exemplar or composition knowingly gives up is
+  surfaces text sits on above the page: `code`'s `ink_05`, the `ink_10` of
+  panels, asides, and hovered rows, `shade_10`, and an `ink_10` over either
+  of the last two. `text_50` is gated on the single ones. What an exemplar or composition knowingly gives up is
   declared as an exception in the theme_check tests. The intents are a closed
   set: a meaning fuz_css doesn't name takes a palette letter, since a custom
   intent would have no hue knob
@@ -693,6 +710,9 @@ carry a module-level `@internal` - documented, importable, not stable API.
   `--tone_NN` stops the components read (`tone_stops`), and `ColorScheme`,
   the rendered scheme (`light` or `dark`) that stances, the gates, the
   mirror, and the `dark:`/`light:` modifiers share
+- [variable_registration.ts](src/lib/variable_registration.ts) - `@internal`:
+  the `@property` rules for the private ramp numbers, rendered into bundled
+  CSS and `theme.css`
 - [ramps.ts](src/lib/ramps.ts) - The derived color system: fitted knob
   constants, numeric evaluators, the CSS `calc()`/`oklch()` emitters, and
   the private intermediates' names
@@ -745,7 +765,8 @@ carry a module-level `@internal` - documented, importable, not stable API.
   a registry policy, not an alias of `base_theme`) plus `contrast_modifiers`
   (`{high}`): high contrast is a modifier composed over any theme via
   `compose_themes`, not a theme itself - users see one flat "themes"
-  list. It sets only `--contrast`, so the theme beneath keeps its ground,
+  list. It sets `--contrast` and underlines links (so does the OS preference,
+  beneath the theme), so the theme beneath keeps its ground,
   cast, roles, and panel shadow, strengthened. `themes.test.ts` holds that
   it moves every shipped theme's ground toward the contrast end and never
   lowers the contrast of what reads against the ground (body text, links,
@@ -1023,7 +1044,7 @@ Tests use dot-separated aspect splitting. Major test suites:
 
 Plus standalone tests: `ci`, `css_cache`, `css_extraction_state`, `css_generator`, `css_classes`, `css_literal`,
 `css_placeholder_splice`, `theme_validate`, `variable`, `variables`,
-`variable_graph`, `modifiers`, `diagnostics`, `diagnostic_codes`, `file_filter`,
+`variable_graph`, `variable_registration`, `modifiers`, `diagnostics`, `diagnostic_codes`, `file_filter`,
 `themes`, `css_class_generators`, `css_plugin_options`, `css_variable_utils`,
 `fuz_comments`, `bundled_resources`, `render_bundled_css`,
 `generate_css`, and more.

@@ -40,8 +40,8 @@ export const default_themes: Array<Theme> = [DEFAULT_THEME, ledger_theme];
 /**
  * The contrast modifiers: axis fragments composed over any theme via
  * `compose_themes` rather than picked as themes themselves. The one modifier
- * is `high_contrast_theme`, which sets only the `--contrast` knob - its
- * module says what that does and how it composes.
+ * is `high_contrast_theme`, which sets the `--contrast` knob and underlines
+ * links - its module says what that does and how it composes.
  */
 export const contrast_modifiers: ContrastModifiers = {
 	high: high_contrast_theme
@@ -51,6 +51,6 @@ export const contrast_modifiers: ContrastModifiers = {
  * The contrast modifiers, keyed by the name a contrast picker selects.
  */
 export interface ContrastModifiers {
-	/** Strengthens the ground-to-text range and the control borders. */
+	/** Strengthens text, links, and the control borders against the ground. */
 	high: Theme;
 }

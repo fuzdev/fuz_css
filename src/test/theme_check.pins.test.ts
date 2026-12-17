@@ -384,7 +384,7 @@ describe('role variables', () => {
 		// where each role's pairing lives while the role is at its default
 		const default_subjects: Record<string, string> = {
 			text_color: 'text_80 on shade_00',
-			text_disabled: 'text_50 on shade_00',
+			text_disabled: 'text_40 on shade_00',
 			// the derived default has no stop to name, so its entry names the role
 			border_color: 'border_color vs shade_00',
 			link_color: 'accent_60 on shade_00',
@@ -424,7 +424,7 @@ describe('role variables', () => {
 	test('a repointed subtle text role fails where its target washes out', () => {
 		const report = check({ name: 'text_disabled', base: 'var(--text_20)' });
 		assert.isFalse(get_entry(report, 'contrast', 'light', 'text_disabled on shade_00').pass);
-		assert.isUndefined(find_entry(report, 'contrast', 'light', 'text_50 on shade_00'));
+		assert.isUndefined(find_entry(report, 'contrast', 'light', 'text_40 on shade_00'));
 	});
 
 	test('a repointed link role is gated, and the stop label.selected paints stays gated', () => {
@@ -509,7 +509,7 @@ describe('role variables', () => {
 		assert.deepEqual(chain.unchecked, []);
 		assert.strictEqual(
 			get_entry(chain, 'contrast', 'light', 'text_color on shade_00').value,
-			get_entry(base_report, 'contrast', 'light', 'text_50 on shade_00').value
+			get_entry(base_report, 'contrast', 'light', 'text_40 on shade_00').value
 		);
 		// link_color_selected defaults to var(--text_color)
 		const cycle = check({ name: 'text_color', base: 'var(--link_color_selected)' });

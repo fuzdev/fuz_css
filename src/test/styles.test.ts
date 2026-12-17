@@ -279,10 +279,11 @@ test('the reduced-motion mapping disables every duration and outranks themes', (
 	}
 });
 
-test('the prefers-contrast mapping sets only the preference input, at the modifier value', () => {
+test('the prefers-contrast mapping sets the preference input and underlines links, as the modifier does', () => {
 	// the OS preference and the high-contrast modifier feed one derivation, so
 	// the mapping sets the preference input to the value the modifier gives the
-	// knob, and nothing else - the ground end flips with the scheme on its own
+	// knob, with the same link decoration, and nothing else - the ground end
+	// flips with the scheme on its own
 	const index = parse_style_css(main_stylesheet_text);
 	const rules = index.rules.filter((r) => r.css.includes('prefers-contrast'));
 	assert.strictEqual(rules.length, 1, 'one prefers-contrast block');
@@ -292,10 +293,14 @@ test('the prefers-contrast mapping sets only the preference input, at the modifi
 	const declarations = [...css.matchAll(/(--[a-z_][a-z0-9_]*)\s*:\s*([^;]+);/gu)].map(
 		(m) => `${m[1]}: ${m[2]!.trim()}`
 	);
-	assert.deepEqual(declarations, [`--_contrast_preference: ${HIGH_CONTRAST}`]);
+	assert.deepEqual(declarations, [
+		`--_contrast_preference: ${HIGH_CONTRAST}`,
+		'--text_decoration: underline'
+	]);
 	// the modifier sets the knob to the same value
 	assert.deepEqual(high_contrast_theme.variables, [
-		{ name: 'contrast', base: String(HIGH_CONTRAST) }
+		{ name: 'contrast', base: String(HIGH_CONTRAST) },
+		{ name: 'text_decoration', base: 'underline' }
 	]);
 });
 

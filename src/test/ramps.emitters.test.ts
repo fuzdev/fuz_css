@@ -27,6 +27,17 @@ import {
 	shade_stop_oklch,
 	text_stop_oklch,
 	render_lightness_stop_css,
+	render_floored_lightness_stop_css,
+	render_lightness_bound_css,
+	render_surface_luminance_css,
+	render_nested_surface_luminance_css,
+	floored_ramp_lightness,
+	lightness_bound,
+	surface_luminance,
+	nested_surface_luminance,
+	shade_10_chroma,
+	to_lightness_bound_name,
+	to_surface_luminance_name,
 	render_chroma_shape_css,
 	render_chroma_stop_css,
 	render_neutral_stop_css,
@@ -235,8 +246,8 @@ const parse_oklch_args = (css: string): [string, string, string] => {
 	return args as [string, string, string];
 };
 
-// binds the contrast intermediates and then the ground tint by evaluating their
-// own emitters over `vars`, so a knob override reaches the stops through them
+// binds the contrast intermediates, the ground tint, and the text ramps'
+// floors with the stops they hold, by evaluating their own emitters over `vars`, so a knob override reaches the stops through them
 // as the CSS would
 const bind_derived = (
 	vars: Record<string, number>,
@@ -259,6 +270,33 @@ const bind_derived = (
 		);
 	}
 	bound[SHADE_GROUND_CHROMA_NAME] = evaluate_css_number(render_shade_ground_chroma_css(), bound);
+	bound[to_lightness_stop_name('shade', '10')] = evaluate_css_number(
+		render_lightness_stop_css('shade', '10'),
+		bound
+	);
+	bound[to_surface_luminance_name(false)] = evaluate_css_number(
+		render_surface_luminance_css(scheme),
+		bound
+	);
+	bound[to_surface_luminance_name(true)] = evaluate_css_number(
+		render_nested_surface_luminance_css(scheme),
+		bound
+	);
+	for (const family of ['text', 'palette'] as const) {
+		bound[to_lightness_bound_name(family)] = evaluate_css_number(
+			render_lightness_bound_css(family, scheme),
+			bound
+		);
+		for (const stop of DERIVED_STOPS) {
+			bound[to_lightness_stop_name(family, stop)] = evaluate_css_number(
+				render_floored_lightness_stop_css(family, stop, scheme),
+				bound
+			);
+		}
+	}
+	for (const stop of numeric_scale_variants) {
+		bound[to_palette_chroma_name(stop)] = evaluate_css_number(render_chroma_stop_css(stop), bound);
+	}
 	return bound;
 };
 
@@ -291,18 +329,11 @@ const knob_vars = (scheme: ColorScheme): Record<string, number> => {
 	}
 	for (const stop of numeric_scale_variants) {
 		vars[to_chroma_shape_name(stop)] = ramp_chroma_shape(stop, PALETTE_CHROMA_KNOBS[scheme].curve);
-		vars[to_palette_chroma_name(stop)] = ramp_chroma(
-			stop,
-			PALETTE_CHROMA_KNOBS[scheme],
-			ramp_lightness(LIGHTNESS_KNOBS.palette[scheme], stop)
+		if (stop === '00' || stop === '100') continue; // the knobs, or bound below
+		vars[to_lightness_stop_name('shade', stop)] = ramp_lightness(
+			LIGHTNESS_KNOBS.shade[scheme],
+			stop
 		);
-		for (const family of ['palette', 'shade', 'text'] as const) {
-			if (stop === '00' || stop === '100') continue; // the knobs, or bound below
-			vars[to_lightness_stop_name(family, stop)] = ramp_lightness(
-				LIGHTNESS_KNOBS[family][scheme],
-				stop
-			);
-		}
 	}
 	return bind_derived(vars, scheme);
 };
@@ -356,7 +387,7 @@ describe('chroma stop emitter', () => {
 		for (const scheme of color_scheme_variants) {
 			const vars = knob_vars(scheme);
 			for (const stop of numeric_scale_variants) {
-				const lightness = ramp_lightness(LIGHTNESS_KNOBS.palette[scheme], stop);
+				const [lightness] = palette_stop_oklch('a', stop, scheme);
 				assert.closeTo(
 					evaluate_css_number(render_chroma_stop_css(stop), vars),
 					ramp_chroma(stop, PALETTE_CHROMA_KNOBS[scheme], lightness),
@@ -589,7 +620,8 @@ describe('the contrast intermediates', () => {
 									[CONTRAST_PREFERENCE_NAME]: preference,
 									shade_lightness_00: lightness_00,
 									shade_lightness_curve: curve,
-									text_lightness_curve: text_curve
+									text_lightness_curve: text_curve,
+									palette_lightness_curve: curve
 								},
 								scheme
 							);
@@ -629,25 +661,53 @@ describe('the contrast intermediates', () => {
 								label
 							);
 							// every stop, through the emitted stop CSS, against the twin
-							for (const family of ['shade', 'text'] as const) {
+							const raised = surface_luminance(
+								{
+									lightness_00: ground,
+									lightness_10: vars[to_lightness_stop_name('shade', '10')]!,
+									chroma_00: vars[SHADE_GROUND_CHROMA_NAME]!,
+									chroma_10: shade_10_chroma(
+										vars.neutral_chroma!,
+										vars[to_chroma_shape_name('10')]!,
+										vars[SHADE_GROUND_CHROMA_NAME]!
+									)
+								},
+								scheme
+							);
+							for (const family of ['shade', 'text', 'palette'] as const) {
 								const knobs = contrast_lightness_knobs(
 									family,
 									{
 										...LIGHTNESS_KNOBS[family][scheme],
 										...(family === 'shade' ? { lightness_00 } : {}),
-										curve: family === 'shade' ? curve : text_curve
+										curve: family === 'text' ? text_curve : curve
 									},
 									c,
 									scheme
 								);
+								const bound =
+									family === 'shade'
+										? null
+										: lightness_bound(
+												family,
+												raised,
+												nested_surface_luminance(raised, scheme),
+												c,
+												vars.neutral_chroma!,
+												scheme
+											);
 								for (const stop of numeric_scale_variants) {
 									const css =
 										stop === '00' || stop === '100'
 											? `var(--${to_lightness_stop_name(family, stop)})`
-											: render_lightness_stop_css(family, stop);
+											: family === 'shade'
+												? render_lightness_stop_css(family, stop)
+												: render_floored_lightness_stop_css(family, stop, scheme);
 									assert.closeTo(
 										evaluate_css_number(css, vars),
-										ramp_lightness(knobs, stop),
+										family === 'shade'
+											? ramp_lightness(knobs, stop)
+											: floored_ramp_lightness(family, knobs, stop, bound!, scheme),
 										TOLERANCE,
 										`${family} ${stop} ${label}`
 									);

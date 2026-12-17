@@ -10,6 +10,7 @@
 import { test, assert, describe } from 'vitest';
 
 import { render_bundled_css, type CssResolutionResult } from '#lib/css_bundled_resolution.ts';
+import { FUZ_LAYER_ORDER_STATEMENT } from '#lib/theme.ts';
 import { assert_css_order } from './test_helpers.ts';
 
 /**
@@ -17,6 +18,7 @@ import { assert_css_order } from './test_helpers.ts';
  */
 const create_mock_result = (overrides: Partial<CssResolutionResult> = {}): CssResolutionResult => ({
 	theme_css: ':root { --color: blue; }',
+	registrations_css: '',
 	base_css: 'button { color: red; }',
 	preferences_css: '',
 	resolved_variables: new Set(['color']),
@@ -37,6 +39,18 @@ describe('render_bundled_css', () => {
 				'/* Theme Variables */',
 				'/* Base Styles */',
 				'/* Utility Classes */'
+			);
+		});
+
+		test('registrations come first, outside any layer', () => {
+			const registrations_css =
+				"@property --_x { syntax: '<number>'; inherits: true; initial-value: 0; }";
+			const bundled = render_bundled_css(create_mock_result({ registrations_css }), '');
+
+			assert_css_order(bundled, FUZ_LAYER_ORDER_STATEMENT, registrations_css, '@layer fuz.base {');
+			assert.notInclude(
+				render_bundled_css(create_mock_result({ registrations_css }), '', { include_theme: false }),
+				'@property'
 			);
 		});
 

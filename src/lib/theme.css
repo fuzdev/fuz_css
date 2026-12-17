@@ -38,7 +38,7 @@
 		--hue_neutral: var(--hue_f);
 		--neutral_chroma: 0.024; /* peak chroma of the neutral scales, applied through the shared chroma shape */
 		--shade_chroma_00: 0; /* the page ground chroma, fading over the near-ground shade stops - the shared chroma shape is 0 at the ground, so this tints it and the surfaces raised off it; held to sRGB at the ground lightness */
-		--contrast: 0; /* 0 to 1, the fraction of the way the ground moves from its lightness toward white in light and near-black in dark, bending the shade and text curves with it; the high-contrast modifier sets 0.5 */
+		--contrast: 0; /* 0 to 1, the fraction of the way the ground moves from its lightness toward white in light and near-black in dark, bending the shade and text curves with it and raising the contrast floors under text; the high-contrast modifier sets 0.5 */
 		--_contrast_preference: 0;
 		--_contrast: max(var(--contrast), var(--_contrast_preference));
 		--_contrast_ground_end: max(1, var(--shade_lightness_00));
@@ -380,6 +380,17 @@
 		--palette_lightness_00: 0.985;
 		--palette_lightness_100: 0.116;
 		--palette_lightness_curve: 1.15;
+		--_palette_lightness_bound: pow(
+			min(
+				max(
+					0,
+					((var(--_surface_luminance_raised) + 0.05) / (4.53 + 3 * var(--_contrast)) - 0.05) /
+						1.0654
+				),
+				max(0, ((var(--_surface_luminance_nested) + 0.05) / 4.53 - 0.05) / 1.0654)
+			),
+			1 / 3
+		);
 		--_palette_lightness_05: calc(
 			var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
 				pow(0.05, var(--palette_lightness_curve))
@@ -404,25 +415,30 @@
 			var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
 				pow(0.5, var(--palette_lightness_curve))
 		);
-		--_palette_lightness_60: calc(
+		--_palette_lightness_60: min(
 			var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
-				pow(0.6, var(--palette_lightness_curve))
+				pow(0.6, var(--palette_lightness_curve)),
+			var(--_palette_lightness_bound)
 		);
 		--_palette_lightness_70: calc(
-			var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
-				pow(0.7, var(--palette_lightness_curve))
+			var(--_palette_lightness_60) + (var(--palette_lightness_100) - var(--_palette_lightness_60)) *
+				(pow(0.7, var(--palette_lightness_curve)) - pow(0.6, var(--palette_lightness_curve))) /
+				(1 - pow(0.6, var(--palette_lightness_curve)))
 		);
 		--_palette_lightness_80: calc(
-			var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
-				pow(0.8, var(--palette_lightness_curve))
+			var(--_palette_lightness_60) + (var(--palette_lightness_100) - var(--_palette_lightness_60)) *
+				(pow(0.8, var(--palette_lightness_curve)) - pow(0.6, var(--palette_lightness_curve))) /
+				(1 - pow(0.6, var(--palette_lightness_curve)))
 		);
 		--_palette_lightness_90: calc(
-			var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
-				pow(0.9, var(--palette_lightness_curve))
+			var(--_palette_lightness_60) + (var(--palette_lightness_100) - var(--_palette_lightness_60)) *
+				(pow(0.9, var(--palette_lightness_curve)) - pow(0.6, var(--palette_lightness_curve))) /
+				(1 - pow(0.6, var(--palette_lightness_curve)))
 		);
 		--_palette_lightness_95: calc(
-			var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
-				pow(0.95, var(--palette_lightness_curve))
+			var(--_palette_lightness_60) + (var(--palette_lightness_100) - var(--_palette_lightness_60)) *
+				(pow(0.95, var(--palette_lightness_curve)) - pow(0.6, var(--palette_lightness_curve))) /
+				(1 - pow(0.6, var(--palette_lightness_curve)))
 		);
 		--palette_chroma_min: 0.0132;
 		--palette_chroma_max: 0.106;
@@ -1227,6 +1243,20 @@
 			0.46 * (1 - var(--_shade_lightness_00)),
 			0.169 * var(--_shade_lightness_00)
 		);
+		--_surface_luminance_raised: min(
+			pow(max(0, var(--_shade_lightness_10)), 3) *
+				(
+					1 - 0.39 *
+						(var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) /
+						max(0.01, var(--_shade_lightness_10))
+				),
+			pow((pow(max(0, var(--_shade_lightness_00)), 1.25) * 0.94 + 0.0031), 2.4) *
+				(1 - 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00)))
+		);
+		--_surface_luminance_nested: pow(
+			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.0031),
+			2.4
+		);
 		--shade_00: oklch(
 			var(--_shade_lightness_00)
 				calc(var(--neutral_chroma) * var(--_chroma_shape_00) + var(--_shade_ground_chroma))
@@ -1381,8 +1411,16 @@
 		--text_color: var(--text_80);
 		--text_lightness_00: 0.97;
 		--text_lightness_100: 0.146;
-		--text_lightness_curve: 1.19;
+		--text_lightness_curve: 0.83;
 		--_text_lightness_curve: calc(var(--text_lightness_curve) * (1 - 0.66 * var(--_contrast)));
+		--_text_lightness_bound: pow(
+			max(
+				0,
+				((var(--_surface_luminance_raised) + 0.05) / (4.53 + 5 * var(--_contrast)) - 0.05) /
+					(1 + var(--neutral_chroma))
+			),
+			1 / 3
+		);
 		--_text_lightness_05: calc(
 			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
 				pow(0.05, var(--_text_lightness_curve))
@@ -1403,29 +1441,35 @@
 			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
 				pow(0.4, var(--_text_lightness_curve))
 		);
-		--_text_lightness_50: calc(
+		--_text_lightness_50: min(
 			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
-				pow(0.5, var(--_text_lightness_curve))
+				pow(0.5, var(--_text_lightness_curve)),
+			var(--_text_lightness_bound)
 		);
 		--_text_lightness_60: calc(
-			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
-				pow(0.6, var(--_text_lightness_curve))
+			var(--_text_lightness_50) + (var(--text_lightness_100) - var(--_text_lightness_50)) *
+				(pow(0.6, var(--_text_lightness_curve)) - pow(0.5, var(--_text_lightness_curve))) /
+				(1 - pow(0.5, var(--_text_lightness_curve)))
 		);
 		--_text_lightness_70: calc(
-			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
-				pow(0.7, var(--_text_lightness_curve))
+			var(--_text_lightness_50) + (var(--text_lightness_100) - var(--_text_lightness_50)) *
+				(pow(0.7, var(--_text_lightness_curve)) - pow(0.5, var(--_text_lightness_curve))) /
+				(1 - pow(0.5, var(--_text_lightness_curve)))
 		);
 		--_text_lightness_80: calc(
-			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
-				pow(0.8, var(--_text_lightness_curve))
+			var(--_text_lightness_50) + (var(--text_lightness_100) - var(--_text_lightness_50)) *
+				(pow(0.8, var(--_text_lightness_curve)) - pow(0.5, var(--_text_lightness_curve))) /
+				(1 - pow(0.5, var(--_text_lightness_curve)))
 		);
 		--_text_lightness_90: calc(
-			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
-				pow(0.9, var(--_text_lightness_curve))
+			var(--_text_lightness_50) + (var(--text_lightness_100) - var(--_text_lightness_50)) *
+				(pow(0.9, var(--_text_lightness_curve)) - pow(0.5, var(--_text_lightness_curve))) /
+				(1 - pow(0.5, var(--_text_lightness_curve)))
 		);
 		--_text_lightness_95: calc(
-			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
-				pow(0.95, var(--_text_lightness_curve))
+			var(--_text_lightness_50) + (var(--text_lightness_100) - var(--_text_lightness_50)) *
+				(pow(0.95, var(--_text_lightness_curve)) - pow(0.5, var(--_text_lightness_curve))) /
+				(1 - pow(0.5, var(--_text_lightness_curve)))
 		);
 		--text_00: oklch(
 			var(--text_lightness_00) calc(var(--neutral_chroma) * var(--_chroma_shape_00))
@@ -1479,7 +1523,7 @@
 			var(--text_lightness_100) calc(var(--neutral_chroma) * var(--_chroma_shape_100))
 				var(--hue_neutral)
 		);
-		--text_disabled: var(--text_50);
+		--text_disabled: var(--text_40);
 		--background_image: none;
 		--font_family_sans:
 			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif,
@@ -1681,6 +1725,22 @@
 		--palette_lightness_00: 0.147;
 		--palette_lightness_100: 0.971;
 		--palette_lightness_curve: 0.76;
+		--_palette_lightness_bound: pow(
+			max(
+				min(
+					1,
+					((var(--_surface_luminance_raised) + 0.05) * (4.53 + 3 * var(--_contrast)) - 0.05) /
+						0.9355
+				),
+				min(1, ((var(--_surface_luminance_nested) + 0.05) * 4.53 - 0.05) / 0.9355)
+			),
+			1 / 3
+		);
+		--_palette_lightness_60: max(
+			var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
+				pow(0.6, var(--palette_lightness_curve)),
+			var(--_palette_lightness_bound)
+		);
 		--palette_chroma_min: 0.0214;
 		--palette_chroma_max: 0.1088;
 		--chroma_curve: 1.27; /* falloff of the chroma peak, shared by the palette ramp and the neutral scales */
@@ -1689,6 +1749,29 @@
 		--shade_lightness_00: 0.171;
 		--shade_lightness_100: 0.97;
 		--shade_lightness_curve: 1.2;
+		--_surface_luminance_raised: max(
+			pow(max(0, var(--_shade_lightness_10)), 3) *
+				(
+					1 + 0.39 *
+						(var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) /
+						max(0.01, var(--_shade_lightness_10))
+				),
+			pow(
+					(
+						max(
+								pow(max(0, var(--_shade_lightness_00)), 1.25),
+								min(0.0901, 0.0521 + 12.246 * pow(max(0, var(--_shade_lightness_00)), 3))
+							) *
+							0.94 + 0.06
+					),
+					2.4
+				) *
+				(1 + 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00)))
+		);
+		--_surface_luminance_nested: pow(
+			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.06),
+			2.4
+		);
 		--ink_00: var(--lighten_00);
 		--ink_05: var(--lighten_05);
 		--ink_10: var(--lighten_10);
@@ -1751,7 +1834,20 @@
 		--text_max: #fff;
 		--text_lightness_00: 0.146;
 		--text_lightness_100: 0.97;
-		--text_lightness_curve: 0.87;
+		--text_lightness_curve: 0.78;
+		--_text_lightness_bound: pow(
+			min(
+				1,
+				((var(--_surface_luminance_raised) + 0.05) * (4.53 + 5 * var(--_contrast)) - 0.05) /
+					(1 - var(--neutral_chroma))
+			),
+			1 / 3
+		);
+		--_text_lightness_50: max(
+			var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
+				pow(0.5, var(--_text_lightness_curve)),
+			var(--_text_lightness_bound)
+		);
 		--selection_color: oklch(
 			var(--_palette_lightness_80)
 				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
@@ -1794,6 +1890,22 @@
 			--palette_lightness_00: 0.147;
 			--palette_lightness_100: 0.971;
 			--palette_lightness_curve: 0.76;
+			--_palette_lightness_bound: pow(
+				max(
+					min(
+						1,
+						((var(--_surface_luminance_raised) + 0.05) * (4.53 + 3 * var(--_contrast)) - 0.05) /
+							0.9355
+					),
+					min(1, ((var(--_surface_luminance_nested) + 0.05) * 4.53 - 0.05) / 0.9355)
+				),
+				1 / 3
+			);
+			--_palette_lightness_60: max(
+				var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) *
+					pow(0.6, var(--palette_lightness_curve)),
+				var(--_palette_lightness_bound)
+			);
 			--palette_chroma_min: 0.0214;
 			--palette_chroma_max: 0.1088;
 			--chroma_curve: 1.27; /* falloff of the chroma peak, shared by the palette ramp and the neutral scales */
@@ -1802,6 +1914,31 @@
 			--shade_lightness_00: 0.171;
 			--shade_lightness_100: 0.97;
 			--shade_lightness_curve: 1.2;
+			--_surface_luminance_raised: max(
+				pow(max(0, var(--_shade_lightness_10)), 3) *
+					(
+						1 + 0.39 *
+							(
+								var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64
+							) /
+							max(0.01, var(--_shade_lightness_10))
+					),
+				pow(
+						(
+							max(
+									pow(max(0, var(--_shade_lightness_00)), 1.25),
+									min(0.0901, 0.0521 + 12.246 * pow(max(0, var(--_shade_lightness_00)), 3))
+								) *
+								0.94 + 0.06
+						),
+						2.4
+					) *
+					(1 + 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00)))
+			);
+			--_surface_luminance_nested: pow(
+				(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.06),
+				2.4
+			);
 			--ink_00: var(--lighten_00);
 			--ink_05: var(--lighten_05);
 			--ink_10: var(--lighten_10);
@@ -1864,7 +2001,20 @@
 			--text_max: #fff;
 			--text_lightness_00: 0.146;
 			--text_lightness_100: 0.97;
-			--text_lightness_curve: 0.87;
+			--text_lightness_curve: 0.78;
+			--_text_lightness_bound: pow(
+				min(
+					1,
+					((var(--_surface_luminance_raised) + 0.05) * (4.53 + 5 * var(--_contrast)) - 0.05) /
+						(1 - var(--neutral_chroma))
+				),
+				1 / 3
+			);
+			--_text_lightness_50: max(
+				var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) *
+					pow(0.5, var(--_text_lightness_curve)),
+				var(--_text_lightness_bound)
+			);
 			--selection_color: oklch(
 				var(--_palette_lightness_80)
 					calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
@@ -1901,6 +2051,358 @@
 			--shadow_alpha_95: calc(100% * var(--shadow_alpha_scale));
 		}
 	}
+}
+
+/* registered variables */
+@property --_contrast_preference {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+@property --_contrast {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+@property --_contrast_ground_end {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 1;
+}
+@property --_palette_lightness_bound {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.472778;
+}
+@property --_palette_lightness_05 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.957277;
+}
+@property --_palette_lightness_10 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.92348;
+}
+@property --_palette_lightness_20 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.848477;
+}
+@property --_palette_lightness_30 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.767375;
+}
+@property --_palette_lightness_40 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.682038;
+}
+@property --_palette_lightness_50 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.593407;
+}
+@property --_palette_lightness_60 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.472778;
+}
+@property --_palette_lightness_70 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.386213;
+}
+@property --_palette_lightness_80 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.297766;
+}
+@property --_palette_lightness_90 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.207642;
+}
+@property --_palette_lightness_95 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.162002;
+}
+@property --_chroma_shape_00 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+@property --_chroma_shape_05 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.115446;
+}
+@property --_chroma_shape_10 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.264968;
+}
+@property --_chroma_shape_20 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.559801;
+}
+@property --_chroma_shape_30 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.797192;
+}
+@property --_chroma_shape_40 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.948315;
+}
+@property --_chroma_shape_50 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 1;
+}
+@property --_chroma_shape_60 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.948315;
+}
+@property --_chroma_shape_70 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.797192;
+}
+@property --_chroma_shape_80 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.559801;
+}
+@property --_chroma_shape_90 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.264968;
+}
+@property --_chroma_shape_95 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.115446;
+}
+@property --_chroma_shape_100 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+@property --_palette_chroma_00 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.0069;
+}
+@property --_palette_chroma_05 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.019652;
+}
+@property --_palette_chroma_10 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.035199;
+}
+@property --_palette_chroma_20 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.06515;
+}
+@property --_palette_chroma_30 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.087179;
+}
+@property --_palette_chroma_40 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.101204;
+}
+@property --_palette_chroma_50 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.100286;
+}
+@property --_palette_chroma_60 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.079899;
+}
+@property --_palette_chroma_70 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.06527;
+}
+@property --_palette_chroma_80 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.050323;
+}
+@property --_palette_chroma_90 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.035091;
+}
+@property --_palette_chroma_95 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.023913;
+}
+@property --_palette_chroma_100 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.0132;
+}
+@property --_shade_lightness_00 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.97;
+}
+@property --_shade_lightness_curve {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 1.25;
+}
+@property --_shade_lightness_05 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.951109;
+}
+@property --_shade_lightness_10 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.925069;
+}
+@property --_shade_lightness_20 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.863135;
+}
+@property --_shade_lightness_30 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.792602;
+}
+@property --_shade_lightness_40 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.715831;
+}
+@property --_shade_lightness_50 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.634062;
+}
+@property --_shade_lightness_60 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.548074;
+}
+@property --_shade_lightness_70 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.458413;
+}
+@property --_shade_lightness_80 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.365482;
+}
+@property --_shade_lightness_90 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.269594;
+}
+@property --_shade_lightness_95 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.220621;
+}
+@property --_shade_ground_chroma {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+@property --_surface_luminance_raised {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.789508;
+}
+@property --_surface_luminance_nested {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.686514;
+}
+@property --_text_lightness_curve {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.83;
+}
+@property --_text_lightness_bound {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.509357;
+}
+@property --_text_lightness_05 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.90144;
+}
+@property --_text_lightness_10 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.848121;
+}
+@property --_text_lightness_20 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.753338;
+}
+@property --_text_lightness_30 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.666654;
+}
+@property --_text_lightness_40 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.584844;
+}
+@property --_text_lightness_50 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.506476;
+}
+@property --_text_lightness_60 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.430747;
+}
+@property --_text_lightness_70 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.357144;
+}
+@property --_text_lightness_80 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.285313;
+}
+@property --_text_lightness_90 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.214997;
+}
+@property --_text_lightness_95 {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0.180344;
 }
 
 /**

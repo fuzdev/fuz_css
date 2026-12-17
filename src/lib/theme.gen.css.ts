@@ -3,6 +3,7 @@ import type { Gen } from '@fuzdev/gro';
 import { default_themes } from './themes.ts';
 import { render_style_variables } from './theme.ts';
 import { default_variables } from './variables.ts';
+import { render_variable_registrations } from './variable_registration.ts';
 
 // TODO maybe this should be `base_theme.css` or `base.css` or something
 
@@ -30,11 +31,15 @@ export const gen: Gen = ({ origin_path }) => {
 		comments: true,
 		layer: 'fuz.base'
 	});
+	const registrations = render_variable_registrations(default_variables.map((v) => v.name));
 
 	return `${banner}
 
 /* theme: ${theme.name} */
 ${theme_style}
+
+/* registered variables */
+${registrations}
 
 ${banner}
 `;

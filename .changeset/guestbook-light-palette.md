@@ -2,4 +2,4 @@
 '@fuzdev/fuz_css': patch
 ---
 
-fix: darken guestbook's light palette so its colored text holds AA on code, panels, and `shade_10`, not only on the page
+fix: darken guestbook's light palette and its muted text, so both read on the gray page and its panels

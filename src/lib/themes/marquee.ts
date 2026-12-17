@@ -22,7 +22,7 @@ export const marquee_theme: Theme = {
 	variables: [
 		// night cast: the neutral binds to the purple slot
 		{ name: 'hue_neutral', base: 'var(--hue_d)' },
-		{ name: 'neutral_chroma', base: '0.09' },
+		{ name: 'neutral_chroma', base: '0.085' },
 		// the night itself is purple, not only the surfaces raised off it
 		{ name: 'shade_chroma_00', base: '0.03' },
 		// magenta accent: links/focus/selection glow hot pink

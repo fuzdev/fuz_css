@@ -117,10 +117,14 @@ export const SHADE_LIGHTNESS_KNOBS: Readonly<Record<ColorScheme, Readonly<Lightn
 	dark: { lightness_00: 0.171, lightness_100: 0.97, curve: 1.2 }
 };
 
-/** Fitted lightness knobs for the text ramps. */
+/**
+ * Lightness knobs for the text ramps. The endpoints are fitted; the curves
+ * put stop 50, the muted text stop, at AA on a single raised surface without
+ * leaning on its contrast floor (`CONTRAST_FLOORS`).
+ */
 export const TEXT_LIGHTNESS_KNOBS: Readonly<Record<ColorScheme, Readonly<LightnessRampKnobs>>> = {
-	light: { lightness_00: 0.97, lightness_100: 0.146, curve: 1.19 },
-	dark: { lightness_00: 0.146, lightness_100: 0.97, curve: 0.87 }
+	light: { lightness_00: 0.97, lightness_100: 0.146, curve: 0.83 },
+	dark: { lightness_00: 0.146, lightness_100: 0.97, curve: 0.78 }
 };
 
 /** The lightness ramp knobs by family, for lookups keyed on a `RampFamily`. */
@@ -393,6 +397,242 @@ export const contrast_lightness_curve = (
 	contrast: number
 ): number => curve * (1 - CONTRAST_CURVE_BEND[family] * contrast);
 
+/** The ramp families whose stops are text, each held to a contrast floor. */
+export type FlooredRampFamily = Exclude<RampFamily, 'shade'>;
+
+/**
+ * A ramp's contrast floor: the stop where its readable text starts, and the
+ * WCAG ratios that stop holds. The stops past it hold more.
+ */
+export interface ContrastFloor {
+	/** The first stop the floor holds. */
+	stop: NumericScaleVariant;
+	/** The ratio on one raised surface at no contrast. */
+	raised: number;
+	/** The ratio on one raised surface at `HIGH_CONTRAST`, reached linearly and continuing past it. */
+	raised_high_contrast: number;
+	/** The ratio on a surface inside a surface, at any contrast, or `null` for no promise there. */
+	nested: number | null;
+}
+
+// above the ratio a floor promises, for 8-bit colors landing to either side of it
+const CONTRAST_FLOOR_SLACK = 0.03;
+
+/**
+ * The contrast floors, which make "this stop reads as text" hold for any
+ * theme's ground and hues by construction: the floored stop renders the
+ * stronger of its ramp lightness and `lightness_bound`, the lightness that
+ * reads at the floor's ratio on the hardest surface the base styles paint.
+ * Neutral text reads from stop 50 and colored text from 60. Colored text
+ * also holds AA on a panel in a panel, and takes the lower ratio under high
+ * contrast because the ratio costs chroma, which is what tells the hues apart.
+ *
+ * A surface is the page, `code`'s `ink_05`, a panel's `ink_10`, or
+ * `shade_10`. Not covered, so `check_theme` still gates them: a chroma
+ * multiplier above 1, which takes a hue's luminance outside `HUE_LUMINANCE`,
+ * a directly authored color stop, and a theme's own `panel_fill`.
+ */
+export const CONTRAST_FLOORS: Readonly<Record<FlooredRampFamily, Readonly<ContrastFloor>>> = {
+	text: { stop: '50', raised: 4.5, raised_high_contrast: 7, nested: null },
+	palette: { stop: '60', raised: 4.5, raised_high_contrast: 6, nested: 4.5 }
+};
+
+/**
+ * The luminance of a color as a multiple of its OKLCH lightness cubed, over
+ * every hue, at the steepest chroma the palette's clamp allows
+ * (`GAMUT_CHROMA_SLOPES.dark_end` of the lightness). A gray's multiple is
+ * exactly 1, and since scaling a color's light scales its lightness and
+ * chroma together, the bounds don't depend on lightness.
+ */
+export const HUE_LUMINANCE: Readonly<{ min: number; max: number }> = { min: 0.9355, max: 1.0654 };
+
+/**
+ * How far a tint moves a surface's luminance, as a share of it per unit of
+ * chroma over lightness, at the worst hue - the slope `HUE_LUMINANCE` follows.
+ */
+export const SURFACE_TINT_LUMINANCE = 0.39;
+
+/**
+ * An `ink_10` wash over a gray. The wash composites the sRGB-encoded value
+ * `v`, so it's linear in `u = (v + 0.055) / 1.055`, as `scale * u + offset`,
+ * and for a gray `u` is `lightness ** 1.25` outside sRGB's linear segment
+ * (`SRGB_LINEAR_SEGMENT`).
+ */
+export const SURFACE_WASH: Readonly<
+	Record<ColorScheme, Readonly<{ scale: number; offset: number }>>
+> = {
+	light: { scale: 0.94, offset: 0.0031 },
+	dark: { scale: 0.94, offset: 0.06 }
+};
+
+/**
+ * The near-black segment where sRGB encodes linearly: a gray's `u`
+ * (`SURFACE_WASH`) is `base + slope * lightness ** 3` there, up to `end`. Only
+ * dark grounds reach it.
+ */
+export const SRGB_LINEAR_SEGMENT: Readonly<{ base: number; slope: number; end: number }> = {
+	base: 0.0521,
+	slope: 12.246,
+	end: 0.0901
+};
+
+/** What the hardest surfaces derive from: the two shade stops under them. */
+export interface SurfaceInputs {
+	/** The page's lightness (`_shade_lightness_00`). */
+	lightness_00: number;
+	/** The lightness of `shade_10` (`_shade_lightness_10`). */
+	lightness_10: number;
+	/** The page's chroma (`_shade_ground_chroma`). */
+	chroma_00: number;
+	/** The chroma of `shade_10`. */
+	chroma_10: number;
+}
+
+/**
+ * The chroma of `shade_10`, as its color stop composes it: the neutral's, plus
+ * its share of the ground's tint.
+ */
+export const shade_10_chroma = (
+	neutral_chroma: number,
+	chroma_shape_10: number,
+	ground_chroma: number
+): number =>
+	neutral_chroma * chroma_shape_10 + ground_chroma * neutral_ground_chroma_weight('shade', '10');
+
+const washed = (u: number, scheme: ColorScheme): number =>
+	u * SURFACE_WASH[scheme].scale + SURFACE_WASH[scheme].offset;
+
+// the luminance a surface's tint can take it to, at the worst hue
+const surface_tint = (lightness: number, chroma: number, scheme: ColorScheme): number =>
+	1 + ((scheme === 'light' ? -1 : 1) * SURFACE_TINT_LUMINANCE * chroma) / Math.max(0.01, lightness);
+
+/**
+ * The relative luminance of the hardest single surface to read on, the
+ * darkest in light and the lightest in dark, of `shade_10` and an `ink_10`
+ * wash over the page. The numeric twin of `render_surface_luminance_css`.
+ *
+ * @param inputs - the shade stops the surfaces derive from
+ * @param scheme - the scheme, which picks the direction - a stanced theme's stance
+ */
+export const surface_luminance = (inputs: SurfaceInputs, scheme: ColorScheme): number => {
+	const l00 = Math.max(0, inputs.lightness_00);
+	const l10 = Math.max(0, inputs.lightness_10);
+	let u = l00 ** 1.25;
+	if (scheme === 'dark') {
+		const { base, slope, end } = SRGB_LINEAR_SEGMENT;
+		u = Math.max(u, Math.min(end, base + slope * l00 ** 3));
+	}
+	return (scheme === 'light' ? Math.min : Math.max)(
+		l10 ** 3 * surface_tint(inputs.lightness_10, inputs.chroma_10, scheme),
+		washed(u, scheme) ** 2.4 * surface_tint(inputs.lightness_00, inputs.chroma_00, scheme)
+	);
+};
+
+/**
+ * The relative luminance of the hardest surface inside a surface: an `ink_10`
+ * wash over the hardest single one, since a wash keeps surfaces in order. The
+ * numeric twin of `render_nested_surface_luminance_css`.
+ *
+ * @param raised_luminance - the hardest single surface (`surface_luminance`)
+ * @param scheme - the scheme, which picks the wash - a stanced theme's stance
+ */
+export const nested_surface_luminance = (raised_luminance: number, scheme: ColorScheme): number =>
+	washed(Math.max(0, raised_luminance) ** (1 / 2.4), scheme) ** 2.4;
+
+const contrast_floor_gain = (floor: ContrastFloor): number =>
+	(floor.raised_high_contrast - floor.raised) / HIGH_CONTRAST;
+
+// the luminance multiple a family's text can reach at the hue that reads
+// worst - the palette's own chroma, or the neutral's small one
+const hue_luminance = (
+	family: FlooredRampFamily,
+	neutral_chroma: number,
+	scheme: ColorScheme
+): number => {
+	if (family === 'palette') return scheme === 'light' ? HUE_LUMINANCE.max : HUE_LUMINANCE.min;
+	return scheme === 'light' ? 1 + neutral_chroma : 1 - neutral_chroma;
+};
+
+const lightness_at_ratio = (
+	luminance: number,
+	ratio: number,
+	hue: number,
+	scheme: ColorScheme
+): number =>
+	scheme === 'light'
+		? Math.cbrt(Math.max(0, ((luminance + 0.05) / ratio - 0.05) / hue))
+		: Math.cbrt(Math.min(1, ((luminance + 0.05) * ratio - 0.05) / hue));
+
+/**
+ * The lightness a family's floored stop has to reach: at most this in light,
+ * at least this in dark. It reads at the family's `CONTRAST_FLOORS` ratios on
+ * the hardest surfaces whatever the hue. The numeric twin of
+ * `render_lightness_bound_css`.
+ *
+ * @param family - the floored ramp
+ * @param raised_luminance - the hardest raised surface (`surface_luminance`)
+ * @param nested_luminance - the hardest nested surface (`nested_surface_luminance`)
+ * @param contrast - the effective contrast (`effective_contrast`)
+ * @param neutral_chroma - the `neutral_chroma` knob, which tints the text ramp
+ * @param scheme - the scheme, which picks the direction - a stanced theme's stance
+ */
+export const lightness_bound = (
+	family: FlooredRampFamily,
+	raised_luminance: number,
+	nested_luminance: number,
+	contrast: number,
+	neutral_chroma: number,
+	scheme: ColorScheme
+): number => {
+	const floor = CONTRAST_FLOORS[family];
+	const hue = hue_luminance(family, neutral_chroma, scheme);
+	const raised = lightness_at_ratio(
+		raised_luminance,
+		floor.raised + CONTRAST_FLOOR_SLACK + contrast_floor_gain(floor) * contrast,
+		hue,
+		scheme
+	);
+	if (floor.nested === null) return raised;
+	const nested = lightness_at_ratio(
+		nested_luminance,
+		floor.nested + CONTRAST_FLOOR_SLACK,
+		hue,
+		scheme
+	);
+	return scheme === 'light' ? Math.min(raised, nested) : Math.max(raised, nested);
+};
+
+/**
+ * A floored ramp's lightness at a stop: the plain ramp below the floor's
+ * stop, the stronger of the ramp and `bound` at it, and the rest of the ramp
+ * rescaled between that and its far end, so the steps stay in order. The
+ * numeric twin of `render_floored_lightness_stop_css`.
+ *
+ * @param family - the floored ramp
+ * @param knobs - the knobs the ramp renders through (`contrast_lightness_knobs`)
+ * @param stop - the stop on it
+ * @param bound - the family's `lightness_bound`
+ * @param scheme - the scheme, which picks the direction - a stanced theme's stance
+ */
+export const floored_ramp_lightness = (
+	family: FlooredRampFamily,
+	knobs: LightnessRampKnobs,
+	stop: NumericScaleVariant,
+	bound: number,
+	scheme: ColorScheme
+): number => {
+	const { stop: floor_stop } = CONTRAST_FLOORS[family];
+	if (stop === '100' || Number(stop) < Number(floor_stop)) return ramp_lightness(knobs, stop);
+	const ramp = ramp_lightness(knobs, floor_stop);
+	const floored = scheme === 'light' ? Math.min(ramp, bound) : Math.max(ramp, bound);
+	if (stop === floor_stop) return floored;
+	const start = ramp_stop_t(floor_stop) ** knobs.curve;
+	return (
+		floored +
+		((knobs.lightness_100 - floored) * (ramp_stop_t(stop) ** knobs.curve - start)) / (1 - start)
+	);
+};
+
 export type ShadowTint = 'bright' | 'dim';
 
 /**
@@ -622,6 +862,41 @@ export const neutral_color_oklch = (
 	ground_chroma = 0
 ): Oklch => clamp_oklch([lightness, neutral_chroma * chroma_shape + ground_chroma, hue]);
 
+// the default theme's lightness at a floored ramp's stop
+const default_floored_lightness = (
+	family: FlooredRampFamily,
+	stop: NumericScaleVariant,
+	scheme: ColorScheme
+): number => {
+	const shade = contrast_lightness_knobs('shade', SHADE_LIGHTNESS_KNOBS[scheme], CONTRAST, scheme);
+	const chroma_00 = shade_ground_chroma(SHADE_CHROMA_00, shade.lightness_00);
+	const inputs: SurfaceInputs = {
+		lightness_00: shade.lightness_00,
+		lightness_10: ramp_lightness(shade, '10'),
+		chroma_00,
+		chroma_10: shade_10_chroma(
+			NEUTRAL_CHROMA[scheme],
+			ramp_chroma_shape('10', PALETTE_CHROMA_KNOBS[scheme].curve),
+			chroma_00
+		)
+	};
+	const raised = surface_luminance(inputs, scheme);
+	return floored_ramp_lightness(
+		family,
+		contrast_lightness_knobs(family, LIGHTNESS_KNOBS[family][scheme], CONTRAST, scheme),
+		stop,
+		lightness_bound(
+			family,
+			raised,
+			nested_surface_luminance(raised, scheme),
+			CONTRAST,
+			NEUTRAL_CHROMA[scheme],
+			scheme
+		),
+		scheme
+	);
+};
+
 /**
  * Computes the default OKLCH color of a palette stop (`--palette_X_NN`).
  */
@@ -630,7 +905,7 @@ export const palette_stop_oklch = (
 	stop: NumericScaleVariant,
 	scheme: ColorScheme
 ): Oklch => {
-	const lightness = ramp_lightness(PALETTE_LIGHTNESS_KNOBS[scheme], stop);
+	const lightness = default_floored_lightness('palette', stop, scheme);
 	return ramp_color_oklch(
 		lightness,
 		ramp_chroma(stop, PALETTE_CHROMA_KNOBS[scheme], lightness),
@@ -660,10 +935,7 @@ export const shade_stop_oklch = (stop: NumericScaleVariant, scheme: ColorScheme)
  */
 export const text_stop_oklch = (stop: NumericScaleVariant, scheme: ColorScheme): Oklch =>
 	neutral_color_oklch(
-		ramp_lightness(
-			contrast_lightness_knobs('text', TEXT_LIGHTNESS_KNOBS[scheme], CONTRAST, scheme),
-			stop
-		),
+		default_floored_lightness('text', stop, scheme),
 		NEUTRAL_CHROMA[scheme],
 		ramp_chroma_shape(stop, PALETTE_CHROMA_KNOBS[scheme].curve),
 		NEUTRAL_HUE
@@ -690,6 +962,12 @@ plumbing, spelled with a leading underscore (`--_palette_lightness_30`) to
 mark them private: the `Theme` schema rejects the spelling, so a theme steers the ramps through
 their knobs and color stops, never by pinning an intermediate. The names
 here are the one place the spelling is built.
+
+The floor intermediates hold text readable on any ground (`CONTRAST_FLOORS`):
+the hardest surfaces' luminance (`--_surface_luminance_raised`,
+`--_surface_luminance_nested`), then the lightness each text ramp's floored
+stop has to reach (`--_text_lightness_bound`, `--_palette_lightness_bound`).
+They carry a slot per scheme, since the direction flips.
 
 The contrast intermediates sit between the neutral lightness knobs and their
 stops: `--_contrast` (the effective contrast) moves the shade ground
@@ -750,6 +1028,17 @@ export const to_palette_chroma_name = (stop: NumericScaleVariant): string =>
 export const SHADE_GROUND_CHROMA_NAME = '_shade_ground_chroma';
 
 /**
+ * The private two-slot variable holding the hardest surface's luminance, single
+ * (`surface_luminance`) or nested (`nested_surface_luminance`).
+ */
+export const to_surface_luminance_name = (nested: boolean): string =>
+	`_surface_luminance_${nested ? 'nested' : 'raised'}`;
+
+/** The private two-slot variable holding a floored ramp's `lightness_bound`. */
+export const to_lightness_bound_name = (family: FlooredRampFamily): string =>
+	`_${family}_lightness_bound`;
+
+/**
  * A CSS `<number>` as a pattern source, stricter than what `Number()`
  * accepts - no hex, binary, `Infinity`, or empty string.
  *
@@ -775,6 +1064,99 @@ export const render_lightness_stop_css = (
 	const curve = `var(--${to_lightness_curve_name(family)})`;
 	const t = format_ramp_number(ramp_stop_t(stop));
 	return `calc(${l00} + (${l100} - ${l00}) * pow(${t}, ${curve}))`;
+};
+
+/**
+ * Renders a scheme's slot of a floored ramp's intermediate stop, the CSS twin
+ * of `floored_ramp_lightness`. Only the floor's own stop differs by scheme.
+ */
+export const render_floored_lightness_stop_css = (
+	family: FlooredRampFamily,
+	stop: NumericScaleVariant,
+	scheme: ColorScheme
+): string => {
+	const { stop: floor_stop } = CONTRAST_FLOORS[family];
+	if (Number(stop) < Number(floor_stop)) return render_lightness_stop_css(family, stop);
+	if (stop === floor_stop) {
+		const ramp = /^calc\((.*)\)$/.exec(render_lightness_stop_css(family, stop))![1]!;
+		return `${scheme === 'light' ? 'min' : 'max'}(${ramp}, var(--${to_lightness_bound_name(family)}))`;
+	}
+	const floored = `var(--${to_lightness_stop_name(family, floor_stop)})`;
+	const l100 = `var(--${to_lightness_stop_name(family, '100')})`;
+	const curve = `var(--${to_lightness_curve_name(family)})`;
+	const start = `pow(${format_ramp_number(ramp_stop_t(floor_stop))}, ${curve})`;
+	const t = format_ramp_number(ramp_stop_t(stop));
+	return `calc(${floored} + (${l100} - ${floored}) * (pow(${t}, ${curve}) - ${start}) / (1 - ${start}))`;
+};
+
+const render_washed_css = (u: string, scheme: ColorScheme): string =>
+	`(${u} * ${SURFACE_WASH[scheme].scale} + ${SURFACE_WASH[scheme].offset})`;
+
+/**
+ * Renders a scheme's slot of the hardest single surface's luminance
+ * (`--_surface_luminance_raised`). The CSS twin of `surface_luminance`.
+ */
+export const render_surface_luminance_css = (scheme: ColorScheme): string => {
+	const light = scheme === 'light';
+	const l00 = `var(--${to_lightness_stop_name('shade', '00')})`;
+	const l10 = `var(--${to_lightness_stop_name('shade', '10')})`;
+	const chroma_10 = `(var(--neutral_chroma) * var(--${to_chroma_shape_name('10')})${render_ground_chroma_term(
+		neutral_ground_chroma_weight('shade', '10')
+	)})`;
+	const tint = (lightness: string, chroma: string): string =>
+		`(1 ${light ? '-' : '+'} ${SURFACE_TINT_LUMINANCE} * ${chroma} / max(0.01, ${lightness}))`;
+	let u = `pow(max(0, ${l00}), 1.25)`;
+	if (!light) {
+		const { base, slope, end } = SRGB_LINEAR_SEGMENT;
+		u = `max(${u}, min(${end}, ${base} + ${slope} * pow(max(0, ${l00}), 3)))`;
+	}
+	const raised = `pow(max(0, ${l10}), 3) * ${tint(l10, chroma_10)}`;
+	const panel = `pow(${render_washed_css(u, scheme)}, 2.4) * ${tint(l00, `var(--${SHADE_GROUND_CHROMA_NAME})`)}`;
+	return `${light ? 'min' : 'max'}(${raised}, ${panel})`;
+};
+
+/**
+ * Renders a scheme's slot of the hardest nested surface's luminance
+ * (`--_surface_luminance_nested`). The CSS twin of `nested_surface_luminance`.
+ */
+export const render_nested_surface_luminance_css = (scheme: ColorScheme): string =>
+	`pow(${render_washed_css(`pow(max(0, var(--${to_surface_luminance_name(false)})), 1 / 2.4)`, scheme)}, 2.4)`;
+
+/**
+ * Renders a scheme's slot of a floored ramp's bound
+ * (`--_text_lightness_bound`, `--_palette_lightness_bound`). The CSS twin of
+ * `lightness_bound`.
+ */
+export const render_lightness_bound_css = (
+	family: FlooredRampFamily,
+	scheme: ColorScheme
+): string => {
+	const floor = CONTRAST_FLOORS[family];
+	const light = scheme === 'light';
+	const hue =
+		family === 'palette'
+			? String(light ? HUE_LUMINANCE.max : HUE_LUMINANCE.min)
+			: `(1 ${light ? '+' : '-'} var(--neutral_chroma))`;
+	const at_ratio = (nested: boolean, ratio: string): string => {
+		const luminance = `(var(--${to_surface_luminance_name(nested)}) + 0.05)`;
+		return light
+			? `max(0, (${luminance} / ${ratio} - 0.05) / ${hue})`
+			: `min(1, (${luminance} * ${ratio} - 0.05) / ${hue})`;
+	};
+	const raised = at_ratio(
+		false,
+		`(${format_ramp_number(floor.raised + CONTRAST_FLOOR_SLACK)} + ${format_ramp_number(
+			contrast_floor_gain(floor)
+		)} * var(--${CONTRAST_NAME}))`
+	);
+	const hardest =
+		floor.nested === null
+			? raised
+			: `${light ? 'min' : 'max'}(${raised}, ${at_ratio(
+					true,
+					format_ramp_number(floor.nested + CONTRAST_FLOOR_SLACK)
+				)})`;
+	return `pow(${hardest}, 1 / 3)`;
 };
 
 /**

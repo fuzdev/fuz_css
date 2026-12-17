@@ -58,8 +58,17 @@ import { NUMERIC_EPSILON, STOPS_PATTERN, ThemeResolver, VAR_MATCHER } from './th
 
 /** AAA body text: `--text_color` (`text_80` by default) on `shade_00`/`05`/`10`. */
 export const GATE_BODY_TEXT = 7;
-/** Disabled/secondary floor: `--text_disabled` (`text_50` by default) on `shade_00`. */
+/** Disabled text's floor: `--text_disabled` (`text_40` by default) on `shade_00`. */
 export const GATE_SUBTLE_TEXT = 3;
+/**
+ * AA muted text: `text_50`, where the text ramp starts to read, on
+ * `shade_00` and on each surface just above it, the ones `GATE_TONE_TEXT`
+ * names. The stop's contrast floor (`CONTRAST_FLOORS`) holds it, so a
+ * theme fails this by authoring the stop or a surface directly.
+ */
+export const GATE_MUTED_TEXT = 4.5;
+/** Muted text at an effective contrast of `HIGH_CONTRAST` or more: AAA. */
+export const GATE_MUTED_TEXT_HIGH_CONTRAST = 7;
 /**
  * AA links: `--link_color` (the accent at stop 60 by default) on `shade_00`,
  * plus that stop itself when a theme repoints the role, since
@@ -101,12 +110,18 @@ export const GATE_SELECTED_TEXT = 4.5;
  * Colored text also sits on the surfaces the base styles paint under text,
  * so stop 60 is gated on each: `code`'s `ink_05` and the `ink_10` of a
  * `.panel`, an `aside`, and a hovered row or summary, each composited over
- * `shade_00`, and the raised `shade_10` - the last below `HIGH_CONTRAST`
- * only, since the contrast bend darkens the raised surfaces while the
- * palette holds. A surface on a surface (a panel in a panel) isn't gated;
- * text there takes stop 70.
+ * `shade_00`, the raised `shade_10`, and an `ink_10` over either of those -
+ * a surface in a surface. The stop's contrast floor (`CONTRAST_FLOORS`) holds
+ * it on all of them, so a theme fails this by authoring a stop or a surface
+ * directly, or with a chroma multiplier above 1.
  */
 export const GATE_TONE_TEXT = 4.5;
+/**
+ * Colored text on a single surface above the page at an effective contrast
+ * of `HIGH_CONTRAST` or more, replacing `GATE_TONE_TEXT` there. On the page
+ * itself it reads higher still. A surface in a surface stays at AA.
+ */
+export const GATE_TONE_TEXT_HIGH_CONTRAST = 6;
 /**
  * Control borders: `--border_color` (by default `shade_30` mixed a little
  * toward `shade_50`, all the way with contrast - `BORDER_CONTRAST_STOPS`,
@@ -213,11 +228,6 @@ const composite_over = (color: RgbUnit, alpha: number, backdrop: RgbUnit): RgbUn
 // `color-mix(in oklab, var(--fill) N%, transparent)` - the fill color at this
 // alpha - for `--button_fill`, `--button_fill_hover`, and `--button_fill_active`
 const BUTTON_FILL_ALPHAS = { rest: 0.08, hover: 0.16, active: 0.24 } as const;
-
-// the `ink_NN` overlays `style.css` paints under text, as a wash toward the
-// text color composited over the page: `code` (`ink_05`), and asides, the
-// default `--panel_fill`, and hovered rows and summaries (`ink_10`)
-const TONE_TEXT_INK_SURFACES: ReadonlyArray<NumericScaleVariant> = ['05', '10'];
 
 // a hovered button's label in `style.css`:
 // `color-mix(in oklab, var(--text_color) 90%, var(--shade_max))`
@@ -799,22 +809,40 @@ export const check_theme = (theme: Theme): ThemeCheckReport => {
 		const text_00 = neutral_color('text', '00', scheme);
 		const text_max = color_of('text_max', scheme)?.rgb ?? null;
 		const shade_max = color_of('shade_max', scheme)?.rgb ?? null;
-		// the surfaces colored text is gated on beyond the page: each ink overlay
-		// over the page, and `shade_10` below `HIGH_CONTRAST` - the contrast bend
-		// darkens the raised surfaces while the palette holds
-		const text_surfaces: Array<[surface: string, ground: RgbUnit]> = [];
-		if (shade_00) {
-			const page = clamp_rgb(shade_00);
-			for (const stop of TONE_TEXT_INK_SURFACES) {
-				const ink = ink_color(stop, scheme);
-				if (ink) {
-					const over_page = composite_over(clamp_rgb(ink.rgb), ink.alpha, page);
-					text_surfaces.push([`ink_${stop} over shade_00`, over_page]);
-				}
+		// the surfaces `style.css` paints under text beyond the page: `code`'s
+		// `ink_05`, the `ink_10` of asides, the default `--panel_fill`, and
+		// hovered rows and summaries, and `shade_10`, then for colored text `ink_10` over the ones it nests in
+		const surfaces: Array<[surface: string, ground: RgbUnit]> = [];
+		const nested_surfaces: Array<[surface: string, ground: RgbUnit]> = [];
+		const push_surface = (
+			to: Array<[surface: string, ground: RgbUnit]>,
+			stop: NumericScaleVariant,
+			under: string,
+			ground: RgbUnit | null
+		): RgbUnit | null => {
+			const ink = ground && ink_color(stop, scheme);
+			if (!ink) return null;
+			const rgb = composite_over(clamp_rgb(ink.rgb), ink.alpha, clamp_rgb(ground));
+			to.push([`ink_${stop} over ${under}`, rgb]);
+			return rgb;
+		};
+		const shade_10 = neutral_color('shade', '10', scheme);
+		push_surface(surfaces, '05', 'shade_00', shade_00);
+		const panel = push_surface(surfaces, '10', 'shade_00', shade_00);
+		if (shade_10) surfaces.push(['shade_10', shade_10]);
+		push_surface(nested_surfaces, '10', 'ink_10', panel);
+		push_surface(nested_surfaces, '10', 'shade_10', shade_10);
+		const muted = neutral_color('text', '50', scheme);
+		if (muted && shade_00) {
+			for (const [surface, ground] of [['shade_00', shade_00] as const, ...surfaces]) {
+				push_contrast(
+					`text_50 on ${surface}`,
+					contrast(muted, ground),
+					high_contrast ? GATE_MUTED_TEXT_HIGH_CONTRAST : GATE_MUTED_TEXT,
+					scheme
+				);
 			}
 		}
-		const shade_10 = high_contrast ? null : neutral_color('shade', '10', scheme);
-		if (shade_10) text_surfaces.push(['shade_10', shade_10]);
 		const fills: Array<[label: string, hue: number, multiplier: number]> = [];
 		for (const letter of palette_variants) {
 			const hue = num(`hue_${letter}`, scheme);
@@ -863,13 +891,17 @@ export const check_theme = (theme: Theme): ThemeCheckReport => {
 					push_contrast(`${label}_60 on ${label}_10`, on_tint, GATE_TONE_TEXT, scheme);
 				}
 				// the colored text on the surfaces the base styles paint under it
-				for (const [surface, ground] of text_surfaces) {
+				for (const [surface, ground] of surfaces) {
 					push_contrast(
 						`${label}_60 on ${surface}`,
 						contrast(stop_60, ground),
-						GATE_TONE_TEXT,
+						high_contrast ? GATE_TONE_TEXT_HIGH_CONTRAST : GATE_TONE_TEXT,
 						scheme
 					);
+				}
+				for (const [surface, ground] of nested_surfaces) {
+					const ratio = contrast(stop_60, ground);
+					push_contrast(`${label}_60 on ${surface}`, ratio, GATE_TONE_TEXT, scheme);
 				}
 				// the button label on its fills - faint tints of the
 				// fill stop over the page - at rest (focus keeps the rest fill),

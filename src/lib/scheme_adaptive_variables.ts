@@ -21,6 +21,16 @@ export const scheme_adaptive_variables: Array<StyleVariable> = [
 	{ name: 'palette_lightness_00', base: '0.985', dark: '0.147' },
 	{ name: 'palette_lightness_100', base: '0.116', dark: '0.971' },
 	{ name: 'palette_lightness_curve', base: '1.15', dark: '0.76' },
+	{
+		name: '_palette_lightness_bound',
+		base: 'pow(min(max(0, ((var(--_surface_luminance_raised) + 0.05) / (4.53 + 3 * var(--_contrast)) - 0.05) / 1.0654), max(0, ((var(--_surface_luminance_nested) + 0.05) / 4.53 - 0.05) / 1.0654)), 1 / 3)',
+		dark: 'pow(max(min(1, ((var(--_surface_luminance_raised) + 0.05) * (4.53 + 3 * var(--_contrast)) - 0.05) / 0.9355), min(1, ((var(--_surface_luminance_nested) + 0.05) * 4.53 - 0.05) / 0.9355)), 1 / 3)'
+	},
+	{
+		name: '_palette_lightness_60',
+		base: 'min(var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) * pow(0.6, var(--palette_lightness_curve)), var(--_palette_lightness_bound))',
+		dark: 'max(var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) * pow(0.6, var(--palette_lightness_curve)), var(--_palette_lightness_bound))'
+	},
 	{ name: 'palette_chroma_min', base: '0.0132', dark: '0.0214' },
 	{ name: 'palette_chroma_max', base: '0.106', dark: '0.1088' },
 	{ name: 'chroma_curve', base: '1.3', dark: '1.27' },
@@ -29,6 +39,16 @@ export const scheme_adaptive_variables: Array<StyleVariable> = [
 	{ name: 'shade_lightness_00', base: '0.97', dark: '0.171' },
 	{ name: 'shade_lightness_100', base: '0.171', dark: '0.97' },
 	{ name: 'shade_lightness_curve', base: '1.25', dark: '1.2' },
+	{
+		name: '_surface_luminance_raised',
+		base: 'min(pow(max(0, var(--_shade_lightness_10)), 3) * (1 - 0.39 * (var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) / max(0.01, var(--_shade_lightness_10))), pow((pow(max(0, var(--_shade_lightness_00)), 1.25) * 0.94 + 0.0031), 2.4) * (1 - 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00))))',
+		dark: 'max(pow(max(0, var(--_shade_lightness_10)), 3) * (1 + 0.39 * (var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) / max(0.01, var(--_shade_lightness_10))), pow((max(pow(max(0, var(--_shade_lightness_00)), 1.25), min(0.0901, 0.0521 + 12.246 * pow(max(0, var(--_shade_lightness_00)), 3))) * 0.94 + 0.06), 2.4) * (1 + 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00))))'
+	},
+	{
+		name: '_surface_luminance_nested',
+		base: 'pow((pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.0031), 2.4)',
+		dark: 'pow((pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.06), 2.4)'
+	},
 	{ name: 'ink_00', base: 'var(--darken_00)', dark: 'var(--lighten_00)' },
 	{ name: 'ink_05', base: 'var(--darken_05)', dark: 'var(--lighten_05)' },
 	{ name: 'ink_10', base: 'var(--darken_10)', dark: 'var(--lighten_10)' },
@@ -115,7 +135,17 @@ export const scheme_adaptive_variables: Array<StyleVariable> = [
 	{ name: 'text_max', base: '#000', dark: '#fff' },
 	{ name: 'text_lightness_00', base: '0.97', dark: '0.146' },
 	{ name: 'text_lightness_100', base: '0.146', dark: '0.97' },
-	{ name: 'text_lightness_curve', base: '1.19', dark: '0.87' },
+	{ name: 'text_lightness_curve', base: '0.83', dark: '0.78' },
+	{
+		name: '_text_lightness_bound',
+		base: 'pow(max(0, ((var(--_surface_luminance_raised) + 0.05) / (4.53 + 5 * var(--_contrast)) - 0.05) / (1 + var(--neutral_chroma))), 1 / 3)',
+		dark: 'pow(min(1, ((var(--_surface_luminance_raised) + 0.05) * (4.53 + 5 * var(--_contrast)) - 0.05) / (1 - var(--neutral_chroma))), 1 / 3)'
+	},
+	{
+		name: '_text_lightness_50',
+		base: 'min(var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) * pow(0.5, var(--_text_lightness_curve)), var(--_text_lightness_bound))',
+		dark: 'max(var(--text_lightness_00) + (var(--text_lightness_100) - var(--text_lightness_00)) * pow(0.5, var(--_text_lightness_curve)), var(--_text_lightness_bound))'
+	},
 	{
 		name: 'selection_color',
 		base: 'oklch(var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1)) var(--hue_accent) / 40%)',

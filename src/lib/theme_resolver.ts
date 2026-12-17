@@ -18,12 +18,14 @@
  *   clamped as the browser clamps the `oklch()` it renders.
  * - The private ramp intermediates (`_palette_lightness_NN` and its
  *   shade/text twins, `_chroma_shape_NN`, `_palette_chroma_NN`,
- *   `_shade_ground_chroma`, and the contrast intermediates `_contrast`,
+ *   `_shade_ground_chroma`, the floor intermediates
+ *   `_surface_luminance_raised`/`_nested`, `_text_lightness_bound`, and
+ *   `_palette_lightness_bound`, and the contrast intermediates `_contrast`,
  *   `_contrast_ground_end`, `_shade_lightness_00`, `_shade_lightness_curve`,
  *   and `_text_lightness_curve`) always derive through the `ramps.ts`
  *   formulas from the resolved knobs - the `Theme` schema keeps a theme from
  *   setting one, and the resolver ignores one in `variables` as the renderer
- *   drops it. The ground end takes its slot from the theme's stance, or the
+ *   drops it. The ground end and the floors take their slot from the theme's stance, or the
  *   requested scheme for a dual-scheme theme - the information its mirrored
  *   slot carries. The OS preference input `_contrast_preference` resolves
  *   to 0: the gates measure the theme, and the preference only ever raises
@@ -84,7 +86,13 @@ import {
 	CONTRAST_PREFERENCE_NAME,
 	BORDER_COLOR_LIGHTNESS,
 	BORDER_CHROMA_MULTIPLIER,
+	CONTRAST_FLOORS,
 	ramp_lightness,
+	floored_ramp_lightness,
+	lightness_bound,
+	surface_luminance,
+	nested_surface_luminance,
+	shade_10_chroma,
 	ramp_chroma_shape,
 	ramp_chroma_at_shape,
 	shade_ground_chroma,
@@ -95,7 +103,10 @@ import {
 	to_chroma_shape_name,
 	to_lightness_curve_name,
 	to_lightness_stop_name,
+	to_lightness_bound_name,
+	to_surface_luminance_name,
 	type LightnessRampKnobs,
+	type SurfaceInputs,
 	type RampFamily
 } from './ramps.ts';
 import {
@@ -385,14 +396,85 @@ export class ThemeResolver {
 				field === '00' ? knobs.lightness_00 : field === '100' ? knobs.lightness_100 : knobs.curve;
 			return { ok: true, value };
 		}
-		// derived lightness intermediates - compute from the resolved knobs
+		// derived lightness intermediates - compute from the resolved knobs, the
+		// text ramps held to their contrast floors
 		const stop_match = LIGHTNESS_STOP_MATCHER.exec(name);
 		if (stop_match) {
 			const family = stop_match[1] as RampFamily;
 			const stop = stop_match[2] as NumericScaleVariant;
 			const knobs = this.#lightness_knobs(family, scheme, visited);
 			if (!knobs.ok) return knobs.error;
-			return { ok: true, value: ramp_lightness(knobs.value, stop) };
+			if (family === 'shade' || Number(stop) < Number(CONTRAST_FLOORS[family].stop)) {
+				return { ok: true, value: ramp_lightness(knobs.value, stop) };
+			}
+			const bound = this.#resolve(to_lightness_bound_name(family), scheme, visited);
+			if (!bound.ok) return bound;
+			return {
+				ok: true,
+				value: floored_ramp_lightness(
+					family,
+					knobs.value,
+					stop,
+					bound.value,
+					this.#stance ?? scheme
+				)
+			};
+		}
+		// the hardest surfaces text sits on, and the lightness each text ramp's
+		// floored stop has to reach on them - the direction follows the stance,
+		// as its mirrored slots do
+		if (name === to_surface_luminance_name(false)) {
+			const r = this.#resolve_all(
+				[
+					to_lightness_stop_name('shade', '00'),
+					to_lightness_stop_name('shade', '10'),
+					SHADE_GROUND_CHROMA_NAME,
+					'neutral_chroma',
+					to_chroma_shape_name('10')
+				],
+				scheme,
+				visited
+			);
+			if (!r.ok) return r.error;
+			const [lightness_00, lightness_10, chroma_00, neutral_chroma, shape_10] = r.values;
+			const inputs: SurfaceInputs = {
+				lightness_00: lightness_00!,
+				lightness_10: lightness_10!,
+				chroma_00: chroma_00!,
+				chroma_10: shade_10_chroma(neutral_chroma!, shape_10!, chroma_00!)
+			};
+			return { ok: true, value: surface_luminance(inputs, this.#stance ?? scheme) };
+		}
+		if (name === to_surface_luminance_name(true)) {
+			const r = this.#resolve(to_surface_luminance_name(false), scheme, visited);
+			if (!r.ok) return r;
+			return { ok: true, value: nested_surface_luminance(r.value, this.#stance ?? scheme) };
+		}
+		for (const family of ['text', 'palette'] as const) {
+			if (name !== to_lightness_bound_name(family)) continue;
+			const r = this.#resolve_all(
+				[
+					to_surface_luminance_name(false),
+					to_surface_luminance_name(true),
+					CONTRAST_NAME,
+					'neutral_chroma'
+				],
+				scheme,
+				visited
+			);
+			if (!r.ok) return r.error;
+			const [raised, nested, contrast, neutral_chroma] = r.values;
+			return {
+				ok: true,
+				value: lightness_bound(
+					family,
+					raised!,
+					nested!,
+					contrast!,
+					neutral_chroma!,
+					this.#stance ?? scheme
+				)
+			};
 		}
 		// derived chroma shape stops - the normalized curve both the palette
 		// chroma ramp and the neutral scales ride
