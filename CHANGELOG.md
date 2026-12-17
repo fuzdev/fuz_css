@@ -1,5 +1,41 @@
 # @fuzdev/fuz_css
 
+## 0.87.0
+
+### Minor Changes
+
+- feat: `.dark` and `.light` work on any element, making it a section in that color scheme whatever the page around it is. The section paints its own ground and text, themes apply inside it, and color knobs set on it (`--hue_neutral`, `--shade_lightness_00`, `--shade_chroma_00`, ...) re-derive its colors, with text held readable on its ground. Bundled CSS grows by about 0.2 to 0.3KB compressed, only where one of the classes is used. ([0fb744b](https://github.com/fuzdev/fuz_css/commit/0fb744b))
+  
+  `render_theme_style` and `render_style_variables` render on `.dark` and `.light` sections as well as the root, and a new `sections: false` option limits them to the root.
+- break: hold text readable in the CSS on any theme's ground ([abbe075](https://github.com/fuzdev/fuz_css/commit/abbe075))
+  
+  Muted text (`text_50` and up) now holds AA on the page and any single surface above it, and colored text (stop 60 and up, links included) holds it there and on a panel inside a panel, in any theme, with `chroma_scale` at or below 1. High contrast raises single surfaces to 7:1 for neutral text and 6:1 for colored text.
+  
+  - text renders darker in the light scheme and slightly lighter in dark: the `text_lightness_curve` defaults move from 1.19 and 0.87 to 0.83 and 0.78, which takes `text_50` on the base theme's light page from 3.5:1 to 5.4:1 and body text from 10.9:1 to 13.2:1
+  - colored text, selected fills, and stops past 60 render a little darker in the light scheme
+  - `--text_disabled` defaults to `text_40` instead of `text_50`
+  - high contrast underlines links, from the modifier and from `prefers-contrast: more`; a theme that sets `text_decoration` keeps its own under the OS preference
+  - `check_theme` gates `text_50` as muted text (`GATE_MUTED_TEXT`), and stop 60 on `shade_10` at every contrast and on nested surfaces, with higher thresholds at high contrast (`GATE_MUTED_TEXT_HIGH_CONTRAST`, `GATE_TONE_TEXT_HIGH_CONTRAST`)
+  - `ramps.ts` adds the floors (`CONTRAST_FLOORS`) with their evaluators and emitters
+- break: the palette's gamut clamp follows lightness in CSS, replacing the per-stop chroma caps ([1a3f7d9](https://github.com/fuzdev/fuz_css/commit/1a3f7d9))
+  
+  Each `--_palette_chroma_NN` is now held to the chroma every hue has in sRGB at that stop's own lightness, so a theme that rotates hues or moves `--palette_lightness_*` stays in gamut wherever it renders, with no compile step. Default colors shift imperceptibly, by at most 0.0035 chroma.
+  
+  - `compute_theme_caps`, `PALETTE_CHROMA_CAPS`, `compute_worst_hue_chroma_cap`, `CHROMA_STOP_CSS_MATCHER`, `CheckThemeOptions`, and `ThemeResolverOptions` are gone, along with the `caps` field of `ThemeDerived` and `CompiledTheme` and the `caps` options of `render_theme_style`, `check_theme`, and `create_theme_resolver` - delete the argument
+  - `ramp_chroma` and `ramp_chroma_at_shape` take the stop's lightness in place of a cap, `render_chroma_stop_css` takes only the stop, and `SHADE_GROUND_CHROMA_SLOPES` is renamed `GAMUT_CHROMA_SLOPES`, with `gamut_chroma` evaluating it
+  - a theme built on one hue no longer gets looser caps when baked: raise `chroma_scale` above 1 to use the room its hue has, and `check_theme` reports where it clips
+- feat: `check_theme` gates colored text at stop 60 on the surfaces just above the page as well as on the page: `code`'s `ink_05`, the `ink_10` of panels, asides, and hovered rows, `shade_10`, and an `ink_10` over either of the last two. A theme that passed before can fail these by setting a stop or a surface directly, and an `ink_NN`, `darken_NN`, or `lighten_NN` the theme sets as anything but an `oklch()` literal now lands in `unchecked`. ([c62ee69](https://github.com/fuzdev/fuz_css/commit/c62ee69))
+- break: rename `check_theme`'s `GATE_PALETTE_TEXT` to `GATE_TONE_TEXT`, which now gates the intents' colored text, chip labels, and button labels as it does the palette letters' ([a356bcd](https://github.com/fuzdev/fuz_css/commit/a356bcd))
+- feat: add the intent classes `.intent_accent`, `.intent_positive`, `.intent_negative`, `.intent_caution`, and `.intent_info`, which say what an element means rather than which hue it takes. On a `button` or a `.chip` one looks the way a `.palette_X` class does, from the intent's own scale, so a theme that moves the meaning to another hue moves them too. On any other element it colors the text at stop 60, which holds AA on the page, so `<p class="intent_negative">` replaces picking a stop like `color_c_50`; `input`, `textarea`, `select`, and a disabled label ignore it, and a computed intent name needs a `@fuz-classes` hint there. ([a356bcd](https://github.com/fuzdev/fuz_css/commit/a356bcd))
+  
+  `.palette_X` and `.intent_X` are the tone classes: each puts its scale in effect as the public `--tone_10`, `--tone_60`, and `--tone_70` hooks, and the button rule and the `chip` composite read the stops they need. Palette buttons and chips render as before, and both ship the rules for every tone class, so a class name built at runtime colors them. `variable_data.ts` exports `ToneClassName`, `tone_class_names`, `tone_class_scale`, and `tone_stops`.
+- perf: register the private ramp numbers with `@property`, so the browser computes each one once instead of once per color that reads it - about a fifth off the first style calculation of a bundled page, for about 0.25KB more compressed CSS. Browsers without `@property` render the same colors as before. ([abbe075](https://github.com/fuzdev/fuz_css/commit/abbe075))
+
+### Patch Changes
+
+- fix: gaps in the element styles - a focused `contenteditable` no longer rings the links and controls inside it, `summary` takes the theme's focus ring, a lone `code` in a `pre` is one scrolling box instead of a background per line, `dl` and `figure` get a flow margin, links in headings keep the heading's weight, `small` scales in headings and is never larger than the text around it, a selected `.menuitem` keeps its accent edge on hover, and text in a shadow root using `style.css` no longer renders at 62.5% ([8c36c82](https://github.com/fuzdev/fuz_css/commit/8c36c82))
+- fix: darken guestbook's light palette and its muted text, so both read on the gray page and its panels ([1a3f7d9](https://github.com/fuzdev/fuz_css/commit/1a3f7d9))
+
 ## 0.86.0
 
 ### Minor Changes
