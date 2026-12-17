@@ -3,7 +3,7 @@
 </script>
 
 <!-- plain semantic elements with only the built-in conventions (`.title`,
-	`.selected`, `.palette_c`) and the `row` layouts the controls need, so it
+	`.selected`, `.intent_negative`) and the `row` layouts the controls need, so it
 	shows what the defaults do on their own -->
 <h3>Moss survey</h3>
 <p>
@@ -40,7 +40,7 @@
 	<div class="row_wrap gap_sm">
 		<button type="submit">save</button>
 		<button type="button" class="selected" aria-pressed="true">selected</button>
-		<button type="button" class="palette_c">discard</button>
+		<button type="button" class="intent_negative">discard</button>
 		<button type="button" disabled>disabled</button>
 	</div>
 </form>

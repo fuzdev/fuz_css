@@ -8,11 +8,13 @@ fuz_css is a semantic-first CSS framework and design system.
 Semantic HTML looks finished with zero classes:
 headings, links, buttons, forms, tables, and callouts come styled,
 and block elements space themselves.
-Themes are a handful of knobs, not a stylesheet:
-hues, intents, lightness curves, and scales
-re-derive every color and size in plain CSS,
-and the contrast, gamut, and ramp-order checks the shipped themes pass
-are an API you can run on your own.
+
+Themes are a handful of knobs, not a stylesheet.
+Hues, lightness curves, and scales re-derive every color and size in plain CSS,
+which also keeps text readable on whatever ground a theme picks,
+and you can check your own themes for contrast and color gamut
+with the same functions the shipped ones are tested with.
+
 A Vite plugin generates one stylesheet holding only the variables, base styles,
 and utility classes your code uses, for Svelte, React, Preact, Solid, and plain HTML.
 
@@ -86,13 +88,13 @@ This form looks finished, themed, and spaced with only a built-in convention cla
 ```
 
 The `title` class is one of the built-in conventions the base styles recognize,
-like `selected` and `palette_c`.
+like `selected` and `intent_negative`.
 When the defaults don't cover something, reach for a class:
 
 ```html
 <!-- composite, token, and literal classes -->
 <div class="row gap_md justify-content:space-between">
-	<button class="palette_c">delete</button>
+	<button class="intent_negative">delete</button>
 	<button class="selected">saved</button>
 </div>
 ```

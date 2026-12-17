@@ -9,6 +9,7 @@
 
 	import Introduction from './Introduction.svelte';
 	import KitchenSink from './KitchenSink.svelte';
+	import GroundSamples from './GroundSamples.svelte';
 	import { MAIN_HEADER_MARGIN_TOP } from './constants.ts';
 
 	const site = site_context.get();
@@ -34,13 +35,26 @@
 		<h2>Semantic defaults</h2>
 		<p>
 			This is plain semantic HTML with almost no classes: every element below takes its look from
-			the defaults, with only the built-in conventions and two rows to lay out the controls. Pick a
-			theme in the <a href={resolve('/docs/themes')}>themes</a> docs, or drag a knob in the
-			<a href="{resolve('/docs/themes')}#Theme-editor">theme editor</a>, and it all follows.
+			the defaults, with only the built-in conventions and two rows to lay out the controls.
 		</p>
 		<div class="panel p_lg">
 			<KitchenSink />
 		</div>
+	</section>
+	<section class="width_atmost_md width:100% px_md">
+		<h2>Readable on any ground</h2>
+		<p>
+			These boxes hold the same content. The first two only
+			<a href="{resolve('/docs/themes')}#Dark-and-light-sections">name a color scheme</a>, so they
+			keep it when the page around them switches. The third adds three knobs for its ground, and the
+			rest is derived from them in CSS, down to how strong the text has to be to read.
+		</p>
+		<GroundSamples />
+		<p>
+			A whole theme works the same way. Pick one in the <a href={resolve('/docs/themes')}>themes</a>
+			docs, or drag a knob in the <a href="{resolve('/docs/themes')}#Theme-editor">theme editor</a>,
+			and this page follows.
+		</p>
 	</section>
 	<section class="width_atmost_sm p_sm border_radius_md shadow_xs text-align:center">
 		fuz_css is part of the <a href="https://www.fuz.dev/stack">Fuz stack</a>, <br /> see the

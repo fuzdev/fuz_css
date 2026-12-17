@@ -35,6 +35,7 @@
 	import type { Theme } from '#lib/variable.ts';
 	import ThemeEditor from '#routes/ThemeEditor.svelte';
 	import ThemePreview from '#routes/ThemePreview.svelte';
+	import GroundSamples from '#routes/GroundSamples.svelte';
 	import { snapshot } from '$app/navigation';
 
 	const LIBRARY_ITEM_NAME = 'themes';
@@ -85,7 +86,7 @@
 			<TomeLink slug="variables" />, where a handful of high-leverage knobs (hue angles,
 			<code>chroma_scale</code>, the lightness curves - see <TomeLink slug="colors" />) reshape
 			everything derived from them. Selecting a theme applies it to this whole website and loads its
-			knobs into the editor below.
+			knobs into the <a href="#Theme-editor">editor</a> below.
 		</p>
 		<!-- the controls get their own right-justified row above the picker and
 			preview, so they can reach left over the picker without forcing a wrap -->
@@ -119,22 +120,32 @@
 				</ThemePreview>
 			</div>
 		</div>
+	</TomeSection>
+	<TomeSection>
+		<TomeSectionHeader text="Contrast" />
 		<p>
-			Contrast is a knob, not a theme: <code>--contrast</code> moves the page ground toward white in
-			light mode or near-black in dark, bends the text curve toward the contrast end, bends the
-			shade curve only slightly so raised surfaces stay close to the ground, raises the contrast
-			that muted and <TomeLink slug="colors" hash="#Palette-variables">colored text</TomeLink> hold,
-			and moves the default control border, which starts a quarter of the way from
-			<code>shade_30</code> to <code>shade_50</code>, the rest of the way there, strengthening
-			whatever theme it sits on. A theme may set it like any knob. The high contrast modifier sets
-			it, underlines links, and composes over any theme with <code>compose_themes</code> (flatten +
-			last-wins), so every theme gets the variant for free: picking it sets <code>--contrast</code>
-			to 0.5, as picking a theme sets that theme's knobs, replacing whatever value the theme
-			authored. The OS <code>prefers-contrast: more</code> preference instead sets its own input to
-			the same value, and the effective contrast is the larger of the two - so the preference
-			renders what the modifier does over a theme at the default, only ever raises a theme's own
-			contrast, and no theme can silence it. It underlines links too, unless the theme sets
-			<code>--text_decoration</code> itself.
+			Text holds its contrast in every theme without a setting. Muted text (<code>text_50</code>)
+			and up reads at 4.5:1 or better on the page and the surfaces above it, whatever ground a theme
+			picks, and so does <TomeLink slug="colors" hash="#Palette-variables">colored text</TomeLink>
+			at stop 60 and up. The CSS solves both from the ground, so only a theme that sets a text color
+			directly or raises a chroma scale above 1 can miss.
+		</p>
+		<p>
+			<code>--contrast</code> strengthens whatever theme it sits on, from 0 to 1. The page ground
+			moves toward white in light or near-black in dark, text and control borders move away from it,
+			and the surfaces above the page stay close to it. It's a knob, so a theme may set its own.
+		</p>
+		<p>
+			The contrast picker above composes the high contrast modifier over the picked theme, as
+			<code>compose_themes(theme, contrast_modifiers.high)</code> does in code, so every theme gets
+			a high contrast variant for free. It sets <code>--contrast</code> to 0.5, replacing the
+			theme's own value, which raises neutral text to 7:1 and colored text to 6:1, and it underlines
+			links.
+		</p>
+		<p>
+			A reader whose OS asks for more contrast (<MdnLink path="Web/CSS/@media/prefers-contrast" />)
+			gets the same result with nothing to pick. The larger of that and the theme's own contrast
+			applies, so a theme can go further but can't turn the preference down.
 		</p>
 	</TomeSection>
 	<TomeSection>
@@ -159,14 +170,45 @@
 			no daytime appearance. Every other theme is dual-scheme, parchment included, whose dark
 			appearance is the same page by candlelight.
 		</p>
+	</TomeSection>
+	<TomeSection>
+		<TomeSectionHeader text="Dark and light sections" />
 		<p>
-			A stanced theme stays plain data. What the stance implies, the scheme-adaptive defaults
-			re-slotted into its one appearance, is computed where the theme renders rather than stored in
-			it, so a saved theme never carries a stale copy: <code>resolve_theme_stance(theme)</code> in
-			<ModuleLink module_path="theme_stance.ts" /> returns the theme with its
-			<code>scheme_mirror</code> beside it, ready for
-			<code>render_theme_style(resolved.theme, resolved)</code>.
+			The same <code>dark</code> and <code>light</code> classes work on any other element, which
+			then renders as a page in that scheme would, whatever the page around it is. The section
+			paints its own ground and text color, and the theme, its links, controls, and shadows all
+			follow. Switch this page's scheme and the samples keep theirs:
 		</p>
+		<GroundSamples />
+		<p>
+			Color knobs set on the section re-derive everything inside it, as the third sample does, so a
+			brand color becomes a ground with three of them. Text on it still reads, since its contrast is
+			solved from the section's own ground. Sections nest, and the innermost class wins.
+		</p>
+		<ul>
+			<li>
+				Hues, chroma scales, and <code>--contrast</code> inherit from the page. Variables that
+				depend on the scheme, like <code>--shade_lightness_00</code> or <code>--link_color</code>,
+				start over from the theme, as does anything else the theme sets. So one your own CSS sets on
+				<code>:root</code> may not reach a section. Set it in a
+				<a href="#Applying-a-theme">theme</a>, or on the section too.
+			</li>
+			<li>
+				An intent's hue inherits as a number, so on a section set <code>--hue_accent</code> rather
+				than the letter it's bound to.
+			</li>
+			<li>
+				Put the class on a wrapper rather than on a <code>.panel</code> or another element with a
+				fill of its own, which would cover the section's ground.
+			</li>
+			<li>
+				The <code>dark:</code> and <code>light:</code> class modifiers follow the page's scheme, not
+				a section's.
+			</li>
+			<li>
+				Under a theme with a single-scheme stance, a section keeps the theme's one appearance.
+			</li>
+		</ul>
 	</TomeSection>
 	<TomeSection>
 		<TomeSectionHeader text="Applying a theme" />
@@ -202,14 +244,22 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 			Pass it your registry as <code>themes</code> so a picked theme persists by name, and
 			<code>resolve_theme=&lbrace;resolve_theme_stance&rbrace;</code> from
 			<ModuleLink module_path="theme_stance.ts" /> so a single-scheme theme like phosphor renders
-			its stance mirror. Outside Svelte, <code>render_theme_style</code> in
-			<ModuleLink module_path="theme.ts" /> does the same rendering for any framework.
+			its one appearance in both schemes.
+		</p>
+		<p>
+			Outside Svelte, <code>render_theme_style(theme)</code> in
+			<ModuleLink module_path="theme.ts" /> returns the same CSS for any framework. Resolve a
+			single-scheme theme first: <code>resolve_theme_stance(theme)</code> returns it with a
+			<code>scheme_mirror</code> beside it, ready for
+			<code>render_theme_style(resolved.theme, resolved)</code>. The mirror is computed where the
+			theme renders, so a saved theme stays plain data and never carries a stale copy.
 		</p>
 		<p>
 			Knobs take effect at the root: the derived color stops compute on <code>:root</code> and
 			descendants inherit the result, so setting a knob like <code>--chroma_scale</code> on an
-			element changes nothing below it. Set knobs through a theme, and when a subtree needs its own
-			color, set the variable its styles read there instead.
+			ordinary element changes nothing below it. Set knobs through a theme, or color knobs on a
+			<a href="#Dark-and-light-sections">dark or light section</a>. When some other subtree needs
+			its own color, set the variable its styles read there instead.
 		</p>
 	</TomeSection>
 	<TomeSection>
@@ -239,10 +289,11 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 			gates measure the pairings the default styles make on the page background and the surfaces
 			above it - body, muted, and disabled text, links, borders, fills, and colored labels,
 			including a <code>.palette_a</code> or <code>.intent_negative</code> button's label on its own
-			tinted fill at rest, hovered, and pressed. They follow the role variables those styles paint
-			through, so a theme that sets <code>border_color</code> to <code>var(--text_60)</code> has its
-			borders measured at <code>text_60</code>, in an entry named
-			<code>border_color vs shade_00</code>. The control border's floor rises with the theme's
+			tinted fill at rest, hovered, and pressed. The CSS already holds muted and colored text to
+			these, so a failure there usually points at a color the theme sets directly. The gates follow
+			the role variables those styles paint through, so a theme that sets <code>border_color</code>
+			to <code>var(--text_60)</code> has its borders measured at <code>text_60</code>, in an entry
+			named <code>border_color vs shade_00</code>. The control border's floor rises with the theme's
 			contrast: deliberately soft at the default, and 3:1 against the ground once
 			<code>--contrast</code> reaches the high contrast value.
 		</p>

@@ -988,6 +988,14 @@ is an internal fixture the example apps import through node_modules.
 
 ### Docs site - ./src/routes/
 
+The home page shows the defaults with [KitchenSink.svelte](src/routes/KitchenSink.svelte)
+and sections with [GroundSamples.svelte](src/routes/GroundSamples.svelte), one
+content on a light, a dark, and a knob-set ground, each showing the tag that
+makes it, under a picker for the page's own scheme (the themes docs page
+shows it too). The home page's opening text,
+[Introduction.svelte](src/routes/Introduction.svelte), also opens the docs, and
+README.md says the same, so change them together.
+
 The themes docs page hosts an inline theme editor built from
 [ThemeEditor.svelte](src/routes/ThemeEditor.svelte),
 [KnobControl.svelte](src/routes/KnobControl.svelte),

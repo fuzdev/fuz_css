@@ -7,10 +7,15 @@
 <p>
 	fuz_css is a semantic-first CSS framework and design system. Semantic HTML looks finished with
 	zero classes: headings, links, buttons, forms, tables, and callouts come styled, and block
-	elements space themselves. Themes are a handful of knobs, not a stylesheet: hues, intents,
-	lightness curves, and scales re-derive every color and size in plain CSS, and the contrast, gamut,
-	and ramp-order checks the shipped themes pass are an API for checking your own. See the
-	<a href={resolve('/docs/themes')}>themes</a> and try the editor.
+	elements space themselves.
+</p>
+<p>
+	<a href={resolve('/docs/themes')}>Themes</a> are a handful of knobs, not a stylesheet. Hues,
+	lightness curves, and scales re-derive every color and size in plain CSS, which also keeps text
+	readable on whatever ground a theme picks. Try the
+	<a href="{resolve('/docs/themes')}#Theme-editor">theme editor</a>, and
+	<a href="{resolve('/docs/themes')}#Validating-and-compiling-themes">check your own themes</a> for
+	contrast and color gamut with the same functions the shipped ones are tested with.
 </p>
 <p>
 	The <a href={resolve('/docs/setup')}>Vite plugin</a> generates one stylesheet with the theme
@@ -25,6 +30,6 @@
 
 <UnfinishedImplementationWarning>
 	fuz_css is in early alpha with breaking changes ahead. Your input and feedback is appreciated in
-	the GitHub issues for bugs and
+	the <a href="https://github.com/fuzdev/fuz_css/issues">issues</a> for bugs and
 	<a href="https://github.com/fuzdev/fuz_css/discussions">discussions</a> for everything else.
 </UnfinishedImplementationWarning>
