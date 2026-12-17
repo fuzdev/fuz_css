@@ -291,6 +291,19 @@ describe('selected composites', () => {
 		}
 	});
 
+	test('a selected or pressed .menuitem keeps its accent edge on hover', () => {
+		const rules = flatten_rules(composite_css('menuitem'));
+		const resolve = (attrs: string) =>
+			resolve_declarations(rules, null, `<button ${attrs}></button>`);
+		for (const attrs of ['class="menuitem selected"', 'class="menuitem" aria-pressed="true"']) {
+			const rest = resolve(attrs);
+			const hover = resolve(`${attrs} data-hover`);
+			assert.strictEqual(hover.get('--border_color'), 'var(--accent_50)', attrs);
+			assert.strictEqual(hover.get('--border_color'), rest.get('--border_color'), attrs);
+			assert.notStrictEqual(hover.get('background-color'), rest.get('background-color'), attrs);
+		}
+	});
+
 	test('a pressed .plain button keeps the selected fill and edge', () => {
 		const rules = flatten_rules(composite_css('plain'));
 		for (const html of [
@@ -303,6 +316,35 @@ describe('selected composites', () => {
 		const unselected = resolve_declarations(rules, null, '<button class="plain"></button>');
 		assert.strictEqual(unselected.get('--button_fill'), 'transparent');
 		assert.strictEqual(unselected.get('--border_color'), 'transparent');
+	});
+});
+
+describe('code blocks', () => {
+	test('a lone code in a pre is one scrolling box, and other code stays inline', () => {
+		const pre = (html: string): Map<string, string> => {
+			const code = create_element(html).querySelector('code');
+			assert(code, html);
+			const resolved: Map<string, string> = new Map();
+			for (const rule of base_rules) {
+				// jsdom can't parse the vendor pseudo-elements, and they aren't the code's
+				if (rule.media.length || rule.selector.includes('::')) continue;
+				if (!code.matches(to_matchable(rule.selector))) continue;
+				for (const [property, value] of rule.declarations) resolved.set(property, value);
+			}
+			return resolved;
+		};
+		const block = pre('<pre><code>a</code></pre>');
+		assert.strictEqual(block.get('display'), 'block');
+		assert.strictEqual(block.get('white-space'), 'inherit');
+		assert.strictEqual(block.get('overflow'), 'auto');
+		for (const html of [
+			'<pre><code>a</code><code>b</code></pre>',
+			'<pre><code class="inline">a</code></pre>',
+			'<pre class="unstyled"><code>a</code></pre>',
+			'<p><code>a</code></p>'
+		]) {
+			assert.notStrictEqual(pre(html).get('display'), 'block', html);
+		}
 	});
 });
 
@@ -344,7 +386,8 @@ describe('form controls', () => {
 
 	test('text size adjustment is 100%, leaving the reader text scaling', () => {
 		const root = base_rules.find(
-			(r) => r.media.length === 0 && r.selector.includes(':root') && r.declarations.has('font-size')
+			(r) =>
+				r.media.length === 0 && r.selector.includes(':root') && r.declarations.has('line-height')
 		);
 		assert(root);
 		for (const property of [
@@ -439,6 +482,9 @@ describe('forced colors', () => {
 			assert.strictEqual(resolve(html).size, 0, html);
 		}
 		assert.strictEqual(resolve('<a class="unstyled" data-focus-visible></a>').size, 0);
+		// a summary rings like a link
+		assert_focused(resolve('<summary data-focus-visible></summary>'), 'summary');
+		assert.strictEqual(resolve('<summary></summary>').size, 0);
 	});
 
 	test('.selectable and .menuitem restate the selection cue inside their rules', () => {

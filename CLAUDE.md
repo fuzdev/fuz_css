@@ -81,9 +81,10 @@ or color values.
 1. **Semantic styles** - The reset stylesheet styles HTML elements (buttons,
    inputs, links, headings, forms, tables) without adding classes. Uses
    low-specificity `:where()` selectors so your styles easily override the
-   defaults. Add `class="unstyled"` to any element to opt out of opinionated
+   defaults. Add `class="unstyled"` to opt an element out of opinionated
    styling (colors, borders, decorative properties) while keeping
-   normalizations (font inheritance, border-collapse). Focus shows as an
+   normalizations (font inheritance, border-collapse); structural elements
+   (tables, `small`) have no opt-out. Focus shows as an
    outline ring alone, on `:focus-visible`; ARIA state attributes style the
    elements they belong to (`button[aria-pressed]` as selected, `a[aria-current]`
    as the selected link, `aria-disabled` as disabled but still focusable,

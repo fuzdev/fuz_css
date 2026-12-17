@@ -29,7 +29,8 @@
 			<TomeLink slug="variables" /> and include appropriate spacing, so plain HTML gets
 			user-friendly styling and theme integration automatically. The defaults are low specificity
 			using <code>:where</code> so they're easy to override, and you can opt out by adding
-			<code>.unstyled</code> to an element.
+			<code>.unstyled</code> to an element. A few structural elements, like tables and
+			<code>small</code>, have no opt-out.
 		</p>
 	</section>
 	<aside>
@@ -80,6 +81,14 @@
 		<pre>a <code class="display:inline">pre</code> is
   preformatted
 					text</pre>
+		<p>
+			A <code>code</code> alone in a <code>pre</code>, as markdown renderers write a code block, is
+			one box that scrolls:
+		</p>
+		<pre><code
+				>const a = 1;
+const b = 2;</code
+			></pre>
 	</TomeSection>
 	<TomeSection>
 		<TomeSectionHeader text="details and summary">

@@ -126,7 +126,14 @@ test('the forced-colors mappings ship with their elements, in fuz.preferences', 
 	const rules = index.rules.filter((r) => r.css.startsWith('@media (forced-colors: active)'));
 	assert.deepEqual(
 		rules.map((r) => [...r.elements].sort()),
-		[['input'], ['input'], ['select'], ['a'], ['button', 'input', 'select', 'textarea']]
+		[
+			['input'],
+			['input'],
+			['select'],
+			['a'],
+			['summary'],
+			['button', 'input', 'select', 'textarea']
+		]
 	);
 	for (const rule of rules) {
 		assert.isFalse(rule.is_core, rule.css);
@@ -331,4 +338,50 @@ test('a selected link keeps the focus outline color every link has', () => {
 	for (const rule of rules) {
 		assert.notInclude(rule.css, '--outline_color');
 	}
+});
+
+test('a focused host sets its ring on the property, so what it holds does not inherit one', () => {
+	// `--outline_width` inherits, and every link and control inside reads it
+	const index = parse_style_css(main_stylesheet_text);
+	for (const host of ['[contenteditable]', 'summary']) {
+		const rules = index.rules.filter((r) => r.css.startsWith(`:where(${host}`));
+		const focus = rules.find((r) => r.css.includes(':focus-visible)'));
+		assert(focus, `style.css carries a ${host} focus rule`);
+		assert.include(focus.css, 'outline: var(--outline_width_focus)');
+		for (const rule of rules) {
+			assert.notMatch(rule.css, /--outline_width:/, host);
+		}
+	}
+});
+
+test('the root font size skips `:host`, which has no `body` to restore it', () => {
+	const index = parse_style_css(main_stylesheet_text);
+	const rules = index.rules.filter((r) => r.css.includes('font-size: 62.5%;'));
+	assert.strictEqual(rules.length, 1);
+	assert.isTrue(rules[0]!.css.startsWith(':root {'));
+	assert.isTrue(rules[0]!.is_core);
+});
+
+test('headings size and weigh what they hold', () => {
+	const index = parse_style_css(main_stylesheet_text);
+	const find = (suffix: string) => {
+		const i = index.rules.findIndex((r) =>
+			r.css.startsWith(`:where(:is(h1, h2, h3, h4, h5, h6, .heading) ${suffix}) {`)
+		);
+		assert.notStrictEqual(i, -1, suffix);
+		return i;
+	};
+	// equal specificity, so each has to follow the rule it overrides
+	const link = find('a:not(.unstyled)');
+	assert.include(index.rules[link]!.css, 'font-weight: inherit;');
+	assert.isAbove(
+		link,
+		index.rules.findIndex((r) => r.css.startsWith(':where(a:not(.unstyled)) {'))
+	);
+	const small = find('small');
+	assert.include(index.rules[small]!.css, 'font-size: 0.83em;');
+	assert.isAbove(
+		small,
+		index.rules.findIndex((r) => r.css.startsWith(':where(small) {'))
+	);
 });

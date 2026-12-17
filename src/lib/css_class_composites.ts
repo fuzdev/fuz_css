@@ -343,9 +343,13 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				--border_color: var(--border_color_30);
 				background-color: var(--ink_10);
 			}
-			.menuitem:where(:not(:disabled):not([aria-disabled='true'])):active,
-			.menuitem:is(.selected, [aria-pressed='true']):hover {
+			.menuitem:where(:not(:disabled):not([aria-disabled='true'])):active {
 				--border_color: var(--border_color_30);
+				background-color: var(--ink_20);
+			}
+			/* hover deepens the fill and keeps the selected edge */
+			.menuitem:is(.selected, [aria-pressed='true']):hover {
+				--border_color: var(--accent_50);
 				background-color: var(--ink_20);
 			}
 			.menuitem.plain {

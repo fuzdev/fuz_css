@@ -96,6 +96,11 @@ Notes:
 		}
 	}
 	@media (forced-colors: active) {
+		:where(summary:not(.unstyled):focus-visible) {
+			outline-color: CanvasText;
+		}
+	}
+	@media (forced-colors: active) {
 		/* Highlight marks selection alone, so the focus ring takes the text color
 			rather than the browser's forced pick, which can be Highlight too */
 		:where(:is(button, input, textarea, select):not(.unstyled):focus-visible) {
@@ -162,7 +167,6 @@ Notes:
 		accent-color: var(--accent_50);
 		scrollbar-color: var(--scrollbar_thumb_color) var(--scrollbar_track_color);
 		line-height: var(--line_height_md);
-		font-size: 62.5%; /* see `body.font-size`, using `rem` font size units with a base 16px */
 		/* stops mobile browsers inflating text on their own (iOS Safari after an
 			orientation change); `100%` rather than `none`, which can also block the
 			reader's own text scaling on some mobile browsers - a desktop browser
@@ -172,6 +176,11 @@ Notes:
 		-webkit-text-size-adjust: 100%;
 		text-size-adjust: 100%;
 		-webkit-tap-highlight-color: transparent;
+	}
+	/* apart from `:host`, whose text inherits the size around it - `rem` reads
+		the document root alone, and no `body` restores the size in a shadow root */
+	:root {
+		font-size: 62.5%; /* see `body.font-size`, using `rem` font size units with a base 16px */
 	}
 	:root.dark {
 		color-scheme: dark;
@@ -312,6 +321,11 @@ Respects `hidden="until-found"` for find-in-page support.
 		margin-top: calc(var(--flow_margin, var(--space_lg)) * 1.62);
 		text-transform: uppercase;
 	}
+	/* a link in a heading keeps the heading's weight, on every tier and under
+		`--heading_font_weight` */
+	:where(:is(h1, h2, h3, h4, h5, h6, .heading) a:not(.unstyled)) {
+		font-weight: inherit;
+	}
 	/* a heading opening a padded or bordered box sits on the box's padding -
 		these boxes don't collapse a child's margin away, so the top margin
 		would stack on it. Not global: in a page's flow, the first heading of a
@@ -339,6 +353,8 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 			ul,
 			ol,
 			menu,
+			dl,
+			figure,
 			form,
 			fieldset,
 			table,
@@ -428,6 +444,16 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		white-space: pre;
 		overflow: auto;
 		max-width: 100%;
+	}
+
+	/* the code block markdown renderers emit: one box that scrolls, rather than
+		inline code's background per line. `:only-child`, so a `pre` of several
+		`code` lines keeps them inline */
+	:where(pre:not(.unstyled) > code:only-child:not(.unstyled, .inline)) {
+		display: block;
+		overflow: auto;
+		white-space: inherit;
+		padding: var(--space_xs3) var(--space_xs);
 	}
 
 	:where(hr:not(.unstyled)) {
@@ -660,9 +686,10 @@ see https://caniuse.com/css-has
 		outline: none;
 	}
 
+	/* sets the width on the property, not `--outline_width`, which the links and
+		controls inside would inherit and ring with */
 	:where([contenteditable]:not(.unstyled):focus-visible) {
-		--outline_width: var(--outline_width_focus);
-		outline: var(--outline_width) var(--outline_style) var(--outline_color);
+		outline: var(--outline_width_focus) var(--outline_style) var(--outline_color);
 		outline-offset: var(--outline_offset);
 	}
 	/* split from contenteditable, which no element or class names, so the
@@ -673,7 +700,7 @@ see https://caniuse.com/css-has
 		--outline_width: var(--outline_width_active);
 	}
 	:where([contenteditable]:not(.unstyled):active) {
-		--outline_width: var(--outline_width_active);
+		outline-width: var(--outline_width_active);
 	}
 
 	/* TODO could improve this with the coming `:has` selector
@@ -908,8 +935,13 @@ TODO think through these patterns to get somewhere consistent
 		min-height: var(--button_min_height, var(--input_height_compact));
 	}
 
+	/* never larger than the text around it, like inside a `.sized_xs` control */
 	:where(small) {
-		font-size: var(--font_size_sm);
+		font-size: min(var(--font_size_sm), 1em);
+	}
+	/* a heading's `small` follows its tier, sized like the browser's `smaller` */
+	:where(:is(h1, h2, h3, h4, h5, h6, .heading) small) {
+		font-size: 0.83em;
 	}
 
 	:where(img, picture, canvas, svg, video) {
@@ -926,6 +958,12 @@ TODO think through these patterns to get somewhere consistent
 		cursor: pointer;
 		padding: var(--space_md);
 		border-radius: var(--border_radius, var(--border_radius_xs));
+	}
+	/* on the property for the reason `[contenteditable]` is - a summary can hold
+		links and controls */
+	:where(summary:not(.unstyled):focus-visible) {
+		outline: var(--outline_width_focus) var(--outline_style) var(--outline_color);
+		outline-offset: var(--outline_offset);
 	}
 	:where(summary:hover:not(.unstyled)) {
 		background-color: var(--ink_10);
