@@ -63,7 +63,6 @@ import {
 	render_chroma_shape_css,
 	render_chroma_stop_css,
 	render_shadow_tint_css,
-	PALETTE_CHROMA_CAPS,
 	render_lightness_stop_css,
 	render_neutral_stop_css,
 	render_ramp_color_css,
@@ -286,7 +285,7 @@ export const default_variables: Array<StyleVariable> = [
 
 	// per-slot chroma-character knobs - each multiplies its slot's chroma under
 	// the global chroma_scale, so the slot's character holds at any global
-	// setting; at or below 1 stays inside the gamut caps, above 1 knowingly clips
+	// setting; at or below 1 stays inside sRGB, above 1 knowingly clips
 	...palette_variants.map((letter) => ({
 		name: `palette_${letter}_chroma_scale`,
 		base: String(PALETTE_CHROMA_MULTIPLIERS[letter]),
@@ -301,7 +300,7 @@ export const default_variables: Array<StyleVariable> = [
 		name: 'chroma_scale',
 		base: '1',
 		summary:
-			'0 makes the palette grayscale (the neutral scales have their own knob), above 1 is vivid and can clip past the sRGB gamut caps'
+			'0 makes the palette grayscale (the neutral scales have their own knob), above 1 is vivid and can clip past the sRGB gamut'
 	},
 
 	/*
@@ -393,7 +392,7 @@ export const default_variables: Array<StyleVariable> = [
 	/*
 
 	palette chroma - request knobs + the shared normalized shape, with the derived
-	stops clamped per stop by the worst-hue sRGB gamut caps (see ramps.ts);
+	stops held to the chroma every hue has at their lightness (see ramps.ts);
 	chroma_scale multiplies outside the clamp at the color stops
 
 	*/
@@ -421,11 +420,11 @@ export const default_variables: Array<StyleVariable> = [
 		base: render_chroma_shape_css(stop)
 	})),
 
-	// capped palette chroma stops (per-scheme caps)
+	// gamut-clamped palette chroma stops - one definition per stop, since the
+	// clamp follows the stop's lightness
 	...numeric_scale_variants.map((stop) => ({
 		name: to_palette_chroma_name(stop),
-		base: render_chroma_stop_css(stop, PALETTE_CHROMA_CAPS.light[stop]),
-		dark: render_chroma_stop_css(stop, PALETTE_CHROMA_CAPS.dark[stop])
+		base: render_chroma_stop_css(stop)
 	})),
 
 	// palette color stops - one definition per stop; the scheme flip lives in the knobs

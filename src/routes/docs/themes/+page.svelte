@@ -7,7 +7,7 @@
 		type ThemeEditorSnapshotData
 	} from '#routes/theme_editor_state.svelte.ts';
 	import { site_themes } from '#routes/site_themes.ts';
-	import { UNSAVED_THEME_NAME, register_draft_caps_source } from '#routes/theme_draft.svelte.ts';
+	import { UNSAVED_THEME_NAME } from '#routes/theme_draft.ts';
 
 	const create_editor = (): ThemeEditorState => new ThemeEditorState({ themes: site_themes });
 
@@ -16,14 +16,6 @@
 	// snapshot below only covers history navigation; rooted, since the page
 	// instance that first creates it is destroyed by that navigation
 	let session_editor: ThemeEditorState | null = null;
-
-	// the session editor outlives the page, and so does its draft, applied on
-	// every page - so its caps source is registered once and never removed
-	const create_session_editor = (): ThemeEditorState => {
-		const editor = create_rooted_theme_editor({ themes: site_themes });
-		register_draft_caps_source(() => editor.compiled.caps);
-		return editor;
-	};
 </script>
 
 <script lang="ts">
@@ -53,7 +45,9 @@
 	const theme_state = get_theme_state();
 
 	// the server renders a fresh editor per request; the browser keeps one
-	const editor = BROWSER ? (session_editor ??= create_session_editor()) : create_editor();
+	const editor = BROWSER
+		? (session_editor ??= create_rooted_theme_editor({ themes: site_themes }))
+		: create_editor();
 
 	// adopt whatever the page already applies - a theme persisted from an
 	// earlier visit - before the effect below starts writing; a dirty editor
@@ -254,38 +248,36 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 			anything other than an <code>oklch(L C H)</code> numeric literal or an exact
 			<code>var()</code> reference to another gated color. <code>passed</code> says every evaluated
 			entry passes and <code>complete</code> that nothing is unchecked - a theme can pass everything
-			the gates could read and still leave inputs unread. Called alone, <code>check_theme</code>
-			measures at the default chroma caps, so a theme that moves hues or lightness can fail gamut
-			where its own caps would hold. For a CI or test assertion, check the report
-			<code>compile_theme</code> (below) returns, which runs the gates with the caps it recomputes -
-			what the theme renders with when baked over the default variables, or rendered as
-			<code>render_theme_style(compiled.theme, compiled)</code> (pass the build's configured set,
-			<code>compile_theme(theme, {'{variables}'})</code>, to measure what a build with those
-			<code>variables</code> bakes):
+			the gates could read and still leave inputs unread. To hold a theme to the gates in a test:
 		</p>
 		<Code
 			lang="ts"
 			content={`import {test, assert} from 'vitest';
-import {compile_theme} from '@fuzdev/fuz_css/theme_compile.ts';
+import {check_theme} from '@fuzdev/fuz_css/theme_check.ts';
 import {my_theme} from './my_theme.ts';
 
 test('my theme clears the accessibility gates', () => {
-	const {report} = compile_theme(my_theme);
+	const report = check_theme(my_theme);
 	assert.isTrue(report.passed);
 	assert.isTrue(report.complete);
 });`}
 		/>
 		<p>
-			<code>compile_theme(theme)</code> in <ModuleLink module_path="theme_compile.ts" /> is for
-			themes that move hues or palette lightness - monochrome, rotated, or dark-only. It recomputes
-			the per-stop sRGB gamut caps from the theme's actual hues and the lightness each stop resolves
-			to, returning the corrected <code>_palette_chroma_NN</code> caps beside the theme rather than
-			in it: <code>{'{theme, scheme_mirror, caps, report, issues}'}</code>, which renders as
-			<code>render_theme_style(compiled.theme, compiled)</code>. The theme comes back untouched, so
-			compiling again gives the same caps. Chroma pushed past the caps on purpose
-			(<code>chroma_scale</code> above 1) still clips afterward, and the report says so. A theme
-			baked in at build time gets its caps recomputed automatically, with its gate failures reported
-			as build warnings and its <code>validate_theme</code> issues as build errors and warnings.
+			Moving hues or palette lightness - monochrome, rotated, or dark-only themes - keeps the
+			palette in gamut on its own, because each stop's chroma is clamped in CSS at the stop's own
+			lightness to what every hue holds there. Chroma pushed past that on purpose
+			(<code>chroma_scale</code> above 1) clips, and the report says so. A theme built on one hue
+			often has room above it, so it can raise <code>chroma_scale</code> until the gamut gate
+			objects.
+		</p>
+		<p>
+			<code>compile_theme(theme)</code> in <ModuleLink module_path="theme_compile.ts" /> runs the
+			lint and the gates together and computes a single-scheme theme's stance mirror, returning
+			<code>{'{theme, scheme_mirror, report, issues}'}</code>, which renders as
+			<code>render_theme_style(compiled.theme, compiled)</code>. Pass a build's configured set,
+			<code>compile_theme(theme, {'{variables}'})</code>, to measure what a build with those
+			<code>variables</code> bakes. A build that bakes a theme reports its gate failures as warnings
+			and its <code>validate_theme</code> issues as errors and warnings.
 		</p>
 		<p>
 			fuz_css gates its own themes with these functions in its test suite, every theme alone and

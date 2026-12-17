@@ -8,7 +8,7 @@ import { theme_knob_by_name } from '#lib/knobs.ts';
 import { compose_themes, to_theme_stance } from '#lib/theme.ts';
 import { create_theme_resolver } from '#lib/theme_resolver.ts';
 import { color_scheme_variants, type ColorScheme } from '#lib/variable_data.ts';
-import { check_theme, compute_theme_caps } from '#lib/theme_check.ts';
+import { check_theme } from '#lib/theme_check.ts';
 import { to_lightness_stop_name } from '#lib/ramps.ts';
 import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 import { shipped_themes, shipped_base_themes } from './theme_test_helpers.ts';
@@ -159,9 +159,9 @@ describe('contrast modifiers over shipped themes', () => {
 		// below, and the translucent divider tracks the stretched ground
 		const guarded = /^\S+ (?:on|vs) shade_(?:00|70)$/u;
 		for (const theme of shipped_base_themes) {
-			const own = check_theme(theme, { caps: compute_theme_caps(theme) });
+			const own = check_theme(theme);
 			const composed = compose_themes(theme, high_contrast_theme);
-			const high = check_theme(composed, { caps: compute_theme_caps(composed) });
+			const high = check_theme(composed);
 			const own_values = new Map(
 				own.entries
 					.filter((e) => e.gate === 'contrast')
@@ -189,9 +189,9 @@ describe('contrast modifiers over shipped themes', () => {
 		const exceptions = new Set(['zine|light']);
 		let measured = 0;
 		for (const theme of shipped_base_themes) {
-			const own = check_theme(theme, { caps: compute_theme_caps(theme) });
+			const own = check_theme(theme);
 			const composed = compose_themes(theme, high_contrast_theme);
-			const high = check_theme(composed, { caps: compute_theme_caps(composed) });
+			const high = check_theme(composed);
 			const by_key = (report: typeof own): Map<string, number> =>
 				new Map(
 					report.entries

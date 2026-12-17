@@ -18,7 +18,6 @@ import {
 	PALETTE_CHROMA_MULTIPLIERS,
 	LIGHTNESS_KNOBS,
 	PALETTE_CHROMA_KNOBS,
-	PALETTE_CHROMA_CAPS,
 	NEUTRAL_CHROMA,
 	SHADE_CHROMA_00,
 	ramp_lightness,
@@ -33,6 +32,7 @@ import {
 	render_neutral_stop_css,
 	neutral_color_oklch,
 	neutral_ground_chroma_weight,
+	gamut_chroma,
 	shade_ground_chroma,
 	render_shade_ground_chroma_css,
 	render_contrast_css,
@@ -294,7 +294,7 @@ const knob_vars = (scheme: ColorScheme): Record<string, number> => {
 		vars[to_palette_chroma_name(stop)] = ramp_chroma(
 			stop,
 			PALETTE_CHROMA_KNOBS[scheme],
-			PALETTE_CHROMA_CAPS[scheme][stop]
+			ramp_lightness(LIGHTNESS_KNOBS.palette[scheme], stop)
 		);
 		for (const family of ['palette', 'shade', 'text'] as const) {
 			if (stop === '00' || stop === '100') continue; // the knobs, or bound below
@@ -352,14 +352,14 @@ describe('chroma shape emitter', () => {
 });
 
 describe('chroma stop emitter', () => {
-	test('matches ramp_chroma - the capped knob curve - at every stop', () => {
+	test('matches ramp_chroma - the knob curve held to gamut - at every stop', () => {
 		for (const scheme of color_scheme_variants) {
 			const vars = knob_vars(scheme);
 			for (const stop of numeric_scale_variants) {
-				const css = render_chroma_stop_css(stop, PALETTE_CHROMA_CAPS[scheme][stop]);
+				const lightness = ramp_lightness(LIGHTNESS_KNOBS.palette[scheme], stop);
 				assert.closeTo(
-					evaluate_css_number(css, vars),
-					ramp_chroma(stop, PALETTE_CHROMA_KNOBS[scheme], PALETTE_CHROMA_CAPS[scheme][stop]),
+					evaluate_css_number(render_chroma_stop_css(stop), vars),
+					ramp_chroma(stop, PALETTE_CHROMA_KNOBS[scheme], lightness),
 					TOLERANCE,
 					`${scheme} ${stop}`
 				);
@@ -367,10 +367,13 @@ describe('chroma stop emitter', () => {
 		}
 	});
 
-	test('an explicit cap overrides the baked one', () => {
-		const vars = knob_vars('light');
-		const css = render_chroma_stop_css('50', 0.01);
-		assert.closeTo(evaluate_css_number(css, vars), 0.01, TOLERANCE);
+	test('the clamp follows the lightness the stop renders at', () => {
+		const vars: Record<string, number> = { ...knob_vars('light'), palette_chroma_max: 0.5 };
+		const css = render_chroma_stop_css('50');
+		for (const lightness of [0.2, 0.5, 0.9]) {
+			vars[to_lightness_stop_name('palette', '50')] = lightness;
+			assert.closeTo(evaluate_css_number(css, vars), gamut_chroma(lightness), TOLERANCE);
+		}
 	});
 });
 
@@ -678,7 +681,11 @@ describe('ramp color emitter', () => {
 		const [, c_css] = parse_oklch_args(render_ramp_color_css('accent', '50'));
 		assert.closeTo(
 			evaluate_css_number(c_css, vars),
-			ramp_chroma('50', PALETTE_CHROMA_KNOBS.light, PALETTE_CHROMA_CAPS.light['50']) * 0.7,
+			ramp_chroma(
+				'50',
+				PALETTE_CHROMA_KNOBS.light,
+				ramp_lightness(LIGHTNESS_KNOBS.palette.light, '50')
+			) * 0.7,
 			TOLERANCE
 		);
 	});

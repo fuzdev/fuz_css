@@ -10,8 +10,7 @@ import { render_shadow_css } from '../shadow_css.ts';
  *
  * Dual-scheme: in dark the drop falls into the `shadow_color_shroud` black
  * while the top edge catches a little light. Built from levers only - the
- * palette letters keep their default hues, and nothing is pushed past the
- * gamut caps.
+ * palette letters keep their default hues, and nothing leaves sRGB.
  */
 export const pebble_theme: Theme = {
 	name: 'pebble',

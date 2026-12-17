@@ -14,16 +14,16 @@
  *   - the endpoint knobs literally are stops 00/100, so the dark scheme flips
  *   direction purely through knob values
  * - chroma: `C(t) = min + (max - min) * pow(4t(1-t), curve)`, a symmetric
- *   mid-peaked curve, clamped per stop by the worst-hue gamut caps below
+ *   mid-peaked curve, clamped to the chroma every hue holds at the stop's
+ *   lightness (`gamut_chroma`)
  * - the neutral scale rides the same chroma shape scaled by a single knob
  *
  * @module
  */
 
-import { clamp_oklch, oklch_max_srgb_chroma, type Oklch } from '@fuzdev/fuz_util/oklch.ts';
+import { clamp_oklch, type Oklch } from '@fuzdev/fuz_util/oklch.ts';
 
 import {
-	numeric_scale_variants,
 	palette_variants,
 	type IntentVariant,
 	type PaletteVariant,
@@ -52,13 +52,13 @@ export interface LightnessRampKnobs {
  * Knobs for the symmetric mid-peaked chroma curve,
  * `C(t) = min + (max - min) * pow(4t(1-t), curve)`.
  * The curve expresses the *request*; rendered stops are clamped by
- * `PALETTE_CHROMA_CAPS` per stop, and `--chroma_scale` multiplies above the
- * clamp (so vivid themes can knowingly push past the caps and gamut-clip).
+ * `gamut_chroma` at their lightness, and `--chroma_scale` multiplies above the
+ * clamp (so vivid themes can knowingly push past it and gamut-clip).
  */
 export interface ChromaRampKnobs {
-	/** Chroma requested at the ramp endpoints (stops 00/100), before capping. */
+	/** Chroma requested at the ramp endpoints (stops 00/100), before clamping. */
 	chroma_min: number;
-	/** Chroma requested at the ramp midpoint (stop 50), before capping. */
+	/** Chroma requested at the ramp midpoint (stop 50), before clamping. */
 	chroma_max: number;
 	/** Falloff exponent of the peak; higher concentrates chroma at the middle. */
 	curve: number;
@@ -82,8 +82,8 @@ export const PALETTE_HUES: Readonly<Record<PaletteVariant, number>> = {
  * Per-slot chroma multipliers (`--palette_X_chroma_scale`), the palette's
  * chroma-character knobs. Each multiplies its slot's chroma under the global
  * `--chroma_scale` (multiplicative, so the slot's character is preserved at
- * any global setting); values at or below 1 stay inside the worst-hue gamut
- * caps by construction, above 1 knowingly clips like the global knob. The
+ * any global setting); values at or below 1 stay inside sRGB by
+ * construction, above 1 knowingly clips like the global knob. The
  * brown slot ships muted because brown is low-chroma dark orange - no hue
  * angle renders it at full palette chroma.
  */
@@ -138,12 +138,12 @@ export const LIGHTNESS_KNOBS: Readonly<
  * `chroma_max` are the palette's own.
  *
  * Fitted so the requested curve hugs the effective post-clamp chroma instead
- * of sitting above the caps through the mid-range - turning the knobs down
- * responds immediately. Turning `chroma_max` up remains cap-clamped by
- * design; `--chroma_scale` is the push-past-the-gamut knob. The residual vs
+ * of sitting above the clamp through the mid-range - turning the knobs down
+ * responds immediately. Turning `chroma_max` up stays clamped by design;
+ * `--chroma_scale` is the push-past-the-gamut knob. The residual vs
  * the HSL palette this fit ports is small (mean ΔEOK ≈ 0.005 light / 0.003
  * dark) except light stop 30 (−0.028 C): the symmetric mid-peaked model
- * can't reach the light cap envelope's peak there - recovering it would
+ * can't reach the light gamut envelope's peak there - recovering it would
  * take an asymmetric shape (a peak-position knob).
  */
 export const PALETTE_CHROMA_KNOBS: Readonly<Record<ColorScheme, Readonly<ChromaRampKnobs>>> = {
@@ -211,29 +211,49 @@ export const neutral_ground_chroma_weight = (
 };
 
 /**
- * Worst-hue sRGB chroma slopes toward the two lightness ends, bounding the
- * ground tint (`shade_ground_chroma`). Each term holds where it binds: every
- * hue holds at least `light_end * (1 - L)` chroma for L above about 0.730,
- * and at least `dark_end * L` for L up to about 0.75, and the two cross near
+ * Worst-hue sRGB chroma slopes toward the two lightness ends, bounding every
+ * derived chroma (`gamut_chroma`). Toward black the bound is exact: scaling a
+ * color's light scales its OKLCH lightness and chroma together, so below its
+ * gamut peak a hue's largest chroma is a fixed share of its lightness - 0.170
+ * at the worst hue, near 199. Toward white the envelope is nearly linear,
+ * from about 0.463 of the distance to white near L 1 to 0.51 at L 0.75. Each
+ * slope is rounded down for a margin, and each term holds where it binds:
+ * every hue holds at least `light_end * (1 - L)` for L above about 0.730, and
+ * at least `dark_end * L` for L up to about 0.75, and the two cross near
  * L 0.731 - so the tent `min(light_end * (1 - L), dark_end * L)` is in gamut
- * at every lightness and hue. Fitted against `oklch_max_srgb_chroma` over
- * every hue: the light-end envelope is about 0.4627 of the distance to white
- * near L 1 and the dark end is 0.170 of the distance to black, each rounded
- * down for a margin. The crossover sits about 0.001 above where the light
- * term starts to hold, so raising `dark_end` moves it into the region the
- * light term doesn't cover - a `dark_end` past the dark envelope fails the
- * gamut property test in the dark band first.
+ * at every lightness and hue. The crossover sits about 0.001 above where the
+ * light term starts to hold, so raising `dark_end` moves it into the region
+ * the light term doesn't cover - a `dark_end` past the dark envelope fails
+ * the gamut property test in the dark band first.
  */
-export const SHADE_GROUND_CHROMA_SLOPES: Readonly<{ light_end: number; dark_end: number }> = {
+export const GAMUT_CHROMA_SLOPES: Readonly<{ light_end: number; dark_end: number }> = {
 	light_end: 0.46,
 	dark_end: 0.169
 };
 
 /**
+ * The chroma every hue holds inside sRGB at a lightness, by
+ * `GAMUT_CHROMA_SLOPES`. Being a function of lightness alone, it follows any
+ * ramp and any hue a theme sets, so the palette stops and the ground tint
+ * clamp to it in CSS with nothing to recompute per theme. The cost is
+ * uniformity: a hue with more headroom (blue, purple) isn't given it, which
+ * keeps the letters interchangeable and leaves vividness to `--chroma_scale`.
+ *
+ * @param lightness - an OKLCH lightness
+ * @returns the largest safe chroma - negative, like the CSS, for a lightness
+ * outside 0..1, which the color clamp then handles as the browser does
+ */
+export const gamut_chroma = (lightness: number): number =>
+	Math.min(
+		GAMUT_CHROMA_SLOPES.light_end * (1 - lightness),
+		GAMUT_CHROMA_SLOPES.dark_end * lightness
+	);
+
+/**
  * The ground tint a ground can carry: the requested `--shade_chroma_00`,
- * held to sRGB at the ground's lightness by `SHADE_GROUND_CHROMA_SLOPES`,
- * worst hue. The numeric twin of `render_shade_ground_chroma_css`, which the
- * near-ground shade stops read in place of the knob.
+ * held to sRGB at the ground's lightness by `gamut_chroma`. The numeric twin
+ * of `render_shade_ground_chroma_css`, which the near-ground shade stops read
+ * in place of the knob.
  *
  * @param chroma_00 - the requested ground tint (`shade_chroma_00`)
  * @param lightness_00 - the effective ground's lightness (`_shade_lightness_00`)
@@ -242,11 +262,7 @@ export const SHADE_GROUND_CHROMA_SLOPES: Readonly<{ light_end: number; dark_end:
  * clamp then handles as the browser does
  */
 export const shade_ground_chroma = (chroma_00: number, lightness_00: number): number =>
-	Math.min(
-		chroma_00,
-		SHADE_GROUND_CHROMA_SLOPES.light_end * (1 - lightness_00),
-		SHADE_GROUND_CHROMA_SLOPES.dark_end * lightness_00
-	);
+	Math.min(chroma_00, gamut_chroma(lightness_00));
 
 /**
  * The default of the `--contrast` knob: the theme's own ramps, unmoved.
@@ -523,47 +539,6 @@ export const border_color_oklch = (scheme: ColorScheme): Oklch => [
 ];
 
 /**
- * Worst-hue safe chroma caps per stop: the largest chroma at that stop's
- * default lightness that stays inside sRGB for every default hue (see `oklch_max_srgb_chroma` for the non-convexity caveat). Computed
- * at design time from `PALETTE_HUES` + `PALETTE_LIGHTNESS_KNOBS`, floored to
- * stay conservative; a drift test recomputes them from the color math.
- */
-export const PALETTE_CHROMA_CAPS: Readonly<
-	Record<ColorScheme, Readonly<Record<NumericScaleVariant, number>>>
-> = {
-	light: {
-		'00': 0.0072,
-		'05': 0.021,
-		'10': 0.0382,
-		'20': 0.078,
-		'30': 0.1235,
-		'40': 0.1179,
-		'50': 0.1026,
-		'60': 0.0868,
-		'70': 0.0706,
-		'80': 0.054,
-		'90': 0.0372,
-		'95': 0.0286,
-		'100': 0.02
-	},
-	dark: {
-		'00': 0.0254,
-		'05': 0.04,
-		'10': 0.0501,
-		'20': 0.0673,
-		'30': 0.0824,
-		'40': 0.0964,
-		'50': 0.1095,
-		'60': 0.122,
-		'70': 0.1189,
-		'80': 0.0812,
-		'90': 0.0465,
-		'95': 0.03,
-		'100': 0.0142
-	}
-};
-
-/**
  * Evaluates a lightness ramp at a stop.
  */
 export const ramp_lightness = (knobs: LightnessRampKnobs, stop: NumericScaleVariant): number => {
@@ -586,35 +561,36 @@ export const ramp_chroma_shape = (stop: NumericScaleVariant, curve: number): num
 };
 
 /**
- * Evaluates the palette chroma at a stop: the knob curve clamped by that
- * stop's worst-hue cap. The `--chroma_scale` multipliers apply above the
- * clamp, in `ramp_color_oklch`. Defaults for a scheme come from
- * `PALETTE_CHROMA_KNOBS[scheme]` and `PALETTE_CHROMA_CAPS[scheme][stop]`.
+ * Evaluates the palette chroma ramp at a stop: the knob curve clamped to the
+ * chroma every hue holds at the stop's lightness (`gamut_chroma`). For the
+ * defaults, pass `PALETTE_CHROMA_KNOBS[scheme]` and the stop's
+ * `ramp_lightness`.
  */
 export const ramp_chroma = (
 	stop: NumericScaleVariant,
 	knobs: ChromaRampKnobs,
-	cap: number
+	lightness: number
 ): number =>
 	ramp_chroma_at_shape(
 		ramp_chroma_shape(stop, knobs.curve),
 		knobs.chroma_min,
 		knobs.chroma_max,
-		cap
+		lightness
 	);
 
 /**
  * The palette chroma for a resolved chroma shape: the knob range at that
- * shape, clamped by the stop's cap - the arithmetic `ramp_chroma` and
- * `ThemeResolver` share, the resolver supplying the shape from a theme's
- * resolved `--chroma_curve`.
+ * shape, clamped by `gamut_chroma` at the stop's lightness - the arithmetic
+ * `ramp_chroma` and `ThemeResolver` share, the resolver supplying the shape
+ * and lightness from a theme's resolved knobs. The numeric twin of
+ * `render_chroma_stop_css`.
  */
 export const ramp_chroma_at_shape = (
 	shape: number,
 	chroma_min: number,
 	chroma_max: number,
-	cap: number
-): number => Math.min(chroma_min + (chroma_max - chroma_min) * shape, cap);
+	lightness: number
+): number => Math.min(chroma_min + (chroma_max - chroma_min) * shape, gamut_chroma(lightness));
 
 /**
  * Combines resolved palette-ramp inputs into a color stop's OKLCH - the one
@@ -653,14 +629,16 @@ export const palette_stop_oklch = (
 	letter: PaletteVariant,
 	stop: NumericScaleVariant,
 	scheme: ColorScheme
-): Oklch =>
-	ramp_color_oklch(
-		ramp_lightness(PALETTE_LIGHTNESS_KNOBS[scheme], stop),
-		ramp_chroma(stop, PALETTE_CHROMA_KNOBS[scheme], PALETTE_CHROMA_CAPS[scheme][stop]),
+): Oklch => {
+	const lightness = ramp_lightness(PALETTE_LIGHTNESS_KNOBS[scheme], stop);
+	return ramp_color_oklch(
+		lightness,
+		ramp_chroma(stop, PALETTE_CHROMA_KNOBS[scheme], lightness),
 		PALETTE_HUES[letter],
 		1,
 		PALETTE_CHROMA_MULTIPLIERS[letter]
 	);
+};
 
 /**
  * Computes the default OKLCH color of a shade stop (`--shade_NN`).
@@ -691,34 +669,12 @@ export const text_stop_oklch = (stop: NumericScaleVariant, scheme: ColorScheme):
 		NEUTRAL_HUE
 	);
 
-/**
- * Computes the worst-hue safe chroma cap at one lightness: the minimum
- * `oklch_max_srgb_chroma` across the hues, floored to 4 decimals to stay
- * conservative (the browser clips anything past it). The generalization of
- * the baked `PALETTE_CHROMA_CAPS` to an arbitrary hue set and lightness - a
- * theme's compile step calls it with each stop's own resolved lightness to
- * detect where the baked worst-hue envelope no longer fits.
- *
- * @param hues - OKLCH hue angles the stop must stay in gamut for
- * @param lightness - the stop's OKLCH lightness
- */
-export const compute_worst_hue_chroma_cap = (
-	hues: ReadonlyArray<number>,
-	lightness: number
-): number => {
-	let cap = Infinity;
-	for (const hue of hues) {
-		cap = Math.min(cap, oklch_max_srgb_chroma(lightness, hue));
-	}
-	return Math.floor(cap * 1e4) / 1e4;
-};
-
 /*
 
 CSS emitters - the string twins of the numeric evaluators above. These render
 the pure-CSS `calc()`/`pow()`/`min()`/`oklch()` default values that
 `variables.ts` ships, pulling every literal (stop positions, shape constants,
-caps) from the same source the tests evaluate.
+gamut slopes) from the same source the tests evaluate.
 
 */
 
@@ -729,9 +685,9 @@ export type RampFamily = 'palette' | 'shade' | 'text';
 
 Ramp intermediates - the derived variables between the knobs and the color
 stops: the lightness stops between a ramp's endpoints, the normalized chroma
-shape, the capped palette chroma, and the clamped ground tint. They're
-plumbing, spelled with a leading underscore (`--_palette_lightness_30`) to mark them private: the
-`Theme` schema rejects the spelling, so a theme steers the ramps through
+shape, and the gamut-clamped palette chroma and ground tint. They're
+plumbing, spelled with a leading underscore (`--_palette_lightness_30`) to
+mark them private: the `Theme` schema rejects the spelling, so a theme steers the ramps through
 their knobs and color stops, never by pinning an intermediate. The names
 here are the one place the spelling is built.
 
@@ -786,7 +742,7 @@ export const CONTRAST_GROUND_END_NAME = '_contrast_ground_end';
 /** The private variable holding a stop's normalized chroma shape (`_chroma_shape_50`). */
 export const to_chroma_shape_name = (stop: NumericScaleVariant): string => `_chroma_shape_${stop}`;
 
-/** The private variable holding a stop's capped palette chroma (`_palette_chroma_50`). */
+/** The private variable holding a stop's gamut-clamped palette chroma (`_palette_chroma_50`). */
 export const to_palette_chroma_name = (stop: NumericScaleVariant): string =>
 	`_palette_chroma_${stop}`;
 
@@ -868,37 +824,24 @@ export const render_chroma_shape_css = (stop: NumericScaleVariant): string => {
 	return `calc(pow(${format_ramp_number(base)}, var(--chroma_curve)))`;
 };
 
-/**
- * Renders the capped default of a palette chroma ramp stop: the knob curve
- * clamped by a worst-hue gamut cap - the baked per-scheme
- * `PALETTE_CHROMA_CAPS` for the defaults, or one the theme compile step
- * recomputed. `--chroma_scale` multiplies outside this clamp, at the color
- * stops.
- */
-export const render_chroma_stop_css = (stop: NumericScaleVariant, cap: number): string => {
-	const cap_str = format_ramp_number(cap);
-	return `min(calc(var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) * var(--${to_chroma_shape_name(
-		stop
-	)})), ${cap_str})`;
+// a requested chroma held to sRGB at a lightness variable - the CSS twin of
+// clamping by `gamut_chroma`
+const render_gamut_clamp_css = (request: string, lightness_name: string): string => {
+	const lightness = `var(--${lightness_name})`;
+	return `min(${request}, ${GAMUT_CHROMA_SLOPES.light_end} * (1 - ${lightness}), ${GAMUT_CHROMA_SLOPES.dark_end} * ${lightness})`;
 };
 
-// optional CSS whitespace - `\s` with the `u` flag also takes U+00A0 and the
-// other Unicode spaces, which CSS doesn't treat as whitespace
-const CSS_WS = '[ \\t\\n\\r\\f]*';
-
 /**
- * Matches the capped form `render_chroma_stop_css` emits, capturing the stop
- * and the cap - how the resolver reads a compiled cap back, and how the
- * `Theme` schema admits the one intermediate a theme can carry (see
- * `StyleVariable`). It admits CSS whitespace only, around the value and
- * inside it, so a match needs no `trim()` (which, like `\s`, takes U+00A0).
- *
- * @internal Shared by `variable.ts` and `theme_resolver.ts` - not stable API.
+ * Renders the default of a palette chroma ramp stop (`--_palette_chroma_NN`):
+ * the knob curve held to sRGB at the stop's own lightness, whatever hue and
+ * ramp the theme sets. `--chroma_scale` multiplies outside this clamp, at the
+ * color stops. The CSS twin of `ramp_chroma`.
  */
-export const CHROMA_STOP_CSS_MATCHER = new RegExp(
-	String.raw`^${CSS_WS}min\(${CSS_WS}calc\(${CSS_WS}var\(--palette_chroma_min\)${CSS_WS}\+${CSS_WS}\(${CSS_WS}var\(--palette_chroma_max\)${CSS_WS}-${CSS_WS}var\(--palette_chroma_min\)${CSS_WS}\)${CSS_WS}\*${CSS_WS}var\(--_chroma_shape_(${numeric_scale_variants.join('|')})\)${CSS_WS}\)${CSS_WS},${CSS_WS}(${CSS_NUMBER_PATTERN})${CSS_WS}\)${CSS_WS}$`,
-	'u'
-);
+export const render_chroma_stop_css = (stop: NumericScaleVariant): string =>
+	render_gamut_clamp_css(
+		`var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) * var(--${to_chroma_shape_name(stop)})`,
+		to_lightness_stop_name('palette', stop)
+	);
 
 /**
  * Renders a color derived from the palette ramps at a stop for a hue slot -
@@ -952,10 +895,8 @@ const render_ground_chroma_term = (weight: number): string => {
  * (`--_shade_lightness_00`). The CSS twin of
  * `shade_ground_chroma`.
  */
-export const render_shade_ground_chroma_css = (): string => {
-	const ground = `var(--${to_lightness_stop_name('shade', '00')})`;
-	return `min(var(--shade_chroma_00), ${SHADE_GROUND_CHROMA_SLOPES.light_end} * (1 - ${ground}), ${SHADE_GROUND_CHROMA_SLOPES.dark_end} * ${ground})`;
-};
+export const render_shade_ground_chroma_css = (): string =>
+	render_gamut_clamp_css('var(--shade_chroma_00)', to_lightness_stop_name('shade', '00'));
 
 /**
  * Renders the derived default of a border color stop (`--border_color_NN`):

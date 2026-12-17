@@ -104,9 +104,8 @@ describe('validate_theme', () => {
 		}
 	});
 
-	test('a palette chroma intermediate is an error, the capped form included', () => {
-		// compiled caps are derived data beside a theme, never in it
-		for (const base of ['0.05', render_chroma_stop_css('50', 0.05)]) {
+	test('a palette chroma intermediate is an error, the declared form included', () => {
+		for (const base of ['0.05', render_chroma_stop_css('50')]) {
 			const issues = validate_theme({
 				name: 't',
 				variables: [{ name: '_palette_chroma_50', base }]

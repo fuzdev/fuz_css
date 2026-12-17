@@ -137,8 +137,8 @@ const hue = (
 	...(bindable ? { bindable } : null)
 });
 
-// a slot chroma multiplier: [0, 1] is the safe envelope (1 = at the gamut
-// caps); direct entry above 1 knowingly clips, like the global chroma_scale
+// a slot chroma multiplier: [0, 1] is the safe envelope (1 = inside sRGB at
+// every hue); direct entry above 1 knowingly clips, like the global chroma_scale
 const chroma_multiplier = (name: StyleVariableName, tier: KnobTier): ThemeKnob => ({
 	name,
 	kind: 'number',
@@ -270,7 +270,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		step: 0.001
 	},
 	{
-		// requests up to the per-stop gamut caps; chroma_scale pushes past them
+		// requests up to the chroma every hue holds at each stop; chroma_scale pushes past it
 		name: 'palette_chroma_max',
 		kind: 'number',
 		axis: 'color',

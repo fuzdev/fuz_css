@@ -23,10 +23,10 @@ import { to_theme_stance, type ResolvedTheme } from './theme.ts';
  * higher specificity of the `fuz.base` dark-scheme defaults (`:root.dark` and
  * its `prefers-color-scheme` twin) - and keeping the mirror out of the dark
  * slot means later same-block declarations (the theme's own variables,
- * composed overlays, compiled caps) always win by source order.
+ * composed overlays) always win by source order.
  *
  * The mirror depends on the stance alone, not on the theme: the renderer
- * skips an entry whose name the theme or its caps set.
+ * skips an entry whose name the theme sets.
  *
  * @param scheme - the stance to mirror for
  * @param variables - the variable set to mirror, `scheme_adaptive_variables` by default

@@ -10,7 +10,7 @@ import type { ThemeIssue } from '#lib/theme_validate.ts';
 import { compile_theme, type CompiledTheme } from '#lib/theme_compile.ts';
 import { create_theme_resolver, type ThemeKnobResolver } from '#lib/theme_resolver.ts';
 import type { ColorScheme } from '#lib/variable_data.ts';
-import { UNSAVED_THEME_NAME } from '#routes/theme_draft.svelte.ts';
+import { UNSAVED_THEME_NAME } from '#routes/theme_draft.ts';
 
 // TODO upstream to fuz_ui
 
@@ -216,11 +216,9 @@ export class ThemeEditorState {
 	readonly picked_theme: Theme = $derived.by(() => (this.dirty ? this.draft : this.base_theme));
 
 	/**
-	 * The draft compiled on every edit (`compile_theme`): its lint, and its
-	 * gates measured with its recomputed chroma caps, as a build baking it
-	 * would measure them. It also carries what `output` renders with - the
-	 * stance mirror and the caps - which the docs site's `resolve_site_theme`
-	 * attaches to the applied draft.
+	 * The draft compiled on every edit (`compile_theme`): its lint and its
+	 * gates, as a build baking it would measure them, and the stance mirror
+	 * `output` renders with.
 	 */
 	readonly compiled: CompiledTheme = $derived(compile_theme(this.output));
 
@@ -228,8 +226,8 @@ export class ThemeEditorState {
 	readonly issues: Array<ThemeIssue> = $derived(this.compiled.issues);
 
 	/**
-	 * The gamut/monotonicity/contrast gate report for the draft with its caps -
-	 * the same gates the shipped themes are held to in CI.
+	 * The gamut/monotonicity/contrast gate report for the draft - the same
+	 * gates the shipped themes are held to in CI.
 	 */
 	readonly check_report: ThemeCheckReport = $derived(this.compiled.report);
 

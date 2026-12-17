@@ -15,11 +15,9 @@ import {
 	to_scheme_slot,
 	type SlotOverride
 } from '#routes/theme_editor_state.svelte.ts';
-import { UNSAVED_THEME_NAME } from '#routes/theme_draft.svelte.ts';
+import { UNSAVED_THEME_NAME } from '#routes/theme_draft.ts';
 import type { Theme } from '#lib/variable.ts';
 import { render_theme_style } from '#lib/theme.ts';
-import { check_theme } from '#lib/theme_check.ts';
-import { compile_theme } from '#lib/theme_compile.ts';
 import { resolve_theme_stance } from '#lib/theme_stance.ts';
 import { base_theme } from '#lib/themes/base.ts';
 import { marquee_theme } from '#lib/themes/marquee.ts';
@@ -561,14 +559,10 @@ describe('gates', () => {
 		assert.isAbove(editor.check_report.entries.length, 0);
 	});
 
-	test('the gates measure the draft with the caps it renders with', () => {
+	test('a moved lightness curve stays in gamut', () => {
 		const editor = create_editor();
-		// a moved lightness curve clips gamut at the baked caps, and its own caps fix it
 		editor.set_value('palette_lightness_curve', '0.9', 'light');
 		editor.set_value('palette_lightness_curve', '0.9', 'dark');
-		const uncapped = check_theme(editor.output);
-		assert.isTrue(uncapped.entries.some((e) => e.gate === 'gamut' && !e.pass));
-		assert.deepEqual(editor.check_report, compile_theme(editor.output).report);
 		assert.isTrue(editor.check_report.passed);
 	});
 

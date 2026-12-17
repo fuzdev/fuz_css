@@ -6,7 +6,7 @@ import type { Theme } from '../variable.ts';
  * weight: generous spacing, larger body text, an opened-up type scale, a heavier body weight
  * under bold grotesque headings at normal tracking, thick borders, flat
  * fields, underlined links, and a focus ring too wide to miss. The palette
- * stays at the gamut caps: signage color is saturated but it has to print.
+ * stays inside sRGB: signage color is saturated but it has to print.
  *
  * For public-facing sites, older readers, kiosks, and anyone who wants the
  * defaults turned up rather than restyled. Dual-scheme, and the one exemplar

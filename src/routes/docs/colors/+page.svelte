@@ -224,8 +224,9 @@
 			</li>
 			<li>
 				chroma curve - <code>--palette_chroma_min</code>/<code>_max</code> and
-				<code>--chroma_curve</code>: a mid-peaked curve, clamped per stop by gamut caps computed
-				from the worst hue
+				<code>--chroma_curve</code>: a mid-peaked curve, held at each stop to the chroma every hue
+				has in sRGB at that lightness - the clamp is part of the CSS, so it follows any hue or ramp
+				a theme sets, and <code>--chroma_scale</code> above 1 pushes past it
 			</li>
 			<li>
 				per-slot chroma multipliers - <code>--palette_a_chroma_scale</code> …

@@ -47,7 +47,7 @@ export const to_theme_bake_digest = (value: unknown): string =>
 
 /**
  * Bakes `theme` over `variables`, keeping the diagnostics whole and the
- * resolved theme as a digest (the mirrors and caps run to megabytes).
+ * resolved theme as a digest (the mirrors run to megabytes).
  */
 export const to_theme_bake_entry = (
 	theme: Theme,

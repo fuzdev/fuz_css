@@ -32,8 +32,11 @@ import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 import { zine_theme } from '#lib/themes/zine.ts';
 import { phosphor_theme } from '#lib/themes/phosphor.ts';
 import { marquee_theme } from '#lib/themes/marquee.ts';
-import { guestbook_theme } from '#lib/themes/guestbook.ts';
-import { shipped_base_themes, shipped_themes } from './theme_test_helpers.ts';
+import {
+	create_monochrome_theme,
+	shipped_base_themes,
+	shipped_themes
+} from './theme_test_helpers.ts';
 import {
 	HIGH_CONTRAST,
 	PALETTE_CHROMA_MULTIPLIERS,
@@ -154,7 +157,7 @@ describe('check_theme', () => {
 	// every shipped base theme is gated on its own, discovered by glob: it
 	// passes every gate unless it is named here, and each name here has its
 	// own test below for exactly what it gives up
-	const standalone_exceptions = new Set([marquee_theme.name, guestbook_theme.name]);
+	const standalone_exceptions = new Set([marquee_theme.name]);
 
 	test('every shipped base theme passes every gate, bar the declared exemplars', () => {
 		for (const theme of shipped_base_themes) {
@@ -178,31 +181,6 @@ describe('check_theme', () => {
 		);
 		// lightness holds through chroma clipping
 		assert_declared_contrast_failures(report, [], 0.95, marquee_theme.name);
-	});
-
-	// TODO guestbook's off-white ground leaves its light palette's colored text
-	// under AA on the surfaces above the page; any palette lightness move that
-	// clears it makes `compile_theme` emit tighter chroma caps, which the
-	// shipped themes don't carry. Held here, marginal and on those surfaces
-	// alone, until that's resolved
-	test('guestbook light falls short only for colored text on surfaces', () => {
-		const surface = /_60 on (?:ink_05 over shade_00|ink_10 over shade_00|shade_10)$/u;
-		const cases: Array<[Theme, number]> = [
-			[guestbook_theme, 0.87],
-			[compose_themes(guestbook_theme, contrast_modifiers.high), 0.99]
-		];
-		for (const [theme, margin] of cases) {
-			const report = check_theme(theme);
-			assert.isTrue(report.complete, theme.name);
-			const failing = report.entries.filter((e) => !e.pass);
-			assert.isAbove(failing.length, 0, `${theme.name}: still short`);
-			for (const e of failing) {
-				assert.strictEqual(e.gate, 'contrast', `${theme.name}: ${e.subject}`);
-				assert.strictEqual(e.scheme, 'light', `${theme.name}: ${e.subject}`);
-				assert.match(e.subject, surface, theme.name);
-				assert.isAbove(e.value, e.threshold * margin, `${theme.name}: ${e.subject}`);
-			}
-		}
 	});
 
 	test('the button label gates match the fills and labels a browser renders', () => {
@@ -310,7 +288,7 @@ describe('check_theme', () => {
 	});
 
 	test('a chroma multiplier above 1 clips gamut on a low-headroom slot', () => {
-		// the cyan slot binds the worst-hue caps, so 1.4x pushes past sRGB
+		// the cyan slot has almost no headroom past the clamp, so 1.4x pushes past sRGB
 		const theme: Theme = {
 			name: 't',
 			variables: [{ name: 'palette_i_chroma_scale', base: '1.4' }]
@@ -414,6 +392,58 @@ describe('check_theme', () => {
 		assert.deepEqual(report, check_theme({ name: 't', variables: [] }));
 		assert.isTrue(report.passed);
 		assert.isTrue(report.complete);
+	});
+});
+
+describe('the gamut clamp', () => {
+	const gamut_fails = (theme: Theme): Array<string> =>
+		check_theme(theme).entries
+			.filter((e) => e.gate === 'gamut' && !e.pass)
+			.map((e) => `${e.scheme} ${e.subject} ${e.value}`);
+
+	test('a theme that moves hues or palette lightness stays in gamut', () => {
+		const themes: Array<Theme> = [
+			create_monochrome_theme(145),
+			create_monochrome_theme(199), // the hue with the least headroom
+			{ name: 'hue nudge', variables: [{ name: 'hue_i', base: '205' }] },
+			{ name: 'moved curve', variables: [{ name: 'palette_lightness_curve', base: '0.7' }] },
+			{
+				name: 'stanced split curve',
+				scheme: 'dark',
+				variables: [{ name: 'palette_lightness_curve', base: '0.6', dark: '1.4' }]
+			},
+			{
+				name: 'washed out',
+				variables: [
+					{ name: 'palette_lightness_00', base: '0.999', dark: '0.99' },
+					{ name: 'palette_lightness_100', base: '0.9', dark: '0.92' }
+				]
+			},
+			// an overshoot renders white, with no chroma
+			{ name: 'overshoot', variables: [{ name: 'palette_lightness_00', base: '1.1' }] }
+		];
+		for (const theme of themes) assert.deepEqual(gamut_fails(theme), [], theme.name);
+	});
+
+	test('no hues, lightness ramp, or chroma request leaves gamut without a chroma scale', () => {
+		let seed = 7;
+		const random = (min: number, max: number): string => {
+			seed = (seed * 16807) % 2147483647;
+			return (min + (seed / 2147483647) * (max - min)).toFixed(3);
+		};
+		for (let i = 0; i < 50; i++) {
+			const theme: Theme = {
+				name: `random ${i}`,
+				variables: [
+					...palette_variants.map((letter) => ({ name: `hue_${letter}`, base: random(0, 360) })),
+					{ name: 'palette_lightness_00', base: random(0.7, 1), dark: random(0, 0.4) },
+					{ name: 'palette_lightness_100', base: random(0, 0.4), dark: random(0.7, 1) },
+					{ name: 'palette_lightness_curve', base: random(0.4, 2) },
+					{ name: 'palette_chroma_max', base: random(0.05, 0.4) }
+				]
+			};
+			assert.deepEqual(gamut_fails(theme), [], JSON.stringify(theme));
+		}
 	});
 });
 
@@ -528,8 +558,6 @@ describe('contrast modifier compositions', () => {
 
 	test('every base × modifier keeps its contrast gates', () => {
 		for (const base of bases) {
-			// held with its standalone exception above
-			if (base === guestbook_theme) continue;
 			for (const modifier of Object.values(contrast_modifiers)) {
 				const composed = compose_themes(base, modifier);
 				assert_declared_contrast_failures(check_theme(composed), [], 1, composed.name);

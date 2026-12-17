@@ -25,11 +25,7 @@
  *   setting one, and the resolver ignores one in `variables` as the renderer
  *   drops it. The ground end takes its slot from the theme's stance, or the
  *   requested scheme for a dual-scheme theme - the information its mirrored
- *   slot carries. The exception is a `_palette_chroma_NN` from the derived
- *   data beside the theme, in the machine-emitted capped form
- *   (`min(calc(...), <number>)`): a compiled cap passed as `caps`, or a
- *   stanced theme's mirror re-slotting the defaults' caps, whose cap the
- *   resolver reads. The OS preference input `_contrast_preference` resolves
+ *   slot carries. The OS preference input `_contrast_preference` resolves
  *   to 0: the gates measure the theme, and the preference only ever raises
  *   the effective contrast past it.
  * - The color variables the gates read (the palette, intent, shade, and text
@@ -65,23 +61,20 @@
  * the scheme. A single-scheme
  * stance (`Theme.scheme`) resolves through the same `compute_scheme_mirror`
  * mirror `resolve_theme_stance` computes, so the gates evaluate the stanced
- * reality in both schemes, and `caps` apply over everything, as they render
- * last.
+ * reality in both schemes.
  *
  * @module
  */
 
 import { compute_scheme_mirror } from './theme_stance.ts';
-import { to_theme_stance, type ThemeDerived } from './theme.ts';
+import { to_theme_stance } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import {
-	CHROMA_STOP_CSS_MATCHER,
 	CSS_NUMBER_PATTERN,
 	PALETTE_HUES,
 	PALETTE_CHROMA_MULTIPLIERS,
 	LIGHTNESS_KNOBS,
 	PALETTE_CHROMA_KNOBS,
-	PALETTE_CHROMA_CAPS,
 	NEUTRAL_CHROMA,
 	SHADE_CHROMA_00,
 	SHADE_GROUND_CHROMA_NAME,
@@ -199,13 +192,6 @@ export const SCALED_VAR_MATCHER = new RegExp(
 );
 
 /**
- * The derived data a resolver reads beside its theme: the compiled `caps`
- * from `compile_theme`. The stance mirror needs no passing, since the
- * resolver derives it from the theme's stance.
- */
-export type ThemeResolverOptions = Pick<ThemeDerived, 'caps'>;
-
-/**
  * Resolves knob-tier and derived-stop variables of a single theme to numbers,
  * mirroring the renderer's effective-value merge and the `ramps.ts` formulas.
  * `create_theme_resolver` is the public surface over it.
@@ -218,7 +204,7 @@ export class ThemeResolver {
 	readonly #memo: Map<string, Resolved> = new Map();
 	readonly #stance: ColorScheme | null;
 
-	constructor(theme: Theme, options: ThemeResolverOptions = {}) {
+	constructor(theme: Theme) {
 		// a theme can't set an intermediate, and the renderer drops one it carries,
 		// as it drops an entry with no name (untyped data)
 		this.#by_name = new Map(
@@ -228,20 +214,16 @@ export class ThemeResolver {
 		);
 		this.#authored_names = new Set(this.#by_name.keys());
 		// a single-scheme stance resolves through the renderer's mirror, so both
-		// schemes see the stanced values, and the caps render last over
-		// everything; neither is an author pin
+		// schemes see the stanced values, which aren't author pins - minus its
+		// intermediates, which derive here like any other
 		const stance = to_theme_stance(theme.scheme);
 		this.#stance = stance;
 		if (stance) {
 			for (const v of compute_scheme_mirror(stance)) {
-				// the ground end derives from the stance itself (`#resolve_default`),
-				// the same information its mirrored slot carries - unlike the mirrored
-				// palette caps, whose per-scheme literals the resolver reads
-				if (v.name === CONTRAST_GROUND_END_NAME) continue;
-				if (!this.#by_name.has(v.name)) this.#by_name.set(v.name, v);
+				if (v.name.startsWith('_') || this.#by_name.has(v.name)) continue;
+				this.#by_name.set(v.name, v);
 			}
 		}
-		for (const v of options.caps ?? []) this.#by_name.set(v.name, v);
 	}
 
 	/** Whether the theme authors a value for `name` (a pin). */
@@ -251,7 +233,7 @@ export class ThemeResolver {
 
 	/**
 	 * The theme's own value for `name` in `scheme` (a pin), or `undefined` when
-	 * it authors none for that slot. Stance-mirror and cap entries are not pins.
+	 * it authors none for that slot. Stance-mirror entries are not pins.
 	 */
 	authored(name: string, scheme: ColorScheme): string | undefined {
 		return this.#authored_names.has(name) ? this.#slot_value(name, scheme) : undefined;
@@ -267,8 +249,8 @@ export class ThemeResolver {
 		return result;
 	}
 
-	// the effective value for a slot (authored, stance-mirrored, or a cap), honoring
-	// the dark → base fallback
+	// the effective value for a slot (authored or stance-mirrored), honoring the
+	// dark → base fallback
 	#slot_value(name: string, scheme: ColorScheme): string | undefined {
 		const v = this.#by_name.get(name);
 		if (!v) return undefined;
@@ -287,23 +269,7 @@ export class ThemeResolver {
 		const next = new Set(visited);
 		next.add(name);
 		const value = this.#slot_value(name, scheme);
-		if (value !== undefined) {
-			if (!name.startsWith('_')) return this.#parse(name, value, scheme, next);
-			// an intermediate with a value comes from the derived data, which
-			// carries only palette chroma stops in the capped form for their own
-			// stop - any other value would render while the gates read the
-			// default, so it fails instead of falling back
-			const stop = PALETTE_CHROMA_STOP_MATCHER.exec(name)?.[1];
-			const cap = stop === undefined ? null : this.#parse_compiled_cap(stop, value, scheme, next);
-			return (
-				cap ?? {
-					ok: false,
-					variable: name,
-					value: value.trim(),
-					reason: 'internal ramp variable - not a compiled cap'
-				}
-			);
-		}
+		if (value !== undefined) return this.#parse(name, value, scheme, next);
 		return this.#resolve_default(name, scheme, next);
 	}
 
@@ -323,37 +289,6 @@ export class ThemeResolver {
 			return { ok: true, value: inner.value * Number(scaled_match[2]) };
 		}
 		return { ok: false, variable: name, value: trimmed, reason: 'unrecognized value expression' };
-	}
-
-	// a compiled cap for `stop`, or `null` when `value` isn't one
-	#parse_compiled_cap(
-		stop: string,
-		value: string,
-		scheme: ColorScheme,
-		visited: Set<string>
-	): Resolved | null {
-		const m = CHROMA_STOP_CSS_MATCHER.exec(value);
-		if (m?.[1] !== stop) return null;
-		return this.#capped_chroma(m[1] as NumericScaleVariant, Number(m[2]), scheme, visited);
-	}
-
-	// a palette chroma stop: the requested curve clamped by a worst-hue cap -
-	// the numeric twin of `render_chroma_stop_css`, reading the stop's shape
-	// through the resolver so it follows the theme's `chroma_curve`
-	#capped_chroma(
-		stop: NumericScaleVariant,
-		cap: number,
-		scheme: ColorScheme,
-		visited: Set<string>
-	): Resolved {
-		const r = this.#resolve_all(
-			['palette_chroma_min', 'palette_chroma_max', to_chroma_shape_name(stop)],
-			scheme,
-			visited
-		);
-		if (!r.ok) return r.error;
-		const [chroma_min, chroma_max, shape] = r.values;
-		return { ok: true, value: ramp_chroma_at_shape(shape!, chroma_min!, chroma_max!, cap) };
 	}
 
 	#resolve_default(name: string, scheme: ColorScheme, visited: Set<string>): Resolved {
@@ -470,11 +405,27 @@ export class ThemeResolver {
 				value: ramp_chroma_shape(shape_match[1] as NumericScaleVariant, curve.value)
 			};
 		}
-		// derived palette chroma stops - the knob curve under the baked cap
+		// derived palette chroma stops - the requested curve held to sRGB at the
+		// stop's lightness, the numeric twin of `render_chroma_stop_css`
 		const chroma_match = PALETTE_CHROMA_STOP_MATCHER.exec(name);
 		if (chroma_match) {
 			const stop = chroma_match[1] as NumericScaleVariant;
-			return this.#capped_chroma(stop, PALETTE_CHROMA_CAPS[scheme][stop], scheme, visited);
+			const r = this.#resolve_all(
+				[
+					to_chroma_shape_name(stop),
+					'palette_chroma_min',
+					'palette_chroma_max',
+					to_lightness_stop_name('palette', stop)
+				],
+				scheme,
+				visited
+			);
+			if (!r.ok) return r.error;
+			const [shape, chroma_min, chroma_max, lightness] = r.values;
+			return {
+				ok: true,
+				value: ramp_chroma_at_shape(shape!, chroma_min!, chroma_max!, lightness!)
+			};
 		}
 		return {
 			ok: false,
@@ -531,7 +482,7 @@ export class ThemeResolver {
 export interface ThemeKnobResolver {
 	/** Resolves `name` for `scheme` to a number, or `null` when it can't be resolved. */
 	resolve(name: string, scheme: ColorScheme): number | null;
-	/** Whether the theme authors a value for `name` (a pin, never a mirror or cap entry). */
+	/** Whether the theme authors a value for `name` (a pin, never a mirror entry). */
 	pinned(name: string): boolean;
 }
 
@@ -542,13 +493,9 @@ export interface ThemeKnobResolver {
  * create one per theme value and discard when the theme changes.
  *
  * @param theme - the theme to resolve
- * @param options - the compiled caps to resolve beside the theme, if any
  */
-export const create_theme_resolver = (
-	theme: Theme,
-	options: ThemeResolverOptions = {}
-): ThemeKnobResolver => {
-	const resolver = new ThemeResolver(theme, options);
+export const create_theme_resolver = (theme: Theme): ThemeKnobResolver => {
+	const resolver = new ThemeResolver(theme);
 	return {
 		resolve: (name, scheme) => {
 			const r = resolver.resolve(name, scheme);

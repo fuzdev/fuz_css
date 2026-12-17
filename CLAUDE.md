@@ -154,12 +154,12 @@ combined and only used content is included. In utility-only mode, import
 - Derived data stays out of the wire `Theme`: a theme is only what was
   authored (`name`, `summary`, `scheme`, `variables`), and what it implies
   travels beside it as `ThemeDerived` (`theme.ts`) - the stance's
-  `scheme_mirror` from `resolve_theme_stance` and the `caps` from
-  `compile_theme`, which may carry internal names. `ResolvedTheme` wraps a
-  theme with its derived data, and `render_theme_style(r.theme, r)` renders
-  mirror → variables → caps, the mirror only under a stance and minus any
-  name the theme or the caps set. Persisted or shared themes therefore never
-  carry stale derived values - they're recomputed where the theme renders
+  `scheme_mirror` from `resolve_theme_stance`, which may carry internal
+  names. `ResolvedTheme` wraps a theme with its derived data, and
+  `render_theme_style(r.theme, r)` renders mirror → variables, the mirror
+  only under a stance and minus any name the theme sets. Persisted or shared
+  themes therefore never carry stale derived values - they're recomputed
+  where the theme renders
 - [theme_check.ts](src/lib/theme_check.ts) turns those design-time gates into
   a theme API: `validate_theme` ([theme_validate.ts](src/lib/theme_validate.ts))
   lints a theme's shape, `check_theme` runs the
@@ -168,12 +168,10 @@ combined and only used content is included. In utility-only mode, import
   paint through - `text_color`, `link_color`, `border_color`, and the rest of
   `theme_gate_role_names` - and reporting any gate input it can't evaluate as
   `unchecked` rather than passing it unread - its report's `passed` and
-  `complete` answer the two apart; it takes compiled `caps` beside the
-  theme), and `compile_theme` ([theme_compile.ts](src/lib/theme_compile.ts))
-  recomputes per-theme worst-hue chroma caps at each stop's resolved
-  lightness so rotated, monochrome, dark-only, or lightness-moved themes stay
-  in gamut, returning a `CompiledTheme` (the input theme, its mirror, the
-  caps, the gate report, and the lint) - all three over the string→number resolution core in
+  `complete` answer the two apart), and `compile_theme`
+  ([theme_compile.ts](src/lib/theme_compile.ts)) returns a `CompiledTheme`
+  (the input theme, its mirror, the gate report, and the lint) - all three
+  over the string→number resolution core in
   [theme_resolver.ts](src/lib/theme_resolver.ts)
 
 ### Smart utility class generation
@@ -400,7 +398,12 @@ See [variables.ts](src/lib/variables.ts) for definitions,
   ramps (`--palette_lightness_00`/`_100`/`_curve`, same trio for `shade_`
   and `text_`), and the chroma curve (`--chroma_curve`, shared with the
   neutral scales, over the palette's `--palette_chroma_min`/`_max`) clamped
-  per stop by baked worst-hue sRGB gamut caps
+  in the CSS itself to the chroma every hue holds in sRGB at the stop's own
+  lightness, `min(request, 0.46 * (1 - L), 0.169 * L)` (`gamut_chroma`,
+  `GAMUT_CHROMA_SLOPES`, shared with the ground tint). So rotated,
+  monochrome, and lightness-moved themes stay in gamut with nothing
+  recomputed, baked or at runtime; only a chroma multiplier above 1 leaves
+  it, which is also how a one-hue theme takes the headroom its hue has
 - One contrast knob over the neutral ramps: `--contrast` (0 to 1, default 0)
   moves the shade ground that fraction of the way from its
   `--shade_lightness_00` toward a per-scheme end (1 in light, 0.1 in dark,
@@ -451,9 +454,8 @@ See [variables.ts](src/lib/variables.ts) for definitions,
   `HIGH_CONTRAST` (the contrast bend darkens raised surfaces while the
   palette holds); a surface on a surface isn't gated, and the docs send its
   colored text to 70. What an exemplar or composition knowingly gives up is
-  declared as an exception in the theme_check tests (guestbook light's
-  colored text on surfaces, for now). The intents are a closed set: a
-  meaning fuz_css doesn't name takes a palette letter, since a custom
+  declared as an exception in the theme_check tests. The intents are a closed
+  set: a meaning fuz_css doesn't name takes a palette letter, since a custom
   intent would have no hue knob
 - Tone classes: `.palette_a`…`.palette_j` put a hue in effect with no
   meaning, and `.intent_accent`/`_positive`/`_negative`/`_caution`/`_info`
@@ -593,9 +595,7 @@ Use `VitePluginFuzCssOptions` to customize:
   `variable_graph.ts`, compiling with `compile_theme(theme, {variables})`) -
   from a `ResolvedTheme`, pass its `theme`. A stanced theme's mirror re-slots
   the configured `variables` rather than the defaults, the configured
-  knob-tier values fold in beneath the theme for the caps and the gates, and
-  `compute_theme_caps` runs on it, so a theme whose hues or
-  lightness moved bakes its recomputed caps last, with the gates reported as
+  knob-tier values fold in beneath the theme for the gates, which report as
   warnings (`theme_gate_failed`, `theme_gate_unchecked`). `validate_theme`
   lints the contained theme, each issue a `theme_lint` diagnostic at its own
   level - an unknown variable or a malformed theme is an error
@@ -709,7 +709,7 @@ carry a module-level `@internal` - documented, importable, not stable API.
   it holds no variable data, so mounting a theme costs ~2.5KB minified
   instead of the ~14KB `default_variables` adds. It renders what the theme
   carries plus the derived data in its options (`ThemeDerived`: the mirror
-  only under a stance, then the caps last), pins `color-scheme` for a `scheme`
+  only under a stance), pins `color-scheme` for a `scheme`
   stance, and is total over junk options as over a junk theme.
   `render_style_variables` renders a variable set that isn't a theme, internal
   names included - how `theme.css` renders the full defaults
@@ -771,10 +771,11 @@ carry a module-level `@internal` - documented, importable, not stable API.
   bold headings, a green cast on a ground lifted off black, halo button
   shadows, positive moved to teal off the green accent, dark-only),
   guestbook (controls as objects - colorless chrome on an off-white ground,
-  serif everything, underlined links, `outset` buttons pressing to `inset`
+  serif everything, underlined links, a light palette stepped darker for the
+  gray page, `outset` buttons pressing to `inset`
   over `inset` fields, a thin dotted focus ring), marquee (color - magenta
   accent on a purple ground, colored glow shadows, a radius floor, vivid
-  past the caps, a rotated yellow slot making it the one palette-tier
+  past the gamut, a rotated yellow slot making it the one palette-tier
   exemplar, dark-only), and signage (scale and weight, for legibility -
   spacious, larger body text through `font_size_scale`, an opened-up type
   scale, heavier text under bold sans headings, thick borders, a wide focus
@@ -814,16 +815,12 @@ carry a module-level `@internal` - documented, importable, not stable API.
   (`check_theme`: gamut, ramp monotonicity, contrast - a directly authored
   color stop or role is measured when it's an `oklch(L C H)` numeric literal
   or an exact `var()` reference to a color the gates evaluate, and lands in
-  `unchecked` otherwise), and the worst-hue chroma-cap recomputation
-  (`compute_theme_caps`, which caps each stop at the lightness it resolves
-  to, emits any cap that tightens, and emits nothing when a hue won't resolve
-  to a number)
+  `unchecked` otherwise)
 - [theme_compile.ts](src/lib/theme_compile.ts) - `compile_theme`: the
-  mirror, the caps (beside the theme, so compiling is idempotent), the gates
-  with them, and the lint, in one `CompiledTheme`; given a build's configured
-  `variables`, it mirrors from them and folds their changed knob-tier values
-  beneath the theme for the caps and gates (the bake's path); apart from
-  `theme_check.ts` so the gates and the caps import without the lint
+  mirror, the gates, and the lint, in one `CompiledTheme`; given a build's
+  configured `variables`, it mirrors from them and folds their changed
+  knob-tier values beneath the theme for the gates (the bake's path); apart
+  from `theme_check.ts` so the gates import without the lint
 - [theme.gen.css.ts](src/lib/theme.gen.css.ts) - Gro generator that produces
   `theme.css`
 - [scheme_adaptive_variables.gen.ts](src/lib/scheme_adaptive_variables.gen.ts) -
@@ -965,18 +962,10 @@ The themes docs page hosts an inline theme editor built from
 [ThemePreview.svelte](src/routes/ThemePreview.svelte) (beside the picker: the
 picked theme's `summary` over a compact sample of basic elements, wrapping
 below the picker on narrow screens), and
-[theme_draft.svelte.ts](src/routes/theme_draft.svelte.ts), a leaf module so
-the root layout doesn't pull the editor's dependency graph, holding the
-draft-name constant and the layout's `ThemeRoot` resolver
-(`resolve_site_theme`). `ThemeEditorState` compiles the draft on every edit
-(`compile_theme`), so its Gates panel measures with the caps a bake would
-recompute, and the page renders the draft with them: the themes page
-registers its session editor's compiled caps once
-(`register_draft_caps_source`), and the resolver attaches them to the
-applied draft beside the stance mirror. The site's themes compile to no
-caps, alone or composed with the contrast modifier, and the modifier, which
-sets only the neutral-ramp `--contrast`, doesn't move a draft's caps
-(`theme_compile.test.ts` holds both). The editor state
+[theme_draft.ts](src/routes/theme_draft.ts), a leaf module holding the
+draft-name constant, so the root layout doesn't pull the editor's dependency
+graph. `ThemeEditorState` compiles the draft on every edit (`compile_theme`)
+for its Gates panel, and the page renders what the gates measure. It
 also owns what the page applies - the dirty draft or its base
 (`picked_theme`) - plus the shared discard guard (`load_theme_guarded`) and
 `sync_applied_theme`, which adopts a theme already applied at mount so a
@@ -986,14 +975,13 @@ persisted theme isn't replaced by the editor's default. Contrast is fuz_ui's
 sets. The themes page keeps one editor per browser session, so a draft
 survives in-app navigation, and only bridges `picked_theme` to fuz_ui's
 theme state. The editor's `output`
-and `draft` are wire themes; `compiled` carries the mirror and caps the
+and `draft` are wire themes; `compiled` carries the mirror the
 rendered-CSS readout renders. The layout's fuz_ui `ThemeRoot` takes the
 site's themes (`themes`, from the leaf module
 [site_themes.ts](src/routes/site_themes.ts) - the registry plus the shipped
 exemplars, which the themes page's editor bases drafts on too), so a picked
-theme persists by name, and `resolve_theme={resolve_site_theme}`, so a
-stanced theme renders with its mirror and the draft with its caps; its
-`save_theme` wrapper skips the draft.
+theme persists by name, and `resolve_theme={resolve_theme_stance}`, so a
+stanced theme renders with its mirror; its `save_theme` wrapper skips the draft.
 [root_color_scheme.svelte.ts](src/routes/root_color_scheme.svelte.ts) reads
 the scheme the page renders off the root class reactively; the editor's
 edited slot and the swatch readouts follow it rather than the theme state,

@@ -1,14 +1,8 @@
 import { describe, test, assert } from 'vitest';
 
-import {
-	PALETTE_CHROMA_CAPS,
-	PALETTE_CHROMA_MULTIPLIERS,
-	PALETTE_HUES,
-	PALETTE_LIGHTNESS_KNOBS,
-	compute_worst_hue_chroma_cap,
-	ramp_lightness,
-	shade_stop_oklch
-} from '#lib/ramps.ts';
+import { oklch_max_srgb_chroma } from '@fuzdev/fuz_util/oklch.ts';
+
+import { PALETTE_CHROMA_MULTIPLIERS, gamut_chroma, shade_stop_oklch } from '#lib/ramps.ts';
 import {
 	color_scheme_variants,
 	numeric_scale_variants,
@@ -26,37 +20,43 @@ describe('chroma multipliers', () => {
 		for (const letter of palette_variants) {
 			const multiplier = PALETTE_CHROMA_MULTIPLIERS[letter];
 			assert.isAbove(multiplier, 0, `${letter} multiplier must be positive`);
-			assert.isAtMost(multiplier, 1, `${letter} multiplier above 1 clips past the gamut caps`);
+			assert.isAtMost(multiplier, 1, `${letter} multiplier above 1 clips past sRGB`);
 		}
 		// the brown slot ships muted - brown is low-chroma orange
 		assert.isBelow(PALETTE_CHROMA_MULTIPLIERS.f, 1);
 	});
 });
 
-describe('chroma caps', () => {
-	test('baked caps match the worst-hue gamut math (drift check)', () => {
-		// if the default hues or lightness knobs change without recomputing the
-		// caps, this fails - the caps are design-time constants, not free values
-		const hues = Object.values(PALETTE_HUES);
-		for (const scheme of color_scheme_variants) {
-			for (const stop of numeric_scale_variants) {
-				const baked = PALETTE_CHROMA_CAPS[scheme][stop];
-				const computed = compute_worst_hue_chroma_cap(
-					hues,
-					ramp_lightness(PALETTE_LIGHTNESS_KNOBS[scheme], stop)
-				);
-				assert(
-					baked <= computed + 1e-6,
-					`cap too generous at ${stop} ${scheme}: baked ${baked} > recomputed ${computed}`
-				);
-				assert(
-					baked >= computed - 0.001,
-					`cap stale/over-conservative at ${stop} ${scheme}: baked ${baked} < recomputed ${
-						computed
-					}`
-				);
-			}
+describe('the gamut bound', () => {
+	const hues = Array.from({ length: 360 }, (_, hue) => hue);
+	const worst_hue_chroma = (lightness: number): number =>
+		Math.min(...hues.map((hue) => oklch_max_srgb_chroma(lightness, hue)));
+
+	test('every hue holds it at every lightness', () => {
+		for (let i = 1; i < 200; i++) {
+			const lightness = i / 200;
+			assert.isAtMost(
+				gamut_chroma(lightness),
+				worst_hue_chroma(lightness) + 1e-6,
+				`L ${lightness}`
+			);
 		}
+	});
+
+	test('it stays close to the worst hue, so the default palette is not muted for nothing', () => {
+		// exact toward black, where a hue's headroom is a fixed share of its
+		// lightness, and a linear fit of a slightly bowed envelope toward white
+		for (const lightness of [0.1, 0.3, 0.5, 0.7]) {
+			assert.isAbove(gamut_chroma(lightness), worst_hue_chroma(lightness) * 0.99, `L ${lightness}`);
+		}
+		for (const lightness of [0.75, 0.85, 0.95, 0.99]) {
+			assert.isAbove(gamut_chroma(lightness), worst_hue_chroma(lightness) * 0.9, `L ${lightness}`);
+		}
+	});
+
+	test('it is 0 at black and white', () => {
+		assert.strictEqual(gamut_chroma(0), 0);
+		assert.strictEqual(gamut_chroma(1), 0);
 	});
 });
 

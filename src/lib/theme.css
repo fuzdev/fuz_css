@@ -34,7 +34,7 @@
 		--palette_h_chroma_scale: 1; /* the slot's chroma multiplier under the global chroma_scale */
 		--palette_i_chroma_scale: 1; /* the slot's chroma multiplier under the global chroma_scale */
 		--palette_j_chroma_scale: 1; /* the slot's chroma multiplier under the global chroma_scale */
-		--chroma_scale: 1; /* 0 makes the palette grayscale (the neutral scales have their own knob), above 1 is vivid and can clip past the sRGB gamut caps */
+		--chroma_scale: 1; /* 0 makes the palette grayscale (the neutral scales have their own knob), above 1 is vivid and can clip past the sRGB gamut */
 		--hue_neutral: var(--hue_f);
 		--neutral_chroma: 0.024; /* peak chroma of the neutral scales, applied through the shared chroma shape */
 		--shade_chroma_00: 0; /* the page ground chroma, fading over the near-ground shade stops - the shared chroma shape is 0 at the ground, so this tints it and the surfaces raised off it; held to sRGB at the ground lightness */
@@ -441,95 +441,82 @@
 		--_chroma_shape_95: calc(pow(0.19, var(--chroma_curve)));
 		--_chroma_shape_100: 0;
 		--_palette_chroma_00: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_00)
-			),
-			0.0072
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_00),
+			0.46 * (1 - var(--palette_lightness_00)),
+			0.169 * var(--palette_lightness_00)
 		);
 		--_palette_chroma_05: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_05)
-			),
-			0.021
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_05),
+			0.46 * (1 - var(--_palette_lightness_05)),
+			0.169 * var(--_palette_lightness_05)
 		);
 		--_palette_chroma_10: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_10)
-			),
-			0.0382
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_10),
+			0.46 * (1 - var(--_palette_lightness_10)),
+			0.169 * var(--_palette_lightness_10)
 		);
 		--_palette_chroma_20: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_20)
-			),
-			0.078
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_20),
+			0.46 * (1 - var(--_palette_lightness_20)),
+			0.169 * var(--_palette_lightness_20)
 		);
 		--_palette_chroma_30: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_30)
-			),
-			0.1235
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_30),
+			0.46 * (1 - var(--_palette_lightness_30)),
+			0.169 * var(--_palette_lightness_30)
 		);
 		--_palette_chroma_40: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_40)
-			),
-			0.1179
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_40),
+			0.46 * (1 - var(--_palette_lightness_40)),
+			0.169 * var(--_palette_lightness_40)
 		);
 		--_palette_chroma_50: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_50)
-			),
-			0.1026
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_50),
+			0.46 * (1 - var(--_palette_lightness_50)),
+			0.169 * var(--_palette_lightness_50)
 		);
 		--_palette_chroma_60: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_60)
-			),
-			0.0868
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_60),
+			0.46 * (1 - var(--_palette_lightness_60)),
+			0.169 * var(--_palette_lightness_60)
 		);
 		--_palette_chroma_70: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_70)
-			),
-			0.0706
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_70),
+			0.46 * (1 - var(--_palette_lightness_70)),
+			0.169 * var(--_palette_lightness_70)
 		);
 		--_palette_chroma_80: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_80)
-			),
-			0.054
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_80),
+			0.46 * (1 - var(--_palette_lightness_80)),
+			0.169 * var(--_palette_lightness_80)
 		);
 		--_palette_chroma_90: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_90)
-			),
-			0.0372
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_90),
+			0.46 * (1 - var(--_palette_lightness_90)),
+			0.169 * var(--_palette_lightness_90)
 		);
 		--_palette_chroma_95: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_95)
-			),
-			0.0286
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_95),
+			0.46 * (1 - var(--_palette_lightness_95)),
+			0.169 * var(--_palette_lightness_95)
 		);
 		--_palette_chroma_100: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_100)
-			),
-			0.02
+			var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
+				var(--_chroma_shape_100),
+			0.46 * (1 - var(--palette_lightness_100)),
+			0.169 * var(--palette_lightness_100)
 		);
 		--palette_a_00: oklch(
 			var(--palette_lightness_00)
@@ -1697,97 +1684,6 @@
 		--palette_chroma_min: 0.0214;
 		--palette_chroma_max: 0.1088;
 		--chroma_curve: 1.27; /* falloff of the chroma peak, shared by the palette ramp and the neutral scales */
-		--_palette_chroma_00: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_00)
-			),
-			0.0254
-		);
-		--_palette_chroma_05: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_05)
-			),
-			0.04
-		);
-		--_palette_chroma_10: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_10)
-			),
-			0.0501
-		);
-		--_palette_chroma_20: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_20)
-			),
-			0.0673
-		);
-		--_palette_chroma_30: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_30)
-			),
-			0.0824
-		);
-		--_palette_chroma_40: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_40)
-			),
-			0.0964
-		);
-		--_palette_chroma_50: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_50)
-			),
-			0.1095
-		);
-		--_palette_chroma_60: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_60)
-			),
-			0.122
-		);
-		--_palette_chroma_70: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_70)
-			),
-			0.1189
-		);
-		--_palette_chroma_80: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_80)
-			),
-			0.0812
-		);
-		--_palette_chroma_90: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_90)
-			),
-			0.0465
-		);
-		--_palette_chroma_95: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_95)
-			),
-			0.03
-		);
-		--_palette_chroma_100: min(
-			calc(
-				var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-					var(--_chroma_shape_100)
-			),
-			0.0142
-		);
 		--shade_min: #000;
 		--shade_max: #fff;
 		--shade_lightness_00: 0.171;
@@ -1901,97 +1797,6 @@
 			--palette_chroma_min: 0.0214;
 			--palette_chroma_max: 0.1088;
 			--chroma_curve: 1.27; /* falloff of the chroma peak, shared by the palette ramp and the neutral scales */
-			--_palette_chroma_00: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_00)
-				),
-				0.0254
-			);
-			--_palette_chroma_05: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_05)
-				),
-				0.04
-			);
-			--_palette_chroma_10: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_10)
-				),
-				0.0501
-			);
-			--_palette_chroma_20: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_20)
-				),
-				0.0673
-			);
-			--_palette_chroma_30: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_30)
-				),
-				0.0824
-			);
-			--_palette_chroma_40: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_40)
-				),
-				0.0964
-			);
-			--_palette_chroma_50: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_50)
-				),
-				0.1095
-			);
-			--_palette_chroma_60: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_60)
-				),
-				0.122
-			);
-			--_palette_chroma_70: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_70)
-				),
-				0.1189
-			);
-			--_palette_chroma_80: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_80)
-				),
-				0.0812
-			);
-			--_palette_chroma_90: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_90)
-				),
-				0.0465
-			);
-			--_palette_chroma_95: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_95)
-				),
-				0.03
-			);
-			--_palette_chroma_100: min(
-				calc(
-					var(--palette_chroma_min) + (var(--palette_chroma_max) - var(--palette_chroma_min)) *
-						var(--_chroma_shape_100)
-				),
-				0.0142
-			);
 			--shade_min: #000;
 			--shade_max: #fff;
 			--shade_lightness_00: 0.171;

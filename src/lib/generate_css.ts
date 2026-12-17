@@ -117,8 +117,7 @@ const render_theme_overlay = (baked: ResolvedTheme, resolved_variables: Set<stri
 		{ ...baked.theme, variables: baked.theme.variables.filter(keep) },
 		{
 			layer: null,
-			scheme_mirror: baked.scheme_mirror?.filter(keep),
-			caps: baked.caps?.filter(keep)
+			scheme_mirror: baked.scheme_mirror?.filter(keep)
 		}
 	);
 };
@@ -161,7 +160,7 @@ export interface GenerateCssOptions {
 	 * The configured `theme` option, if any, carried so the footgun guard can
 	 * flag a theme silently discarded by `variables: null`. The theme itself
 	 * was already baked into `resources`' variable graph, which carries it with
-	 * its derived mirror and caps, and that baked theme is what re-renders
+	 * its derived mirror, and that baked theme is what re-renders
 	 * into the `fuz.theme` cascade layer (above the `fuz.preferences` OS
 	 * mappings, with a stance's `color-scheme` pin), matching how the same
 	 * theme behaves at runtime.

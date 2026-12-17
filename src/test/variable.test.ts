@@ -173,13 +173,8 @@ describe('parse_theme', () => {
 			{ name: '_palette_lightness_30', base: '0.5' },
 			{ name: '_chroma_shape_50', base: '0.5' },
 			{ name: '_palette_chroma_50', base: '0.05' },
-			// the capped form compile_theme emits too - caps travel beside a theme
-			{ name: '_palette_chroma_50', base: render_chroma_stop_css('50', 0.05) },
-			{
-				name: '_palette_chroma_50',
-				base: render_chroma_stop_css('50', 0.05),
-				dark: render_chroma_stop_css('50', 0.04)
-			}
+			// the form the defaults declare too
+			{ name: '_palette_chroma_50', base: render_chroma_stop_css('50') }
 		]) {
 			assert.isNull(parse_theme({ name: 't', variables: [variable] }), JSON.stringify(variable));
 		}

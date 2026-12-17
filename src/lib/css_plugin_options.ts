@@ -307,22 +307,19 @@ export interface CssOutputOptions {
 	 * theme behaves like the same theme at runtime until one overrides it.
 	 *
 	 * The option is a plain `Theme` (from a `ResolvedTheme`, pass its
-	 * `theme`), since the bake derives what the theme renders with, as
-	 * `render_theme_style` takes it at runtime:
+	 * `theme`), since the bake derives what the theme renders with and reports
+	 * what it finds:
 	 *
 	 * - a single-scheme theme's stance mirror, re-slotted from the configured
 	 *   `variables`, so a customized scheme-adaptive variable keeps its own
 	 *   value under the stance
-	 * - compiled chroma caps: `compute_theme_caps` recomputes the gamut caps
-	 *   wherever the theme's hues or lightness moved off the baked table (a
-	 *   rotated hue, a monochrome collapse), and the caps render last. The
-	 *   gates run with them and report as warnings - `theme_gate_failed` and
-	 *   `theme_gate_unchecked` - measured against the shipped defaults' numeric
-	 *   twin with the configured `variables`' knob-tier values folded in
-	 *   where they differ from the defaults, so the caps and gates measure
-	 *   what renders. A stanced theme lists only its stanced scheme's
-	 *   entries. A theme can fail a gate knowingly: marquee bakes with a
-	 *   gamut warning, since it exceeds the caps on purpose
+	 * - the gates: `check_theme` runs over the theme and reports as warnings,
+	 *   `theme_gate_failed` and `theme_gate_unchecked`, measured against the
+	 *   shipped defaults' numeric twin with the configured `variables`'
+	 *   knob-tier values folded in where they differ from the defaults, so
+	 *   they measure what renders. A stanced theme lists only its stanced
+	 *   scheme's entries. A theme can fail a gate knowingly: marquee bakes
+	 *   with a gamut warning, since it leaves sRGB on purpose
 	 * - the lint: `validate_theme` runs over the theme, each issue a
 	 *   `theme_lint` diagnostic at its own level - an unknown variable is an
 	 *   error, the knob range and type checks are warnings

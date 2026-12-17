@@ -1,16 +1,10 @@
 /**
- * The numeric-twin accessibility gates and the cap recomputation for the
- * derived OKLCH color system, over the resolution core in `theme_resolver.ts`:
- *
- * - `check_theme` evaluates the gamut, ramp-monotonicity, and contrast gates
- *   against an arbitrary theme (the base theme's defaults included), reusing
- *   the `ramps.ts` numeric twin, `oklch.ts` conversions, and `wcag.ts`
- *   ratios. It is report-only and never throws.
- * - `compute_theme_caps` recomputes the per-stop worst-hue chroma caps for a
- *   theme's own hues and the palette lightness each stop resolves to,
- *   returning `_palette_chroma_NN` caps where the baked ones no longer fit.
- *   `compile_theme` in `theme_compile.ts` pairs them with the re-check and
- *   the lint.
+ * The numeric-twin accessibility gates for the derived OKLCH color system,
+ * over the resolution core in `theme_resolver.ts`: `check_theme` evaluates the
+ * gamut, ramp-monotonicity, and contrast gates against an arbitrary theme (the
+ * base theme's defaults included), reusing the `ramps.ts` numeric twin,
+ * `oklch.ts` conversions, and `wcag.ts` ratios. It is report-only and never
+ * throws. `compile_theme` in `theme_compile.ts` pairs it with the lint.
  *
  * @module
  */
@@ -24,11 +18,10 @@ import {
 	type RgbUnit
 } from '@fuzdev/fuz_util/oklch.ts';
 
-import type { StyleVariable, Theme } from './variable.ts';
+import type { Theme } from './variable.ts';
 import { to_theme_stance } from './theme.ts';
 import { default_variables } from './variables.ts';
 import {
-	PALETTE_CHROMA_CAPS,
 	BORDER_COLOR_ALPHAS,
 	BORDER_CONTRAST_STOPS,
 	CONTRAST_NAME,
@@ -39,8 +32,6 @@ import {
 	neutral_color_oklch,
 	neutral_ground_chroma_weight,
 	SHADE_GROUND_CHROMA_NAME,
-	compute_worst_hue_chroma_cap,
-	render_chroma_stop_css,
 	to_chroma_shape_name,
 	to_lightness_stop_name,
 	to_palette_chroma_name,
@@ -409,19 +400,6 @@ export const theme_gate_role_names: ReadonlyArray<string> = PAIRING_GATES.map(
 const NO_VISITS: ReadonlySet<string> = new Set();
 
 /**
- * Options for `check_theme`. The stance mirror needs no passing, since the
- * gates derive it from the theme's stance.
- */
-export interface CheckThemeOptions {
-	/**
-	 * The compiled caps to check the theme with, as `compute_theme_caps`
-	 * returns them - without them the gates measure the baked caps, which a
-	 * theme with moved hues or lightness can exceed.
-	 */
-	caps?: Array<StyleVariable>;
-}
-
-/**
  * Runs the gamut, monotonicity, and contrast gates against a theme, resolving
  * its authored CSS back to numbers through the resolution core. Report-only:
  * failures land in `entries` (with `pass: false`), inputs that can't be
@@ -446,10 +424,9 @@ export interface CheckThemeOptions {
  * the full letters × intents grid.
  *
  * @param theme - the theme to check
- * @param options - the derived data to check the theme with
  */
-export const check_theme = (theme: Theme, options: CheckThemeOptions = {}): ThemeCheckReport => {
-	const resolver = new ThemeResolver(theme, options);
+export const check_theme = (theme: Theme): ThemeCheckReport => {
+	const resolver = new ThemeResolver(theme);
 	const stance = to_theme_stance(theme.scheme);
 	const entries: Array<ThemeGateEntry> = [];
 	const unchecked: Array<ThemeUncheckedEntry> = [];
@@ -932,129 +909,4 @@ export const check_theme = (theme: Theme, options: CheckThemeOptions = {}): Them
 		entries,
 		unchecked
 	};
-};
-
-//
-// compute_theme_caps - recompute worst-hue caps for the theme's own hues.
-//
-
-// how far a recomputed cap must sit above the baked one to be worth emitting -
-// reclaiming sub-JND chroma headroom isn't worth an override. A cap that
-// tightens always emits: the gamut gate's tolerance is far finer than this,
-// so any stop the baked table overshoots is a stop the gate reports
-const CAP_EMIT_EPSILON = 0.002;
-
-// the theme's effective hue set for cap recomputation: the palette letters
-// plus any intent that resolves to a literal angle distinct from every letter.
-// `null` when any hue fails to resolve - caps computed without it would claim
-// headroom the missing hue may not have, so the compile step emits nothing
-// (the re-check still reports the unresolvable pins)
-const collect_hues = (resolver: ThemeResolver, scheme: ColorScheme): Array<number> | null => {
-	const hues: Array<number> = [];
-	for (const letter of palette_variants) {
-		const r = resolver.resolve(`hue_${letter}`, scheme);
-		if (!r.ok) return null;
-		hues.push(r.value);
-	}
-	for (const intent of intent_variants) {
-		const r = resolver.resolve(`hue_${intent}`, scheme);
-		if (!r.ok) return null;
-		if (!hues.some((h) => Math.abs(h - r.value) < NUMERIC_EPSILON)) hues.push(r.value);
-	}
-	return hues;
-};
-
-/**
- * Recomputes a theme's per-stop worst-hue chroma caps from its own hues and
- * the palette lightness each stop resolves to, then returns
- * `_palette_chroma_NN` caps wherever the baked ones no longer fit - the fix
- * for a theme (rotated hues, a monochrome collapse, a moved lightness ramp)
- * whose gamut headroom the baked worst-hue table misjudges. The caps are
- * derived data beside the theme, never in it: a theme can't set an internal
- * variable, so they render through `render_theme_style`'s `caps` option and
- * recomputing them for the same theme gives the same caps.
- *
- * Each stop's cap is computed at the lightness the resolution core resolves
- * for the stop in that scheme - the theme's endpoint-and-curve ramp - so the
- * caps describe the same colors `check_theme` gates.
- *
- * A stop is emitted when either scheme's recomputed cap is tighter than the
- * baked value, or looser by more than the emit epsilon. Nothing is emitted
- * when a hue fails to resolve to a number, since caps computed without it
- * could overshoot its gamut, and a stop whose lightness fails to resolve is
- * skipped. An override emits both slots together, so a
- * one-scheme override can't silently kill the base default's other slot by
- * cascade-layer order, collapsing to a single slot in the base position when
- * the two rendered values coincide.
- *
- * A stanced theme's two schemes resolve to the stanced appearance through the
- * mirror, so its caps are baselined against the stanced scheme's baked table -
- * the values the mirror already re-slots - and a stance alone (hues and
- * lightness unmoved) emits nothing. Its overrides coincide across schemes and
- * emit single-slot unless the theme authors a dark slot that splits them.
- *
- * The caps bound the requested chroma only: `chroma_scale` and the per-slot
- * `*_chroma_scale` multipliers apply above the clamp. A theme that raises one
- * past 1 clips by design - its gamut failures survive the compile, and a cap
- * the compile loosens can add to them, since the multiplier then pushes more
- * stops past the looser cap. Gate the theme with them through
- * `check_theme(theme, {caps})`.
- *
- * @param theme - the theme to recompute caps for
- * @returns the `_palette_chroma_NN` caps that moved, empty when the baked ones all still fit
- */
-export const compute_theme_caps = (theme: Theme): Array<StyleVariable> => {
-	const resolver = new ThemeResolver(theme);
-	const stance = to_theme_stance(theme.scheme);
-
-	const hues: Record<ColorScheme, Array<number> | null> = {
-		light: collect_hues(resolver, 'light'),
-		dark: collect_hues(resolver, 'dark')
-	};
-	// the gamut search is the expensive part, and a stanced theme resolves both
-	// schemes to the same hues and lightness - so memoize by the search inputs
-	const cap_memo: Map<string, number> = new Map();
-	const recompute = (stop: NumericScaleVariant, scheme: ColorScheme): number | null => {
-		const scheme_hues = hues[scheme];
-		const lightness = resolver.resolve(to_lightness_stop_name('palette', stop), scheme);
-		if (!scheme_hues || !lightness.ok) return null;
-		const key = `${lightness.value}|${scheme_hues.join(',')}`;
-		let cap = cap_memo.get(key);
-		if (cap === undefined) {
-			// at the lightness the browser renders, which clamps an overshoot
-			cap = compute_worst_hue_chroma_cap(scheme_hues, clamp(lightness.value, 0, 1));
-			cap_memo.set(key, cap);
-		}
-		return cap;
-	};
-	// a stance baselines both schemes against the stanced scheme's baked caps:
-	// those are what the mirror re-slots into the base position, so comparing
-	// against the light table would emit no-op overrides duplicating the mirror
-	// for every dark stance
-	const baked: Record<ColorScheme, Record<NumericScaleVariant, number>> = {
-		light: PALETTE_CHROMA_CAPS[stance ?? 'light'],
-		dark: PALETTE_CHROMA_CAPS[stance ?? 'dark']
-	};
-
-	// tightening always emits, loosening only past the epsilon
-	const cap_moved = (cap: number, baked_cap: number): boolean =>
-		cap < baked_cap - NUMERIC_EPSILON || cap - baked_cap > CAP_EMIT_EPSILON;
-
-	const caps: Array<StyleVariable> = [];
-	for (const stop of hues.light && hues.dark ? numeric_scale_variants : []) {
-		const light_cap = recompute(stop, 'light');
-		const dark_cap = recompute(stop, 'dark');
-		if (light_cap === null || dark_cap === null) continue;
-		if (cap_moved(light_cap, baked.light[stop]) || cap_moved(dark_cap, baked.dark[stop])) {
-			const light_value = render_chroma_stop_css(stop, light_cap);
-			const dark_value = render_chroma_stop_css(stop, dark_cap);
-			caps.push(
-				light_value === dark_value
-					? { name: to_palette_chroma_name(stop), base: light_value }
-					: { name: to_palette_chroma_name(stop), base: light_value, dark: dark_value }
-			);
-		}
-	}
-
-	return caps;
 };

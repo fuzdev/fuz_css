@@ -260,10 +260,9 @@
 	<h3>Gates</h3>
 	<p>
 		<code>compile_theme</code> runs live against the draft - the same lint and
-		gamut/monotonicity/contrast gates the shipped themes are held to in CI, measured with the chroma
-		caps it recomputes for the draft, as a build baking it would. This page renders the draft with
-		those caps too, so what the gates measure is what you see, before the contrast modifier or the
-		OS contrast preference.
+		gamut/monotonicity/contrast gates the shipped themes are held to in CI, as a build baking it
+		would measure them. What the gates measure is what this page shows, before the contrast modifier
+		or the OS contrast preference.
 	</p>
 	{#if editor.gates_pass}
 		<p class="positive_60">
@@ -308,8 +307,7 @@
 	<h3>Output</h3>
 	<p>
 		The copyable <code>Theme</code> object, and the CSS it renders - the variables the theme sets,
-		plus the scheme-stance mirror when the theme is single-scheme, and the chroma caps the draft
-		recomputes.
+		plus the scheme-stance mirror when the theme is single-scheme.
 	</p>
 	<!-- lazily rendered: the highlighted output is the costliest thing on the
 		page and would re-render on every knob drag while open -->

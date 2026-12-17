@@ -63,28 +63,26 @@ describe('render_theme_style', () => {
 	});
 
 	test("a theme's internal names are dropped, the derived data's render", () => {
-		const cap: StyleVariable = { name: '_palette_chroma_50', base: 'min(calc(1), 0.1)' };
+		const end: StyleVariable = { name: '_contrast_ground_end', base: '0.1' };
 		const css = render_theme_style(
-			{ name: 't', variables: [cap, { name: 'chroma_scale', base: '2' }] },
-			{ caps: [{ ...cap, base: 'min(calc(1), 0.2)' }] }
+			{ name: 't', scheme: 'dark', variables: [end, { name: 'chroma_scale', base: '2' }] },
+			{ scheme_mirror: [{ ...end, base: '0.2' }] }
 		);
 		assert.include(css, '--chroma_scale: 2;');
-		assert.notInclude(css, '0.1)');
-		assert.include(css, '--_palette_chroma_50: min(calc(1), 0.2);');
+		assert.notInclude(css, '0.1;');
+		assert.include(css, '--_contrast_ground_end: 0.2;');
 		// the same entry renders as a variable set
-		assert.include(render_style_variables([cap]), '--_palette_chroma_50: min(calc(1), 0.1);');
+		assert.include(render_style_variables([end]), '--_contrast_ground_end: 0.1;');
 	});
 
-	test('the mirror renders first, then the variables, then the caps', () => {
+	test('the mirror renders first, then the variables', () => {
 		const css = render_theme_style(
 			{ name: 't', scheme: 'dark', variables: [{ name: 'b', base: '2' }] },
 			{
 				scheme_mirror: [
 					{ name: 'a', base: '1' },
-					{ name: 'b', base: 'mirrored' },
-					{ name: 'c', base: 'mirrored' }
-				],
-				caps: [{ name: 'c', base: '3' }]
+					{ name: 'b', base: 'mirrored' }
+				]
 			}
 		);
 		assert.strictEqual(
@@ -95,7 +93,6 @@ describe('render_theme_style', () => {
 	color-scheme: dark;
 	--a: 1;
 	--b: 2;
-	--c: 3;
 }
 }`
 		);
@@ -168,7 +165,7 @@ describe('scheme stance', () => {
 		// the light value renders in the :root block, which applies in both
 		// schemes - fuz.theme beats the fuz.base :root.dark defaults by layer
 		// order, and staying out of :root.dark keeps later same-block
-		// declarations (overlays, compiled caps) winning by source order
+		// declarations (overlays) winning by source order
 		assert.include(light, `--${adaptive_default.name}: ${adaptive_default.base};`);
 		assert.notInclude(dark, `--${adaptive_default.name}:`);
 	});
@@ -184,7 +181,6 @@ describe('scheme stance', () => {
 		assert.strictEqual(resolved.theme, theme);
 		assert.deepEqual(Object.keys(theme), ['name', 'variables', 'scheme']);
 		assert.deepEqual(resolved.scheme_mirror, compute_scheme_mirror('dark'));
-		assert.isUndefined(resolved.caps);
 	});
 
 	test('the mirror depends on the stance alone, deduped at render', () => {
@@ -513,18 +509,6 @@ describe('render_theme_style over malformed themes', () => {
 			{ scheme_mirror: 'ab' }
 		],
 		[
-			'malformed caps',
-			{ name: 't', variables: [] },
-			'',
-			{ caps: [null, 1, 'a', { name: ['a'], base: '1' }, { name: 'a', base: 1 }] }
-		],
-		[
-			'object caps beside a variable',
-			{ name: 't', variables: [variable] },
-			wrap_light('--a: 1;'),
-			{ caps: { 0: variable, length: 1 } }
-		],
-		[
 			"a scheme_mirror on the theme, where it's no longer read",
 			{ name: 't', scheme: 'dark', scheme_mirror: [variable], variables: [] },
 			WRAPPED_DARK_STANCE
@@ -681,7 +665,6 @@ describe('render_theme_style over malformed themes', () => {
 			'variables',
 			'scheme',
 			'scheme_mirror',
-			'caps',
 			'base',
 			'dark',
 			'summary',
@@ -725,8 +708,7 @@ describe('render_theme_style over malformed themes', () => {
 			maybe(() => ({
 				...(random() < 0.5 && { comments: maybe(() => random() < 0.5) }),
 				...(random() < 0.5 && { layer: maybe(() => pick([null, 'fuz.theme', ...strings])) }),
-				...(random() < 0.5 && { scheme_mirror: random_variables() }),
-				...(random() < 0.5 && { caps: random_variables() })
+				...(random() < 0.5 && { scheme_mirror: random_variables() })
 			}));
 
 		let rendered = 0;

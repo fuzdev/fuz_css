@@ -94,7 +94,7 @@ export const FUZ_BAKED_THEME_LAYER = 'fuz.theme.baked';
 
 /**
  * Data derived from a theme rather than authored in it: what a theme's stance
- * and hues imply, computed by `resolve_theme_stance` and `compile_theme`
+ * implies, computed by `resolve_theme_stance` and `compile_theme`
  * (`theme_compile.ts`) and handed to `render_theme_style` beside the theme.
  * Never part of a `Theme`, so a persisted or shared theme can't carry stale
  * derived values - it's recomputed from the theme wherever the theme renders,
@@ -106,16 +106,9 @@ export interface ThemeDerived {
 	 * defaults' twin at runtime, the configured set at build time) into the
 	 * `base` position with the stanced scheme's value, so a single-scheme
 	 * theme's one appearance holds in both color schemes. Rendered first and
-	 * only under a stance, skipping any name the theme's variables or the
-	 * `caps` set.
+	 * only under a stance, skipping any name the theme's variables set.
 	 */
 	scheme_mirror?: Array<StyleVariable>;
-	/**
-	 * Recomputed worst-hue chroma caps from `compile_theme` (or
-	 * `compute_theme_caps` alone), as `_palette_chroma_NN` overrides.
-	 * Rendered last, so they win over the mirror's re-slotted defaults.
-	 */
-	caps?: Array<StyleVariable>;
 }
 
 /**
@@ -254,24 +247,24 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
  * layer by default.
  *
  * Renders exactly what the theme carries plus the derived data in `options`:
- * the stance mirror (under a stance only, minus any name the theme or the
- * caps set), then the theme's variables, then the caps. An empty theme
- * renders nothing (inheriting the `fuz.base` defaults) unless a `scheme`
- * stance needs pinning. To render a single-scheme theme faithfully, resolve
- * it first and pass the result as the options:
+ * the stance mirror (under a stance only, minus any name the theme sets),
+ * then the theme's variables. An empty theme renders nothing (inheriting the
+ * `fuz.base` defaults) unless a `scheme` stance needs pinning. To render a
+ * single-scheme theme faithfully, resolve it first and pass the result as the
+ * options:
  * `render_theme_style(resolved.theme, resolved)`.
  *
  * A theme can't set the internal ramp variables, so a `_`-prefixed name in
  * `theme.variables` is dropped - the schema rejects one, and this holds the
- * same line for a theme that skipped it. The derived `scheme_mirror` and
- * `caps` carry internal names by design and render them. To render a
+ * same line for a theme that skipped it. The derived `scheme_mirror`
+ * carries internal names by design and renders them. To render a
  * variable set that isn't a theme, like the full defaults, use
  * `render_style_variables`.
  *
  * Total over any JSON value in either argument, because a theme restored
  * from storage reaches this without passing the schema: whatever isn't the
  * type declared is dropped instead of thrown on or coerced into the
- * stylesheet. A `variables`, `scheme_mirror`, or `caps` that isn't an array
+ * stylesheet. A `variables` or `scheme_mirror` that isn't an array
  * renders as empty, an entry that isn't an object is skipped, a name or slot
  * that isn't a contained string drops its declaration, and a summary that
  * isn't one drops its comment (see `css_containment.ts`).
@@ -283,18 +276,17 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
 export const render_theme_style = (theme: Theme, options: RenderThemeStyleOptions = {}): string => {
 	// read as unchecked data: only null and undefined throw on a property read
 	const { scheme, variables } = (theme ?? {}) as Unchecked<Theme>;
-	const { scheme_mirror, caps } = (options ?? {}) as Unchecked<RenderThemeStyleOptions>;
+	const { scheme_mirror } = (options ?? {}) as Unchecked<RenderThemeStyleOptions>;
 	const stance = to_theme_stance(scheme);
 	// a theme can't set an intermediate; the derived data carries them by design
 	const own = to_array(variables).filter((v) => !to_entry_name(v)?.startsWith('_'));
-	const derived_caps = to_array(caps);
 	// the mirror belongs to the stance, so a dual theme renders without it, and
-	// it yields every name the theme or the caps set
-	const shadowed = new Set([...own, ...derived_caps].map(to_entry_name));
+	// it yields every name the theme sets
+	const shadowed = new Set(own.map(to_entry_name));
 	const mirror = stance
 		? to_array(scheme_mirror).filter((v) => !shadowed.has(to_entry_name(v)))
 		: [];
-	return render_variables([...mirror, ...own, ...derived_caps], stance, options);
+	return render_variables([...mirror, ...own], stance, options);
 };
 
 /**

@@ -123,8 +123,8 @@ const StyleVariableSlotsDiffer: s.Schema<
  *
  * The name is a public one (`StyleVariableName`): an internal ramp variable
  * is rejected with an error saying so. The derived data that does carry
- * internal names - a stance's mirror and `compile_theme`'s caps - travels
- * beside a theme as `ThemeDerived`, never inside it.
+ * internal names - a stance's mirror - travels beside a theme as
+ * `ThemeDerived`, never inside it.
  */
 export const StyleVariable = s.pipe(
 	StyleVariableFields,

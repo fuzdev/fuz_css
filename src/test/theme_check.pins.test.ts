@@ -318,7 +318,7 @@ describe('pinned color stops', () => {
 
 	test('pinning a letter stop unfolds the intent that still derives there', () => {
 		// with the letter pinned in gamut, the bound accent keeps rendering the
-		// derived stop - vivid past the caps here - and must not hide behind it
+		// derived stop - vivid past the gamut here - and must not hide behind it
 		const report = check(
 			{ name: 'chroma_scale', base: '1.6' },
 			{ name: 'palette_a_30', base: 'oklch(0.7 0.05 250)' }
@@ -333,23 +333,6 @@ describe('ramp intermediates', () => {
 		// the schema refuses the name and the renderer drops it, so the page
 		// renders the derived shape - which is what the gates measure
 		assert.deepEqual(check({ name: '_chroma_shape_00', base: '5' }), check());
-	});
-
-	test('a cap that is not the compiled form is unchecked, never read as the default', () => {
-		// the derived caps render last and verbatim, so passing the ground on the
-		// derived shape would hide a value the gates can't read
-		const report = check_theme(
-			{ name: 't', variables: [] },
-			{ caps: [{ name: '_palette_chroma_50', base: '0.4' }] }
-		);
-		assert.deepEqual(report.unchecked, [
-			{
-				variable: '_palette_chroma_50',
-				value: '0.4',
-				reason: 'internal ramp variable - not a compiled cap'
-			}
-		]);
-		assert.isFalse(report.complete);
 	});
 });
 

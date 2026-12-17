@@ -14,11 +14,10 @@ import {
 	NEUTRAL_CHROMA,
 	BORDER_CHROMA_MULTIPLIER,
 	PALETTE_LIGHTNESS_KNOBS,
-	PALETTE_CHROMA_CAPS,
 	ramp_lightness,
 	ramp_chroma,
 	ramp_chroma_shape,
-	render_chroma_stop_css
+	gamut_chroma
 } from '#lib/ramps.ts';
 
 // per-call resolver over the shared resolution core, for direct tests of the
@@ -199,7 +198,7 @@ describe('ramp intermediates', () => {
 			{ name: '_chroma_shape_50', base: '0.5' },
 			{ name: '_palette_lightness_30', base: '0.5' },
 			{ name: '_shade_lightness_30', dark: '0.5' },
-			{ name: '_palette_chroma_40', base: render_chroma_stop_css('40', 0.01) }
+			{ name: '_palette_chroma_40', base: '0.01' }
 		]) {
 			const resolver = create_theme_resolver({ name: 't', variables: [variable] });
 			for (const scheme of ['light', 'dark'] as const) {
@@ -224,17 +223,6 @@ describe('ramp intermediates', () => {
 		assert.isTrue(check_theme(theme).entries.length > 0);
 	});
 
-	test('a cap that is not the compiled form for its own stop resolves to nothing', () => {
-		for (const cap of [
-			{ name: '_palette_chroma_40', base: '0.01' },
-			{ name: '_palette_chroma_40', base: render_chroma_stop_css('50', 0.01) },
-			{ name: '_chroma_shape_50', base: '0.5' }
-		]) {
-			const resolver = create_theme_resolver({ name: 't', variables: [] }, { caps: [cap] });
-			assert.isNull(resolver.resolve(cap.name, 'light'), JSON.stringify(cap));
-		}
-	});
-
 	test('an unset intermediate derives from the knobs', () => {
 		const defaults = create_theme_resolver({ name: 't', variables: [] });
 		assert.closeTo(
@@ -244,7 +232,11 @@ describe('ramp intermediates', () => {
 		);
 		assert.closeTo(
 			defaults.resolve('_palette_chroma_40', 'light')!,
-			ramp_chroma('40', PALETTE_CHROMA_KNOBS.light, PALETTE_CHROMA_CAPS.light['40']),
+			ramp_chroma(
+				'40',
+				PALETTE_CHROMA_KNOBS.light,
+				ramp_lightness(PALETTE_LIGHTNESS_KNOBS.light, '40')
+			),
 			1e-12
 		);
 	});
@@ -260,25 +252,16 @@ describe('ramp intermediates', () => {
 		assert.closeTo(curved.resolve('_chroma_shape_20', 'light')!, ramp_chroma_shape('20', 2), 1e-12);
 	});
 
-	test('a compiled cap passed beside the theme is read, and is no pin', () => {
-		const resolver = create_theme_resolver(
-			{ name: 't', variables: [] },
-			{ caps: [{ name: '_palette_chroma_50', base: render_chroma_stop_css('50', 0.01) }] }
+	test('the palette chroma clamp follows its stop lightness', () => {
+		const darker = create_theme_resolver({
+			name: 't',
+			variables: [{ name: 'palette_lightness_curve', base: '0.9' }]
+		});
+		assert.closeTo(
+			darker.resolve('_palette_chroma_60', 'light')!,
+			gamut_chroma(darker.resolve('_palette_lightness_60', 'light')!),
+			1e-12
 		);
-		assert.strictEqual(resolver.resolve('_palette_chroma_50', 'light'), 0.01);
-		assert.isFalse(resolver.pinned('_palette_chroma_50'));
-	});
-
-	test('a compiled cap reads through CSS whitespace but not U+00A0', () => {
-		const cap = render_chroma_stop_css('50', 0.01);
-		const resolve = (base: string) =>
-			create_theme_resolver(
-				{ name: 't', variables: [] },
-				{ caps: [{ name: '_palette_chroma_50', base }] }
-			).resolve('_palette_chroma_50', 'light');
-		assert.strictEqual(resolve(`\n\t${cap.replace('min(', 'min(\n')} `), 0.01);
-		assert.isNull(resolve(cap.replace('min(', 'min(\u00a0')));
-		assert.isNull(resolve(`\u00a0${cap}`));
 	});
 
 	test('the public spelling resolves to nothing', () => {

@@ -12,8 +12,7 @@ import type { Theme } from '../variable.ts';
  * The proof that `--button_border_style`/`--button_border_style_active`
  * express a raised/pressed pair. Dual-scheme: by night the same chrome in
  * slate, the hi-color desktop after dark. Built from levers only - the
- * palette letters keep their default hues, and nothing is pushed past the
- * gamut caps.
+ * palette letters keep their default hues, and nothing leaves sRGB.
  */
 export const guestbook_theme: Theme = {
 	name: 'guestbook',
@@ -28,6 +27,9 @@ export const guestbook_theme: Theme = {
 		// text is tuned for a white page by default; on a gray ground the mid
 		// stops wash, so the ramp pulls harder toward its ends
 		{ name: 'text_lightness_curve', base: '0.9', dark: '0.7' },
+		// the palette is tuned for a white page too, so by day its mid stops step
+		// down to keep colored text readable on the gray page and its panels
+		{ name: 'palette_lightness_curve', base: '1', dark: '0.76' },
 		// one family for everything, headings included by default
 		{ name: 'font_family', base: 'var(--font_family_serif)' },
 		// bold headings, not the light display h1 - flatten the weight ladder

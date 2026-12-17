@@ -14,7 +14,6 @@ import type { StyleVariable, Theme } from '#lib/variable.ts';
 import type { GenerationDiagnostic } from '#lib/diagnostics.ts';
 import { scheme_adaptive_variables } from '#lib/scheme_adaptive_variables.ts';
 import { compute_scheme_mirror } from '#lib/theme_stance.ts';
-import { compute_theme_caps } from '#lib/theme_check.ts';
 import { default_variables } from '#lib/variables.ts';
 import { marquee_theme } from '#lib/themes/marquee.ts';
 
@@ -144,7 +143,7 @@ describe('build_variable_graph containment', () => {
 		);
 	});
 
-	test('an uncontained hue is left out before the caps and gates read it', () => {
+	test('an uncontained hue is left out before the gates read it', () => {
 		const theme: Theme = { name: 'j', variables: [{ name: 'hue_a', base: '20; } x {' }] };
 		const diagnostics: Array<GenerationDiagnostic> = [];
 		const baked = bake_theme(theme, default_variables, diagnostics);
@@ -820,7 +819,7 @@ describe('apply_theme_variables', () => {
 		assert.isDefined(result.find((v) => v.name === 'my_brand'));
 	});
 
-	test('the mirror applies first, minus the names the theme or its caps set', () => {
+	test('the mirror applies first, minus the names the theme sets', () => {
 		const result = apply_theme_variables(defaults, {
 			theme: {
 				name: 't',
@@ -834,8 +833,7 @@ describe('apply_theme_variables', () => {
 				{ name: 'shade_00', base: '#000' },
 				{ name: 'hue_a', base: 'mirrored' },
 				{ name: 'hue_b', base: 'mirrored' }
-			],
-			caps: [{ name: 'hue_b', base: 'capped' }]
+			]
 		});
 		// the theme's dark-only value keeps the default's base beneath it, not
 		// the mirror's, which the theme's name shadows
@@ -849,7 +847,7 @@ describe('apply_theme_variables', () => {
 		);
 		assert.deepEqual(
 			result.find((v) => v.name === 'hue_b'),
-			{ name: 'hue_b', base: 'capped' }
+			{ name: 'hue_b', base: 'mirrored' }
 		);
 		// an internal name in the theme is dropped, as the renderer drops it
 		assert.isUndefined(result.find((v) => v.name === '_hue_a'));
@@ -930,23 +928,9 @@ describe('bake_theme', () => {
 		assert.isUndefined(info.dark_value);
 	});
 
-	test('a dual theme gets no mirror, and an unmoved one no caps', () => {
+	test('a dual theme gets no mirror', () => {
 		const theme: Theme = { name: 't', variables: [{ name: 'chroma_scale', base: '0.9' }] };
 		assert.deepEqual(bake_theme(theme, default_variables), { theme });
-	});
-
-	test('a rotated hue compiles caps, baked last into the graph', () => {
-		const theme: Theme = { name: 'rotated', variables: [{ name: 'hue_i', base: '205' }] };
-		const caps = compute_theme_caps(theme);
-		assert.isAbove(caps.length, 0);
-		const baked = bake_theme(theme, default_variables);
-		assert.deepEqual(baked.caps, caps);
-		const graph = build_variable_graph_from_options(undefined, theme);
-		for (const cap of caps) {
-			assert.strictEqual(graph.variables.get(cap.name)!.base_value, cap.base, cap.name);
-		}
-		const { root_css } = render_theme_css(graph, new Set(caps.map((v) => v.name)));
-		assert.include(root_css, `--${caps[0]!.name}: ${caps[0]!.base};`);
 	});
 
 	test('the gates report as warnings', () => {
@@ -977,41 +961,38 @@ describe('bake_theme', () => {
 		assert.include(unchecked.message, 'hue_j: 170deg');
 	});
 
-	test("the caps and gates measure the configured set's retuned knobs", () => {
-		const theme: Theme = { name: 'rot', variables: [{ name: 'hue_a', base: '120' }] };
-		const retune: StyleVariable = { name: 'palette_lightness_00', base: '0.5', dark: '0.5' };
-		const configured = default_variables.map((v) => (v.name === retune.name ? retune : v));
+	const gate_messages = (theme: Theme, configured: Array<StyleVariable>): Array<string> => {
 		const diagnostics: Array<GenerationDiagnostic> = [];
 		const baked = bake_theme(theme, configured, diagnostics);
-		const expected = compute_theme_caps({ ...theme, variables: [retune, ...theme.variables] });
-		assert.notDeepEqual(expected, compute_theme_caps(theme));
-		assert.deepEqual(baked.caps, expected);
-		const stop_50 = baked.caps!.find((v) => v.name === '_palette_chroma_50')!;
-		assert.match(stop_50.base!, /0\.0565\)$/);
-		assert.match(stop_50.dark!, /0\.1276\)$/);
 		// the baked theme itself stays what was authored
 		assert.strictEqual(baked.theme, theme);
-		// measured at the default lightness, the caps would fail gamut here
-		const failed = diagnostics.find((d) => d.code === 'theme_gate_failed');
-		assert.notInclude(failed?.message ?? '', 'gamut');
+		return diagnostics.filter((d) => d.code === 'theme_gate_failed').map((d) => d.message);
+	};
+
+	test("the gates measure the configured set's retuned knobs", () => {
+		const theme: Theme = { name: 'rot', variables: [{ name: 'hue_a', base: '120' }] };
+		const retune: StyleVariable = { name: 'chroma_scale', base: '2' };
+		const configured = default_variables.map((v) => (v.name === retune.name ? retune : v));
+		assert.deepEqual(gate_messages(theme, default_variables), []);
+		const [message] = gate_messages(theme, configured);
+		assert.include(message, 'gamut light palette_');
 	});
 
 	test('a retuned knob folds in re-slotted for a stance', () => {
-		const fallback = default_variables.find((v) => v.name === 'palette_lightness_00')!;
+		const fallback = default_variables.find((v) => v.name === 'palette_lightness_100')!;
+		// washes the dark scheme's palette out against its ground
 		const retune: StyleVariable = { ...fallback, dark: '0.3' };
 		const configured = default_variables.map((v) => (v.name === retune.name ? retune : v));
 		const hue: StyleVariable = { name: 'hue_a', base: '120' };
-		const light: Theme = { name: 'l', scheme: 'light', variables: [hue] };
+		// the light stance renders the unchanged base slot in both schemes, and
+		// the dark stance the retuned dark slot
+		assert.deepEqual(
+			gate_messages({ name: 'l', scheme: 'light', variables: [hue] }, configured),
+			[]
+		);
 		const dark: Theme = { name: 'd', scheme: 'dark', variables: [hue] };
-		// the light stance renders the unchanged base slot in both schemes
-		assert.deepEqual(bake_theme(light, configured).caps, compute_theme_caps(light));
-		// the dark stance renders the retuned dark slot in both schemes
-		const expected = compute_theme_caps({
-			...dark,
-			variables: [{ name: retune.name, base: '0.3' }, hue]
-		});
-		assert.notDeepEqual(expected, compute_theme_caps(dark));
-		assert.deepEqual(bake_theme(dark, configured).caps, expected);
+		assert.deepEqual(gate_messages(dark, default_variables), []);
+		assert.lengthOf(gate_messages(dark, configured), 1);
 	});
 
 	test("a stanced theme's gates list only the stanced scheme", () => {

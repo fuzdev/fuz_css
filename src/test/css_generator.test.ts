@@ -11,8 +11,6 @@ import { create_css_generator } from '#lib/css_generator.ts';
 import { extract_from_svelte } from '#lib/css_class_extractor.ts';
 import type { CssGeneratorBaseOptions } from '#lib/css_plugin_options.ts';
 import type { CssClassDefinitionInterpreter } from '#lib/css_class_definitions.ts';
-import { compute_theme_caps } from '#lib/theme_check.ts';
-import type { Theme } from '#lib/variable.ts';
 import { assert_css_contains, assert_css_not_contains } from './test_helpers.ts';
 
 /** Renders one Svelte source through a generator, collecting logged diagnostics. */
@@ -336,18 +334,22 @@ describe('include and exclude options', () => {
 });
 
 describe('a baked theme', () => {
-	test('a rotated hue bakes its compiled caps into the baked sublayer', async () => {
-		const theme: Theme = { name: 'cyan nudge', variables: [{ name: 'hue_i', base: '205' }] };
-		const caps = compute_theme_caps(theme);
-		assert.isAbove(caps.length, 0);
+	test('a theme that moves hues and lightness bakes without a gamut warning', async () => {
 		const { css, warnings } = await render_source('<div></div>', {
-			theme,
+			theme: {
+				name: 'moved',
+				variables: [
+					{ name: 'hue_i', base: '199' },
+					{ name: 'palette_lightness_curve', base: '1', dark: '0.76' }
+				]
+			},
 			additional_variables: 'all'
 		});
+		// the clamp is in the defaults' own CSS, so the baked sublayer carries
+		// only what the theme authored
 		const baked = css.slice(css.indexOf('@layer fuz.theme.baked'));
-		assert.isAbove(css.indexOf('@layer fuz.theme.baked'), -1);
-		for (const cap of caps) assert_css_contains(baked, `--${cap.name}: ${cap.base};`);
-		// the caps clear the gates the nudge fails on the baked table
+		assert_css_contains(baked, '--hue_i: 199;');
+		assert.notInclude(baked, '--_palette_chroma_');
 		assert.deepEqual(warnings, []);
 	});
 
