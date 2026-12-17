@@ -8,7 +8,10 @@
  * `--flow_margin` and `--font_size` for their subtree. Hooks have no `:root`
  * default: a read either carries a `var()` fallback, which renders when
  * nothing sets the hook, or sits in a rule that declares the hook itself
- * (`local`), whose own value a consumer overrides on the same element.
+ * (`local`), whose own value a consumer overrides on the same element. The
+ * tones are local the other way: a tone class's own rule declares them on
+ * every element whose rule reads them, since the reading rule requires the
+ * class.
  *
  * Hooks are contextual, not theme variables. A theme's values render on its
  * root, where a `local` hook never reaches the element that reads it, and an
@@ -34,9 +37,10 @@ export interface StyleHook {
 	 */
 	fallbacks: ReadonlyArray<string>;
 	/**
-	 * True when the rules reading the hook declare it themselves, so a value
-	 * reaches the reader only from a rule on the same element - an inherited
-	 * value from an ancestor or a theme's root never does.
+	 * True when a rule on the same element always declares the hook for its
+	 * reader - the reading rule itself, or a rule matching everything the
+	 * reader's selector requires (a tone class's rule for the tones) - so an
+	 * inherited value from an ancestor or a theme's root never reaches it.
 	 */
 	local?: boolean;
 	/** What setting the hook does, for docs and tooling. */
@@ -102,13 +106,36 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 		fallbacks: ['var(--border_radius_xs3)', 'var(--border_radius_xs)', 'var(--control_radius)'],
 		summary: "the element's corner radius, in place of the radius token its rule defaults to"
 	},
+	// tones, the scale a tone class (.palette_X, .intent_X) puts in effect
+	{
+		name: 'tone_10',
+		read_by: ['.chip'],
+		fallbacks: [],
+		local: true,
+		summary: "the faint stop of the tone in effect - a colored chip's fill"
+	},
+	{
+		name: 'tone_60',
+		read_by: ['.intent_*', 'button', '.chip'],
+		fallbacks: [],
+		local: true,
+		summary:
+			"the text-safe stop of the tone in effect - an intent's text, a chip's label, and a colored button's fill, border, and ring"
+	},
+	{
+		name: 'tone_70',
+		read_by: ['button'],
+		fallbacks: [],
+		local: true,
+		summary: "a colored button's label stop, which holds AA on the button's own tinted fills"
+	},
 	// buttons
 	{
 		name: 'fill',
 		read_by: ['button'],
 		fallbacks: ['var(--shade_50)', 'var(--shade_70)'],
 		summary:
-			"the color a button's fills mix from (tinted at rest, solid when selected) - the .palette_X classes set it to the hue's stop 60"
+			"the color a button's fills mix from (tinted at rest, solid when selected) - the button rule sets it to tone_60 for a tone class"
 	},
 	{
 		name: 'button_fill',

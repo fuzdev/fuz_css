@@ -17,7 +17,7 @@ import {
 	GATE_UI,
 	GATE_FILL_TEXT,
 	GATE_SELECTED_TEXT,
-	GATE_PALETTE_TEXT,
+	GATE_TONE_TEXT,
 	GATE_BORDER,
 	GATE_BORDER_HIGH_CONTRAST,
 	GATE_BORDER_DIVIDER
@@ -43,21 +43,22 @@ import {
 import { wcag_contrast_ratio } from '#lib/wcag.ts';
 import {
 	palette_variants,
+	intent_variants,
 	color_scheme_variants,
 	type NumericScaleVariant
 } from '#lib/variable_data.ts';
 
 // the `.palette_X` button label on each of its fills: at rest, hovered, and
 // pressed by mouse (hovered, so the hovered label) and by keyboard
-const button_label_subjects = (letter: string): Array<string> => [
-	`palette_${letter}_70 on palette_${letter} button fill`,
-	`palette_${letter}_70 on palette_${letter} active fill`,
-	`palette_${letter}_70 hovered on palette_${letter} hover fill`,
-	`palette_${letter}_70 hovered on palette_${letter} active fill`
+const button_label_subjects = (slot: string): Array<string> => [
+	`${slot}_70 on ${slot} button fill`,
+	`${slot}_70 on ${slot} active fill`,
+	`${slot}_70 hovered on ${slot} hover fill`,
+	`${slot}_70 hovered on ${slot} active fill`
 ];
 
 // the chip label on its stop-10 tint
-const chip_subject = (letter: string): string => `palette_${letter}_60 on palette_${letter}_10`;
+const chip_subject = (slot: string): string => `${slot}_60 on ${slot}_10`;
 
 /**
  * Asserts a report's failing contrast entries are exactly the declared
@@ -172,12 +173,18 @@ describe('check_theme', () => {
 			// `shade_max` is the far end from the ground: black in light
 			const shade_max: RgbUnit = scheme === 'light' ? [0, 0, 0] : [1, 1, 1];
 			for (const letter of palette_variants) {
-				// the stops the `.palette_X` rule paints its label and tints its fills with
-				const rule = new RegExp(
-					String.raw`button:not\(\.unstyled\)\.palette_${letter}\) \{\s*--text_color: var\(--palette_${letter}_(\d+)\);\s*--fill: var\(--palette_${letter}_(\d+)\);`,
+				// the stops the `.palette_X` class sets as tones, read by the button
+				// rule for its label and the tint of its fills
+				const tones = new RegExp(
+					String.raw`\(button\.palette_${letter}\) \{\s*--tone_60: var\(--palette_${letter}_60\);\s*--tone_70: var\(--palette_${letter}_70\);`,
 					'u'
 				).exec(style);
-				assert(rule, `style.css declares the .palette_${letter} button`);
+				assert(tones, `style.css declares the .palette_${letter} button tones`);
+				const rule =
+					/\.intent_info\s*\)\s*\) \{\s*--text_color: var\(--tone_(\d+)\);\s*--fill: var\(--tone_(\d+)\);/u.exec(
+						style
+					);
+				assert(rule, 'style.css declares the button rule reading the tones');
 				const label = oklch_to_srgb(
 					palette_stop_oklch(letter, rule[1] as NumericScaleVariant, scheme)
 				);
@@ -197,14 +204,14 @@ describe('check_theme', () => {
 					wcag_contrast_ratio(hovered, fill(hover)),
 					wcag_contrast_ratio(hovered, fill(active))
 				];
-				button_label_subjects(letter).forEach((subject, i) => {
+				button_label_subjects(`palette_${letter}`).forEach((subject, i) => {
 					assert(subject.startsWith(`palette_${letter}_${rule[1]} `), subject);
 					const entry = report.entries.find(
 						(e) => e.gate === 'contrast' && e.scheme === scheme && e.subject === subject
 					);
 					assert(entry, `${scheme} ${subject} exists`);
 					assert.closeTo(entry.value, expected[i]!, 1e-9, `${scheme} ${subject}`);
-					assert.strictEqual(entry.threshold, GATE_PALETTE_TEXT);
+					assert.strictEqual(entry.threshold, GATE_TONE_TEXT);
 					assert.isTrue(entry.pass, `${scheme} ${subject}: ${entry.value}`);
 				});
 				// each step of tint costs contrast against the bare page
@@ -393,11 +400,22 @@ describe('scheme stance', () => {
 			expect_subject(`palette_${letter}_50 vs shade_00`, GATE_UI);
 			expect_subject(`text_max on palette_${letter}_50`, GATE_FILL_TEXT);
 			expect_subject(`text_00 on palette_${letter}_60`, GATE_SELECTED_TEXT);
-			expect_subject(`palette_${letter}_60 on shade_00`, GATE_PALETTE_TEXT);
-			for (const subject of button_label_subjects(letter)) {
-				expect_subject(subject, GATE_PALETTE_TEXT);
+			expect_subject(`palette_${letter}_60 on shade_00`, GATE_TONE_TEXT);
+			for (const subject of button_label_subjects(`palette_${letter}`)) {
+				expect_subject(subject, GATE_TONE_TEXT);
 			}
-			expect_subject(chip_subject(letter), GATE_PALETTE_TEXT);
+			expect_subject(chip_subject(`palette_${letter}`), GATE_TONE_TEXT);
+		}
+		// the intents paint the same stops; accent's text on the page is the
+		// link gate's subject above, measured once
+		for (const intent of intent_variants) {
+			expect_subject(`${intent}_50 vs shade_00`, GATE_UI);
+			expect_subject(`text_00 on ${intent}_60`, GATE_SELECTED_TEXT);
+			if (intent !== 'accent') expect_subject(`${intent}_60 on shade_00`, GATE_TONE_TEXT);
+			for (const subject of button_label_subjects(intent)) {
+				expect_subject(subject, GATE_TONE_TEXT);
+			}
+			expect_subject(chip_subject(intent), GATE_TONE_TEXT);
 		}
 	});
 

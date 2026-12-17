@@ -7,7 +7,7 @@
 	import TomeSection from '@fuzdev/fuz_ui/TomeSection.svelte';
 	import TomeLink from '@fuzdev/fuz_ui/TomeLink.svelte';
 
-	import { palette_variants } from '#lib/variable_data.ts';
+	import { palette_variants, intent_variants } from '#lib/variable_data.ts';
 
 	const LIBRARY_ITEM_NAME = 'chips';
 
@@ -26,8 +26,9 @@
 			with <code>&lt;span&gt;</code> and <code>&lt;a&gt;</code>.
 		</p>
 		<p>
-			Chips have color variants (<code>.palette_a</code> through <code>.palette_j</code>) that tint
-			both the text and background. Links (<code>a.chip</code>) have slightly bolder text.
+			Chips have color variants (<code>.palette_a</code> through <code>.palette_j</code>, and the
+			intents, like <code>.intent_positive</code>) that tint both the text and background. Links
+			(<code>a.chip</code>) have slightly bolder text.
 		</p>
 		<div class:mb_xs>
 			<Code content={`<span class="chip">a chip</span>`} />
@@ -47,7 +48,7 @@
 	</section>
 
 	<TomeSection>
-		<TomeSectionHeader text="Colorful chips" />
+		<TomeSectionHeader text="Palette chips" />
 		{#each palette_variants as c (c)}
 			{@const palette_name = `palette_${c}`}
 			<section>
@@ -59,6 +60,20 @@
 		{/each}
 		<div class="box width:100% mb_lg">
 			<ColorSchemeInput />
+		</div>
+	</TomeSection>
+
+	<TomeSection>
+		<TomeSectionHeader text="Intent chips" />
+		<p>
+			An <TomeLink slug="colors" hash="#Intent-classes">intent class</TomeLink> tints a chip from
+			the intent's own scale, for a chip whose color means something, like a status:
+		</p>
+		<Code content={`<span class="chip intent_positive">passing</span>`} />
+		<div class="row_wrap gap_xs">
+			{#each intent_variants as intent (intent)}
+				<span class="chip intent_{intent}">.intent_{intent}</span>
+			{/each}
 		</div>
 	</TomeSection>
 

@@ -5,7 +5,14 @@ import { default_variables } from '#lib/variables.ts';
 import { theme_knob_hook_names } from '#lib/knobs.ts';
 import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 import { HIGH_CONTRAST } from '#lib/ramps.ts';
-import { duration_variants } from '#lib/variable_data.ts';
+import {
+	duration_variants,
+	intent_variants,
+	tone_class_names,
+	tone_class_scale,
+	tone_stops
+} from '#lib/variable_data.ts';
+import { css_class_composites } from '#lib/css_class_composites.ts';
 import { parse_style_css } from '#lib/style_rule_parser.ts';
 import css_classes_text from './fixtures/css_classes_fixture.json?raw';
 
@@ -64,7 +71,11 @@ test('variables in the CSS exist', () => {
  */
 const known_without_variables = new Set([
 	...theme_knob_hook_names,
-	'fill', // contextual variable set by button palette classes (e.g., .palette_a sets --fill: var(--palette_a_50))
+	'fill', // contextual variable set by the button rule reading the tones (--fill: var(--tone_60))
+	// the component color stops the .palette_X and .intent_X classes set
+	'tone_10',
+	'tone_60',
+	'tone_70',
 	'button_fill',
 	'button_fill_hover',
 	'button_fill_active',
@@ -384,4 +395,75 @@ test('headings size and weigh what they hold', () => {
 		small,
 		index.rules.findIndex((r) => r.css.startsWith(':where(small) {'))
 	);
+});
+
+// the `--tone_NN` stops a block of declarations sets, by stop, as the
+// variable each names
+const to_tone_settings = (block: string): Record<string, string> =>
+	Object.fromEntries(
+		[...block.matchAll(/--tone_(\d+): var\(--([a-z_0-9]+)\);/gu)].map((m) => [m[1]!, m[2]!])
+	);
+
+// the stops a block of declarations reads
+const to_tone_reads = (block: string): Array<string> =>
+	[...new Set([...block.matchAll(/var\(--tone_(\d+)\)/gu)].map((m) => m[1]!))].sort();
+
+// the class names a selector's `:is()` lists
+const to_is_classes = (selector: string): Array<string> =>
+	[...selector.matchAll(/\.([a-z_]+)/gu)].map((m) => m[1]!);
+
+test('each tone class sets exactly the stops each component reads, from its own scale', () => {
+	const css = main_stylesheet_text.replace(/\/\*[\s\S]*?\*\//gu, '');
+	const chip_css = css_class_composites.chip!;
+	assert('ruleset' in chip_css && chip_css.ruleset);
+	const components = [
+		{
+			name: 'button',
+			css,
+			reader: /:where\(\s*button:not\(\.unstyled\):is\(([^)]*)\)\s*\) \{([^}]*)\}/u,
+			setter: (name: string) =>
+				name.startsWith('intent_')
+					? `:where(.${name}, button.${name}) {`
+					: `:where(button.${name}) {`
+		},
+		{
+			name: 'chip',
+			css: chip_css.ruleset,
+			reader: /\.chip:is\(([^)]*)\) \{([^}]*)\}/u,
+			setter: (name: string) => `.chip.${name} {`
+		}
+	];
+	const read_stops: Set<string> = new Set();
+	for (const component of components) {
+		// the one rule whose declarations read the tones
+		const reader = [...component.css.matchAll(new RegExp(component.reader, 'gu'))].find((m) =>
+			m[2]!.includes('var(--tone_')
+		);
+		assert(reader, `${component.name} reads the tones`);
+		assert.deepEqual(to_is_classes(reader[1]!), [...tone_class_names], component.name);
+		const reads = to_tone_reads(reader[2]!);
+		for (const stop of reads) read_stops.add(stop);
+		for (const name of tone_class_names) {
+			const start = component.css.indexOf(component.setter(name));
+			assert.notStrictEqual(start, -1, `${component.name} sets the tones for .${name}`);
+			const block = component.css.slice(start, component.css.indexOf('}', start));
+			const scale = tone_class_scale(name);
+			assert.deepEqual(
+				to_tone_settings(block),
+				Object.fromEntries(reads.map((stop) => [stop, `${scale}_${stop}`])),
+				`${component.name} .${name}`
+			);
+		}
+	}
+	// the intent text rule names every intent and reads one stop
+	const text = [...css.matchAll(/:where\(\s*:is\(([^)]*)\):not\([^)]*\)\s*\) \{([^}]*)\}/gu)].find(
+		(m) => m[2]!.includes('var(--tone_')
+	);
+	assert(text, 'style.css colors intent text');
+	assert.deepEqual(
+		to_is_classes(text[1]!),
+		intent_variants.map((i) => `intent_${i}`)
+	);
+	for (const stop of to_tone_reads(text[2]!)) read_stops.add(stop);
+	assert.deepEqual([...read_stops].sort(), [...tone_stops]);
 });

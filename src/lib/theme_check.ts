@@ -54,7 +54,8 @@ import {
 	color_scheme_variants,
 	type NumericScaleVariant,
 	type ColorScheme,
-	type PaletteVariant
+	type PaletteVariant,
+	type tone_stops
 } from './variable_data.ts';
 import { wcag_contrast_ratio } from './wcag.ts';
 import { NUMERIC_EPSILON, STOPS_PATTERN, ThemeResolver, VAR_MATCHER } from './theme_resolver.ts';
@@ -83,15 +84,19 @@ export const GATE_FILL_TEXT = 3;
 /**
  * AA selected-control inverse text: `text_00` on `shade_70` and on every
  * stop-60 fill - the selected-button pairings in `style.css` (`.selected`
- * fills with `shade_70`, `.palette_X.selected` with `palette_X_60`). The
- * endpoint stop is immune to `text_lightness_curve` bends, so this gate moves
- * only when a theme moves the endpoints, the fill ramps, or the hues.
+ * fills with `shade_70`, `.palette_X.selected` and `.intent_X.selected` with
+ * the hue's stop 60). The endpoint stop is immune to `text_lightness_curve`
+ * bends, so this gate moves only when a theme moves the endpoints, the fill
+ * ramps, or the hues.
  */
 export const GATE_SELECTED_TEXT = 4.5;
 /**
- * AA colored labels: every palette hue at stop 60 on `shade_00` (colored
- * text) and on its own stop-10 tint (the chip), and the `.palette_X` button
- * label - the hue at stop 70 - on each of the button's fills. The
+ * AA tone text, the labels the tone classes paint (`.palette_X`,
+ * `.intent_X`): every letter and intent at stop 60 on `shade_00` (colored
+ * text, as an `.intent_X` paints any element's - the accent intent's is the
+ * link gate's subject, at `GATE_LINK`) and on its own stop-10 tint (the
+ * chip), and the button label - the scale's stop 70 - on each of the
+ * button's fills. The
  * fills follow the `style.css` recipe: the hue at stop 60 at 8% alpha at
  * rest (and focused), 16% hovered, and 24% pressed, composited over
  * `shade_00` in gamma-encoded sRGB. A hovered label mixes 10% toward
@@ -101,7 +106,7 @@ export const GATE_SELECTED_TEXT = 4.5;
  * within about 0.15 of the ratio, and the gate reads it low more often than
  * high.
  */
-export const GATE_PALETTE_TEXT = 4.5;
+export const GATE_TONE_TEXT = 4.5;
 /**
  * Control borders: `--border_color` (by default `shade_30` mixed a little
  * toward `shade_50`, all the way with contrast - `BORDER_CONTRAST_STOPS`,
@@ -204,7 +209,7 @@ const composite_over = (color: RgbUnit, alpha: number, backdrop: RgbUnit): RgbUn
 	alpha * color[2] + (1 - alpha) * backdrop[2]
 ];
 
-// the fills of a `.palette_X` button in `style.css`, each
+// the fills of a `.palette_X` or `.intent_X` button in `style.css`, each
 // `color-mix(in oklab, var(--fill) N%, transparent)` - the fill color at this
 // alpha - for `--button_fill`, `--button_fill_hover`, and `--button_fill_active`
 const BUTTON_FILL_ALPHAS = { rest: 0.08, hover: 0.16, active: 0.24 } as const;
@@ -213,10 +218,12 @@ const BUTTON_FILL_ALPHAS = { rest: 0.08, hover: 0.16, active: 0.24 } as const;
 // `color-mix(in oklab, var(--text_color) 90%, var(--shade_max))`
 const BUTTON_HOVER_LABEL_WEIGHT = 0.9;
 
-// the stops a `.palette_X` button in `style.css` paints: the label
-// (`--text_color`) and the color its fills tint with (`--fill`)
-const PALETTE_BUTTON_LABEL_STOP = '70';
-const PALETTE_BUTTON_FILL_STOP = '60';
+// the stops a `.palette_X` or `.intent_X` button in `style.css` paints
+// through `--tone_NN`: the label (`--text_color`) and the color its fills
+// tint with (`--fill`)
+type ToneStop = (typeof tone_stops)[number];
+const TONE_BUTTON_LABEL_STOP: ToneStop = '70';
+const TONE_BUTTON_FILL_STOP: ToneStop = '60';
 
 // mixes two opaque colors in oklab, as `color-mix(in oklab, a W%, b)` does
 const mix_oklab = (a: RgbUnit, weight: number, b: RgbUnit): RgbUnit => {
@@ -773,17 +780,18 @@ export const check_theme = (theme: Theme, options: CheckThemeOptions = {}): Them
 		}
 
 		// contrast: UI affordances - every letter and intent at stop 50, the
-		// fill stop 60 selected buttons use, and the palette letters as label text
+		// fill stop 60 selected buttons use, and each as label text: the
+		// `.palette_X` and `.intent_X` classes paint the same stops
 		const shade_00 = neutral_color('shade', '00', scheme);
 		const text_00 = neutral_color('text', '00', scheme);
 		const text_max = color_of('text_max', scheme)?.rgb ?? null;
 		const shade_max = color_of('shade_max', scheme)?.rgb ?? null;
-		const fills: Array<[label: string, hue: number, multiplier: number, is_letter?: boolean]> = [];
+		const fills: Array<[label: string, hue: number, multiplier: number]> = [];
 		for (const letter of palette_variants) {
 			const hue = num(`hue_${letter}`, scheme);
 			const multiplier = num(`palette_${letter}_chroma_scale`, scheme);
 			if (hue !== null && multiplier !== null) {
-				fills.push([`palette_${letter}`, hue, multiplier, true]);
+				fills.push([`palette_${letter}`, hue, multiplier]);
 			}
 		}
 		for (const intent of intent_variants) {
@@ -792,7 +800,7 @@ export const check_theme = (theme: Theme, options: CheckThemeOptions = {}): Them
 			if (hue !== null && multiplier !== null) fills.push([intent, hue, multiplier]);
 		}
 		if (shade_00) {
-			for (const [label, hue, multiplier, is_letter] of fills) {
+			for (const [label, hue, multiplier] of fills) {
 				const fill = slot_color(label, hue, multiplier, '50', scheme);
 				if (fill) {
 					const ui = contrast(fill, shade_00);
@@ -808,31 +816,38 @@ export const check_theme = (theme: Theme, options: CheckThemeOptions = {}): Them
 					const selected = contrast(text_00, stop_60);
 					push_contrast(`text_00 on ${label}_60`, selected, GATE_SELECTED_TEXT, scheme);
 				}
-				if (!is_letter) continue;
-				// the colored label on the page itself (colored text) and on
-				// the chip's stop-10 tint
-				const on_page = contrast(stop_60, shade_00);
-				push_contrast(`${label}_60 on shade_00`, on_page, GATE_PALETTE_TEXT, scheme);
+				// the colored label on the page itself (colored text, and an
+				// intent's text on any element) and on the chip's stop-10 tint
+				// the link gate measures `accent_60 on shade_00` already (the link
+				// role's default stop, painted even when a theme authors the role),
+				// so the accent intent's text is gated there, at `GATE_LINK`
+				const on_page_subject = `${label}_60 on shade_00`;
+				const measured = entries.some(
+					(e) => e.gate === 'contrast' && e.scheme === scheme && e.subject === on_page_subject
+				);
+				if (!measured) {
+					push_contrast(on_page_subject, contrast(stop_60, shade_00), GATE_TONE_TEXT, scheme);
+				}
 				const tint = slot_color(label, hue, multiplier, '10', scheme);
 				if (tint) {
 					const on_tint = contrast(stop_60, tint);
-					push_contrast(`${label}_60 on ${label}_10`, on_tint, GATE_PALETTE_TEXT, scheme);
+					push_contrast(`${label}_60 on ${label}_10`, on_tint, GATE_TONE_TEXT, scheme);
 				}
-				// the `.palette_X` button label on its fills - faint tints of the
+				// the button label on its fills - faint tints of the
 				// fill stop over the page - at rest (focus keeps the rest fill),
 				// hovered (with the hovered label), and pressed by mouse (hovered
 				// too) and by keyboard (not hovered, so the plain label)
-				const label_color = slot_color(label, hue, multiplier, PALETTE_BUTTON_LABEL_STOP, scheme);
-				const fill_color = slot_color(label, hue, multiplier, PALETTE_BUTTON_FILL_STOP, scheme);
+				const label_color = slot_color(label, hue, multiplier, TONE_BUTTON_LABEL_STOP, scheme);
+				const fill_color = slot_color(label, hue, multiplier, TONE_BUTTON_FILL_STOP, scheme);
 				if (!label_color || !fill_color) continue;
 				const button_label = clamp_rgb(label_color);
 				const ground = clamp_rgb(shade_00);
 				const button_fill = (alpha: number): RgbUnit =>
 					composite_over(clamp_rgb(fill_color), alpha, ground);
-				const stop = `${label}_${PALETTE_BUTTON_LABEL_STOP}`;
+				const stop = `${label}_${TONE_BUTTON_LABEL_STOP}`;
 				const push_button = (subject: string, color: RgbUnit, alpha: number): void => {
 					const ratio = wcag_contrast_ratio(color, button_fill(alpha));
-					push_contrast(subject, ratio, GATE_PALETTE_TEXT, scheme);
+					push_contrast(subject, ratio, GATE_TONE_TEXT, scheme);
 				};
 				push_button(`${stop} on ${label} button fill`, button_label, BUTTON_FILL_ALPHAS.rest);
 				push_button(`${stop} on ${label} active fill`, button_label, BUTTON_FILL_ALPHAS.active);

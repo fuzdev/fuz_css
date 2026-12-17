@@ -169,21 +169,83 @@ const has_combinator = (rest: string): boolean => {
 	return false;
 };
 
+// splits a selector's first `:is()` into one selector per alternative,
+// recursively, so `:is(button, .chip).palette_a` reads as `button.palette_a`
+// and `.chip.palette_a` - an alternative with a combinator stays unsplit
+const expand_is = (selector: string): Array<string> => {
+	// only an `:is()` at the top level - one inside `:not()` negates its list
+	let start = -1;
+	for (let i = 0, depth = 0; i < selector.length; i++) {
+		if (depth === 0 && selector.startsWith(':is(', i)) {
+			start = i;
+			break;
+		}
+		if (selector[i] === '(') depth++;
+		else if (selector[i] === ')') depth--;
+	}
+	if (start === -1) return [selector];
+	let depth = 0;
+	let end = start + ':is('.length;
+	for (; end < selector.length; end++) {
+		if (selector[end] === '(') depth++;
+		else if (selector[end] === ')') {
+			if (depth === 0) break;
+			depth--;
+		}
+	}
+	const alternatives = split_selector_list(selector.slice(start + ':is('.length, end)).map((a) =>
+		a.trim()
+	);
+	if (alternatives.some(has_combinator)) return [selector];
+	const prefix = selector.slice(0, start);
+	const suffix = selector.slice(end + 1);
+	return alternatives.flatMap((a) => expand_is(prefix + a + suffix));
+};
+
+// a compound's simple selectors (`button`, `.x`, `:hover`, `[a]`), split at
+// the top level - for compounds without a pseudo-element
+const to_simple_selectors = (compound: string): Set<string> => {
+	const parts: Array<string> = [];
+	let depth = 0;
+	let current = '';
+	for (const char of compound) {
+		if (depth === 0 && /[.#[:]/u.test(char) && current) {
+			parts.push(current);
+			current = '';
+		}
+		if (char === '(' || char === '[') depth++;
+		else if (char === ')' || char === ']') depth--;
+		current += char;
+	}
+	if (current) parts.push(current);
+	return new Set(parts);
+};
+
 // whether `declaring` sets a value on every element `reading` matches: each
 // of the reading selectors refines one of the declaring compounds - more
 // qualifiers on the same element, or one of its pseudo-elements, which
 // inherit from it - so no ancestor's value can reach the read
 const declares_for = (declaring: FlatRule, reading: FlatRule): boolean => {
-	const compounds = split_selector_list(declaring.selector);
-	return split_selector_list(reading.selector).every((selector) =>
-		compounds.some(
-			(compound) =>
-				selector === compound ||
-				(selector.startsWith(compound) &&
-					/^[:.[]/u.test(selector.slice(compound.length)) &&
-					!has_combinator(selector.slice(compound.length)))
-		)
-	);
+	const compounds = split_selector_list(declaring.selector).flatMap(expand_is);
+	return split_selector_list(reading.selector)
+		.flatMap(expand_is)
+		.every((selector) =>
+			compounds.some(
+				(compound) =>
+					selector === compound ||
+					(selector.startsWith(compound) &&
+						/^[:.[]/u.test(selector.slice(compound.length)) &&
+						!has_combinator(selector.slice(compound.length))) ||
+					// the same element named in another order (`button.x` under `.x`)
+					(!has_combinator(selector) &&
+						!has_combinator(compound) &&
+						!selector.includes('::') &&
+						!compound.includes('::') &&
+						[...to_simple_selectors(compound)].every((part) =>
+							to_simple_selectors(selector).has(part)
+						))
+			)
+		);
 };
 
 describe('style_hooks', () => {
@@ -245,6 +307,25 @@ describe('style_hooks', () => {
 			assert.isTrue(declares_for(declaring, rule(reading)), reading);
 		}
 		assert.isTrue(declares_for(declaring, rule('button:active, .selectable[aria-pressed]')));
+		// each alternative of an `:is()` refines a declaring compound, in any order
+		const tones = rule(':is(button, .chip).palette_a, .intent_x');
+		for (const reading of [
+			'button:is(.palette_a, .intent_x)',
+			'.chip:is(.palette_a, .intent_x)',
+			'.intent_x:not(input, select)'
+		]) {
+			assert.isTrue(declares_for(tones, rule(reading)), reading);
+		}
+		for (const reading of [
+			'a:is(.palette_a, .intent_x)',
+			':is(.palette_a, .intent_y)',
+			'.intent_x button',
+			':is(.intent_x span)'
+		]) {
+			assert.isFalse(declares_for(tones, rule(reading)), reading);
+		}
+		// an `:is()` inside `:not()` negates its list rather than offering it
+		assert.isFalse(declares_for(rule('button:not(:is(.a, .b))'), rule('button:not(.a)')));
 		// a descendant takes an ancestor's value, and a longer name is another class
 		for (const reading of [
 			'button .icon',
@@ -274,8 +355,13 @@ describe('style_hooks', () => {
 				// reach the read when the condition is false
 				const setting = rules_setting(hook.name).filter((r) => !r.conditional);
 				for (const reading of rules_reading(hook.name)) {
+					// each selector a reading rule names may take its value from its own
+					// declaring rule, as each class sets the tones it reads
+					const selectors = split_selector_list(reading.selector).flatMap(expand_is);
 					assert.isTrue(
-						setting.some((declaring) => declares_for(declaring, reading)),
+						selectors.every((selector) =>
+							setting.some((declaring) => declares_for(declaring, { ...reading, selector }))
+						),
 						`${hook.name} is local but ${reading.selector} reads it without declaring it`
 					);
 				}

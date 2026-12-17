@@ -71,7 +71,7 @@ should answer "what specific gap in the defaults does this close?" - the most
 common misuse is hand-spacing elements that flow margin already spaces, or
 re-declaring typography/color the element already carries. When you do style,
 work down the ladder and stop at the first rung that suffices: right semantic
-element → built-in class convention (`.selected`, `.palette_a`) → composite
+element → built-in class convention (`.selected`, `.intent_negative`) → composite
 (`box`, `row`, `panel`) → token or keyword class (`p_md`, `gap_lg`, `flex`)
 → literal (`justify-content:center`) → `<style>` block with design tokens. Never hardcode spacing
 or color values.
@@ -441,12 +441,29 @@ See [variables.ts](src/lib/variables.ts) for definitions,
   labels, and selected-button fills use it, along with the `.palette_X`
   button's border, ring, and fill tint. The `.palette_X` button label is
   `_70`, a step further, so it holds AA on each of its own tinted fills.
-  `check_theme` gates the text among these at AA - the button label against
+  `check_theme` gates the text among these at AA (`GATE_TONE_TEXT`), for
+  the letters and the intents alike - the button label against
   its rest (8% alpha over `shade_00`), hover (16%, with the hovered label's
   10% mix toward `shade_max`), and active (24%) fills, a press by mouse
   (hovered label) and by keyboard (plain label) alike; what an exemplar or
   composition knowingly gives up is declared as an exact exception in the
   theme_check tests
+- Tone classes: `.palette_a`…`.palette_j` put a hue in effect with no
+  meaning, and `.intent_accent`/`_positive`/`_negative`/`_caution`/`_info`
+  a meaning. Each puts its scale in effect as a tone, the `--tone_NN` stops,
+  and each component reads the stops it needs, so the element picks the
+  stop: a button 60 (fill, border, ring) and 70 (label) through one rule in
+  `style.css`, a chip 10 and 60 in the `chip` composite, and an intent's text
+  60 on any other element (`tone_class_names`, `tone_class_scale`,
+  `tone_stops` in `variable_data.ts`; a drift test in `styles.test.ts`).
+  Each component's tone rules set only its stops and ship with it: the
+  button rules name `button`, and the chip composite sets its own, so a
+  tone class built at runtime colors either and neither reads an ancestor's
+  tones. A `.palette_X` colors buttons and chips only; an `.intent_X` also
+  sets `color` (not `--text_color`, so fields and controls inside keep
+  theirs) on any element but `input`, `textarea`, `select`, and a disabled
+  label, which a computed intent name reaches only with a `@fuz-classes`
+  hint. `check_theme` gates both kinds' text at `GATE_TONE_TEXT`
 - Form/scale knobs derive into token defaults so one move reshapes a family
   while tokens stay pinnable: `--radius_scale` (border radii, floored at
   `--border_radius_min`; controls read `--control_radius`, the `sm` tier
@@ -664,7 +681,9 @@ carry a module-level `@internal` - documented, importable, not stable API.
   step through (`FONT_SIZES`, `SPACE_SIZES`, `BORDER_RADII`, `DISTANCES`,
   `LINE_HEIGHTS`, `ICON_SIZES`, `DURATIONS`, `SHADOW_GEOMETRY`,
   `SHADOW_ALPHAS`, `OVERLAY_ALPHAS`), keyed by variant and unitless -
-  `variables.ts` adds the unit and any `calc()` wrapper - and `ColorScheme`,
+  `variables.ts` adds the unit and any `calc()` wrapper - the tone classes
+  (`ToneClassName`, `tone_class_names`, `tone_class_scale`) and the
+  `--tone_NN` stops the components read (`tone_stops`), and `ColorScheme`,
   the rendered scheme (`light` or `dark`) that stances, the gates, the
   mirror, and the `dark:`/`light:` modifiers share
 - [ramps.ts](src/lib/ramps.ts) - The derived color system: fitted knob
@@ -770,8 +789,8 @@ carry a module-level `@internal` - documented, importable, not stable API.
   `heading_font_weight` and the micro-surface color variables
 - [style_hooks.ts](src/lib/style_hooks.ts) - The contextual hook catalog:
   every custom property `style.css` and the class definitions read without
-  declaring it (`flow_margin`, `font_size`, `fill`, the `button_*` and
-  `clickable_*` hooks, `shadow_color`, ...), with what reads it and its
+  declaring it (`flow_margin`, `font_size`, `fill`, the `tone_*`, `button_*`,
+  and `clickable_*` hooks, `shadow_color`, ...), with what reads it and its
   `var()` fallbacks, or `local` when the reading rule declares it; no `:root`
   defaults. `style_hooks.test.ts` fails on an uncataloged read, a stale entry,
   a fallback mismatch, or a fallback-less read of a hook nothing declares.

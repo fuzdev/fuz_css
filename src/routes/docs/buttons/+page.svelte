@@ -8,7 +8,7 @@
 	import TomeSection from '@fuzdev/fuz_ui/TomeSection.svelte';
 	import TomeLink from '@fuzdev/fuz_ui/TomeLink.svelte';
 
-	import { palette_variants } from '#lib/variable_data.ts';
+	import { palette_variants, intent_variants } from '#lib/variable_data.ts';
 
 	const LIBRARY_ITEM_NAME = 'buttons';
 
@@ -28,8 +28,8 @@
 	<section>
 		<p>
 			The <code>&lt;button&gt;</code> element is styled by default without adding classes. Classes
-			like <code>.selected</code> and <code>.plain</code> and <code>.palette_a</code> modify the
-			base style.
+			like <code>.selected</code>, <code>.plain</code>, <code>.palette_a</code>, and
+			<code>.intent_negative</code> modify the base style.
 		</p>
 		<p>
 			Buttons have a <code>.selected</code> state that can be used for various UI purposes, like
@@ -76,7 +76,7 @@
 	</section>
 
 	<TomeSection>
-		<TomeSectionHeader text="Colorful buttons" />
+		<TomeSectionHeader text="Palette buttons" />
 		<p>
 			<code>.palette_a</code> through <code>.palette_j</code> color a button with a palette hue: its
 			border, focus ring, and fill tint take stop 60, and its label stop 70, which holds AA contrast
@@ -112,6 +112,33 @@
 				</div>
 			</section>
 		{/each}
+		<div class="box width:100%">
+			<ColorSchemeInput />
+		</div>
+	</TomeSection>
+
+	<TomeSection>
+		<TomeSectionHeader text="Intent buttons" />
+		<p>
+			An <TomeLink slug="colors" hash="#Intent-classes">intent class</TomeLink> colors a button the
+			way a <code>.palette_X</code> class does, from the intent's own scale:
+			<code>.intent_accent</code>, <code>.intent_positive</code>, <code>.intent_negative</code>,
+			<code>.intent_caution</code>, and <code>.intent_info</code>. Reach for one when the color
+			means something, like a destructive action, so a theme that moves the meaning to another hue
+			moves the button too, and for a letter when the color is only a color.
+		</p>
+		<Code content={`<button class="intent_negative">delete</button>`} />
+		<div class="column align-items:flex-start gap_xs">
+			{#each intent_variants as intent (intent)}
+				{@const intent_name = `intent_${intent}`}
+				<div class="row_wrap gap_xs">
+					<button type="button" class={intent_name}>.{intent_name}</button>
+					<button type="button" class="{intent_name} selected">.selected</button>
+					<button type="button" class="{intent_name} plain">.plain</button>
+					<button type="button" class={intent_name} disabled>:disabled</button>
+				</div>
+			{/each}
+		</div>
 		<div class="box width:100%">
 			<ColorSchemeInput />
 		</div>

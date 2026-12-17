@@ -13,7 +13,7 @@ import type { CssGeneratorBaseOptions } from '#lib/css_plugin_options.ts';
 import type { CssClassDefinitionInterpreter } from '#lib/css_class_definitions.ts';
 import { compute_theme_caps } from '#lib/theme_check.ts';
 import type { Theme } from '#lib/variable.ts';
-import { assert_css_contains } from './test_helpers.ts';
+import { assert_css_contains, assert_css_not_contains } from './test_helpers.ts';
 
 /** Renders one Svelte source through a generator, collecting logged diagnostics. */
 const render_source = async (
@@ -42,7 +42,7 @@ describe('create_css_generator', () => {
 
 			assert.deepEqual(errors, []);
 			// the base rules targeting the hinted classes ship, with no button in the markup
-			assert_css_contains(css, 'button:not(.unstyled).palette_a');
+			assert_css_contains(css, 'button.palette_a', '--tone_70: var(--palette_a_70)');
 			assert_css_contains(css, 'button:not(.unstyled).selected');
 		});
 
@@ -53,7 +53,7 @@ describe('create_css_generator', () => {
 			});
 
 			assert.deepEqual(errors, []);
-			assert_css_contains(css, 'button:not(.unstyled).palette_b');
+			assert_css_contains(css, 'button.palette_b');
 		});
 
 		test('a class from a custom base_css resolves', async () => {
@@ -89,6 +89,76 @@ describe('create_css_generator', () => {
 
 			assert.lengthOf(errors, 2);
 		});
+	});
+});
+
+describe('the tone classes', () => {
+	test('a button ships every tone class, for one whose name is built at runtime', async () => {
+		const { css, errors } = await render_source(
+			'<script>let x = $state("c");</script><button class="palette_{x}">b</button><button class="intent_{x}">b</button>',
+			{ on_error: 'throw' }
+		);
+
+		assert.deepEqual(errors, []);
+		assert_css_contains(
+			css,
+			'--tone_60: var(--palette_c_60)',
+			'--tone_70: var(--palette_j_70)',
+			'--tone_60: var(--positive_60)',
+			'--tone_70: var(--info_70)',
+			'--fill: var(--tone_60)',
+			'--palette_c_60:',
+			'--negative_70:'
+		);
+		// a button reads no stop 10, so none ships for it
+		assert_css_not_contains(css, '--tone_10', '--palette_c_10:');
+	});
+
+	test('an intent on any element ships its tones, its text rule, and its scale', async () => {
+		const { css, errors } = await render_source('<p class="intent_negative">x</p>', {
+			on_error: 'throw'
+		});
+
+		assert.deepEqual(errors, []);
+		assert_css_contains(
+			css,
+			'.intent_negative, button.intent_negative',
+			'--tone_60: var(--negative_60)',
+			'color: var(--tone_60)',
+			'--negative_60:'
+		);
+		assert_css_not_contains(css, 'background-color: var(--tone_10)');
+	});
+
+	test('a chip sets its own tones, without the base styles', async () => {
+		for (const base_css of [undefined, 'p { margin: 0; }']) {
+			const { css, errors } = await render_source(
+				'<span class="chip intent_caution">c</span><span class="chip palette_a">c</span>',
+				{ base_css, on_error: 'throw' }
+			);
+
+			assert.deepEqual(errors, []);
+			assert_css_contains(
+				css,
+				'.chip.palette_a',
+				'--tone_10: var(--caution_10)',
+				'--tone_10: var(--palette_a_10)',
+				'background-color: var(--tone_10)',
+				'--palette_a_10:',
+				'--caution_60:'
+			);
+		}
+	});
+
+	test('an intent hint resolves in bundled mode and errors in utility-only mode', async () => {
+		const SOURCE = '<!-- @fuz-classes intent_info -->\n<div></div>';
+		const bundled = await render_source(SOURCE, { on_error: 'throw' });
+		assert.deepEqual(bundled.errors, []);
+		assert_css_contains(bundled.css, '--tone_60: var(--info_60)');
+
+		const utility_only = await render_source(SOURCE, { base_css: null, variables: null });
+		assert.lengthOf(utility_only.errors, 1);
+		assert.include(utility_only.errors[0], 'base_css');
 	});
 });
 

@@ -267,6 +267,37 @@ export type IntentVariant = ArrayElement<typeof intent_variants>;
 export const intent_variants = ['accent', 'positive', 'negative', 'caution', 'info'] as const;
 
 /**
+ * A tone class: `.palette_X` puts a hue in effect with no meaning, and
+ * `.intent_X` a meaning, each as its own scale's `--tone_NN` stops.
+ */
+export type ToneClassName = `palette_${PaletteVariant}` | `intent_${IntentVariant}`;
+
+/**
+ * The tone classes in the order `style.css` declares them - the palette
+ * letters, then the intents, so an intent wins when an element carries both.
+ */
+export const tone_class_names: ReadonlyArray<ToneClassName> = [
+	...palette_variants.map((letter) => `palette_${letter}` as const),
+	...intent_variants.map((intent) => `intent_${intent}` as const)
+];
+
+/**
+ * The scale a tone class puts in effect, the prefix of its stops:
+ * `palette_a` for `.palette_a`, `negative` for `.intent_negative`.
+ */
+export const tone_class_scale = (name: ToneClassName): string =>
+	name.startsWith('intent_') ? name.slice('intent_'.length) : name;
+
+/**
+ * Every `--tone_NN` stop a component reads, which is what a tone is: the
+ * stops of the scale a tone class puts in effect, where the element picks
+ * the stop rather than the author. A button reads 60 (fill, border, ring)
+ * and 70 (label), a chip 10 (fill) and 60 (label), and an intent's text 60.
+ * Each component's tone rules set only the stops it reads.
+ */
+export const tone_stops = ['10', '60', '70'] as const satisfies ReadonlyArray<NumericScaleVariant>;
+
+/**
  * Letter glosses: each palette slot's default color plus its default intent
  * binding where one exists. Display data for docs and the theme editor -
  * themes recolor the slots, so these describe the defaults, not promises.

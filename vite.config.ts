@@ -15,6 +15,7 @@ import { vite_plugin_fuz_css } from './src/lib/vite_plugin_fuz_css.ts';
 import {
 	alpha_variants,
 	intensity_variants,
+	intent_variants,
 	outline_width_variants,
 	palette_variants,
 	shadow_alpha_variants,
@@ -33,7 +34,8 @@ const docs_classes: Array<string> = [
 	...shadow_alpha_variants.map((v) => `shadow_alpha_${v}`),
 	...shadow_semantic_values.map((v) => `shadow_color_${v}`),
 	...palette_variants.flatMap((l) => intensity_variants.map((i) => `shadow_${l}_${i}`)),
-	...palette_variants.map((l) => `color_${l}_50`)
+	...palette_variants.map((l) => `color_${l}_50`),
+	...intent_variants.map((i) => `intent_${i}`)
 ];
 
 export default defineConfig(({ mode }) => ({

@@ -1551,6 +1551,11 @@ vite_plugin_fuz_css({
 				<TomeLink slug="colors" />
 			</li>
 			<li>
+				<code>.intent_accent</code>, <code>.intent_positive</code>, <code>.intent_negative</code>,
+				<code>.intent_caution</code>, <code>.intent_info</code> - see <TomeLink slug="colors" />,
+				<TomeLink slug="buttons" />, <TomeLink slug="chips" />
+			</li>
+			<li>
 				<code>.dark</code>, <code>.light</code> on <code>:root</code> - see
 				<TomeLink slug="themes" />
 			</li>

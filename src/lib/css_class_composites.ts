@@ -6,7 +6,20 @@
  */
 
 import type { CssClassDefinition } from './css_class_definitions.ts';
-import { palette_variants } from './variable_data.ts';
+import { tone_class_names, tone_class_scale } from './variable_data.ts';
+
+const tone_class_selectors = tone_class_names.map((name) => `.${name}`).join(', ');
+
+// the stops a chip reads: its label (60) and its fill (10)
+const chip_tone_rules = tone_class_names
+	.map((name) => {
+		const scale = tone_class_scale(name);
+		return `.chip.${name} {
+				--tone_10: var(--${scale}_10);
+				--tone_60: var(--${scale}_60);
+			}`;
+	})
+	.join('\n\t\t\t');
 
 /**
  * The builtin composite classes. The multi-property ones render in the
@@ -447,15 +460,15 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			a.chip {
 				font-weight: 600;
 			}
-			${palette_variants
-				.map(
-					(letter) => `.chip.palette_${letter} {
-				color: var(--palette_${letter}_60);
-				--text_color: var(--palette_${letter}_60);
-				background-color: var(--palette_${letter}_10);
-			}`
-				)
-				.join('\n\t\t\t')}
+			/* each tone class puts its scale in effect as the --tone_NN stops a
+				chip reads, here rather than in the base styles, so a colored chip
+				needs nothing else */
+			${chip_tone_rules}
+			.chip:is(${tone_class_selectors}) {
+				color: var(--tone_60);
+				--text_color: var(--tone_60);
+				background-color: var(--tone_10);
+			}
 		`
 	}
 };

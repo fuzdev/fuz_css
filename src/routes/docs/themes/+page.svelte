@@ -240,13 +240,13 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 			ramp-monotonicity, and contrast gates against the theme's resolved values. It reports rather
 			than throws, returning <code>{'{passed, complete, entries, unchecked}'}</code>. The contrast
 			gates measure the pairings the default styles make on the page background - body and subtle
-			text, links, borders, fills, and colored labels, including a <code>.palette_a</code> button's
-			label on its own tinted fill at rest, hovered, and pressed. They follow the role variables
-			those styles paint through, so a theme that sets <code>border_color</code> to
-			<code>var(--text_60)</code> has its borders measured at <code>text_60</code>, in an entry
-			named <code>border_color vs shade_00</code>. The control border's floor rises with the theme's
-			contrast: deliberately soft at the default, and 3:1 against the ground once
-			<code>--contrast</code> reaches the high contrast value.
+			text, links, borders, fills, and colored labels, including a <code>.palette_a</code> or
+			<code>.intent_negative</code> button's label on its own tinted fill at rest, hovered, and
+			pressed. They follow the role variables those styles paint through, so a theme that sets
+			<code>border_color</code> to <code>var(--text_60)</code> has its borders measured at
+			<code>text_60</code>, in an entry named <code>border_color vs shade_00</code>. The control
+			border's floor rises with the theme's contrast: deliberately soft at the default, and 3:1
+			against the ground once <code>--contrast</code> reaches the high contrast value.
 		</p>
 		<p>
 			A value a gate depends on but can't evaluate lands in <code>unchecked</code> instead of

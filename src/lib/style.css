@@ -732,6 +732,25 @@ for disabled colors without needing a wrapper .disabled class */
 		margin-right: var(--space_md);
 	}
 
+	/* an intent colors the text of any element at the text-safe stop 60. It
+		sets `color` rather than `--text_color`, which form fields and other
+		controls inside read, so it reaches only what inherits the color - a
+		nested `code` or `label` keeps the body color. After the elements that
+		paint `--text_color` (links, labels, code), so it overrides them, and
+		before buttons, whose own rule paints a stop-70 label. Fields keep the
+		text people type, and a disabled label its disabled color; a selected
+		link keeps the intent's color, marked by its decoration */
+	:where(
+		:is(.intent_accent, .intent_positive, .intent_negative, .intent_caution, .intent_info):not(
+			input,
+			textarea,
+			select,
+			label.disabled
+		)
+	) {
+		color: var(--tone_60);
+	}
+
 	/*
 
 TODO think through these patterns to get somewhere consistent
@@ -783,7 +802,7 @@ TODO think through these patterns to get somewhere consistent
 		field or select still matches, so those keep it */
 	:where(:is(button, input, textarea, select):not(.unstyled):focus-visible) {
 		/* follows the element color when set (an outline_* class; on buttons,
-			.palette_*), else the accent intent */
+			.palette_* and .intent_*), else the accent intent */
 		--border_color: var(--outline_color);
 		--outline_width: var(--outline_width_focus);
 	}
@@ -791,70 +810,103 @@ TODO think through these patterns to get somewhere consistent
 	/* TODO maybe gradients? or at least use a text_color */
 	/* TODO hover variants with brighter borders? maybe use a colorless border for that? */
 
+	/* the tone classes, `.palette_X` (a hue) and `.intent_X` (a meaning), each
+		put a scale in effect as the `--tone_NN` stops, and one rule per
+		component reads them - the button rule below, the `chip` composite (which
+		sets its own), and the intent text rule above. A button reads 60 and 70.
+		Every rule here names `button`, so it ships with any button in bundled
+		output: a tone class built at runtime still colors a button, and a button
+		never reads tones inherited from an ancestor's intent. The intent rules
+		also match any element, for the text rule, and come after the letters so
+		meaning wins when an element carries both */
+	:where(button.palette_a) {
+		--tone_60: var(--palette_a_60);
+		--tone_70: var(--palette_a_70);
+	}
+	:where(button.palette_b) {
+		--tone_60: var(--palette_b_60);
+		--tone_70: var(--palette_b_70);
+	}
+	:where(button.palette_c) {
+		--tone_60: var(--palette_c_60);
+		--tone_70: var(--palette_c_70);
+	}
+	:where(button.palette_d) {
+		--tone_60: var(--palette_d_60);
+		--tone_70: var(--palette_d_70);
+	}
+	:where(button.palette_e) {
+		--tone_60: var(--palette_e_60);
+		--tone_70: var(--palette_e_70);
+	}
+	:where(button.palette_f) {
+		--tone_60: var(--palette_f_60);
+		--tone_70: var(--palette_f_70);
+	}
+	:where(button.palette_g) {
+		--tone_60: var(--palette_g_60);
+		--tone_70: var(--palette_g_70);
+	}
+	:where(button.palette_h) {
+		--tone_60: var(--palette_h_60);
+		--tone_70: var(--palette_h_70);
+	}
+	:where(button.palette_i) {
+		--tone_60: var(--palette_i_60);
+		--tone_70: var(--palette_i_70);
+	}
+	:where(button.palette_j) {
+		--tone_60: var(--palette_j_60);
+		--tone_70: var(--palette_j_70);
+	}
+	:where(.intent_accent, button.intent_accent) {
+		--tone_60: var(--accent_60);
+		--tone_70: var(--accent_70);
+	}
+	:where(.intent_positive, button.intent_positive) {
+		--tone_60: var(--positive_60);
+		--tone_70: var(--positive_70);
+	}
+	:where(.intent_negative, button.intent_negative) {
+		--tone_60: var(--negative_60);
+		--tone_70: var(--negative_70);
+	}
+	:where(.intent_caution, button.intent_caution) {
+		--tone_60: var(--caution_60);
+		--tone_70: var(--caution_70);
+	}
+	:where(.intent_info, button.intent_info) {
+		--tone_60: var(--info_60);
+		--tone_70: var(--info_70);
+	}
+
 	/* the label is stop 70, a step past the text-safe stop 60 links use, so it
 		holds AA on every fill its own tint takes - rest, hover, and pressed; the
 		fill, border, and ring stay at stop 60, which also carries the inverse
 		text once selected fills the button */
-
-	:where(button:not(.unstyled).palette_a) {
-		--text_color: var(--palette_a_70);
-		--fill: var(--palette_a_60);
-		--border_color: var(--palette_a_60);
-		--outline_color: var(--palette_a_60);
-	}
-	:where(button:not(.unstyled).palette_b) {
-		--text_color: var(--palette_b_70);
-		--fill: var(--palette_b_60);
-		--border_color: var(--palette_b_60);
-		--outline_color: var(--palette_b_60);
-	}
-	:where(button:not(.unstyled).palette_c) {
-		--text_color: var(--palette_c_70);
-		--fill: var(--palette_c_60);
-		--border_color: var(--palette_c_60);
-		--outline_color: var(--palette_c_60);
-	}
-	:where(button:not(.unstyled).palette_d) {
-		--text_color: var(--palette_d_70);
-		--fill: var(--palette_d_60);
-		--border_color: var(--palette_d_60);
-		--outline_color: var(--palette_d_60);
-	}
-	:where(button:not(.unstyled).palette_e) {
-		--text_color: var(--palette_e_70);
-		--fill: var(--palette_e_60);
-		--border_color: var(--palette_e_60);
-		--outline_color: var(--palette_e_60);
-	}
-	:where(button:not(.unstyled).palette_f) {
-		--text_color: var(--palette_f_70);
-		--fill: var(--palette_f_60);
-		--border_color: var(--palette_f_60);
-		--outline_color: var(--palette_f_60);
-	}
-	:where(button:not(.unstyled).palette_g) {
-		--text_color: var(--palette_g_70);
-		--fill: var(--palette_g_60);
-		--border_color: var(--palette_g_60);
-		--outline_color: var(--palette_g_60);
-	}
-	:where(button:not(.unstyled).palette_h) {
-		--text_color: var(--palette_h_70);
-		--fill: var(--palette_h_60);
-		--border_color: var(--palette_h_60);
-		--outline_color: var(--palette_h_60);
-	}
-	:where(button:not(.unstyled).palette_i) {
-		--text_color: var(--palette_i_70);
-		--fill: var(--palette_i_60);
-		--border_color: var(--palette_i_60);
-		--outline_color: var(--palette_i_60);
-	}
-	:where(button:not(.unstyled).palette_j) {
-		--text_color: var(--palette_j_70);
-		--fill: var(--palette_j_60);
-		--border_color: var(--palette_j_60);
-		--outline_color: var(--palette_j_60);
+	:where(
+		button:not(.unstyled):is(
+			.palette_a,
+			.palette_b,
+			.palette_c,
+			.palette_d,
+			.palette_e,
+			.palette_f,
+			.palette_g,
+			.palette_h,
+			.palette_i,
+			.palette_j,
+			.intent_accent,
+			.intent_positive,
+			.intent_negative,
+			.intent_caution,
+			.intent_info
+		)
+	) {
+		--text_color: var(--tone_70);
+		--fill: var(--tone_60);
+		--border_color: var(--tone_60);
+		--outline_color: var(--tone_60);
 	}
 
 	/* TODO try to rearrange some of this to go after the colored variants */

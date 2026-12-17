@@ -121,15 +121,58 @@
 			Reach for an intent when the color carries meaning, like an error or a success, and for a
 			letter when it's only a color, so a theme can move the meaning without recoloring every use of
 			the letter. The classes follow the palette's: <code>.positive_50</code> sets the text color
-			and <code>.bg_positive_50</code> the background. Border, outline, and shadow classes exist
-			only for the letters, so reach an intent there with a literal like
-			<code>border-color:var(--negative_50)</code>.
+			and <code>.bg_positive_50</code> the background, and the border, outline, and shadow families
+			follow too: <code>.border_negative_50</code>, <code>.outline_accent_60</code>,
+			<code>.shadow_negative_40</code>. For text that carries the meaning, the
+			<a href="#Intent-classes">intent classes</a> below pick the stop for you.
 		</p>
 		<ul class="palette unstyled pt_xl2">
 			{#each intent_variants as intent (intent)}
 				<ColorSwatch prefix={intent} />
 			{/each}
 		</ul>
+	</TomeSection>
+	<TomeSection>
+		<TomeSectionHeader text="Intent classes" />
+		<p>
+			<code>.intent_accent</code>, <code>.intent_positive</code>, <code>.intent_negative</code>,
+			<code>.intent_caution</code>, and <code>.intent_info</code> say what an element means, and the
+			element decides how to show it. On most elements the class colors the text at stop 60, the
+			stop that holds AA contrast against the page in every shipped theme, so an error message needs
+			no stop picked:
+		</p>
+		<Code content={`<p class="intent_negative">Couldn't save that.</p>`} />
+		{#each intent_variants as intent (intent)}
+			<p class="intent_{intent}">
+				<code>.intent_{intent}</code> colors this text, while <a href="#Intent-classes">a link</a>,
+				a <button type="button">button</button>, and an
+				<input class="inline" value="input" aria-label="an input" /> inside it keep their own colors
+			</p>
+		{/each}
+		<p>
+			On a <TomeLink slug="buttons" hash="#Intent-buttons">button</TomeLink> or a
+			<TomeLink slug="chips" hash="#Intent-chips">chip</TomeLink> an intent looks the way a
+			<code>.palette_X</code> class does, in the intent's own scale, so a theme that moves the
+			meaning to another hue moves them too. Form fields (<code>input</code>, <code>textarea</code>,
+			<code>select</code>) ignore the class and keep the text people type, and
+			<code>aria-invalid="true"</code> already marks an invalid field negative.
+		</p>
+		<p>
+			Color alone says nothing to assistive technology, so pair an intent with words or ARIA - a
+			<code>role="alert"</code> on an error that appears, or a label that names the state. The class
+			sets <code>color</code>, so the text inside follows it while a nested <code>code</code>,
+			<code>label</code>, link, or control keeps its own color.
+		</p>
+		<p>
+			<code>.palette_X</code> and <code>.intent_X</code> are the tone classes: each puts its own
+			scale in effect as a tone, the <code>--tone_10</code>, <code>--tone_60</code>, and
+			<code>--tone_70</code> stops, and each component reads the stops it needs, so the element
+			picks the stop rather than the author. A <code>.palette_X</code> colors buttons and chips
+			only, while an <code>.intent_X</code> colors any element. Buttons and chips ship the rules for
+			every tone class, so a class name built at runtime colors them, but text needs a
+			<code>@fuz-classes</code> hint naming the intents a computed name
+			(<code>{'intent_{kind}'}</code>) can produce.
+		</p>
 	</TomeSection>
 	<section class="box">
 		<ColorSchemeInput />
