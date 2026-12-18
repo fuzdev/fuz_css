@@ -1,6 +1,6 @@
 import { test, assert, describe } from 'vitest';
 
-import { extract_from_svelte, SourceIndex } from '#lib/css_class_extractor.ts';
+import { extract_from_svelte, extract_from_ts, SourceIndex } from '#lib/css_class_extractor.ts';
 
 import {
 	assert_class_at_line,
@@ -173,5 +173,27 @@ describe('UTF-8 and special character location tracking', () => {
 		const source = '<div class="icon-🔥-fire"></div>';
 		const result = extract_from_svelte(source, 'test.svelte');
 		assert.isTrue(result.classes?.has('icon-🔥-fire'));
+	});
+});
+
+describe('a leading byte order mark', () => {
+	test('a Svelte source extracts as it does without one', () => {
+		const source = `<div class="line1-class"></div>
+<script lang="ts">
+	// @fuz-classes from_comment
+	const a = 'from_script';
+</script>
+<p class={a}></p>`;
+		const result = extract_from_svelte('\uFEFF' + source, 'test.svelte');
+		assert.isTrue(result.explicit_classes?.has('from_comment'));
+		assert.deepEqual(result.classes?.get('line1-class'), [loc('test.svelte', 1, 13)]);
+		assert.deepEqual(result, extract_from_svelte(source, 'test.svelte'));
+	});
+
+	test('a TypeScript source extracts as it does without one', () => {
+		const source = `const a = clsx('line1-class'); // @fuz-classes from_comment`;
+		const result = extract_from_ts('\uFEFF' + source, 'test.ts');
+		assert.isTrue(result.explicit_classes?.has('from_comment'));
+		assert.deepEqual(result, extract_from_ts(source, 'test.ts'));
 	});
 });

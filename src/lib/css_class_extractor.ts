@@ -290,6 +290,9 @@ const location_from_offset = (state: WalkState, offset: number): SourceLocation 
  * @returns extraction result with classes, tracked variables, elements, and diagnostics
  */
 export const extract_from_svelte = (source: string, file = '<unknown>'): ExtractionResult => {
+	// Svelte's parser removes a byte order mark, so its offsets index the source without one
+	if (source.charCodeAt(0) === 0xfeff) return extract_from_svelte(source.slice(1), file);
+
 	const source_index = new SourceIndex(source);
 
 	let ast: AST.Root;
@@ -486,6 +489,9 @@ export const extract_from_ts = (
 	file = '<unknown>',
 	acorn_plugins?: Array<AcornPlugin>
 ): ExtractionResult => {
+	// acorn counts a byte order mark as a column of line 1, which an editor doesn't show
+	if (source.charCodeAt(0) === 0xfeff) return extract_from_ts(source.slice(1), file, acorn_plugins);
+
 	// Collect comments via acorn's onComment callback
 	const comments: Array<{ value: string; loc: { start: { line: number; column: number } } }> = [];
 
