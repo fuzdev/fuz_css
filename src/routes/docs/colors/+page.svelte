@@ -204,7 +204,10 @@
 			<li>
 				<code>--hue_neutral</code> + <code>--neutral_chroma</code> - the temperature and strength of
 				every surface, text, border, and shadow tint (the neutral intent, whose scales are the shade
-				and text ramps)
+				and text ramps). It isn't clamped as the palette's chroma is: at the default ramps some
+				hues, cyans first, clip from about 0.08, and sooner with more contrast or a moved lightness
+				ramp. <code>gate_theme</code> reports it for the shade and text stops, not for borders,
+				which carry more of the tint and clip first
 			</li>
 			<li>
 				<code>--chroma_scale</code> - one multiplier from grayscale (0) through calm (1) to vivid

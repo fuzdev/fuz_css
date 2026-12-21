@@ -269,9 +269,13 @@ Definitions are in `variables.ts`, variants in `variable_data.ts`.
   classes. **The intents are a closed set**: another meaning takes a palette
   letter, since a custom intent would have no hue knob.
 - Curve knobs drive the color: `--chroma_scale`, per-scheme lightness ramps,
-  and a chroma curve, with each stop's chroma clamped in the CSS to what
-  every hue holds in sRGB, so rotated and monochrome themes stay in gamut;
-  only a chroma multiplier above 1 leaves it.
+  and a chroma curve, with each palette and intent stop's chroma clamped in
+  the CSS to what every hue holds in sRGB, so rotated and monochrome palettes
+  stay in gamut unless a chroma multiplier goes above 1. `--neutral_chroma`
+  isn't clamped: at the default ramps some hues clip from about 0.08, and
+  sooner with more contrast or a moved lightness ramp. `gate_theme` reports
+  it for the shade and text stops, not for the more strongly tinted borders,
+  which clip first.
 - **Contrast floors** in the CSS hold `text_50` and stop 60 of every hue
   readable on any ground (`CONTRAST_FLOORS`). **One contrast knob**,
   `--contrast`, moves the ground toward an end and bends the neutral curves;

@@ -323,9 +323,10 @@ test('my theme clears the accessibility gates', () => {
 			Moving hues or palette lightness - monochrome, rotated, or dark-only themes - keeps the
 			palette in gamut on its own, because each stop's chroma is clamped in CSS at the stop's own
 			lightness to what every hue holds there. Chroma pushed past that on purpose
-			(<code>chroma_scale</code> above 1) clips, and the report says so. A theme built on one hue
-			often has room above it, so it can raise <code>chroma_scale</code> until the gamut gate
-			objects.
+			(<code>chroma_scale</code> above 1) clips, as do shade and text stops with a strong neutral
+			tint (<code>neutral_chroma</code> from about 0.08 at the default ramps, and sooner with more
+			contrast), and the report says so. A theme built on one hue often has room above it, so it can
+			raise <code>chroma_scale</code> until the gamut gate objects.
 		</p>
 		<p>
 			<code>compile_theme(theme)</code> in <ModuleLink module_path="theme_compile.ts" /> runs the
