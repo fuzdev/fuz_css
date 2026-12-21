@@ -339,7 +339,10 @@ const REASON_INK_AUTHORED =
 	'authored overlay color is not one the gates evaluate, so the tone text gates on it are skipped';
 
 // the names of the color variables the gates can evaluate, beyond the aliases
-const PALETTE_STOP_MATCHER = new RegExp(`^palette_([a-j])_(${STOPS_PATTERN})$`, 'u');
+const PALETTE_STOP_MATCHER = new RegExp(
+	`^palette_(${palette_variants.join('|')})_(${STOPS_PATTERN})$`,
+	'u'
+);
 const INTENT_STOP_MATCHER = new RegExp(`^(${intent_variants.join('|')})_(${STOPS_PATTERN})$`, 'u');
 const NEUTRAL_STOP_MATCHER = new RegExp(`^(shade|text)_(${STOPS_PATTERN})$`, 'u');
 const BORDER_COLOR_STOP_MATCHER = new RegExp(`^border_color_(${STOPS_PATTERN})$`, 'u');

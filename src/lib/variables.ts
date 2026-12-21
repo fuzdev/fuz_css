@@ -175,12 +175,15 @@ const lightness_ramp_variables = (
 			])
 ];
 
-// the full stop scale for one hue slot - a palette letter or an intent
-const ramp_color_variables = (slot: PaletteVariant | IntentVariant): Array<StyleVariable> =>
-	numeric_scale_variants.map((stop) => ({
-		name: `${slot}_${stop}`,
+// the full stop scale for one hue slot - a palette letter's stops take the
+// `palette_` prefix (`palette_a_50`), an intent's are bare (`accent_50`)
+const ramp_color_variables = (slot: PaletteVariant | IntentVariant): Array<StyleVariable> => {
+	const prefix = (palette_variants as ReadonlyArray<string>).includes(slot) ? 'palette_' : '';
+	return numeric_scale_variants.map((stop) => ({
+		name: `${prefix}${slot}_${stop}`,
 		base: render_ramp_color_css(slot, stop)
 	}));
+};
 
 // a neutral (shade/text) scale, riding the palette's chroma shape
 const neutral_scale_variables = (family: Exclude<RampFamily, 'palette'>): Array<StyleVariable> =>
@@ -452,12 +455,7 @@ export const default_variables: Array<StyleVariable> = [
 	})),
 
 	// palette color stops - one definition per stop; the scheme flip lives in the knobs
-	...palette_variants.flatMap((letter) =>
-		numeric_scale_variants.map((stop) => ({
-			name: `palette_${letter}_${stop}`,
-			base: render_ramp_color_css(letter, stop)
-		}))
-	),
+	...palette_variants.flatMap((letter) => ramp_color_variables(letter)),
 
 	/*
 
@@ -517,13 +515,9 @@ export const default_variables: Array<StyleVariable> = [
 	},
 	// the color part is scheme-agnostic (the flip lives in the knobs), so stops
 	// whose alpha matches across schemes define a single slot
-	...numeric_scale_variants.map((stop) => {
-		const light = render_border_color_stop_css(stop, 'light');
-		const dark = render_border_color_stop_css(stop, 'dark');
-		return dark === light
-			? { name: `border_color_${stop}`, base: light }
-			: { name: `border_color_${stop}`, base: light, dark };
-	}),
+	...numeric_scale_variants.map((stop) =>
+		scheme_variable(`border_color_${stop}`, (scheme) => render_border_color_stop_css(stop, scheme))
+	),
 
 	/*
 
@@ -759,16 +753,13 @@ export const default_variables: Array<StyleVariable> = [
 		base: '1',
 		summary: '0 flattens all shadows including button shadows, above 1 deepens them'
 	},
-	...numeric_scale_variants.map((stop) => {
-		const { light: light_alpha, dark: dark_alpha } = SHADOW_ALPHAS[stop];
-		const name = `shadow_alpha_${stop}`;
-		// zero is zero at any scale, so it stays a literal
-		if (!light_alpha && !dark_alpha) return { name, base: '0%' };
-		const scaled = (alpha: number): string => `calc(${alpha}% * var(--shadow_alpha_scale))`;
-		return light_alpha === dark_alpha
-			? { name, base: scaled(light_alpha) }
-			: { name, base: scaled(light_alpha), dark: scaled(dark_alpha) };
-	}),
+	...numeric_scale_variants.map((stop) =>
+		scheme_variable(`shadow_alpha_${stop}`, (scheme) => {
+			const alpha = SHADOW_ALPHAS[stop][scheme];
+			// zero is zero at any scale, so it stays a literal
+			return alpha ? `calc(${alpha}% * var(--shadow_alpha_scale))` : '0%';
+		})
+	),
 
 	/* icons (see `ICON_SIZES`) */
 	...icon_size_variants.map((size) => ({

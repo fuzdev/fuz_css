@@ -1056,7 +1056,12 @@ export const to_lightness_bound_name = (family: FlooredRampFamily): string =>
  */
 export const CSS_NUMBER_PATTERN = String.raw`[+-]?(?:\d*\.)?\d+(?:[eE][+-]?\d+)?`;
 
-const format_ramp_number = (n: number): string => String(Math.round(n * 1e6) / 1e6);
+/**
+ * Formats a number for emitted CSS, rounded to six places so float noise
+ * (`0.30000000000000004`) never reaches a stylesheet. The ramp emitters and
+ * the `@property` initial values share it, so a number reads the same in both.
+ */
+export const format_ramp_number = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
 /**
  * Renders the derived default of an intermediate lightness ramp stop, e.g.

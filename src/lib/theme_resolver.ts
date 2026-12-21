@@ -117,6 +117,7 @@ import {
 	numeric_scale_variants,
 	intent_variants,
 	palette_glosses,
+	palette_variants,
 	type NumericScaleVariant,
 	type ColorScheme,
 	type PaletteVariant
@@ -168,8 +169,11 @@ export const parse_css_number = (text: string): number | null =>
  *
  * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
-export const PALETTE_LETTER_MATCHER = /^hue_([a-j])$/u;
-const PALETTE_MULTIPLIER_MATCHER = /^palette_([a-j])_chroma_scale$/u;
+export const PALETTE_LETTER_MATCHER = new RegExp(`^hue_(${palette_variants.join('|')})$`, 'u');
+const PALETTE_MULTIPLIER_MATCHER = new RegExp(
+	`^palette_(${palette_variants.join('|')})_chroma_scale$`,
+	'u'
+);
 const INTENT_MULTIPLIER_MATCHER = new RegExp(`^(${intent_variants.join('|')})_chroma_scale$`, 'u');
 const LIGHTNESS_KNOB_MATCHER = /^(palette|shade|text)_lightness_(00|100|curve)$/u;
 /**

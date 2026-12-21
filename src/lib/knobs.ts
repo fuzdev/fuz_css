@@ -38,7 +38,10 @@ import {
  * the gates and the lint do when they follow a binding, so a value the gates read
  * as bound to a letter reads that way here too.
  */
-export const HUE_BINDING_MATCHER: RegExp = /^\s*var\(\s*--hue_([a-j])\s*\)\s*$/u;
+export const HUE_BINDING_MATCHER: RegExp = new RegExp(
+	String.raw`^\s*var\(\s*--hue_(${palette_variants.join('|')})\s*\)\s*$`,
+	'u'
+);
 
 // the border-style keywords the shape knobs offer; `inset`/`outset` derive
 // their light and dark edges from the border color, which is what makes a

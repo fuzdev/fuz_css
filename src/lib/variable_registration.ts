@@ -12,10 +12,9 @@
  * @module
  */
 
+import { format_ramp_number } from './ramps.ts';
 import { create_theme_resolver } from './theme_resolver.ts';
 import { INTERNAL_VARIABLE_NAME_MATCHER } from './variable.ts';
-
-const format_registered_number = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
 /**
  * Renders the `@property` rules for the private ramp numbers among `names`,
@@ -36,7 +35,7 @@ export const render_variable_registrations = (names: Iterable<string>): string =
 		const value = resolver.resolve(name, 'light');
 		if (value === null) continue;
 		rules.push(
-			`@property --${name} { syntax: '<number>'; inherits: true; initial-value: ${format_registered_number(value)}; }`
+			`@property --${name} { syntax: '<number>'; inherits: true; initial-value: ${format_ramp_number(value)}; }`
 		);
 	}
 	return rules.join('\n');

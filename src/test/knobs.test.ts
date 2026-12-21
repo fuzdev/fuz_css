@@ -8,6 +8,7 @@ import {
 	HUE_BINDING_MATCHER
 } from '#lib/knobs.ts';
 import { default_variables } from '#lib/variables.ts';
+import { palette_variants } from '#lib/variable_data.ts';
 import { PALETTE_LETTER_MATCHER, VAR_MATCHER } from '#lib/theme_resolver.ts';
 
 const declared_names = new Set(default_variables.map((v) => v.name));
@@ -110,6 +111,27 @@ describe('HUE_BINDING_MATCHER', () => {
 				VAR_MATCHER.exec(value.trim())?.[1] ?? ''
 			)?.[1];
 			assert.strictEqual(HUE_BINDING_MATCHER.exec(value)?.[1], resolver_letter, value);
+		}
+	});
+
+	const cases: Array<[value: string, letter: string | null]> = [
+		['var(--hue_a)', 'a'],
+		['var(--hue_j)', 'j'],
+		['\tvar(  --hue_f\n)  ', 'f'],
+		['var(--hue_k)', null],
+		['var(--hue_ab)', null],
+		['var(--hue_)', null],
+		['var(--hue_A)', null],
+		['x var(--hue_a)', null],
+		['var(--hue_a) x', null]
+	];
+	test.each(cases)('captures the letter of %j', (value, letter) => {
+		assert.strictEqual(HUE_BINDING_MATCHER.exec(value)?.[1] ?? null, letter);
+	});
+
+	test('captures every palette letter', () => {
+		for (const letter of palette_variants) {
+			assert.strictEqual(HUE_BINDING_MATCHER.exec(`var(--hue_${letter})`)?.[1], letter);
 		}
 	});
 });
