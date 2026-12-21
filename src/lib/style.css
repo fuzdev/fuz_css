@@ -290,6 +290,9 @@ Respects `hidden="until-found"` for find-in-page support.
 		font-size: var(--font_size, inherit);
 		line-height: var(--line_height_sm);
 		letter-spacing: var(--heading_letter_spacing);
+		/* no fallback, so a `.heading` inherits its weight while the hook is unset;
+			the tier rules below give `h1` to `h6` theirs */
+		font-weight: var(--heading_font_weight);
 		text-wrap: balance; /* @see https://developer.mozilla.org/en-US/docs/Web/CSS/text-wrap#balance */
 		overflow-wrap: break-word; /* TODO @many is this best? `anywhere` instead? what about adding elsewhere? */
 	}
@@ -299,9 +302,10 @@ Respects `hidden="until-found"` for find-in-page support.
    scale (sqrt(GR) ≈ 1.272 per step). margin-top is 2 steps above margin-bottom. */
 	:where(h1:not(.unstyled)) {
 		--font_size: var(--font_size_xl3);
-		/* --heading_font_weight is a hook with per-tier fallbacks: setting it
-		flattens the weight ladder deliberately (display-heavy themes) */
-		font-weight: var(--heading_font_weight, 300);
+		/* --heading_font_weight is a hook with per-tier fallbacks, regular for
+		h1 to h3 and bold for h4 to h6, the two weights the default heading
+		family ships; setting it gives every tier one weight */
+		font-weight: var(--heading_font_weight, 400);
 		margin-bottom: calc(var(--flow_margin, var(--space_lg)) * 3.23);
 		/* somewhat strange to omit only this one, but generally seems to be the desired behavior */
 		/* margin-top: calc(var(--flow_margin, var(--space_lg)) * 5.28); */
@@ -314,7 +318,7 @@ Respects `hidden="until-found"` for find-in-page support.
 	}
 	:where(h3:not(.unstyled)) {
 		--font_size: var(--font_size_xl);
-		font-weight: var(--heading_font_weight, 500);
+		font-weight: var(--heading_font_weight, 400);
 		margin-bottom: calc(var(--flow_margin, var(--space_lg)) * 2);
 		margin-top: calc(var(--flow_margin, var(--space_lg)) * 3.23);
 	}
@@ -326,13 +330,13 @@ Respects `hidden="until-found"` for find-in-page support.
 	}
 	:where(h5:not(.unstyled)) {
 		--font_size: var(--font_size_md);
-		font-weight: var(--heading_font_weight, 900);
+		font-weight: var(--heading_font_weight, 700);
 		margin-bottom: calc(var(--flow_margin, var(--space_lg)) * 1.23);
 		margin-top: calc(var(--flow_margin, var(--space_lg)) * 2);
 	}
 	:where(h6:not(.unstyled)) {
 		--font_size: var(--font_size_sm);
-		font-weight: var(--heading_font_weight, 600);
+		font-weight: var(--heading_font_weight, 700);
 		margin-bottom: var(--flow_margin, var(--space_lg));
 		margin-top: calc(var(--flow_margin, var(--space_lg)) * 1.62);
 		text-transform: uppercase;
@@ -418,7 +422,6 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		border-left-width: var(--border_width_3);
 		border-radius: var(--border_radius, var(--border_radius_xs));
 		padding: var(--space_md);
-		color: var(--text_color);
 		background-color: var(--ink_10);
 	}
 
@@ -427,7 +430,6 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		border-left-style: var(--border_style);
 		border-left-width: var(--border_width_8);
 		padding: var(--space_md);
-		color: var(--text_color);
 	}
 
 	:where(code:not(.unstyled)) {
@@ -455,7 +457,6 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 
 	:where(pre:not(.unstyled)) {
 		font-family: var(--font_family_mono);
-		color: var(--text_color);
 		white-space: pre;
 		overflow: auto;
 		max-width: 100%;
@@ -478,16 +479,14 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		border-right: none;
 		width: 100%;
 		height: 5px;
-		margin: var(--space_xl7) 0;
+		/* the section gap, a flow-margin multiple (xl7 over the lg default), so
+			density composites and `--flow_margin` scale it with the rest of the rhythm */
+		margin: calc(var(--flow_margin, var(--space_lg)) * 5.31) 0;
 	}
 
 	:where(fieldset:not(.unstyled)) {
 		display: flex;
 		flex-direction: column;
-	}
-	:where(fieldset) {
-		/* TODO consider a global border reset */
-		border: 0;
 	}
 
 	:where(legend:not(.unstyled)) {
@@ -657,9 +656,6 @@ so for consistent visuals we opt to include no active state */
 		background-color: var(--thumb_background_color);
 	}
 
-	/*  TODO :has selector? `button:has(input[type='checkbox']:checked)`
-see https://caniuse.com/css-has
- */
 	:where(input:not(.unstyled):checked:not(:disabled):not([aria-disabled='true'])) {
 		--text_color: var(--accent_50);
 		--border_color: var(--accent_50);
@@ -717,8 +713,6 @@ see https://caniuse.com/css-has
 		outline-width: var(--outline_width_active);
 	}
 
-	/* TODO could improve this with the coming `:has` selector
-for disabled colors without needing a wrapper .disabled class */
 	:where(label:not(.unstyled)) {
 		display: block;
 		color: var(--text_color);
@@ -728,13 +722,18 @@ for disabled colors without needing a wrapper .disabled class */
 		font-weight: 600;
 		margin-bottom: var(--space_xs2);
 	}
+	/* the label states color the label alone, not the control inside, which
+		paints `--text_color`; `.selected` is the opt-in mark for a settled
+		choice, before the intent text rule so an intent keeps its color */
 	:where(label.selected:not(.unstyled)) {
 		cursor: default;
-		--text_color: var(--accent_60);
+		color: var(--accent_60);
 	}
-	:where(label.disabled:not(.unstyled)) {
+	/* a checked radio can't be unchecked by a click, so its label drops the
+		pointer as the radio does; a checkbox's label keeps it. Scoped to radios,
+		since `:checked` also matches a selected `option` */
+	:where(label:not(.unstyled):has(input[type='radio']:checked)) {
 		cursor: default;
-		--text_color: var(--text_disabled);
 	}
 	:where(label:is(.row, .row_wrap):not(.unstyled)) {
 		justify-content: flex-start;
@@ -749,20 +748,36 @@ for disabled colors without needing a wrapper .disabled class */
 	/* an intent colors the text of any element at the text-safe stop 60. It
 		sets `color` rather than `--text_color`, which form fields and other
 		controls inside read, so it reaches only what inherits the color - a
-		nested `code` or `label` keeps the body color. After the elements that
-		paint `--text_color` (links, labels, code), so it overrides them, and
-		before buttons, whose own rule paints a stop-70 label. Fields keep the
-		text people type, and a disabled label its disabled color; a selected
-		link keeps the intent's color, marked by its decoration */
+		nested `code` or `label` keeps the body color, while prose blocks
+		(`p`, `aside`, `blockquote`, `pre`) inherit it. After the elements that
+		paint `--text_color` (links, labels, code) and the selected label, so it
+		overrides them, and before buttons, whose own rule paints a stop-70
+		label. Fields keep the text people type; a selected link keeps the
+		intent's color, marked by its decoration */
 	:where(
 		:is(.intent_accent, .intent_positive, .intent_negative, .intent_caution, .intent_info):not(
 			input,
 			textarea,
-			select,
-			label.disabled
+			select
 		)
 	) {
 		color: var(--tone_60);
+	}
+
+	/* a label is disabled by its class or by the control it wraps; after the
+		intent text rule, so a disabled label keeps its disabled color under an
+		intent. The controls are named because `:disabled` also matches a
+		disabled `option`, `optgroup`, and `fieldset`, and a button inside (a
+		clear button) is no reason to dim the field's label. The forgiving list
+		keeps the class where `:has()` is unsupported */
+	:where(
+		label:not(.unstyled):is(
+			.disabled,
+			:has(:is(input, textarea, select):is(:disabled, [aria-disabled='true']))
+		)
+	) {
+		cursor: default;
+		color: var(--text_disabled);
 	}
 
 	:where(button:not(.unstyled)) {
@@ -1034,14 +1049,20 @@ for disabled colors without needing a wrapper .disabled class */
 	:where(table) {
 		border-collapse: collapse;
 	}
-	:where(thead) {
-		text-align: left;
+	/* the browser centers a `th` only while no ancestor sets an alignment, so
+		aligning `thead` would leave a row header in `tbody` centered, and
+		`left` is wrong under `dir="rtl"`; inheriting puts every header where
+		its cells sit, the start edge by default. A legacy `align` attribute is
+		a presentational hint, which any author rule outranks, so a header
+		carrying one keeps it */
+	:where(th:not([align])) {
+		text-align: inherit;
 	}
 	:where(th, td) {
 		padding: var(--space_xs3) var(--space_sm);
 	}
 	:where(tr) {
-		border-bottom: 1px solid var(--border_color_10);
+		border-bottom: var(--border_width) var(--border_style) var(--border_color_10);
 	}
 	:where(tr:hover) {
 		background-color: var(--ink_10);

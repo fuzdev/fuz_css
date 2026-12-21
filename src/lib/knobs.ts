@@ -109,7 +109,8 @@ export interface ThemeKnob {
 	 * True for knobs consumed by `style.css` via `var()` fallbacks instead of
 	 * being declared in `default_variables`. Only for knobs whose fallbacks
 	 * differ per site, so no single declared default exists -
-	 * `heading_font_weight`, whose per-tier fallbacks flatten when set.
+	 * `heading_font_weight`, whose per-tier fallbacks give way to one weight when
+	 * set, and which `.heading` reads with none, inheriting while unset.
 	 */
 	hook?: boolean;
 	/**
@@ -573,7 +574,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		step: 100
 	},
 	{
-		// setting this flattens the per-tier heading weight ladder deliberately
+		// setting this gives every heading tier, and `.heading`, one weight
 		name: 'heading_font_weight',
 		kind: 'number',
 		axis: 'typography',

@@ -14,6 +14,8 @@ import {
 } from '#lib/variable_data.ts';
 import { css_class_composites } from '#lib/css_class_composites.ts';
 import { parse_style_css } from '#lib/style_rule_parser.ts';
+import { resolve_css } from '#lib/css_bundled_resolution.ts';
+import { create_test_fixtures, empty_detection } from './css_bundled_resolution_fixtures.ts';
 import css_classes_text from './fixtures/css_classes_fixture.json?raw';
 
 // vitest replaces this with an empty string because CSS isn't opted into being processed,
@@ -209,12 +211,19 @@ test('aria-disabled keeps focus and pointer events', () => {
 	const aria_disabled_rules = index.rules.filter(
 		(r) => r.css.includes(":is(:disabled, [aria-disabled='true'])") && !r.css.startsWith('@')
 	);
-	assert.strictEqual(aria_disabled_rules.length, 2, 'the button and the input rules');
+	assert.strictEqual(
+		aria_disabled_rules.length,
+		3,
+		'the button and the input rules, and the label that follows its control'
+	);
 	for (const rule of aria_disabled_rules) {
-		assert.include(rule.css, 'opacity: var(--disabled_opacity);');
 		assert.include(rule.css, 'cursor: default;');
 		assert.notInclude(rule.css, 'outline');
 		assert.notInclude(rule.css, 'pointer-events');
+		// the label dims its color alone, and its control takes the opacity
+		if (!rule.elements.has('label')) {
+			assert.include(rule.css, 'opacity: var(--disabled_opacity);');
+		}
 	}
 });
 
@@ -310,6 +319,106 @@ test('headings read the heading typography variables', () => {
 	assert(rule, 'style.css carries the shared heading rule');
 	assert.include(rule.css, 'font-family: var(--heading_font_family);');
 	assert.include(rule.css, 'letter-spacing: var(--heading_letter_spacing);');
+});
+
+test('the heading tiers fall back to the two weights the default family ships, and .heading reads the hook bare', () => {
+	const index = parse_style_css(main_stylesheet_text);
+	const weights: Record<string, string> = {
+		h1: '400',
+		h2: '400',
+		h3: '400',
+		h4: '700',
+		h5: '700',
+		h6: '700'
+	};
+	for (const [tier, weight] of Object.entries(weights)) {
+		const rule = index.rules.find((r) => r.css.startsWith(`:where(${tier}:not(.unstyled)) {`));
+		assert(rule, tier);
+		assert.include(rule.css, `font-weight: var(--heading_font_weight, ${weight});`, tier);
+	}
+	// in the shared rule before the tiers, so a tier's fallback wins on `h1` to
+	// `h6`, and with no fallback, so a `.heading` inherits while the hook is unset
+	const shared = index.rules.findIndex((r) =>
+		r.css.startsWith(':where(:is(h1, h2, h3, h4, h5, h6, .heading):not(.unstyled)) {')
+	);
+	assert.notStrictEqual(shared, -1);
+	assert.include(index.rules[shared]!.css, 'font-weight: var(--heading_font_weight);');
+	assert.isBelow(
+		shared,
+		index.rules.findIndex((r) => r.css.startsWith(':where(h1:not(.unstyled)) {'))
+	);
+});
+
+test('a header cell inherits its alignment, as its cells do', () => {
+	// the browser centers a `th` only while no ancestor sets an alignment, so
+	// aligning a row group would leave the headers of the others centered; a
+	// header's own `align` attribute is a presentational hint any author rule
+	// outranks, so the rule skips it
+	const index = parse_style_css(main_stylesheet_text);
+	const rule = index.rules.find((r) => r.css.startsWith(':where(th:not([align])) {'));
+	assert(rule);
+	assert.include(rule.css, 'text-align: inherit;');
+	for (const group of ['thead', 'tbody', 'tfoot', 'tr']) {
+		for (const r of index.rules.filter((r) => r.elements.has(group))) {
+			assert.notInclude(r.css, 'text-align', group);
+		}
+	}
+});
+
+test('table rows and the hr follow the border and flow-margin knobs', () => {
+	const index = parse_style_css(main_stylesheet_text);
+	const tr = index.rules.find((r) => r.css.startsWith(':where(tr) {'));
+	assert(tr);
+	assert.include(
+		tr.css,
+		'border-bottom: var(--border_width) var(--border_style) var(--border_color_10);'
+	);
+	// the section gap's multiple, so the density composites scale both alike
+	const section = index.rules.find((r) => r.css.startsWith(':where(section:'));
+	const hr = index.rules.find((r) => r.css.startsWith(':where(hr:not(.unstyled)) {'));
+	assert(section && hr);
+	const multiple = /calc\(var\(--flow_margin, var\(--space_lg\)\) \* ([\d.]+)\)/u;
+	const section_multiple = multiple.exec(section.css)?.[1];
+	assert.ok(section_multiple);
+	assert.include(
+		hr.css,
+		`margin: calc(var(--flow_margin, var(--space_lg)) * ${section_multiple}) 0;`
+	);
+});
+
+test('a fieldset takes the universal border reset, so a border width draws', () => {
+	// the reset is `border: 0 solid`, and a fieldset rule setting `border: 0`
+	// would leave its style `none`
+	const index = parse_style_css(main_stylesheet_text);
+	for (const rule of index.rules.filter((r) => r.elements.has('fieldset'))) {
+		assert.notMatch(rule.css, /\{[^}]*\bborder(-style)?:/u, rule.css);
+	}
+});
+
+test('aside, blockquote, and pre inherit their color, as prose does', () => {
+	const index = parse_style_css(main_stylesheet_text);
+	for (const element of ['aside', 'blockquote', 'pre']) {
+		const rule = index.rules.find((r) => r.css.startsWith(`:where(${element}:not(.unstyled)) {`));
+		assert(rule, element);
+		assert.notMatch(rule.css, /[{;\s]color:/u, element);
+	}
+});
+
+test('the label states ship in bundled output with label', () => {
+	// the index reads the names inside `:has()`, and the rule names `label`
+	const { style_rule_index, variable_graph } = create_test_fixtures(
+		main_stylesheet_text,
+		default_variables
+	);
+	const { base_css } = resolve_css({
+		style_rule_index,
+		variable_graph,
+		...empty_detection(),
+		detected_elements: new Set(['label'])
+	});
+	assert.include(base_css, "label:not(.unstyled):has(input[type='radio']:checked)");
+	assert.include(base_css, ':has(:is(input, textarea, select):is(:disabled,');
+	assert.include(base_css, 'color: var(--text_disabled);');
 });
 
 test('untargetable base rules are core, so bundled output always ships them', () => {

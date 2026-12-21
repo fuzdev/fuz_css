@@ -567,8 +567,8 @@ export const default_variables: Array<StyleVariable> = [
 		summary: 'heading tracking, best in em so it follows each tier'
 	},
 	// `--heading_font_weight` is a hook consumed by `style.css` with per-tier
-	// fallbacks (h1 300 … h5 900), not a declared variable - setting it flattens
-	// the heading weight ladder deliberately (display-heavy themes); see `knobs.ts`
+	// fallbacks (400 for h1 to h3, 700 for h4 to h6), not a declared variable -
+	// setting it gives every tier and `.heading` one weight; see `knobs.ts`
 
 	/* sizes like font-size */
 	// two orthogonal knobs: `font_size_scale` sets where the ladder starts -

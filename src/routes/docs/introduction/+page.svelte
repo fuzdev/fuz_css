@@ -88,7 +88,7 @@ import 'virtual:fuz.css';`}
 		<TomeSection>
 			<TomeSectionHeader text="Browser support" />
 			<p>
-				The shipped CSS needs Chrome or Edge 120, Firefox 118, or Safari 16.2 - Safari 16.4 if you
+				The shipped CSS needs Chrome or Edge 120, Firefox 121, or Safari 16.2 - Safari 16.4 if you
 				use responsive modifier classes like <code>md:</code>, which emit media range syntax.
 			</p>
 			<p>
@@ -97,10 +97,13 @@ import 'virtual:fuz.css';`}
 				<MdnLink path="Web/CSS/color_value/oklch"><code>oklch()</code></MdnLink>,
 				<code>calc()</code>, and <MdnLink path="Web/CSS/pow"><code>pow()</code></MdnLink>, and
 				<MdnLink path="Web/CSS/color_value/color-mix"><code>color-mix()</code></MdnLink> drives
-				button fills, shadows, and the placeholder color. <code>pow()</code> sets the Chrome and
-				Firefox floors: a browser without it keeps the page background and color scheme (the ends of
-				each scale don't use it) but loses every stop between, which carry the text, border, and
-				accent colors. A browser without cascade layers drops every rule, leaving unstyled HTML.
+				button fills, shadows, and the placeholder color. <code>pow()</code> sets the Chrome floor:
+				a browser without it keeps the page background and color scheme (the ends of each scale
+				don't use it) but loses every stop between, which carry the text, border, and accent colors.
+				<MdnLink path="Web/CSS/:has"><code>:has()</code></MdnLink> sets the Firefox floor: a
+				<code>label</code> follows the control it wraps with it, dimming when the control is
+				disabled, and a browser without it keeps the <code>.disabled</code> class alone. A browser
+				without cascade layers drops every rule, leaving unstyled HTML.
 			</p>
 		</TomeSection>
 	</section>

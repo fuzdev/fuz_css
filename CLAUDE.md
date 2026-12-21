@@ -63,7 +63,7 @@ no classes: headings are tiered, form controls share sizing and focus states,
 and block elements (`p`, `ul`, `ol`, `table`, `aside`, `blockquote`, `pre`,
 `fieldset`, …) get vertical rhythm automatically from the **flow-margin**
 system - each gets `margin-bottom: var(--flow_margin, var(--space_lg))` unless
-`:last-child` or `.unstyled` (headings and `section` take multiples of it,
+`:last-child` or `.unstyled` (headings, `section`, and `hr` take multiples of it,
 list items in a styled `ul`/`ol` two steps below it - `space_sm` by default,
 and a heading opening a padded box - `.panel`, `.pane`, `aside`, `li`, and
 the like - drops its top margin), and margins reset to 0 on the direct
@@ -470,7 +470,8 @@ update all others with equivalent changes.
 - **Button composites incomplete** - Some button variant classes are work in
   progress
 - **Browser floor, no fallbacks** - the shipped CSS needs Chrome or Edge
-  120, Firefox 118 (both set by `pow()`), or Safari 16.2, and Safari 16.4
+  120 (set by `pow()`), Firefox 121 (set by `:has()`, which the label
+  states that follow their control read), or Safari 16.2, and Safari 16.4
   for responsive modifiers, which emit media range syntax. The composites'
   forced-colors rules are nested CSS, which a browser without nesting
   skips - none of those has a forced-colors mode

@@ -37,7 +37,7 @@ export const zine_theme: Theme = {
 		// flat: one knob zeroes the whole alpha ramp, button shadows included
 		{ name: 'shadow_alpha_scale', base: '0' },
 		// heavy grotesque headings - the sans stack, because the default serif
-		// stack has no weight past bold for the flattened ladder to reach
+		// stack has no weight past bold for one heading weight to reach
 		{ name: 'heading_font_family', base: 'var(--font_family_sans)' },
 		{ name: 'heading_font_weight', base: '900' },
 		// heavy display type sets tight

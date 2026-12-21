@@ -304,6 +304,37 @@ describe('selected composites', () => {
 		}
 	});
 
+	test('a .selectable edge reads the border role at rest and on hover, and the accent once selected', () => {
+		// the role follows the contrast knob, and `.plain` hides the edge through it
+		const rules = flatten_rules(composite_css('selectable'));
+		const edge = (html: string) => resolve_declarations(rules, null, html).get('border-color');
+		for (const shape of ['button', 'li', 'div']) {
+			for (const state of ['', 'data-hover']) {
+				const html = `<${shape} class="selectable" ${state}></${shape}>`;
+				assert.strictEqual(edge(html), 'var(--border_color)', html);
+			}
+			for (const attrs of [
+				'class="selectable selected"',
+				'class="selectable selected" data-hover',
+				'class="selectable" aria-pressed="true"',
+				'class="selectable" data-active'
+			]) {
+				const html = `<${shape} ${attrs}></${shape}>`;
+				assert.strictEqual(edge(html), 'var(--accent_50)', html);
+			}
+		}
+		// hover changes the fill alone
+		const hover = rules.find((r) => r.selector === '.selectable:hover' && r.media.length === 0);
+		assert(hover);
+		assert.deepEqual([...hover.declarations.keys()], ['background-color']);
+		const plain = resolve_declarations(
+			flatten_rules(composite_css('plain')),
+			null,
+			'<button class="plain selectable" data-hover></button>'
+		);
+		assert.strictEqual(plain.get('--border_color'), 'transparent');
+	});
+
 	test('a pressed .plain button keeps the selected fill and edge', () => {
 		const rules = flatten_rules(composite_css('plain'));
 		for (const html of [
@@ -316,6 +347,109 @@ describe('selected composites', () => {
 		const unselected = resolve_declarations(rules, null, '<button class="plain"></button>');
 		assert.strictEqual(unselected.get('--button_fill'), 'transparent');
 		assert.strictEqual(unselected.get('--border_color'), 'transparent');
+	});
+});
+
+describe('label states', () => {
+	// jsdom can't parse the vendor pseudo-elements, and they aren't the label's
+	const element_rules = base_rules.filter(
+		(r) => r.media.length === 0 && !r.selector.includes('::')
+	);
+	/** Resolves the base declarations of the element `selector` finds in `html`, `html` itself by default. */
+	const resolve = (html: string, selector?: string): Map<string, string> => {
+		const root = create_element(html);
+		const element = selector ? root.querySelector(selector) : root;
+		assert(element, `${selector} in ${html}`);
+		const resolved: Map<string, string> = new Map();
+		for (const rule of element_rules) {
+			if (!element.matches(to_matchable(rule.selector))) continue;
+			for (const [property, value] of rule.declarations) resolved.set(property, value);
+		}
+		return resolved;
+	};
+	const DISABLED = 'var(--text_disabled)';
+
+	test('a label is disabled by its class or by an input, textarea, or select it wraps', () => {
+		for (const html of [
+			'<label class="disabled"></label>',
+			'<label><input disabled /></label>',
+			'<label><input aria-disabled="true" /></label>',
+			'<label><input type="checkbox" disabled /></label>',
+			'<label><textarea disabled></textarea></label>',
+			'<label><textarea aria-disabled="true"></textarea></label>',
+			'<label><select disabled></select></label>',
+			'<label><select aria-disabled="true"></select></label>',
+			'<label><div class="title">t</div><input type="radio" checked disabled /></label>'
+		]) {
+			const label = resolve(html);
+			assert.strictEqual(label.get('color'), DISABLED, html);
+			assert.strictEqual(label.get('cursor'), 'default', html);
+		}
+		for (const html of [
+			'<label></label>',
+			'<label><input /></label>',
+			'<label><input aria-disabled="false" /></label>',
+			// a disabled placeholder option, a disabled clear button, and an unstyled label
+			'<label><select><option disabled>pick</option><option>a</option></select></label>',
+			'<label><input /><button disabled>clear</button></label>',
+			'<label class="unstyled"><input disabled /></label>'
+		]) {
+			const label = resolve(html);
+			assert.notStrictEqual(label.get('color'), DISABLED, html);
+			assert.notStrictEqual(label.get('cursor'), 'default', html);
+		}
+	});
+
+	test("a checked radio's label drops the pointer, a checked checkbox's keeps it", () => {
+		assert.strictEqual(
+			resolve('<label><input type="radio" checked /></label>').get('cursor'),
+			'default'
+		);
+		for (const html of [
+			'<label><input type="radio" /></label>',
+			'<label><input type="checkbox" checked /></label>',
+			'<label><select><option selected>a</option></select></label>'
+		]) {
+			assert.strictEqual(resolve(html).get('cursor'), 'pointer', html);
+		}
+		// no checked control colors its label
+		assert.strictEqual(
+			resolve('<label><input type="radio" checked /></label>').get('color'),
+			'var(--text_color)'
+		);
+	});
+
+	test('the label states order with the intent text color', () => {
+		const cases: Array<[html: string, selector: string | undefined, color: string]> = [
+			['<label class="selected"></label>', undefined, 'var(--accent_60)'],
+			['<label class="selected intent_negative"></label>', undefined, 'var(--tone_60)'],
+			['<label class="intent_negative"></label>', undefined, 'var(--tone_60)'],
+			['<label class="disabled intent_negative"></label>', undefined, DISABLED],
+			['<label class="intent_negative"><input disabled /></label>', undefined, DISABLED],
+			['<div class="intent_negative"><label class="disabled"></label></div>', 'label', DISABLED],
+			['<label class="disabled selected"></label>', undefined, DISABLED],
+			[
+				'<label class="selected"><input type="radio" checked disabled /></label>',
+				undefined,
+				DISABLED
+			]
+		];
+		for (const [html, selector, color] of cases) {
+			assert.strictEqual(resolve(html, selector).get('color'), color, html);
+		}
+	});
+
+	test('the label states color the label alone, not the controls and code inside', () => {
+		for (const html of [
+			'<label class="selected"><input /><code>c</code></label>',
+			'<label class="disabled"><input /><code>c</code></label>',
+			'<label><input disabled /><code>c</code></label>'
+		]) {
+			assert.isFalse(resolve(html).has('--text_color'), html);
+			for (const inner of ['input', 'code']) {
+				assert.strictEqual(resolve(html, inner).get('color'), 'var(--text_color)', html);
+			}
+		}
 	});
 });
 

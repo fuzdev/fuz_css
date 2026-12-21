@@ -3,10 +3,11 @@ import type { Theme } from '../variable.ts';
 /**
  * An exemplar theme: built for legibility, the way public signage is - read
  * at a distance, in passing, by anyone. Structure comes from scale and
- * weight: generous spacing, larger body text, an opened-up type scale, a heavier body weight
- * under bold grotesque headings at normal tracking, thick borders, flat
- * fields, underlined links, and a focus ring too wide to miss. The palette
- * stays inside sRGB: signage color is saturated but it has to print.
+ * weight: generous spacing, larger body text, an opened-up type scale, a
+ * medium body weight where the system font has one, under bold grotesque
+ * headings at normal tracking, thick borders, flat fields, underlined links,
+ * and a focus ring too wide to miss. The palette stays inside sRGB: signage
+ * color is saturated but it has to print.
  *
  * For public-facing sites, older readers, kiosks, and anyone who wants the
  * defaults turned up rather than restyled. Dual-scheme, and the one exemplar
@@ -17,7 +18,7 @@ import type { Theme } from '../variable.ts';
 export const signage_theme: Theme = {
 	name: 'signage',
 	summary:
-		"Legible for public sites, older readers, and kiosks: larger, heavier body text, bold headings at normal tracking, roomy controls, underlined links, and a focus ring you can't miss - the transit sign.",
+		"Legible for public sites, older readers, and kiosks: larger body text, bold headings at normal tracking, roomy controls, underlined links, and a focus ring you can't miss - the transit sign.",
 	variables: [
 		// enamel white and board black: barely any cast
 		{ name: 'hue_neutral', base: 'var(--hue_a)' },
@@ -30,7 +31,8 @@ export const signage_theme: Theme = {
 		// (18px at the browser default), small text with it
 		{ name: 'space_scale', base: '1.2' },
 		{ name: 'font_size_scale', base: '1.125' },
-		// a heavier body under bold grotesque headings, tracked normally -
+		// a medium body weight where the system font has one, under bold
+		// grotesque headings tracked normally -
 		// tight tracking is a display move that costs legibility
 		{ name: 'font_weight', base: '500' },
 		{ name: 'heading_font_family', base: 'var(--font_family_sans)' },

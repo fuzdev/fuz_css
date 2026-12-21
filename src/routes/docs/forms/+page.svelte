@@ -47,8 +47,9 @@
 			and the disabled look; list boxes (<code>multiple</code>, or a <code>size</code> above 1) have
 			none. <code>aria-invalid="true"</code> turns a control's border and focus ring negative, and
 			<code>aria-disabled="true"</code> gives it the disabled look while keeping it focusable. A
-			disabled checkbox or radio takes the default cursor, though a <code>label</code> wrapping it
-			still shows the pointer.
+			disabled checkbox or radio takes the default cursor, and a <code>label</code> wrapping a
+			disabled <code>input</code>, <code>textarea</code>, or <code>select</code> dims and drops the
+			pointer with it.
 		</p>
 		<Code content={`<input aria-invalid="true" />\n<input aria-disabled="true" />`} />
 		<div class="width_atmost_sm">
@@ -173,12 +174,12 @@
 					<input type="checkbox" bind:checked={checked2} style:margin-right="var(--space_lg)" />
 					<Code content={`<input type="checkbox" ${checked2 ? 'checked ' : ''}/>`} />
 				</label>
-				<label class="row disabled">
+				<label class="row">
 					<input type="checkbox" disabled style:margin-right="var(--space_lg)" />
 					<Code content={`<input type="checkbox" disabled />`} />
 					(disabled)
 				</label>
-				<label class="row disabled">
+				<label class="row">
 					<input type="checkbox" checked disabled />
 					<Code content={`<input type="checkbox" checked disabled />`} />
 					(disabled)
@@ -186,9 +187,11 @@
 			</fieldset>
 		</form>
 		<aside>
-			The above are wrapped with: <Code content={`<label class="row">`} inline /> with
-			<code>.disabled</code> as needed: <Code content={`<label class="row disabled">`} inline />. A
-			<code>label.row_wrap</code> takes the same styles, for a label whose content wraps.
+			The above are wrapped with: <Code content={`<label class="row">`} inline />, and a label
+			wrapping a disabled control dims by itself. <code>.disabled</code> is the explicit form, for a
+			label that points at its control with <code>for</code> or a group dimmed as a whole:
+			<Code content={`<label class="row disabled">`} inline />. A <code>label.row_wrap</code> takes
+			the same styles, for a label whose content wraps.
 		</aside>
 	</TomeSection>
 
@@ -209,18 +212,23 @@
 						/>
 					</label>
 				{/each}
-				<label class="row disabled">
+				<label class="row">
 					<input type="radio" disabled />
 					<Code content={`<label class="row">\n\t<input type="radio" disabled />\n</label>`} />
 				</label>
-				<label class="row disabled selected">
+				<label class="row selected">
 					<input type="radio" checked disabled />
 					<Code
-						content={`<label class="row">\n\t<input type="radio" checked disabled />\n</label>`}
+						content={`<label class="row selected">\n\t<input type="radio" checked disabled />\n</label>`}
 					/>
 				</label>
 			</fieldset>
 		</form>
+		<aside>
+			A checked radio's label drops the pointer, as the radio does, since clicking it changes
+			nothing. <code>.selected</code> is the opt-in accent for a settled choice, and it colors the
+			label alone, not the control inside. A disabled label stays disabled when it's also selected.
+		</aside>
 	</TomeSection>
 
 	<TomeSection>

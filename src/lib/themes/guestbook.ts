@@ -32,7 +32,7 @@ export const guestbook_theme: Theme = {
 		{ name: 'palette_lightness_curve', base: '1', dark: '0.76' },
 		// one family for everything, headings included by default
 		{ name: 'font_family', base: 'var(--font_family_serif)' },
-		// bold headings, not the light display h1 - flatten the weight ladder
+		// bold headings at every tier, the era's default
 		{ name: 'heading_font_weight', base: '700' },
 		// the era's default heading sizes: an h1 about twice the body text
 		{ name: 'type_scale_ratio', base: '1.2' },

@@ -167,13 +167,13 @@
 	},
 	{
 		"name": "signage",
-		"compiled": "aeda4fe12067ff8d217af03db663fb174e371144b838cbf631f08e604da6cf69",
+		"compiled": "d0e5e3e136399f77feb57e6d8441e5b0f04f3f004b4fe217d06325aaa7a5b48b",
 		"baked_defaults": {
-			"resolved": "01f80fc06eae0a906281437ea1188feafa0b989d68a49cd51d02550f2841458d",
+			"resolved": "87edaeccc6bcfd5261716fc5ee54f4dc4d891eb901e814cb5b6e01d61fca3ea8",
 			"diagnostics": []
 		},
 		"baked_retuned": {
-			"resolved": "01f80fc06eae0a906281437ea1188feafa0b989d68a49cd51d02550f2841458d",
+			"resolved": "87edaeccc6bcfd5261716fc5ee54f4dc4d891eb901e814cb5b6e01d61fca3ea8",
 			"diagnostics": [
 				{
 					"phase": "generation",

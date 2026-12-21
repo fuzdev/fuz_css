@@ -102,13 +102,14 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				--button_fill_active: color-mix(in oklab, var(--shade_50) 24%, transparent);
 				cursor: pointer;
 				background-color: var(--button_fill);
-				border-color: var(--border_color_30);
+				/* the border role, so the edge follows the contrast knob and .plain can
+					hide it; hover changes the fill alone */
+				border-color: var(--border_color);
 				border-style: var(--border_style);
 				border-width: var(--border_width);
 			}
 			.selectable:hover {
 				background-color: var(--button_fill_hover);
-				border-color: var(--border_color_20);
 			}
 			.selectable.selected,
 			.selectable[aria-pressed='true'],
