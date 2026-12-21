@@ -5,6 +5,7 @@ import {
 	theme_knob_by_name,
 	theme_knob_hook_names,
 	theme_knob_axes,
+	is_palette_knob,
 	HUE_BINDING_MATCHER
 } from '#lib/knobs.ts';
 import { default_variables } from '#lib/variables.ts';
@@ -61,8 +62,8 @@ describe('theme_knobs', () => {
 		}
 	});
 
-	test('palette tier is exactly the letter hues and their chroma multipliers', () => {
-		const palette_names = theme_knobs.filter((k) => k.tier === 'palette').map((k) => k.name);
+	test('the palette knobs are exactly the letter hues and their chroma multipliers', () => {
+		const palette_names = theme_knobs.map((k) => k.name).filter(is_palette_knob);
 		assert.deepEqual(palette_names, [
 			'hue_a',
 			'hue_b',
@@ -92,6 +93,27 @@ describe('theme_knobs', () => {
 		for (const knob of theme_knobs) {
 			assert.strictEqual(theme_knob_by_name.get(knob.name), knob);
 		}
+	});
+});
+
+describe('is_palette_knob', () => {
+	const cases: Array<[name: string, expected: boolean]> = [
+		['hue_a', true],
+		['palette_j_chroma_scale', true],
+		// the intents bind a letter rather than moving it
+		['hue_accent', false],
+		['hue_neutral', false],
+		// the curves shared by every letter
+		['chroma_scale', false],
+		['palette_chroma_max', false],
+		// a color stop is pinned, not a knob
+		['palette_a_50', false],
+		// no such letter, and the CSS spelling
+		['hue_k', false],
+		['--hue_a', false]
+	];
+	test.each(cases)('%s is %s', (name, expected) => {
+		assert.strictEqual(is_palette_knob(name), expected);
 	});
 });
 

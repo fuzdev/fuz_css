@@ -4,7 +4,7 @@ import { escape_js_string } from '@fuzdev/fuz_util/string.ts';
 import { pick_stance_slot, to_theme_stance } from '#lib/theme.ts';
 import type { StyleVariable, Theme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
-import { theme_knob_by_name } from '#lib/knobs.ts';
+import { is_palette_knob } from '#lib/knobs.ts';
 import type { ThemeGateReport, ThemeGateEntry } from '#lib/theme_gates.ts';
 import type { ThemeLintIssue } from '#lib/theme_lint.ts';
 import { compile_theme, type CompiledTheme } from '#lib/theme_compile.ts';
@@ -124,15 +124,15 @@ export class ThemeEditorState {
 	readonly dirty: boolean = $derived(this.overrides.size > 0 || this.scheme !== this.base_scheme);
 
 	/**
-	 * True when the draft (or its base) moves palette-tier knobs - the letter
-	 * hues - making it an exemplar-tier theme per the two-tier policy.
+	 * True when the draft (or its base) sets a palette knob
+	 * (`is_palette_knob`), which keeps it out of theme registries.
 	 */
 	readonly is_palette_tier: boolean = $derived.by(() => {
 		for (const name of this.overrides.keys()) {
-			if (theme_knob_by_name.get(name)?.tier === 'palette') return true;
+			if (is_palette_knob(name)) return true;
 		}
 		for (const v of this.base_theme.variables) {
-			if (theme_knob_by_name.get(v.name)?.tier === 'palette') return true;
+			if (is_palette_knob(v.name)) return true;
 		}
 		return false;
 	});

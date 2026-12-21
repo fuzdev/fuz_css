@@ -1,18 +1,20 @@
 /**
- * The theme knob catalog: typed metadata for the style variables that themes
- * are expected to turn, keyed by variable name.
+ * The theme knob catalog: typed metadata for the style variables a theme is
+ * expected to set, keyed by variable name.
  *
  * This is a side catalog over `variables.ts` - `StyleVariable` stays the
  * authored and rendered value form, and the catalog adds the metadata that
  * value form can't carry: what kind of value a knob takes (which widget edits
- * it), which axis of the theme space it moves, how much leverage it has (its
- * control size in the editor), and which tier of the two-tier theme policy it
- * belongs to. Defaults and base/dark slots are not duplicated here - join
- * against `default_variables` by name.
+ * it), which axis of the theme space it moves, and how much leverage it has
+ * (its control size in the editor). Defaults and base/dark slots are not
+ * duplicated here - join against `default_variables` by name.
  *
- * The catalog deliberately covers only the knob tier, not every variable:
- * the internal ramp intermediates, color stops, and tokens stay out, and the
- * contextual hooks the base styles read have their own catalog in
+ * It holds the inputs the color ramps and scales derive from, roles the
+ * styles read directly (`border_color`, `font_family`), and tokens a theme
+ * may pin one at a time, like the space, radius, border width, line height,
+ * and duration steps. A theme may set any other public variable too, a color
+ * stop included, but with no metadata here `lint_theme` checks its name and
+ * not its value. The contextual hooks have their own catalog in
  * `style_hooks.ts`. A catalog entry may be a hook (`hook: true`) consumed by
  * `style.css` with per-site fallbacks rather than a declared variable - it
  * exists here so themes can set it without tripping the no-invented-variables
@@ -41,6 +43,24 @@ export const HUE_BINDING_MATCHER: RegExp = new RegExp(
 	String.raw`^\s*var\(\s*--hue_(${palette_variants.join('|')})\s*\)\s*$`,
 	'u'
 );
+
+const palette_knob_names: ReadonlySet<string> = new Set(
+	palette_variants.flatMap((l) => [`hue_${l}`, `palette_${l}_chroma_scale`])
+);
+
+/**
+ * Whether a variable is a palette knob: a letter hue (`hue_a`) or a letter's
+ * chroma multiplier (`palette_a_chroma_scale`).
+ *
+ * This is the line in the registry's policy. The letters are a vocabulary that
+ * content picks from by color, so a theme in `default_themes` never moves one
+ * and an app can offer it whatever hues its content uses. Every other knob,
+ * the intent bindings (`hue_accent`) included, is open to a registry theme,
+ * and a theme that does set a palette knob ships as an exemplar.
+ *
+ * @param name - the variable name without its leading `--`
+ */
+export const is_palette_knob = (name: string): boolean => palette_knob_names.has(name);
 
 // the border-style keywords the shape knobs offer; `inset`/`outset` derive
 // their light and dark edges from the border color, which is what makes a
@@ -86,19 +106,11 @@ export type KnobAxis =
  */
 export type KnobLeverage = 'lg' | 'md' | 'sm';
 
-/**
- * The two-tier theme policy: semantic-tier knobs (intent bindings + levers)
- * are safe for registry themes; palette-tier knobs (the letter hues) mark a
- * theme as an exemplar.
- */
-export type KnobTier = 'semantic' | 'palette';
-
 export interface ThemeKnob {
 	name: StyleVariableName;
 	kind: KnobKind;
 	axis: KnobAxis;
 	leverage: KnobLeverage;
-	tier: KnobTier;
 	/**
 	 * The safe envelope for scalar kinds - editor sliders clamp to it, while
 	 * direct numeric entry may exceed it knowingly.
@@ -124,17 +136,11 @@ export interface ThemeKnob {
 	bindable?: boolean;
 }
 
-const hue = (
-	name: StyleVariableName,
-	leverage: KnobLeverage,
-	tier: KnobTier = 'semantic',
-	bindable = false
-): ThemeKnob => ({
+const hue = (name: StyleVariableName, leverage: KnobLeverage, bindable = false): ThemeKnob => ({
 	name,
 	kind: 'hue',
 	axis: 'color',
 	leverage,
-	tier,
 	range: [0, 360],
 	step: 1,
 	...(bindable ? { bindable } : null)
@@ -147,7 +153,6 @@ const chroma_multiplier = (name: StyleVariableName): ThemeKnob => ({
 	kind: 'number',
 	axis: 'color',
 	leverage: 'sm',
-	tier: 'palette',
 	range: [0, 1],
 	step: 0.01
 });
@@ -157,8 +162,7 @@ const length_knob = (name: StyleVariableName, axis: KnobAxis): ThemeKnob => ({
 	name,
 	kind: 'length',
 	axis,
-	leverage: 'sm',
-	tier: 'semantic'
+	leverage: 'sm'
 });
 
 const lightness_ramp = (family: string): Array<ThemeKnob> => [
@@ -167,7 +171,6 @@ const lightness_ramp = (family: string): Array<ThemeKnob> => [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [0, 1],
 		step: 0.001
 	},
@@ -176,7 +179,6 @@ const lightness_ramp = (family: string): Array<ThemeKnob> => [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [0, 1],
 		step: 0.001
 	},
@@ -185,7 +187,6 @@ const lightness_ramp = (family: string): Array<ThemeKnob> => [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [0.2, 4],
 		step: 0.01
 	}
@@ -193,17 +194,16 @@ const lightness_ramp = (family: string): Array<ThemeKnob> => [
 
 /**
  * The theme knobs in editor display order: by axis, high leverage first,
- * with the palette tier last within the color axis.
+ * with the palette knobs (`is_palette_knob`) last within the color axis.
  */
 export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	// color - the leverage core
-	hue('hue_neutral', 'lg', 'semantic', true),
+	hue('hue_neutral', 'lg', true),
 	{
 		name: 'neutral_chroma',
 		kind: 'number',
 		axis: 'color',
 		leverage: 'lg',
-		tier: 'semantic',
 		range: [0, 0.1],
 		step: 0.001
 	},
@@ -218,7 +218,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [0, 0.03],
 		step: 0.001
 	},
@@ -240,24 +239,22 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'lg',
-		tier: 'semantic',
 		range: [0, 0.75],
 		step: 0.01
 	},
-	hue('hue_accent', 'lg', 'semantic', true),
+	hue('hue_accent', 'lg', true),
 	{
 		name: 'chroma_scale',
 		kind: 'number',
 		axis: 'color',
 		leverage: 'lg',
-		tier: 'semantic',
 		range: [0, 2],
 		step: 0.05
 	},
-	hue('hue_positive', 'md', 'semantic', true),
-	hue('hue_negative', 'md', 'semantic', true),
-	hue('hue_caution', 'md', 'semantic', true),
-	hue('hue_info', 'md', 'semantic', true),
+	hue('hue_positive', 'md', true),
+	hue('hue_negative', 'md', true),
+	hue('hue_caution', 'md', true),
+	hue('hue_info', 'md', true),
 	...lightness_ramp('palette'),
 	...lightness_ramp('shade'),
 	...lightness_ramp('text'),
@@ -266,7 +263,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [0, 0.06],
 		step: 0.001
 	},
@@ -276,7 +272,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [0, 0.125],
 		step: 0.001
 	},
@@ -285,7 +280,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [0.2, 4],
 		step: 0.01
 	},
@@ -295,7 +289,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'sm',
-		tier: 'semantic',
 		range: [0, 1],
 		step: 0.001
 	},
@@ -306,7 +299,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'color',
 		leverage: 'sm',
-		tier: 'semantic',
 		range: [0, 0.15],
 		step: 0.001
 	},
@@ -319,16 +311,14 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		name: 'border_color',
 		kind: 'color',
 		axis: 'color',
-		leverage: 'md',
-		tier: 'semantic'
+		leverage: 'md'
 	},
 	{
 		// the sunken fill of inputs; at an extreme ground it has nowhere to go
 		name: 'input_fill',
 		kind: 'color',
 		axis: 'color',
-		leverage: 'sm',
-		tier: 'semantic'
+		leverage: 'sm'
 	},
 	{
 		// the embedded `.panel`'s fill, translucent ink by default so panels
@@ -337,30 +327,26 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		name: 'panel_fill',
 		kind: 'color',
 		axis: 'color',
-		leverage: 'sm',
-		tier: 'semantic'
+		leverage: 'sm'
 	},
 	// color - micro-surface variables consumed by style.css
 	{
 		name: 'caret_color',
 		kind: 'color',
 		axis: 'color',
-		leverage: 'sm',
-		tier: 'semantic'
+		leverage: 'sm'
 	},
 	{
 		name: 'scrollbar_thumb_color',
 		kind: 'color',
 		axis: 'color',
-		leverage: 'sm',
-		tier: 'semantic'
+		leverage: 'sm'
 	},
 	{
 		name: 'scrollbar_track_color',
 		kind: 'color',
 		axis: 'color',
-		leverage: 'sm',
-		tier: 'semantic'
+		leverage: 'sm'
 	},
 	{
 		// how muted disabled UI reads - a perceptual/color move, not motion
@@ -368,12 +354,11 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'percent',
 		axis: 'color',
 		leverage: 'sm',
-		tier: 'semantic',
 		range: [0, 100],
 		step: 1
 	},
-	// color - the palette tier (moving these makes a theme an exemplar)
-	...palette_variants.map((l) => hue(`hue_${l}`, 'sm', 'palette')),
+	// color - the palette knobs, `is_palette_knob`
+	...palette_variants.map((l) => hue(`hue_${l}`, 'sm')),
 	// per-slot chroma multipliers - a slot's chroma character under chroma_scale
 	...palette_variants.map((l) => chroma_multiplier(`palette_${l}_chroma_scale`)),
 	// shape
@@ -382,7 +367,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'shape',
 		leverage: 'lg',
-		tier: 'semantic',
 		range: [0, 3],
 		step: 0.05
 	},
@@ -391,23 +375,20 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		name: 'border_radius_min',
 		kind: 'length',
 		axis: 'shape',
-		leverage: 'md',
-		tier: 'semantic'
+		leverage: 'md'
 	},
 	{
 		// buttons and form fields (not checkboxes), apart from the surface tiers
 		name: 'control_radius',
 		kind: 'length',
 		axis: 'shape',
-		leverage: 'md',
-		tier: 'semantic'
+		leverage: 'md'
 	},
 	{
 		name: 'border_style',
 		kind: 'enum',
 		axis: 'shape',
 		leverage: 'md',
-		tier: 'semantic',
 		values: BORDER_STYLE_VALUES
 	},
 	{
@@ -417,7 +398,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'enum',
 		axis: 'shape',
 		leverage: 'sm',
-		tier: 'semantic',
 		values: BORDER_STYLE_VALUES
 	},
 	{
@@ -425,7 +405,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'enum',
 		axis: 'shape',
 		leverage: 'sm',
-		tier: 'semantic',
 		values: BORDER_STYLE_VALUES
 	},
 	{
@@ -433,8 +412,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		name: 'outline_offset',
 		kind: 'length',
 		axis: 'shape',
-		leverage: 'sm',
-		tier: 'semantic'
+		leverage: 'sm'
 	},
 	{
 		// the focus ring's line; `none` would remove every ring, so it's left out
@@ -442,7 +420,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'enum',
 		axis: 'shape',
 		leverage: 'sm',
-		tier: 'semantic',
 		values: BORDER_STYLE_VALUES.filter((v) => v !== 'none')
 	},
 	// the focus ring's width, a tier of the border width ladder by default
@@ -456,7 +433,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'density',
 		leverage: 'lg',
-		tier: 'semantic',
 		range: [0.25, 2],
 		step: 0.05
 	},
@@ -467,42 +443,38 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'depth',
 		leverage: 'lg',
-		tier: 'semantic',
 		range: [0, 2],
 		step: 0.05
 	},
-	{ name: 'shadow_color_umbra', kind: 'color', axis: 'depth', leverage: 'md', tier: 'semantic' },
+	{ name: 'shadow_color_umbra', kind: 'color', axis: 'depth', leverage: 'md' },
 	{
 		name: 'shadow_color_highlight',
 		kind: 'color',
 		axis: 'depth',
-		leverage: 'md',
-		tier: 'semantic'
+		leverage: 'md'
 	},
-	{ name: 'shadow_color_glow', kind: 'color', axis: 'depth', leverage: 'md', tier: 'semantic' },
-	{ name: 'shadow_color_shroud', kind: 'color', axis: 'depth', leverage: 'md', tier: 'semantic' },
+	{ name: 'shadow_color_glow', kind: 'color', axis: 'depth', leverage: 'md' },
+	{ name: 'shadow_color_shroud', kind: 'color', axis: 'depth', leverage: 'md' },
 	// the dialog/fullscreen ::backdrop dim
 	{
 		name: 'backdrop_color',
 		kind: 'color',
 		axis: 'depth',
-		leverage: 'sm',
-		tier: 'semantic'
+		leverage: 'sm'
 	},
-	{ name: 'button_shadow', kind: 'shadow', axis: 'depth', leverage: 'md', tier: 'semantic' },
-	{ name: 'button_shadow_hover', kind: 'shadow', axis: 'depth', leverage: 'md', tier: 'semantic' },
-	{ name: 'button_shadow_active', kind: 'shadow', axis: 'depth', leverage: 'md', tier: 'semantic' },
+	{ name: 'button_shadow', kind: 'shadow', axis: 'depth', leverage: 'md' },
+	{ name: 'button_shadow_hover', kind: 'shadow', axis: 'depth', leverage: 'md' },
+	{ name: 'button_shadow_active', kind: 'shadow', axis: 'depth', leverage: 'md' },
 	// the surface shadows: a floating `.pane` and an embedded `.panel`
-	{ name: 'pane_shadow', kind: 'shadow', axis: 'depth', leverage: 'md', tier: 'semantic' },
-	{ name: 'panel_shadow', kind: 'shadow', axis: 'depth', leverage: 'md', tier: 'semantic' },
+	{ name: 'pane_shadow', kind: 'shadow', axis: 'depth', leverage: 'md' },
+	{ name: 'panel_shadow', kind: 'shadow', axis: 'depth', leverage: 'md' },
 	// typography
 	{
 		// the body font; the three stacks below stay what they say they are
 		name: 'font_family',
 		kind: 'font_stack',
 		axis: 'typography',
-		leverage: 'lg',
-		tier: 'semantic'
+		leverage: 'lg'
 	},
 	{
 		// where the size ladder starts: every step, body text included, so
@@ -511,7 +483,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'typography',
 		leverage: 'lg',
-		tier: 'semantic',
 		range: [0.75, 1.5],
 		step: 0.0625
 	},
@@ -523,7 +494,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'typography',
 		leverage: 'lg',
-		tier: 'semantic',
 		range: [1.1, 1.5],
 		step: 0.002
 	},
@@ -531,29 +501,25 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		name: 'font_family_sans',
 		kind: 'font_stack',
 		axis: 'typography',
-		leverage: 'md',
-		tier: 'semantic'
+		leverage: 'md'
 	},
 	{
 		name: 'font_family_serif',
 		kind: 'font_stack',
 		axis: 'typography',
-		leverage: 'md',
-		tier: 'semantic'
+		leverage: 'md'
 	},
 	{
 		name: 'font_family_mono',
 		kind: 'font_stack',
 		axis: 'typography',
-		leverage: 'md',
-		tier: 'semantic'
+		leverage: 'md'
 	},
 	{
 		name: 'heading_font_family',
 		kind: 'font_stack',
 		axis: 'typography',
-		leverage: 'md',
-		tier: 'semantic'
+		leverage: 'md'
 	},
 	{
 		// heading tracking - tighten it under heavy display type, open it for
@@ -561,15 +527,13 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		name: 'heading_letter_spacing',
 		kind: 'length',
 		axis: 'typography',
-		leverage: 'sm',
-		tier: 'semantic'
+		leverage: 'sm'
 	},
 	{
 		name: 'font_weight',
 		kind: 'number',
 		axis: 'typography',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [100, 900],
 		step: 100
 	},
@@ -579,7 +543,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'typography',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [100, 900],
 		step: 100,
 		hook: true
@@ -590,7 +553,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'enum',
 		axis: 'typography',
 		leverage: 'md',
-		tier: 'semantic',
 		values: ['none', 'underline', 'underline dotted', 'underline dashed']
 	},
 	{
@@ -598,7 +560,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'typography',
 		leverage: 'md',
-		tier: 'semantic',
 		range: [100, 900],
 		step: 100
 	},
@@ -607,7 +568,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'number',
 		axis: 'typography',
 		leverage: 'sm',
-		tier: 'semantic',
 		range: [0.8, 3],
 		step: 0.05
 	})),
@@ -617,12 +577,11 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		kind: 'time',
 		axis: 'motion',
 		leverage: 'sm',
-		tier: 'semantic',
 		range: [0, 5],
 		step: 0.01
 	})),
 	// decoration
-	{ name: 'background_image', kind: 'text', axis: 'decoration', leverage: 'md', tier: 'semantic' }
+	{ name: 'background_image', kind: 'text', axis: 'decoration', leverage: 'md' }
 ];
 
 /**

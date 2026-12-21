@@ -90,7 +90,6 @@ describe('scalar knobs', () => {
 			kind: 'percent',
 			axis: 'color',
 			leverage: 'md',
-			tier: 'semantic',
 			range: [0, 100],
 			step: 1
 		};
@@ -107,7 +106,6 @@ describe('scalar knobs', () => {
 			kind: 'enum',
 			axis: 'shape',
 			leverage: 'md',
-			tier: 'semantic',
 			values: ['solid', 'dashed']
 		};
 		const onchange = vi.fn();

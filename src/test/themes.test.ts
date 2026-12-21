@@ -4,7 +4,7 @@ import * as s from '@fuzdev/fuz_schema/schema.ts';
 import { default_themes, DEFAULT_THEME, contrast_modifiers } from '#lib/themes.ts';
 import { StyleVariable, type Theme } from '#lib/variable.ts';
 import { lint_theme } from '#lib/theme_lint.ts';
-import { theme_knob_by_name } from '#lib/knobs.ts';
+import { is_palette_knob } from '#lib/knobs.ts';
 import { compose_themes, to_theme_stance } from '#lib/theme.ts';
 import { create_theme_resolver } from '#lib/theme_resolver.ts';
 import { color_scheme_variants, type ColorScheme } from '#lib/variable_data.ts';
@@ -119,19 +119,19 @@ describe('shipped themes', () => {
 	});
 });
 
-describe('theme tiers', () => {
-	const sets_palette_tier = (theme: Theme): boolean =>
-		theme.variables.some((v) => theme_knob_by_name.get(v.name)?.tier === 'palette');
+describe('palette knobs in themes', () => {
+	const sets_palette_knob = (theme: Theme): boolean =>
+		theme.variables.some((v) => is_palette_knob(v.name));
 
-	test('registry themes and modifiers stay in the semantic tier', () => {
+	test('registry themes and modifiers set no palette knob', () => {
 		for (const theme of [...default_themes, ...Object.values(contrast_modifiers)]) {
-			assert.isFalse(sets_palette_tier(theme), `"${theme.name}" moves a palette-tier knob`);
+			assert.isFalse(sets_palette_knob(theme), `"${theme.name}" sets a palette knob`);
 		}
 	});
 
-	test('marquee is the only palette-tier exemplar', () => {
-		const palette_tier = exemplar_themes.filter(sets_palette_tier).map((t) => t.name);
-		assert.deepEqual(palette_tier, ['marquee']);
+	test('marquee is the only exemplar to set one', () => {
+		const setters = exemplar_themes.filter(sets_palette_knob).map((t) => t.name);
+		assert.deepEqual(setters, ['marquee']);
 	});
 });
 

@@ -9,7 +9,13 @@
 	import { render_theme_style } from '#lib/theme.ts';
 	import { contrast_modifiers } from '#lib/themes.ts';
 	import type { Theme } from '#lib/variable.ts';
-	import { theme_knobs, theme_knob_axes, type KnobAxis, type ThemeKnob } from '#lib/knobs.ts';
+	import {
+		theme_knobs,
+		theme_knob_axes,
+		is_palette_knob,
+		type KnobAxis,
+		type ThemeKnob
+	} from '#lib/knobs.ts';
 	import type { ThemeGateEntry } from '#lib/theme_gates.ts';
 	import { PALETTE_HUES } from '#lib/ramps.ts';
 	import {
@@ -62,8 +68,8 @@
 	};
 
 	const semantic_knobs = (axis: KnobAxis): Array<ThemeKnob> =>
-		theme_knobs.filter((k) => k.axis === axis && k.tier === 'semantic');
-	const palette_knobs = theme_knobs.filter((k) => k.tier === 'palette');
+		theme_knobs.filter((k) => k.axis === axis && !is_palette_knob(k.name));
+	const palette_knobs = theme_knobs.filter((k) => is_palette_knob(k.name));
 	// the design band: intent/neutral bindings plus the highest-leverage levers,
 	// duplicated compactly above the granular flow - same state, two densities
 	const binding_knobs = theme_knobs.filter((k) => k.bindable);

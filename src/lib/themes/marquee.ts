@@ -10,9 +10,9 @@ import type { Theme } from '../variable.ts';
  * stance: a lit sign has no daytime appearance, so it renders through
  * `resolve_theme_stance`, which computes the stance mirror beside it.
  *
- * The one palette-tier exemplar: it rotates the yellow slot to the amber of
- * incandescent bulbs, so a letter hue itself moves - the move that keeps a
- * theme out of the semantic-tier registry.
+ * The one exemplar that sets a palette knob (`is_palette_knob`): it rotates
+ * the yellow slot to the amber of incandescent bulbs, so a letter hue itself
+ * moves - the move that keeps a theme out of the registry.
  */
 export const marquee_theme: Theme = {
 	name: 'marquee',
@@ -29,7 +29,7 @@ export const marquee_theme: Theme = {
 		{ name: 'hue_accent', base: 'var(--hue_g)' },
 		// vivid, knowingly clipping the weak hues
 		{ name: 'chroma_scale', base: '1.25' },
-		// palette tier: the yellow slot turns to bulb amber - the letter hue
+		// a palette knob: the yellow slot turns to bulb amber - the letter hue
 		// itself moves
 		{ name: 'hue_e', base: '78' },
 		// glow depth: shadows are cyan/magenta halos instead of neutral light

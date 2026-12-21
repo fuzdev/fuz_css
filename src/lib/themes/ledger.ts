@@ -8,8 +8,8 @@ import type { Theme } from '../variable.ts';
  * and restrained corners and depth. Plain on purpose: no decoration, no
  * clipped gamut, the default accent.
  *
- * Dual-scheme and semantic-tier - it moves levers only, so the palette
- * letters keep their hues and it sits in the registry beside the base theme.
+ * Dual-scheme, and it sets no palette knob (`is_palette_knob`), so the palette
+ * letters keep their hues. It sits in the registry beside the base theme.
  */
 export const ledger_theme: Theme = {
 	name: 'ledger',

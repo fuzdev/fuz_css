@@ -108,15 +108,72 @@ export type StyleVariable = {
 		</p>
 	</section>
 	<TomeSection>
+		<TomeSectionHeader text="Where a variable works" />
+		<p>
+			Every variable resolves on the root, where a <TomeLink slug="themes">theme</TomeLink> sets it.
+			Whether setting one on an element does anything depends on what reads it.
+		</p>
+		<p>
+			<strong>Inputs</strong> are read only by other variables. Knobs like
+			<code>--space_scale</code> and <code>--hue_accent</code> feed values that compute on
+			<code>:root</code>, and descendants inherit the results, so setting one on an ordinary element
+			changes nothing below it. The exception is a color knob on a
+			<TomeLink slug="themes" hash="Dark-and-light-sections">dark or light section</TomeLink>, which
+			derives its colors again.
+		</p>
+		<p>
+			<strong>Roles and tokens</strong> are read by the styles themselves. Set one on an element, or
+			in a component's styles, and what reads it there and below follows:
+		</p>
+		<ul>
+			<li>
+				<code>--text_color</code> - form fields, labels, and <code>code</code>. Other text inherits
+				<code>color</code>, so set that too, as the <code>color_a_60</code> classes do.
+			</li>
+			<li>
+				<code>--border_color</code> - buttons, form fields, <code>.selectable</code>,
+				<code>aside</code>, and <code>blockquote</code>
+			</li>
+			<li><code>--link_color</code> - links, all but the current one</li>
+			<li>
+				<code>--outline_color</code> - the focus ring, a form field's border while hovered, and the
+				border of a focused field or button
+			</li>
+			<li>
+				<code>--outline_width</code> - the ring at rest on links, buttons, and form fields, 0 by
+				default. Focus and press set their own, focus from <code>--outline_width_focus</code>.
+			</li>
+			<li><code>--input_fill</code> - a form field's background</li>
+			<li>
+				<code>--input_height</code> and <code>--input_padding_x</code> - buttons and form fields,
+				apart from checkboxes and radios. An inline button, or one in a paragraph, takes its height
+				from <code>--input_height_compact</code>.
+			</li>
+		</ul>
+		<p>
+			A rule that sets the variable on an element beats a value inherited from above. Links and
+			buttons set <code>--text_color</code>, a <code>.palette_a</code> or
+			<code>.intent_negative</code> button sets its border and outline colors, and a dark or light
+			section starts its colors over. Set the variable on that element instead. Another variable
+			derived from yours doesn't follow either: <code>--accent_50</code> on an element leaves
+			<code>--outline_color</code> as the root computed it.
+		</p>
+		<p>
+			<strong>Hooks</strong> have no value on the root at all, and the next section lists them. The
+			groups overlap for themes: <code>--border_color</code> is a knob a theme turns and a role an
+			element can set.
+		</p>
+	</TomeSection>
+	<TomeSection>
 		<TomeSectionHeader text="Hooks" />
 		<p>
-			Hooks are the contextual surface: custom properties the base styles and classes read but don't
-			declare as variables, so they have no <code>:root</code> default. Set one on an element to
-			retune what reads it there, with a literal class like <code>--flow_margin:0</code> or in a
-			component's styles - the <code>sized_*</code> composites work this way, setting
-			<code>--flow_margin</code> and <code>--font_size</code> for their subtree. Where nothing sets
-			a hook, its read falls back to the value listed. A <em>local</em> hook is declared by the rule
-			that reads it, so a value reaches it only from a rule on the same element.
+			Hooks are custom properties the base styles and classes read but don't declare as variables,
+			so they have no <code>:root</code> default. Set one on an element to retune what reads it
+			there, with a literal class like <code>--flow_margin:0</code> or in a component's styles - the
+			<code>sized_*</code> composites work this way, setting <code>--flow_margin</code> and
+			<code>--font_size</code> for their subtree. Where nothing sets a hook, its read falls back to
+			the value listed. A <em>local</em> hook is declared by the rule that reads it, so a value
+			reaches it only from a rule on the same element.
 		</p>
 		<p>
 			Hooks aren't theme variables: from a theme's root, an inherited hook retunes every element

@@ -251,8 +251,10 @@ max-width variants (`max-md:`), media features (`print:`, `motion-safe:`,
 Custom properties work as literals too: `--flow_margin:0` sets a contextual
 hook (`style_hooks.ts`) from markup. **Knobs and the tokens derived from
 them resolve on `:root`**, so setting one on an element (`--space_scale:0.8`)
-changes nothing below it - knobs belong in a theme, hooks on elements. A
-color knob on a `.dark` or `.light` section is the exception.
+changes nothing below it, though a color knob on a `.dark` or `.light`
+section does work. A role or token a rule reads directly (`--border_color`,
+`--input_height`) works on an element as a hook does, except where a rule on
+the reading element sets it.
 
 ## Variable naming
 

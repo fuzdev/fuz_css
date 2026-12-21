@@ -19,7 +19,7 @@ describe('lint_theme', () => {
 	test('registry and exemplar themes produce no errors', () => {
 		const themes = [
 			...shipped_base_themes,
-			create_monochrome_theme(70) // amber, exercises the palette-tier collapse
+			create_monochrome_theme(70) // amber, exercises the palette collapse
 		];
 		for (const theme of themes) {
 			const errors = lint_theme(theme).filter((issue) => issue.level === 'error');

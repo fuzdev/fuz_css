@@ -265,7 +265,10 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 			descendants inherit the result, so setting a knob like <code>--chroma_scale</code> on an
 			ordinary element changes nothing below it. Set knobs through a theme, or color knobs on a
 			<a href="#Dark-and-light-sections">dark or light section</a>. When some other subtree needs
-			its own color, set the variable its styles read there instead.
+			its own color,
+			<TomeLink slug="variables" hash="Where-a-variable-works">
+				set the variable its styles read
+			</TomeLink> there instead.
 		</p>
 	</TomeSection>
 	<TomeSection>

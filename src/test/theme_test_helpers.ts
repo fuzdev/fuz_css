@@ -35,7 +35,7 @@ export const shipped_base_themes: Array<Theme> = shipped_themes.filter(
 
 /**
  * Creates a pure single-hue monochrome theme: every palette slot and the
- * neutral collapse onto one OKLCH hue, dark-only. The palette-tier stress
+ * neutral collapse onto one OKLCH hue, dark-only. The palette knob stress
  * fixture for the resolution/gate/compile paths (rotated hues, a dark-only
  * stance).
  */
