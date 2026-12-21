@@ -34,7 +34,7 @@ export interface SourceLocation {
  * `variable_`, `base_css_`, `theme_`).
  *
  * Extraction:
- * - `file_parse_failed` - a source file failed to parse, so nothing was extracted from it
+ * - `file_parse_failed` - a source file, or an inline script of an HTML file, failed to parse, so nothing was extracted from it
  * - `hint_colon` - an `@fuz-*:` comment hint carries an unnecessary colon
  *
  * Classes:

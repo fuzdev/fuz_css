@@ -1246,8 +1246,8 @@ vite_plugin_fuz_css({
 		<p>
 			The <ModuleLink module_path="css_class_extractor.ts">extractor</ModuleLink> scans your source
 			files and finds class names in class attributes, in variables with class-like names, and in
-			variables those attributes use. For what it can't see, add
-			<a href="#Manual-hints">manual hints</a>.
+			variables those attributes use. JavaScript in an HTML page's inline scripts is read too. For
+			what it can't see, add <a href="#Manual-hints">manual hints</a>.
 		</p>
 
 		<h3>Class attributes</h3>

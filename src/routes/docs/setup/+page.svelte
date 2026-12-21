@@ -53,6 +53,10 @@ export default defineConfig({
 			content={`// src/routes/+layout.svelte
 import 'virtual:fuz.css';`}
 		/>
+		<p>
+			A build doesn't extract <code>src/app.html</code>, only dev does, so list the classes used
+			only there in <code>additional_classes</code>.
+		</p>
 	</TomeSection>
 
 	<TomeSection>
@@ -308,10 +312,12 @@ import 'virtual:fuz.css';`}
 			<tbody>
 				<tr>
 					<td>plain HTML</td>
-					<td>partial</td>
+					<td>full</td>
 					<td>
-						static <code>class="..."</code> attributes; classes in a page's inline scripts aren't
-						read, so put them in a <code>.js</code> or <code>.ts</code> file or hint them
+						<code>class="..."</code> attributes, and JavaScript in inline scripts as in a
+						<code>.js</code> file; a page is parsed as Svelte markup, so an unescaped
+						<code>{'{'}</code> in its text or attributes, or more than one script outside any
+						element, can fail the page with a warning
 					</td>
 				</tr>
 				<tr>

@@ -399,6 +399,47 @@ describe('vite_plugin_fuz_css build output', () => {
 	});
 });
 
+describe('vite_plugin_fuz_css build from an HTML page', () => {
+	const build_page = (plugins?: Array<Plugin>): Promise<FixtureBuild> =>
+		build_fixture({
+			plugin_options: { filter_file: (path) => /\.(?:html|js)$/.test(path) },
+			plugins,
+			build: { rollupOptions: { input: join(fixture_root, 'page.html') } }
+		});
+
+	test('classes used only in inline scripts ship, classic and module', async () => {
+		const { source } = assert_single_css(await build_page());
+		for (const name of ['p_md', 'pt_xl7', 'pb_xl7', 'pl_xl7']) {
+			assert.include(source, `.${name}`);
+		}
+	});
+
+	test('classes in a module script another plugin injects into the page ship', async () => {
+		const result = await build_page([
+			{
+				name: 'test-inject-script',
+				transformIndexHtml: {
+					order: 'pre',
+					handler: () => [
+						{
+							tag: 'script',
+							attrs: { type: 'module' },
+							children: `const injected_class = 'pr_xl7'; console.log(injected_class);`
+						}
+					]
+				}
+			}
+		]);
+		const { source } = assert_single_css(result);
+		assert.include(
+			source,
+			'.pr_xl7',
+			"read from Vite's module of the script, not the page on disk"
+		);
+		assert.include(source, '.pt_xl7');
+	});
+});
+
 describe('vite_plugin_fuz_css build variables', () => {
 	test("an imported stylesheet's variable references are included", async () => {
 		const result = await build_fixture({

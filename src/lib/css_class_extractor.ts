@@ -1,5 +1,5 @@
 /**
- * AST-based CSS class extraction for Svelte and TypeScript files.
+ * AST-based CSS class extraction for Svelte, HTML, and TypeScript files.
  *
  * Replaces regex-based extraction with proper parsing to handle:
  * - `class="display:flex"` - string attributes
@@ -12,6 +12,8 @@
  * - `// @fuz-elements element1 element2` - comment hints for dynamic elements
  * - `// @fuz-variables var1 var2` - comment hints for dynamic CSS variables
  *
+ * An HTML file's inline scripts are read like a component's `<script>`.
+ *
  * @internal
  *
  * @module
@@ -19,7 +21,7 @@
 
 import { parse as parse_svelte, type AST } from 'svelte/compiler';
 import { walk, type Visitors } from 'zimmerframe';
-import { Parser, type Node } from 'acorn';
+import { Parser, type Node, type Options, type Program } from 'acorn';
 import { tsPlugin } from '@sveltejs/acorn-typescript';
 import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 
@@ -94,7 +96,7 @@ export interface ExtractionResult extends ExtractionData {
  */
 export interface ExtractCssClassesOptions {
 	/**
-	 * File path used to determine extraction method (Svelte vs TS)
+	 * File path used to determine extraction method (Svelte, HTML, or TS)
 	 * and for location tracking in diagnostics.
 	 */
 	filename?: string;
@@ -275,15 +277,59 @@ const location_from_offset = (state: WalkState, offset: number): SourceLocation 
 };
 
 /**
+ * Creates the diagnostic for a source, or an inline script, that failed to parse.
+ *
+ * @param subject - what failed to parse, as the message names it
+ * @param err - the parser's error
+ * @param location - where the source or script begins
+ */
+const create_parse_failed_diagnostic = (
+	subject: string,
+	err: unknown,
+	location: SourceLocation
+): ExtractionDiagnostic => ({
+	phase: 'extraction',
+	code: 'file_parse_failed',
+	level: 'warning',
+	message: `Failed to parse ${subject}: ${to_error_message(err, 'unknown error')}`,
+	suggestion: 'Check for syntax errors in the file',
+	location
+});
+
+/**
  * Extracts CSS classes from a Svelte file using AST parsing.
  *
  * @param source - the Svelte file source code
  * @param file - file path for location tracking
  * @returns extraction result with classes, tracked variables, elements, and diagnostics
  */
-export const extract_from_svelte = (source: string, file = '<unknown>'): ExtractionResult => {
+export const extract_from_svelte = (source: string, file = '<unknown>'): ExtractionResult =>
+	extract_from_markup(source, file, false);
+
+/**
+ * Extracts CSS classes from an HTML file: its markup, parsed as Svelte's, and
+ * its inline scripts wherever they are in the document. Only JavaScript is
+ * read, classic or module, so data blocks like JSON and import maps are
+ * skipped. A nested script that fails to parse is reported and costs only
+ * itself; a broken top-level one fails the file, as in a component.
+ *
+ * @param source - the HTML file source code
+ * @param file - file path for location tracking
+ * @returns extraction result with classes, tracked variables, elements, and diagnostics
+ */
+export const extract_from_html = (source: string, file = '<unknown>'): ExtractionResult =>
+	extract_from_markup(source, file, true);
+
+/**
+ * Extracts from Svelte or HTML source.
+ *
+ * @param is_html - whether to read the inline scripts nested in the markup,
+ *   which are ordinary elements to Svelte's parser, and to skip scripts that
+ *   aren't JavaScript
+ */
+const extract_from_markup = (source: string, file: string, is_html: boolean): ExtractionResult => {
 	// Svelte's parser removes a byte order mark, so its offsets index the source without one
-	if (source.charCodeAt(0) === 0xfeff) return extract_from_svelte(source.slice(1), file);
+	if (source.charCodeAt(0) === 0xfeff) return extract_from_markup(source.slice(1), file, is_html);
 
 	const source_index = new SourceIndex(source);
 
@@ -292,14 +338,11 @@ export const extract_from_svelte = (source: string, file = '<unknown>'): Extract
 		ast = parse_svelte(source, { modern: true });
 	} catch (err) {
 		return empty_extraction_result([
-			{
-				phase: 'extraction',
-				code: 'file_parse_failed',
-				level: 'warning',
-				message: `Failed to parse Svelte file: ${to_error_message(err, 'unknown error')}`,
-				suggestion: 'Check for syntax errors in the file',
-				location: { file, line: 1, column: 1 }
-			}
+			create_parse_failed_diagnostic(is_html ? 'HTML file' : 'Svelte file', err, {
+				file,
+				line: 1,
+				column: 1
+			})
 		]);
 	}
 
@@ -311,22 +354,159 @@ export const extract_from_svelte = (source: string, file = '<unknown>'): Extract
 	// Walk the template AST
 	walk_template(ast.fragment, state);
 
-	// Walk the script AST (module and instance) including @fuz-classes comments
-	if (ast.instance) {
-		extract_fuz_comments_from_script(ast.instance, source, state);
-		walk_script(ast.instance.content, state);
+	// Walk the script ASTs (instance, module, and HTML inline) including @fuz-* comments
+	const scripts: Array<Node> = [];
+	for (const script of [ast.instance, ast.module]) {
+		if (!script || (is_html && !get_inline_script_type(script.attributes))) continue;
+		extract_fuz_comments_from_script(script, source, state);
+		walk_script(script.content, state);
+		scripts.push(script.content as unknown as Node);
 	}
-	if (ast.module) {
-		extract_fuz_comments_from_script(ast.module, source, state);
-		walk_script(ast.module.content, state);
-	}
+	if (is_html) scripts.push(...extract_from_inline_scripts(ast.fragment, source, state));
 
 	// Second pass: extract from tracked variables that weren't already processed
-	if (state.tracked_vars.size > 0 && (ast.instance || ast.module)) {
-		extract_from_tracked_vars(ast, state);
+	if (state.tracked_vars.size > 0) {
+		for (const script of scripts) {
+			extract_from_tracked_vars_in_script(script, state);
+		}
 	}
 
 	return finalize_extraction_result(state);
+};
+
+// The JavaScript MIME type essences of the MIME Sniffing spec
+const JS_MIME_TYPE_MATCHER =
+	/^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/i;
+
+/**
+ * Determines how a browser runs an inline script, following the HTML spec's
+ * "prepare the script element".
+ *
+ * @param attributes - the script element's attributes
+ * @returns the acorn source type, or `null` when the element holds no inline
+ *   JavaScript: a data block (`application/json`, `importmap`, a template), or
+ *   a script with `src`, whose body is ignored
+ */
+const get_inline_script_type = (
+	attributes: AST.RegularElement['attributes']
+): 'script' | 'module' | null => {
+	const values: Map<string, string> = new Map();
+	for (const attr of attributes) {
+		if (attr.type !== 'Attribute') continue;
+		const parts = attr.value === true ? [] : [attr.value].flat();
+		// a mustache is literal text in HTML, and in no JavaScript type
+		const value = parts.map((part) => (part.type === 'Text' ? part.data : '{}')).join('');
+		values.set(attr.name.toLowerCase(), value);
+	}
+	if (values.has('src')) return null;
+	const language = values.get('language');
+	const type = values.get('type') ?? (language ? `text/${language}` : '');
+	if (type === '' || JS_MIME_TYPE_MATCHER.test(type.trim())) return 'script';
+	return type.toLowerCase() === 'module' ? 'module' : null;
+};
+
+/**
+ * Extracts from the inline scripts nested in an HTML document's markup, in
+ * document order, their `@fuz-*` comments included. Svelte's parser gives each
+ * as an element holding raw text.
+ *
+ * @returns the AST of each script that parsed, for the tracked variables pass
+ * @mutates state - adds what the scripts hold, and a diagnostic for each that failed to parse
+ */
+const extract_from_inline_scripts = (
+	fragment: AST.Fragment,
+	source: string,
+	state: WalkState
+): Array<Node> => {
+	const scripts: Array<Node> = [];
+	walk(fragment as AST.SvelteNode, null, {
+		RegularElement(node, { next }) {
+			const text = node.name === 'script' ? node.fragment.nodes[0] : undefined;
+			if (!text) {
+				next();
+				return;
+			}
+			const source_type = get_inline_script_type(node.attributes);
+			if (!source_type) return;
+			try {
+				const { ast, comments } = parse_script(
+					(options) =>
+						InlineScriptParser.parse_from(source.slice(0, text.end), options, text.start),
+					source_type
+				);
+				process_script_comments(comments, state);
+				walk_script(ast, state);
+				scripts.push(ast);
+			} catch (err) {
+				state.diagnostics.push(
+					create_parse_failed_diagnostic(
+						'inline script',
+						err,
+						location_from_offset(state, node.start)
+					)
+				);
+			}
+		}
+	});
+	return scripts;
+};
+
+/**
+ * Parses a script from its position in the file, so every position acorn
+ * gives is the file's, its error messages included. acorn's own `parse` takes
+ * no start, and `parseExpressionAt` reads only an expression.
+ */
+class InlineScriptParser extends Parser {
+	static parse_from(source: string, options: Options, start: number): Program {
+		return new InlineScriptParser(options, source, start).parse();
+	}
+}
+
+/** A comment acorn found in a script, with its 1-based line and 0-based column. */
+interface ScriptComment {
+	value: string;
+	start: { line: number; column: number };
+}
+
+/**
+ * Parses a script, collecting its comments through acorn's `onComment` callback.
+ *
+ * @param parse - parses the script with the options given
+ * @throws SyntaxError if the script doesn't parse
+ */
+const parse_script = (
+	parse: (options: Options) => Program,
+	source_type: 'script' | 'module'
+): { ast: Node; comments: Array<ScriptComment> } => {
+	const comments: Array<ScriptComment> = [];
+	const ast = parse({
+		ecmaVersion: 'latest',
+		sourceType: source_type,
+		locations: true,
+		onComment: (_block, text, _start, _end, start_loc) => {
+			if (start_loc) comments.push({ value: text, start: start_loc });
+		}
+	});
+	return { ast, comments };
+};
+
+/**
+ * Processes a script's comments for `@fuz-*` annotations.
+ *
+ * @param line_offset - lines in the file before the source the comments were parsed from
+ */
+const process_script_comments = (
+	comments: Array<ScriptComment>,
+	state: WalkState,
+	line_offset = 0
+): void => {
+	for (const { value, start } of comments) {
+		process_fuz_comment(
+			value,
+			{ file: state.file, line: start.line + line_offset, column: start.column + 1 },
+			state
+		);
+	}
 };
 
 /**
@@ -430,41 +610,16 @@ const extract_fuz_comments_from_script = (
 		if (source[i] === '\n') line_offset++;
 	}
 
-	// Collect comments via acorn's onComment callback
-	const comments: Array<{ value: string; loc: { start: { line: number; column: number } } }> = [];
-
+	let comments: Array<ScriptComment>;
 	try {
 		const parser = Parser.extend(tsPlugin());
-		parser.parse(script_source, {
-			ecmaVersion: 'latest',
-			sourceType: 'module',
-			locations: true,
-			onComment: (
-				_block: boolean,
-				text: string,
-				_start: number,
-				_end: number,
-				startLoc?: { line: number; column: number }
-			) => {
-				if (startLoc) {
-					comments.push({ value: text, loc: { start: startLoc } });
-				}
-			}
-		});
+		({ comments } = parse_script((options) => parser.parse(script_source, options), 'module'));
 	} catch {
 		// If parsing fails, we can't extract comments
 		return;
 	}
 
-	// Process @fuz-* comments
-	for (const comment of comments) {
-		const location: SourceLocation = {
-			file: state.file,
-			line: comment.loc.start.line + line_offset,
-			column: comment.loc.start.column + 1
-		};
-		process_fuz_comment(comment.value, location, state);
-	}
+	process_script_comments(comments, state, line_offset);
 };
 
 /**
@@ -483,54 +638,22 @@ export const extract_from_ts = (
 	// acorn counts a byte order mark as a column of line 1, which an editor doesn't show
 	if (source.charCodeAt(0) === 0xfeff) return extract_from_ts(source.slice(1), file, acorn_plugins);
 
-	// Collect comments via acorn's onComment callback
-	const comments: Array<{ value: string; loc: { start: { line: number; column: number } } }> = [];
-
 	let ast: Node;
+	let comments: Array<ScriptComment>;
 	try {
 		// Use acorn with TypeScript plugin, plus any additional plugins (e.g., jsx)
 		const plugins: Array<AcornPlugin> = [tsPlugin(), ...(acorn_plugins ?? [])];
 		const parser = plugins.reduce((p, plugin) => plugin(p), Parser);
-		ast = parser.parse(source, {
-			ecmaVersion: 'latest',
-			sourceType: 'module',
-			locations: true,
-			onComment: (
-				_block: boolean,
-				text: string,
-				_start: number,
-				_end: number,
-				startLoc?: { line: number; column: number }
-			) => {
-				if (startLoc) {
-					comments.push({ value: text, loc: { start: startLoc } });
-				}
-			}
-		});
+		({ ast, comments } = parse_script((options) => parser.parse(source, options), 'module'));
 	} catch (err) {
 		return empty_extraction_result([
-			{
-				phase: 'extraction',
-				code: 'file_parse_failed',
-				level: 'warning',
-				message: `Failed to parse TypeScript/JS file: ${to_error_message(err, 'unknown error')}`,
-				suggestion: 'Check for syntax errors in the file',
-				location: { file, line: 1, column: 1 }
-			}
+			create_parse_failed_diagnostic('TypeScript/JS file', err, { file, line: 1, column: 1 })
 		]);
 	}
 
 	const state = create_walk_state(file, null); // null source_index - acorn provides locations
 
-	// Process @fuz-* comments
-	for (const comment of comments) {
-		const location: SourceLocation = {
-			file,
-			line: comment.loc.start.line,
-			column: comment.loc.start.column + 1
-		};
-		process_fuz_comment(comment.value, location, state);
-	}
+	process_script_comments(comments, state);
 
 	walk_script(ast, state);
 
@@ -575,8 +698,10 @@ export const extract_css_classes_with_locations = (
 	const ext = filename ? filename.slice(filename.lastIndexOf('.')) : '';
 	const file = filename ?? '<unknown>';
 
-	if (ext === '.svelte' || ext === '.html') {
+	if (ext === '.svelte') {
 		return extract_from_svelte(source, file);
+	} else if (ext === '.html') {
+		return extract_from_html(source, file);
 	} else if (ext === '.ts' || ext === '.js' || ext === '.tsx' || ext === '.jsx') {
 		return extract_from_ts(source, file, acorn_plugins);
 	} else if (ext === '.css') {
@@ -1110,19 +1235,8 @@ const walk_script = (ast: unknown, state: WalkState): void => {
 };
 
 /**
- * Second pass to extract from tracked variables in Svelte scripts.
- */
-const extract_from_tracked_vars = (ast: AST.Root, state: WalkState): void => {
-	const scripts = [ast.instance?.content, ast.module?.content].filter(Boolean);
-
-	for (const script of scripts) {
-		extract_from_tracked_vars_in_script(script as unknown as Node, state);
-	}
-};
-
-/**
- * Second pass to extract from tracked variables in a standalone script AST.
- * Used for both Svelte scripts and standalone TS/JS files (including JSX).
+ * Second pass to extract from tracked variables in one script's AST.
+ * Used for Svelte and HTML scripts and standalone TS/JS files (including JSX).
  */
 const extract_from_tracked_vars_in_script = (ast: Node, state: WalkState): void => {
 	const find_visitors: Visitors<Node, WalkState> = {

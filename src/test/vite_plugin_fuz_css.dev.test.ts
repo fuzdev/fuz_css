@@ -155,6 +155,16 @@ describe('vite_plugin_fuz_css dev pre-scan', () => {
 		}
 	});
 
+	test("first CSS serve includes classes from the root index.html's inline scripts", async () => {
+		const html =
+			`<html><head><script>const a_class = 'pt_xl7';</script></head>` +
+			`<body><script type="module">const b_class = 'pb_xl7';</script></body></html>`;
+		await with_temp_root({ 'index.html': html }, async (server) => {
+			assert(await serves_class(server, 'pt_xl7'), 'classic');
+			assert(await serves_class(server, 'pb_xl7'), 'module');
+		});
+	});
+
 	test('prescan: false leaves the first serve without utility classes', async () => {
 		const server = await create_dev_server({ prescan: false });
 		try {
