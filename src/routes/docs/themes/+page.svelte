@@ -334,8 +334,8 @@ export default defineConfig({
 				<strong>Dark</strong>: a <code>base</code> value applies in both schemes, so give the
 				ground's lightness both slots. The lint warns when it has only one, and names the default's
 				dark value to copy. A role given only a base color keeps it in dark too. The gates catch
-				that where they measure the role, like <code>text_color</code>, and nothing does for one
-				like <code>input_fill</code>.
+				that where they measure the role, like <code>text_color</code> or <code>panel_fill</code>,
+				and nothing does for one like <code>caret_color</code>.
 			</li>
 			<li>
 				<strong>Fonts</strong>: <code>@font-face</code> stays in your CSS, and the theme points
@@ -392,9 +392,10 @@ export default defineConfig({
 		<ul>
 			<li>
 				<strong>Contrast</strong>: text, links, borders, fills, and colored labels against the page
-				and the surfaces above it. The CSS already holds muted and colored text to these, so a
-				failure usually points at a color the theme sets directly. A role is measured at whatever
-				the theme points it to, and a failure names it, as in <code>border_color vs shade_00</code>.
+				and the surfaces above it, and text on a <code>panel_fill</code> or <code>input_fill</code>
+				the theme sets. The CSS already holds muted and colored text to these, so a failure usually
+				points at a color the theme sets directly. A role is measured at whatever the theme points
+				it to, and a failure names it, as in <code>border_color vs shade_00</code>.
 			</li>
 			<li>
 				<strong>Gamut</strong>: colors past sRGB, which clip. At the default chroma, moving hues or
@@ -410,9 +411,10 @@ export default defineConfig({
 		<p>
 			A value the gates need but can't evaluate, or one that leaves them no finite number to measure
 			like a lightness curve of 0, lands in <code>unchecked</code> instead of passing unread. Write
-			a hue, lightness, chroma, curve, or contrast knob as a plain number, and a color as hex or an
-			<code>oklch(L C H)</code> literal. An exact <code>var()</code> reference to a value of the
-			same kind works for either. To hold a theme to the gates in a test:
+			a hue, lightness, chroma, curve, or contrast knob as a plain number, and a color as hex,
+			<code>transparent</code>, or an <code>oklch(L C H)</code> literal. An exact <code>var()</code>
+			reference to a value of the same kind works for either. To hold a theme to the gates in a
+			test:
 		</p>
 		<Code
 			lang="ts"

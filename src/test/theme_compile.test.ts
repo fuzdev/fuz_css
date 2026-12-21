@@ -79,7 +79,6 @@ describe('compile_theme over configured variables', () => {
 
 	test('a configured variable no gate reads moves nothing in the report or the lint', () => {
 		const variables = configure(
-			{ name: 'panel_fill', base: 'gray' },
 			{ name: 'caret_color', base: 'rgb(255 0 0)' },
 			{ name: 'brand_unread', base: 'color-mix(in oklab, red, blue)' },
 			{ name: 'space_md', base: '2rem' }
@@ -132,6 +131,26 @@ describe('compile_theme over configured variables', () => {
 		// the theme comes back as authored, and its lint doesn't see the fold
 		assert.strictEqual(compiled.theme, theme);
 		assert.deepEqual(compiled.lint, lint_theme(theme));
+	});
+
+	test('a configured panel or input fill is a ground the gates read', () => {
+		const { gates } = compile_theme(base_theme, {
+			variables: configure(
+				{ name: 'panel_fill', base: '#fff', dark: 'var(--shade_10)' },
+				{ name: 'input_fill', base: 'color-mix(in oklab, red, blue)' }
+			)
+		});
+		for (const scheme of ['light', 'dark']) {
+			assert.isTrue(
+				gates.entries.some((e) => e.scheme === scheme && e.subject === 'text_80 on panel_fill'),
+				scheme
+			);
+		}
+		assert.isFalse(gates.entries.some((e) => e.subject.endsWith(' on input_fill')));
+		assert.deepEqual(
+			gates.unchecked.map((u) => u.variable),
+			['input_fill']
+		);
 	});
 
 	test("a stanced theme's dark-only name splits from the configured light value", () => {

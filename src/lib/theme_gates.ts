@@ -63,15 +63,19 @@ import {
 // Gate thresholds - the WCAG levels the derived palette is designed to clear.
 //
 
-/** AAA body text: `--text_color` (`text_80` by default) on `shade_00`/`05`/`10`. */
+/**
+ * AAA body text: `--text_color` (`text_80` by default) on `shade_00`/`05`/`10`,
+ * and on `--panel_fill` and `--input_fill` where a theme authors them.
+ */
 export const GATE_BODY_TEXT = 7;
 /** Disabled text's floor: `--text_disabled` (`text_40` by default) on `shade_00`. */
 export const GATE_DISABLED_TEXT = 3;
 /**
  * AA muted text: `text_50`, where the text ramp starts to read, on
- * `shade_00` and on each surface just above it, the ones `GATE_TONE_TEXT`
- * names. The stop's contrast floor (`CONTRAST_FLOORS`) holds it, so a
- * theme fails this by authoring the stop or a surface directly.
+ * `shade_00`, on each surface just above it, the ones `GATE_TONE_TEXT`
+ * names, and on an authored `--panel_fill`. The stop's contrast floor
+ * (`CONTRAST_FLOORS`) holds it, so a theme fails this by authoring the stop or
+ * a surface directly.
  */
 export const GATE_MUTED_TEXT = 4.5;
 /** Muted text at an effective contrast of `HIGH_CONTRAST` or more: AAA. */
@@ -112,15 +116,17 @@ export const GATE_SELECTED_TEXT = 4.5;
  * fill, and a keyboard press, which doesn't hover, pairs the plain label with
  * it. An 8-bit raster quantizes both colors, so a rendered measurement lands
  * within about 0.15 of the ratio, and the gate reads it low more often than
- * high.
+ * high. The neutral button's label, `text_70`, is held to it on the same
+ * fills tinted with `shade_50`.
  *
  * Colored text also sits on the surfaces the base styles paint under text,
  * so stop 60 is gated on each: `code`'s `ink_05` and the `ink_10` of a
  * `.panel`, an `aside`, and a hovered row or summary, each composited over
  * `shade_00`, the raised `shade_10`, and an `ink_10` over either of those -
- * a surface in a surface. The stop's contrast floor (`CONTRAST_FLOORS`) holds
- * it on all of them, so a theme fails this by authoring a stop or a surface
- * directly, or with a chroma multiplier above 1.
+ * a surface in a surface - and on an authored `--panel_fill`. The stop's
+ * contrast floor (`CONTRAST_FLOORS`) holds it on all of them, so a theme fails
+ * this by authoring a stop or a surface directly, or with a chroma multiplier
+ * above 1.
  */
 export const GATE_TONE_TEXT = 4.5;
 /**
@@ -266,9 +272,10 @@ const composite_over = (color: RgbUnit, alpha: number, backdrop: RgbUnit): RgbUn
 	alpha * color[2] + (1 - alpha) * backdrop[2]
 ];
 
-// the fills of a `.palette_X` or `.intent_X` button in `style.css`, each
-// `color-mix(in oklab, var(--fill) N%, transparent)` - the fill color at this
-// alpha - for `--button_fill`, `--button_fill_hover`, and `--button_fill_active`
+// the fills of a button in `style.css`, each
+// `color-mix(in oklab, var(--fill, var(--shade_50)) N%, transparent)` - the
+// fill color at this alpha, the neutral's or a tone's - for `--button_fill`,
+// `--button_fill_hover`, and `--button_fill_active`
 const BUTTON_FILL_ALPHAS = { rest: 0.08, hover: 0.16, active: 0.24 } as const;
 
 // a hovered button's label in `style.css`:
@@ -281,6 +288,9 @@ const BUTTON_HOVER_LABEL_WEIGHT = 0.9;
 type ToneStop = (typeof tone_stops)[number];
 const TONE_BUTTON_LABEL_STOP: ToneStop = '70';
 const TONE_BUTTON_FILL_STOP: ToneStop = '60';
+
+// the shade stop a button with no tone tints its fills with
+const NEUTRAL_BUTTON_FILL_STOP: NumericScaleVariant = '50';
 
 // mixes two opaque colors in oklab, as `color-mix(in oklab, a W%, b)` does
 const mix_oklab = (a: RgbUnit, weight: number, b: RgbUnit): RgbUnit => {
@@ -322,7 +332,8 @@ interface GateColor {
 
 // the color literals the gates evaluate: `oklch(L C H)` with plain numeric
 // components and an optional `/ alpha` (a number or a percentage), and a hex
-// color of any of the four CSS lengths, the last digit or pair its alpha
+// color of any of the four CSS lengths, the last digit or pair its alpha,
+// beside the `transparent` keyword
 const OKLCH_LITERAL_MATCHER = new RegExp(
 	String.raw`^oklch\(\s*(${CSS_NUMBER_PATTERN})\s+(${CSS_NUMBER_PATTERN})\s+(${CSS_NUMBER_PATTERN})\s*(?:\/\s*(${CSS_NUMBER_PATTERN})(%?)\s*)?\)$`,
 	'iu'
@@ -337,11 +348,12 @@ const parse_hex_color = (digits: string): GateColor => {
 };
 
 // parses an authored color literal - an `oklch()` with its lightness, chroma,
-// and alpha clamped the way the browser clamps it, or a hex color, which
-// can't leave sRGB - or `null` for every other form
+// and alpha clamped the way the browser clamps it, a hex color, which can't
+// leave sRGB, or `transparent` - or `null` for every other form
 const parse_color_literal = (value: string): GateColor | null => {
 	const hex = HEX_LITERAL_MATCHER.exec(value);
 	if (hex) return parse_hex_color(hex[1]!);
+	if (value.toLowerCase() === 'transparent') return { rgb: [0, 0, 0], alpha: 0 };
 	const m = OKLCH_LITERAL_MATCHER.exec(value);
 	if (!m) return null;
 	const alpha = m[4] === undefined ? 1 : Number(m[4]) / (m[5] ? 100 : 1);
@@ -352,7 +364,7 @@ const parse_color_literal = (value: string): GateColor | null => {
 };
 
 const REASON_COLOR_FORM =
-	'authored color is not an oklch(L C H) numeric literal, a hex color, or an exact var() reference, so the gates reading it are skipped';
+	'authored color is not an oklch(L C H) numeric literal, a hex color, transparent, or an exact var() reference, so the gates reading it are skipped';
 const REASON_COLOR_REFERENCE =
 	'authored color references a variable the gates cannot evaluate, so the gates reading it are skipped';
 const REASON_COLOR_ALPHA =
@@ -405,17 +417,39 @@ const declares_color = (name: string): boolean => {
 // dimension, or a `calc()`
 const NUMERIC_VALUE_MATCHER = /^(?:[+-]?\.?\d|calc\()/iu;
 
+// matches a pairing's ground that is a shade stop, whose subject adds the prefix
+const STOP_MATCHER = new RegExp(`^(?:${STOPS_PATTERN})$`, 'u');
+
+// the neutral button's fills, named as a subject reads them
+const NEUTRAL_BUTTON_FILLS = {
+	'button fill': BUTTON_FILL_ALPHAS.rest,
+	'hover button fill': BUTTON_FILL_ALPHAS.hover,
+	'active button fill': BUTTON_FILL_ALPHAS.active
+} as const;
+type NeutralButtonFill = keyof typeof NEUTRAL_BUTTON_FILLS;
+const is_neutral_button_fill = (ground: PairingGround): ground is NeutralButtonFill =>
+	ground in NEUTRAL_BUTTON_FILLS;
+
 /**
- * A contrast gate over one painted color and the shade stops it sits on.
+ * What a pairing's color sits on: a shade stop, a fill variable, gated only
+ * when the theme authors it, or a fill of the neutral button. A translucent
+ * one is composited over `shade_00`.
+ */
+type PairingGround = NumericScaleVariant | 'panel_fill' | 'input_fill' | NeutralButtonFill;
+
+/**
+ * A contrast gate over one painted color and the grounds it sits on.
  * `color` names what `style.css` paints: a role variable (`text_color`),
  * which the gate follows through whatever the theme points it at, or a stop
  * painted directly (`text_00`).
  */
 interface PairingGate {
 	color: string;
-	/** How the subject reads: `<color> on|vs|over shade_NN`. */
+	/** Whether the color is a hovered button's label, mixed toward `shade_max`. */
+	hovered?: boolean;
+	/** How the subject reads: `<color> on|vs|over <ground>`. */
 	relation: 'on' | 'vs' | 'over';
-	grounds: ReadonlyArray<NumericScaleVariant>;
+	grounds: ReadonlyArray<PairingGround>;
 	threshold: number;
 	/**
 	 * The threshold in place of `threshold` at an effective contrast of
@@ -427,7 +461,7 @@ interface PairingGate {
 	 * `HIGH_CONTRAST` or more - a pairing the design holds only once contrast
 	 * is asked for.
 	 */
-	high_contrast_grounds?: ReadonlyArray<NumericScaleVariant>;
+	high_contrast_grounds?: ReadonlyArray<PairingGround>;
 	/**
 	 * The role's default pairing is another gate's entry, so it gets its own
 	 * only when the theme authors it.
@@ -445,8 +479,36 @@ interface PairingGate {
 // border's, a contrast-driven mix of two shade stops that `gate_theme`
 // derives - and `gate_theme` measures whatever the theme points it at
 const PAIRING_GATES: ReadonlyArray<PairingGate> = [
-	// body text on the page and the first raised surfaces
-	{ color: 'text_color', relation: 'on', grounds: ['00', '05', '10'], threshold: GATE_BODY_TEXT },
+	// body text on the page, the first raised surfaces, and an authored fill
+	{
+		color: 'text_color',
+		relation: 'on',
+		grounds: ['00', '05', '10', 'panel_fill', 'input_fill'],
+		threshold: GATE_BODY_TEXT
+	},
+	// muted text on an authored panel; `gate_theme` covers its other surfaces
+	{
+		color: 'text_50',
+		relation: 'on',
+		grounds: ['panel_fill'],
+		threshold: GATE_MUTED_TEXT,
+		high_contrast_threshold: GATE_MUTED_TEXT_HIGH_CONTRAST
+	},
+	// the neutral button's label at rest (and focused) and pressed by keyboard,
+	// then hovered and pressed by mouse
+	{
+		color: 'text_70',
+		relation: 'on',
+		grounds: ['button fill', 'active button fill'],
+		threshold: GATE_TONE_TEXT
+	},
+	{
+		color: 'text_70',
+		hovered: true,
+		relation: 'on',
+		grounds: ['hover button fill', 'active button fill'],
+		threshold: GATE_TONE_TEXT
+	},
 	// selected-control inverse text on the neutral selected fill
 	{ color: 'text_00', relation: 'on', grounds: ['70'], threshold: GATE_SELECTED_TEXT },
 	{ color: 'text_disabled', relation: 'on', grounds: ['00'], threshold: GATE_DISABLED_TEXT },
@@ -518,12 +580,13 @@ const NO_VISITS: ReadonlySet<string> = new Set();
  * Every color a gate reads is looked up by its variable name, so a theme that
  * authors one directly - a stop (`palette_a_50`, `shade_00`, `text_max`,
  * `border_color_30`), an overlay (`ink_10`), or a role (`text_color`,
- * `link_color`, `border_color`) - is measured at the authored color when it
- * is an `oklch(L C H)` numeric literal, a hex color, or an exact `var()`
- * reference, and recorded in `unchecked` otherwise. A reference is followed
- * to another color the gates evaluate, or to a variable they have no formula
- * for that the theme authors (a build's own brand color), read the same way,
- * so an unreadable value is recorded once, under the variable that holds it.
+ * `link_color`, `border_color`, `panel_fill`) - is measured at the authored
+ * color when it is an `oklch(L C H)` numeric literal, a hex color,
+ * `transparent`, or an exact `var()` reference, and recorded in `unchecked`
+ * otherwise. A reference is followed to another color the gates evaluate, or
+ * to a variable they have no formula for that the theme authors (a build's own
+ * brand color), read the same way, so an unreadable value is recorded once,
+ * under the variable that holds it.
  * A reference to a variable that holds no color, like a hue, is recorded
  * under the variable that makes it.
  * An authored color a gate depends on never passes unread, and one no gate
@@ -897,10 +960,29 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			return alias === undefined || authored(name) ? name : label_of(alias);
 		};
 
+		// a pairing's ground as opaque sRGB, `null` for one that doesn't resolve
+		// or a fill variable the theme doesn't author
+		const ground_of = (ground: PairingGround): RgbUnit | null => {
+			let fill: GateColor | null;
+			if (ground === 'panel_fill' || ground === 'input_fill') {
+				fill = authored(ground) ? (color_of(ground, scheme) ?? null) : null;
+			} else if (is_neutral_button_fill(ground)) {
+				const rgb = neutral_color('shade', NEUTRAL_BUTTON_FILL_STOP, scheme);
+				fill = rgb && { rgb, alpha: NEUTRAL_BUTTON_FILLS[ground] };
+			} else {
+				fill = opaque(neutral_color('shade', ground, scheme));
+			}
+			if (!fill) return null;
+			if (fill.alpha === 1) return clamp_rgb(fill.rgb);
+			const page = neutral_color('shade', '00', scheme);
+			return page && composite_over(clamp_rgb(fill.rgb), fill.alpha, clamp_rgb(page));
+		};
+
 		// one painted color against each of a gate's grounds, a translucent
 		// color composited over the ground first
 		const push_pairing = (gate: PairingGate, name: string): void => {
 			const color = color_of(name, scheme);
+			const shade_max = gate.hovered ? color_of('shade_max', scheme) : null;
 			const threshold =
 				gate.high_contrast_threshold !== undefined && high_contrast
 					? gate.high_contrast_threshold
@@ -909,17 +991,19 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 				gate.high_contrast_grounds !== undefined && high_contrast
 					? gate.high_contrast_grounds
 					: gate.grounds;
-			for (const stop of grounds) {
-				const ground = neutral_color('shade', stop, scheme);
-				if (!color || !ground) continue;
-				const ground_rgb = clamp_rgb(ground);
-				const color_rgb = clamp_rgb(color.rgb);
+			for (const ground of grounds) {
+				const ground_rgb = ground_of(ground);
+				if (!color || !ground_rgb || (gate.hovered && !shade_max)) continue;
+				const color_rgb = shade_max
+					? mix_oklab(clamp_rgb(color.rgb), BUTTON_HOVER_LABEL_WEIGHT, clamp_rgb(shade_max.rgb))
+					: clamp_rgb(color.rgb);
 				const ratio = wcag_contrast_ratio(
 					color.alpha < 1 ? composite_over(color_rgb, color.alpha, ground_rgb) : color_rgb,
 					ground_rgb
 				);
-				const subject = `${label_of(name)} ${gate.relation} shade_${stop}`;
-				push_contrast(subject, ratio, threshold, scheme);
+				const label = `${label_of(name)}${gate.hovered ? ' hovered' : ''}`;
+				const ground_label = STOP_MATCHER.test(ground) ? `shade_${ground}` : ground;
+				push_contrast(`${label} ${gate.relation} ${ground_label}`, ratio, threshold, scheme);
 			}
 		};
 
@@ -969,7 +1053,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		}
 
 		// contrast: the single-color pairings - body, selected, and disabled text,
-		// borders, links, and the focus ring
+		// the neutral button's label, borders, links, and the focus ring
 		for (const gate of PAIRING_GATES) {
 			const role_authored = authored(gate.color);
 			if (gate.when_authored && !role_authored) continue;
@@ -989,7 +1073,8 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		const shade_max = color_of('shade_max', scheme)?.rgb ?? null;
 		// the surfaces `style.css` paints under text beyond the page: `code`'s
 		// `ink_05`, the `ink_10` of asides, the default `--panel_fill`, and
-		// hovered rows and summaries, and `shade_10`, then for colored text `ink_10` over the ones it nests in
+		// hovered rows and summaries, and `shade_10`, then for colored text
+		// `ink_10` over the ones it nests in
 		const surfaces: Array<[surface: string, ground: RgbUnit]> = [];
 		const nested_surfaces: Array<[surface: string, ground: RgbUnit]> = [];
 		const push_surface = (
@@ -1069,6 +1154,17 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 					const ratio = contrast(stop_60, ground);
 					push_contrast(`${label}_60 on ${surface}`, ratio, GATE_TONE_TEXT, scheme);
 				}
+				// and on a panel fill the theme authors, held as on the surfaces above
+				push_pairing(
+					{
+						color: `${label}_60`,
+						relation: 'on',
+						grounds: ['panel_fill'],
+						threshold: GATE_TONE_TEXT,
+						high_contrast_threshold: GATE_TONE_TEXT_HIGH_CONTRAST
+					},
+					`${label}_60`
+				);
 				// the button label on its fills - faint tints of the
 				// fill stop over the page - at rest (focus keeps the rest fill),
 				// hovered (with the hovered label), and pressed by mouse (hovered

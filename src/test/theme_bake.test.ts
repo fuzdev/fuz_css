@@ -10,6 +10,7 @@ import { compile_theme } from '#lib/theme_compile.ts';
 import { configure } from './theme_bake_helpers.ts';
 import { default_variables } from '#lib/variables.ts';
 import { marquee_theme } from '#lib/themes/marquee.ts';
+import { zine_theme } from '#lib/themes/zine.ts';
 
 describe('bake_theme lint', () => {
 	const lint = (diagnostics: Array<GenerationDiagnostic>) =>
@@ -366,6 +367,12 @@ describe('bake_theme', () => {
 			default_variables
 		);
 		assert.include(message, 'contrast dark text_80 on shade_00');
+	});
+
+	test('a transparent input_fill bakes silently', () => {
+		const diagnostics: Array<GenerationDiagnostic> = [];
+		bake_theme(zine_theme, default_variables, diagnostics);
+		assert.deepEqual(diagnostics, []);
 	});
 
 	test('a theme that passes everything bakes silently', () => {

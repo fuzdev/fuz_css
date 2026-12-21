@@ -314,7 +314,8 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		leverage: 'md'
 	},
 	{
-		// the sunken fill of inputs; at an extreme ground it has nowhere to go
+		// the sunken fill of inputs; at an extreme ground it has nowhere to go.
+		// Authored, body text is gated on it
 		name: 'input_fill',
 		kind: 'color',
 		axis: 'color',
@@ -323,7 +324,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	{
 		// the embedded `.panel`'s fill, translucent ink by default so panels
 		// stack; an opaque value makes a card (white on a tinted page)
-		// TODO the gates don't pair text with it yet; neither is `input_fill`
+		// Authored, body, muted, and colored text are gated on it
 		name: 'panel_fill',
 		kind: 'color',
 		axis: 'color',

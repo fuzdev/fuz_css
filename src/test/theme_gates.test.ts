@@ -46,6 +46,7 @@ import {
 	LIGHTNESS_KNOBS,
 	palette_stop_oklch,
 	shade_stop_oklch,
+	text_stop_oklch,
 	overlay_alpha,
 	BORDER_CHROMA_MULTIPLIER,
 	BORDER_COLOR_ALPHAS,
@@ -291,6 +292,52 @@ describe('gate_theme', () => {
 				const on_page = wcag_contrast_ratio(label, ground);
 				assert.isBelow(expected[0]!, on_page, letter);
 				assert.isBelow(expected[1]!, expected[0]!, letter);
+			}
+		}
+	});
+
+	test('the neutral button gates match the label and fills a browser renders', () => {
+		const style = readFileSync('./src/lib/style.css', 'utf8');
+		const rule =
+			/:where\(button:not\(\.unstyled\)\) \{\s*--text_color: var\(--text_(\d+)\);\s*--button_text_color: var\(--text_color\);\s*--button_fill: color-mix\(in oklab, var\(--fill, var\(--shade_(\d+)\)\) (\d+)%, transparent\);\s*--button_fill_hover: [^;]*? (\d+)%, transparent\);\s*--button_fill_active: [^;]*? (\d+)%, transparent\);/u.exec(
+				style
+			);
+		const hover_mix =
+			/--button_text_color: color-mix\(in oklab, var\(--text_color\) (\d+)%, var\(--shade_max\)\);/u.exec(
+				style
+			);
+		assert(rule && hover_mix, 'style.css declares the neutral button recipe');
+		const weight = Number(hover_mix[1]) / 100;
+		const report = gate_theme(base_theme);
+		for (const scheme of color_scheme_variants) {
+			const ground = oklch_to_srgb(shade_stop_oklch('00', scheme));
+			const tint = oklch_to_srgb(shade_stop_oklch(rule[2] as NumericScaleVariant, scheme));
+			const label = oklch_to_srgb(text_stop_oklch(rule[1] as NumericScaleVariant, scheme));
+			const max = srgb_to_oklab(scheme === 'light' ? [0, 0, 0] : [1, 1, 1]);
+			const hovered = oklab_to_srgb(
+				srgb_to_oklab(label).map((c, i) => weight * c + (1 - weight) * max[i]!) as Oklab
+			);
+			const fill = (percent: string | undefined): RgbUnit =>
+				tint.map(
+					(c, i) => (Number(percent) / 100) * c + (1 - Number(percent) / 100) * ground[i]!
+				) as RgbUnit;
+			const expected: Array<[string, number]> = [
+				[`text_${rule[1]} on button fill`, wcag_contrast_ratio(label, fill(rule[3]))],
+				[`text_${rule[1]} on active button fill`, wcag_contrast_ratio(label, fill(rule[5]))],
+				[
+					`text_${rule[1]} hovered on hover button fill`,
+					wcag_contrast_ratio(hovered, fill(rule[4]))
+				],
+				[
+					`text_${rule[1]} hovered on active button fill`,
+					wcag_contrast_ratio(hovered, fill(rule[5]))
+				]
+			];
+			for (const [subject, value] of expected) {
+				const entry = report.entries.find((e) => e.scheme === scheme && e.subject === subject);
+				assert(entry, `${scheme} ${subject} exists`);
+				assert.closeTo(entry.value, value, 1e-9, `${scheme} ${subject}`);
+				assert.strictEqual(entry.threshold, GATE_TONE_TEXT);
 			}
 		}
 	});
@@ -861,6 +908,14 @@ describe('scheme stance', () => {
 		expect_subject('text_80 on shade_05', GATE_BODY_TEXT);
 		expect_subject('text_80 on shade_10', GATE_BODY_TEXT);
 		expect_subject('text_00 on shade_70', GATE_SELECTED_TEXT);
+		for (const subject of [
+			'text_70 on button fill',
+			'text_70 on active button fill',
+			'text_70 hovered on hover button fill',
+			'text_70 hovered on active button fill'
+		]) {
+			expect_subject(subject, GATE_TONE_TEXT);
+		}
 		expect_subject('text_40 on shade_00', GATE_DISABLED_TEXT);
 		expect_subject('text_50 on shade_00', GATE_MUTED_TEXT);
 		expect_subject('border_color vs shade_00', GATE_BORDER);

@@ -73,9 +73,9 @@ const create_theme_waivers = (waivers: ReadonlyArray<string>): ThemeWaivers => {
  * stanced theme both cover its stanced scheme alone, unless a variable with a
  * `dark` slot splits the two (`ThemeGateReport`). The lint runs over the
  * contained theme and knows the configured set's names, so a slot reported as
- * uncontained isn't reported again and a theme may set a variable of the build's own: each issue is a `theme_lint`
- * diagnostic at the issue's level, so an unknown variable fails a build that
- * throws on errors.
+ * uncontained isn't reported again and a theme may set a variable of the
+ * build's own: each issue is a `theme_lint` diagnostic at the issue's level,
+ * so an unknown variable fails a build that throws on errors.
  *
  * The waivers leave out what the build accepts, as `theme_waivers` in
  * `CssOutputOptions` describes: a gate failure by its name, a lint warning by
@@ -222,7 +222,7 @@ const report_gates = (
 			`${subject.subject} ${subject.verb.has} gate inputs the checker can't evaluate: ${to_list(
 				gates.unchecked.map((u) => `${u.variable}: ${u.value} (${u.reason})`)
 			)}`,
-			'Author those values as numbers, var() references, hex colors, or oklch() literals so the gates can read them.'
+			'Author those values as numbers, var() references, hex colors, transparent, or oklch() literals so the gates can read them.'
 		);
 	}
 	if (waivers.unused.size) {

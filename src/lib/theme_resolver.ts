@@ -37,8 +37,9 @@
  *   stops, `text_max`, `border_color_30`, and the `ink_NN` overlays) derive
  *   from those numbers unless the theme authors one directly. An authored
  *   color is measured as written when it is an `oklch(L C H)` literal with
- *   plain numeric components or a hex color (a translucent one composites
- *   where the gate measures a color over its ground) or an exact `var()`
+ *   plain numeric components, a hex color, or `transparent` (a translucent
+ *   one composites where the gate measures a color over its ground), or an
+ *   exact `var()`
  *   reference to another color the gates evaluate or to a variable the theme
  *   authors, read the same way; any other form is recorded in `unchecked`
  *   and its gates are skipped. The gates look every color up by variable
@@ -53,13 +54,14 @@
  *   theme that repoints one is gated at the color it points to - same rule,
  *   same `unchecked` fallback. One table of
  *   pairing gates names each role beside its grounds and threshold, so the
- *   gate definitions and the following can't drift.
+ *   gate definitions and the following can't drift. The `panel_fill` behind a
+ *   panel's text and the `input_fill` behind field text are followed the same
+ *   way as grounds, and only once authored.
  * - Outside the gates: the micro-surface colors no pairing models
  *   (`caret_color`, `selection_color`, `scrollbar_thumb_color`,
- *   `backdrop_color`), the `input_fill` behind field text, the `panel_fill`
- *   behind a panel's text, a
- *   `background_image` painted over the `shade_00` ground, and the stronger
- *   button tints of the hover, focus, and pressed states.
+ *   `backdrop_color`), a link, a border, and a button on an authored `panel_fill`, a
+ *   field's border, glyphs, and placeholder on its `input_fill`, and a
+ *   `background_image` painted over the `shade_00` ground.
  *
  * The effective-value merge mirrors the renderer's cascade-layer semantics
  * (`theme.ts` `render_theme_style`): light = `theme.base`; dark =
