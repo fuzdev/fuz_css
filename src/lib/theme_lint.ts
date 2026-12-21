@@ -102,6 +102,10 @@ const to_known_names = (variables: Array<StyleVariable> | undefined): ReadonlySe
 const PERCENT_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})%$`, 'u');
 const TIME_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})(s|ms)$`, 'u');
 
+// what an unknown name with no near one is told: the names a theme may set
+const UNKNOWN_VARIABLE_DETAIL =
+	" - a theme sets fuz_css's variables and those the build configures in `variables`";
+
 // length knobs read inside `max()`, where even 0 needs a unit
 const UNIT_REQUIRED_LENGTHS: ReadonlySet<string> = new Set(['border_radius_min']);
 
@@ -292,7 +296,8 @@ export interface LintThemeOptions {
  * hasn't vouched for, so it runs only over a theme that parsed. Takes
  * `unknown` so untrusted input (a theme restored from storage, a pasted
  * object) needs no cast to be checked. An unknown name's message suggests
- * the nearest known one, when one is close.
+ * the nearest known one when one is close, and otherwise says which names a
+ * theme sets.
  *
  * @param theme - the theme to lint, untrusted
  * @param options - the variable set the theme overlays, when it isn't the defaults
@@ -328,7 +333,7 @@ export const lint_theme = (
 				detail = ` - the ramp intermediates are internal (--_${valid.name}), so a theme steers the ramps through their knobs and color stops instead`;
 			} else {
 				const similar = find_similar_variable_name(valid.name, known);
-				detail = similar ? ` - did you mean "${similar}"?` : '';
+				detail = similar ? ` - did you mean "${similar}"?` : UNKNOWN_VARIABLE_DETAIL;
 			}
 			issues.push({
 				level: 'error',

@@ -15,6 +15,9 @@ describe('bake_theme lint', () => {
 	const lint = (diagnostics: Array<GenerationDiagnostic>) =>
 		diagnostics.filter((d) => d.code === 'theme_lint').map((d) => [d.level, d.message]);
 
+	const UNKNOWN_MESSAGE =
+		'Baked theme "j": unknown variable "not_a_variable" - a theme sets fuz_css\'s variables and those the build configures in `variables`';
+
 	test('an unknown variable is a lint error', () => {
 		const diagnostics: Array<GenerationDiagnostic> = [];
 		bake_theme(
@@ -22,9 +25,7 @@ describe('bake_theme lint', () => {
 			default_variables,
 			diagnostics
 		);
-		assert.deepEqual(lint(diagnostics), [
-			['error', 'Baked theme "j": unknown variable "not_a_variable"']
-		]);
+		assert.deepEqual(lint(diagnostics), [['error', UNKNOWN_MESSAGE]]);
 	});
 
 	test("a lint issue is a theme_lint diagnostic, never carrying the issue's own code", () => {
@@ -39,7 +40,7 @@ describe('bake_theme lint', () => {
 				phase: 'generation',
 				code: 'theme_lint',
 				level: 'error',
-				message: 'Baked theme "j": unknown variable "not_a_variable"',
+				message: UNKNOWN_MESSAGE,
 				suggestion: null,
 				identifier: 'j',
 				locations: null

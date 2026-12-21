@@ -78,7 +78,11 @@ describe('lint_theme', () => {
 			message('shade_lightnes_00'),
 			'unknown variable "shade_lightnes_00" - did you mean "shade_lightness_00"?'
 		);
-		assert.strictEqual(message('not_a_variable'), 'unknown variable "not_a_variable"');
+		// with none close, the message says which names a theme sets
+		assert.strictEqual(
+			message('brand_red'),
+			'unknown variable "brand_red" - a theme sets fuz_css\'s variables and those the build configures in `variables`'
+		);
 		// a configured name is suggested too
 		assert.strictEqual(
 			message('brand_pedra', { variables: [{ name: 'brand_piedra', base: '#333' }] }),
