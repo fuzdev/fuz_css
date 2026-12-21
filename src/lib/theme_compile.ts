@@ -1,7 +1,8 @@
 /**
  * The compile step for a theme: the stance mirror derived from it, with the
  * gates and the lint run over that rendering, in one call. The build-time
- * bake (`bake_theme`) compiles over the configured variable set the same way.
+ * bake (`bake_theme` in `theme_bake.ts`) compiles over the configured
+ * variable set the same way.
  *
  * Apart from `theme_gates.ts` so the gates stay importable without the lint
  * (`lint_theme`) and the schemas it parses with.
@@ -21,7 +22,7 @@ import { contain_variable } from './css_containment.ts';
 /**
  * The output of `compile_theme`: the input theme with the stance mirror
  * derived from it, plus the gate report and lint over that rendering. Renders
- * as `render_theme_style(c.theme, c)`.
+ * as `render_theme_style(compiled)`.
  */
 export interface CompiledTheme extends ResolvedTheme {
 	/** The input theme, the same reference - compiling never edits it. */

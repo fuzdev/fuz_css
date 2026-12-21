@@ -6,8 +6,10 @@ import {
 	StyleVariableName,
 	Theme,
 	ThemeScheme,
-	parse_theme
+	parse_theme,
+	to_wire_theme
 } from '#lib/variable.ts';
+import { resolve_theme_stance } from '#lib/theme_stance.ts';
 import { render_theme_style } from '#lib/theme.ts';
 import { render_chroma_stop_css } from '#lib/ramps.ts';
 
@@ -138,10 +140,21 @@ describe('Theme', () => {
 	});
 
 	test('accepts every scheme stance and rejects anything else', () => {
-		for (const scheme of ['dual', 'light', 'dark']) {
+		for (const scheme of ['light', 'dark']) {
 			assert.isTrue(s.parse(Theme, { name: 't', variables: [], scheme }).ok, scheme);
 		}
 		assert.isFalse(s.parse(Theme, { name: 't', variables: [], scheme: 'dusk' }).ok);
+	});
+
+	test("refuses a 'dual' scheme, which a theme with both schemes writes as no scheme", () => {
+		const result = s.parse(Theme, { name: 't', variables: [], scheme: 'dual' });
+		assert(!result.ok);
+		assert.deepEqual(result.issues[0]?.path, ['scheme']);
+		assert.strictEqual(
+			result.issues[0]?.message,
+			"expected 'light' or 'dark', or no scheme for a theme with both"
+		);
+		assert.isNull(parse_theme({ name: 't', variables: [], scheme: 'dual' }));
 	});
 
 	test('refuses a scheme_mirror - the mirror is derived, never wire data', () => {
@@ -152,6 +165,61 @@ describe('Theme', () => {
 			scheme_mirror: [{ name: 'shade_00', base: '#000' }]
 		});
 		assert.isFalse(result.ok);
+	});
+});
+
+describe('to_wire_theme', () => {
+	test('drops every top-level key the wire Theme lacks', () => {
+		const theme: Theme = {
+			name: 't',
+			summary: 's',
+			scheme: 'dark',
+			variables: [{ name: 'chroma_scale', base: '2' }]
+		};
+		const resolved = resolve_theme_stance(theme);
+		const riding = { ...theme, scheme_mirror: resolved.scheme_mirror, selected: true };
+		const wire = to_wire_theme(riding);
+		assert.deepEqual(wire, theme);
+		assert.deepEqual(Object.keys(wire).sort(), ['name', 'scheme', 'summary', 'variables']);
+		assert.notStrictEqual(wire, riding);
+		assert.isTrue(s.parse(Theme, riding).ok === false);
+		assert.deepEqual(parse_theme(wire), theme);
+	});
+
+	test('leaves absent optionals absent, and an undefined field out', () => {
+		const wire = to_wire_theme({ name: 't', variables: [], summary: undefined });
+		assert.deepEqual(Object.keys(wire).sort(), ['name', 'variables']);
+		assert.isFalse('scheme' in wire);
+		assert.isFalse('summary' in wire);
+	});
+
+	test('passes variables through by reference, without validating', () => {
+		const variables = [{ name: 'not a name', base: '1', extra: 1 }];
+		const theme = { name: '', variables, scheme_mirror: [] } as unknown as Theme;
+		const wire = to_wire_theme(theme);
+		assert.strictEqual(wire.variables, variables);
+		assert.deepEqual(wire, { name: '', variables } as unknown as Theme);
+		// a wire 'dual' is kept as it is, for the schema to refuse
+		const dual = to_wire_theme({ name: 't', variables: [], scheme: 'dual' } as unknown as Theme);
+		assert.strictEqual((dual as { scheme?: unknown }).scheme, 'dual');
+		assert.isNull(parse_theme(dual));
+	});
+
+	test('an object missing wire fields comes back with what it has, for the schema to refuse', () => {
+		const wire = to_wire_theme({ name: 't', other: 1 } as unknown as Theme);
+		assert.deepEqual(wire, { name: 't' } as unknown as Theme);
+		assert.isNull(parse_theme(wire));
+	});
+
+	test('copies exactly the fields of the Theme schema', () => {
+		const full: Record<keyof Theme, unknown> = {
+			name: 'n',
+			summary: 's',
+			variables: [],
+			scheme: 'light'
+		};
+		assert.sameMembers(Object.keys(to_wire_theme(full as Theme)), Object.keys(Theme.def));
+		assert.sameMembers(Object.keys(full), Object.keys(Theme.def));
 	});
 });
 
@@ -189,13 +257,13 @@ describe('inferred types', () => {
 			dark?: string | undefined;
 			summary?: string | undefined;
 		}>();
-		expectTypeOf<ThemeScheme>().toEqualTypeOf<'dual' | 'light' | 'dark'>();
+		expectTypeOf<ThemeScheme>().toEqualTypeOf<'light' | 'dark'>();
 		expectTypeOf<StyleVariableName>().toEqualTypeOf<string>();
 		expectTypeOf<Theme>().toEqualTypeOf<{
 			name: string;
 			summary?: string | undefined;
 			variables: Array<StyleVariable>;
-			scheme?: 'dual' | 'light' | 'dark' | undefined;
+			scheme?: 'light' | 'dark' | undefined;
 		}>();
 	});
 });

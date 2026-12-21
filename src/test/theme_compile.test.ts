@@ -43,9 +43,9 @@ describe('compile_theme', () => {
 		assert.isUndefined(compile_theme(base_theme).scheme_mirror);
 	});
 
-	test('renders as its own options, the mirror deduped against the theme', () => {
+	test('renders as one argument, the mirror deduped against the theme', () => {
 		const compiled = compile_theme(create_monochrome_theme(145));
-		const css = render_theme_style(compiled.theme, compiled);
+		const css = render_theme_style(compiled);
 		for (const v of compiled.theme.variables) {
 			assert.strictEqual(css.split(`--${v.name}:`).length, 2, v.name);
 		}

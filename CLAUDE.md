@@ -404,7 +404,8 @@ registries consumers spread.
 - `css_cache.ts` - the extraction cache
 - `ci.ts` - CI detection
 - `css_bundled_resolution.ts` - bundled CSS resolution
-- `variable_graph.ts` - variable dependency graph and the theme bake
+- `variable_graph.ts` - variable dependency graph
+- `theme_bake.ts` - the theme bake, a build-time theme compiled and overlaid
 - `css_variable_utils.ts` - CSS variable extraction helpers
 - `style_rule_parser.ts` - base stylesheet index for tree-shaking
 - `css_class_generation.ts` - `generate_classes_css`, emission order

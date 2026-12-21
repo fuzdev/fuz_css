@@ -42,7 +42,7 @@ export interface CreateBundledResourcesOptions {
 	variables: VariablesOption;
 	/**
 	 * Optional theme baked into the variables, overlaid last-wins by name with
-	 * the mirror `bake_theme` derives for it.
+	 * the mirror `bake_theme` (`theme_bake.ts`) derives for it.
 	 */
 	theme?: Theme | null;
 	/** Filesystem deps for loading the default `style.css`. */

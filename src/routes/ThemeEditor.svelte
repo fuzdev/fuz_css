@@ -8,7 +8,7 @@
 
 	import { render_theme_style } from '#lib/theme.ts';
 	import { contrast_modifiers } from '#lib/themes.ts';
-	import type { Theme, ThemeScheme } from '#lib/variable.ts';
+	import type { Theme } from '#lib/variable.ts';
 	import { theme_knobs, theme_knob_axes, type KnobAxis, type ThemeKnob } from '#lib/knobs.ts';
 	import type { ThemeGateEntry } from '#lib/theme_gates.ts';
 	import { PALETTE_HUES } from '#lib/ramps.ts';
@@ -18,7 +18,11 @@
 		type ColorScheme,
 		type PaletteVariant
 	} from '#lib/variable_data.ts';
-	import { render_theme_ts, type ThemeEditorState } from '#routes/theme_editor_state.svelte.ts';
+	import {
+		render_theme_ts,
+		type ThemeEditorScheme,
+		type ThemeEditorState
+	} from '#routes/theme_editor_state.svelte.ts';
 	import { root_color_scheme } from '#routes/root_color_scheme.svelte.ts';
 	import KnobControl from '#routes/KnobControl.svelte';
 	import RampStrip from '#routes/RampStrip.svelte';
@@ -100,7 +104,7 @@
 	};
 
 	const output_ts = $derived(render_theme_ts(editor.output));
-	const output_css = $derived(render_theme_style(editor.compiled.theme, editor.compiled));
+	const output_css = $derived(render_theme_style(editor.compiled));
 </script>
 
 {#snippet knob_control(knob: ThemeKnob, compact: boolean)}
@@ -135,7 +139,7 @@
 			<div class="title">scheme</div>
 			<select
 				value={editor.scheme}
-				onchange={(e) => editor.set_scheme(e.currentTarget.value as ThemeScheme)}
+				onchange={(e) => editor.set_scheme(e.currentTarget.value as ThemeEditorScheme)}
 			>
 				<option value="dual">dual</option>
 				<option value="light">light only</option>

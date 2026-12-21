@@ -53,7 +53,7 @@ export const compute_scheme_mirror = (
  * authored.
  *
  * @param theme - the theme to resolve
- * @returns the theme with its derived data, for `render_theme_style(r.theme, r)`
+ * @returns the theme with its derived data, for `render_theme_style(resolved)`
  */
 export const resolve_theme_stance = (theme: Theme): ResolvedTheme => {
 	const stance = to_theme_stance(theme.scheme);

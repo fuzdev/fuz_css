@@ -89,8 +89,8 @@
 	/** What the theme looks like, for theme pickers. */
 	summary?: string;
 	variables: StyleVariable[];
-	/** Single-scheme themes render one appearance in both color schemes. */
-	scheme?: 'dual' | 'light' | 'dark';
+	/** A single-scheme theme renders one appearance in both color schemes; one with both has none. */
+	scheme?: 'light' | 'dark';
 };
 
 export type StyleVariable = {

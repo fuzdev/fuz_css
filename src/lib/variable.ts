@@ -140,13 +140,13 @@ export const StyleVariable = s.pipe(
 export type StyleVariable = s.Infer<typeof StyleVariable>;
 
 /**
- * A theme's scheme stance: which color schemes it supports. `'dual'` themes
- * render light and dark appearances from each variable's slots; `'light'` and
- * `'dark'` themes render that single appearance in both color schemes.
+ * A theme's single-scheme stance: a `'light'` or `'dark'` theme renders that
+ * one appearance in both color schemes. A theme with both appearances, light
+ * and dark from each variable's slots, has no `scheme` at all.
  */
 export const ThemeScheme = s.message(
-	s.literals(['dual', 'light', 'dark']),
-	"expected 'dual', 'light', or 'dark'"
+	s.literals(['light', 'dark']),
+	"expected 'light' or 'dark', or no scheme for a theme with both"
 );
 export type ThemeScheme = s.Infer<typeof ThemeScheme>;
 
@@ -161,24 +161,49 @@ export const Theme = s.object({
 	}),
 	variables: s.array(StyleVariable),
 	/**
-	 * The scheme stance, defaulting to `'dual'`. A single-scheme stance pins
-	 * `color-scheme` on the scope so form controls and native scrollbars agree.
+	 * The scheme stance, absent for a theme with both schemes. A single-scheme
+	 * stance pins `color-scheme` so form controls and native scrollbars agree.
 	 * A stanced theme's own variables are best authored single-slot in the
 	 * `base` position.
 	 *
 	 * Rendering a stanced theme faithfully also needs the scheme-adaptive
 	 * defaults mirrored into the stanced scheme. That mirror is derived data,
 	 * not part of the theme: `resolve_theme_stance` in `theme_stance.ts`
-	 * computes it beside the theme, and `render_theme_style` takes it as an
-	 * option. The renderer alone only pins `color-scheme` - it holds no
+	 * computes it beside the theme, and `render_theme_style` renders the
+	 * resolved pair. The renderer alone only pins `color-scheme` - it holds no
 	 * variable data of its own, so the mirror stays off the theme path of
 	 * consumers who don't use a stanced theme.
 	 */
 	scheme: meta(s.optional(ThemeScheme), {
-		description: 'which color schemes the theme supports, defaulting to dual'
+		description: 'the one color scheme the theme renders in, both when absent'
 	})
 });
 export type Theme = s.Infer<typeof Theme>;
+
+// the wire fields, read from the schema so the list can't drift from it
+const THEME_FIELDS = Object.keys(Theme.def) as Array<keyof Theme>;
+
+/**
+ * Copies a theme's wire fields (`name`, `summary`, `variables`, `scheme`) to
+ * a new object, dropping anything else riding on it - derived data like a
+ * `scheme_mirror`, or an app's UI state - so only what was authored reaches
+ * storage or another process. A field that is `undefined` is left out, and
+ * `variables` is shared by reference with its entries as they are.
+ *
+ * Doesn't validate: an object that isn't a theme comes back with whichever
+ * wire fields it has, for `parse_theme` to judge.
+ *
+ * @param theme - the theme to copy
+ * @returns a new object holding only the wire fields
+ */
+export const to_wire_theme = (theme: Theme): Theme => {
+	const wire: Record<string, unknown> = {};
+	for (const field of THEME_FIELDS) {
+		const value = theme[field];
+		if (value !== undefined) wire[field] = value;
+	}
+	return wire as Theme;
+};
 
 /**
  * Parses an unknown value as a `Theme`, returning `null` when it doesn't

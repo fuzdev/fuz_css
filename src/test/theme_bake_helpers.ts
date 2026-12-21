@@ -11,7 +11,7 @@ import { hash_blake3 } from '@fuzdev/fuz_util/hash_blake3.ts';
 
 import type { StyleVariable, Theme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
-import { bake_theme } from '#lib/variable_graph.ts';
+import { bake_theme } from '#lib/theme_bake.ts';
 import type { GenerationDiagnostic } from '#lib/diagnostics.ts';
 
 /**

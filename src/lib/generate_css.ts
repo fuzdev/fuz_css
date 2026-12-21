@@ -114,11 +114,11 @@ const check_base_css_variables_undefined = (
 const render_theme_overlay = (baked: ResolvedTheme, resolved_variables: Set<string>): string => {
 	const keep = (v: StyleVariable): boolean => resolved_variables.has(v.name);
 	return render_theme_style(
-		{ ...baked.theme, variables: baked.theme.variables.filter(keep) },
 		{
-			layer: null,
+			theme: { ...baked.theme, variables: baked.theme.variables.filter(keep) },
 			scheme_mirror: baked.scheme_mirror?.filter(keep)
-		}
+		},
+		{ layer: null }
 	);
 };
 

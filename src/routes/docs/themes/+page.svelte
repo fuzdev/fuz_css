@@ -250,9 +250,9 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 			Outside Svelte, <code>render_theme_style(theme)</code> in
 			<ModuleLink module_path="theme.ts" /> returns the same CSS for any framework. Resolve a
 			single-scheme theme first: <code>resolve_theme_stance(theme)</code> returns it with a
-			<code>scheme_mirror</code> beside it, ready for
-			<code>render_theme_style(resolved.theme, resolved)</code>. The mirror is computed where the
-			theme renders, so a saved theme stays plain data and never carries a stale copy.
+			<code>scheme_mirror</code> beside it, ready for <code>render_theme_style(resolved)</code>. The
+			mirror is computed where the theme renders, so a saved theme stays plain data and never
+			carries a stale copy.
 		</p>
 		<p>
 			Knobs take effect at the root: the derived color stops compute on <code>:root</code> and
@@ -279,7 +279,8 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 			lint. Unknown variable names are errors, and everything else it flags is an advisory warning:
 			type and range mismatches on the knob-tier variables, a dark slot under a single-scheme
 			stance, and intent bindings that put the accent beside a status hue or drop a palette slot's
-			chroma character. It returns an array of issues - empty means the theme is structurally sound.
+			chroma character. It returns an array of issues, each carrying a <code>code</code> that names
+			the check behind it - empty means the theme is structurally sound.
 		</p>
 		<p>
 			<code>gate_theme(theme)</code> in <ModuleLink module_path="theme_gates.ts" /> runs the gamut,
@@ -330,7 +331,7 @@ test('my theme clears the accessibility gates', () => {
 			<code>compile_theme(theme)</code> in <ModuleLink module_path="theme_compile.ts" /> runs the
 			lint and the gates together and computes a single-scheme theme's stance mirror, returning
 			<code>{'{theme, scheme_mirror, lint, gates}'}</code>, which renders as
-			<code>render_theme_style(compiled.theme, compiled)</code>. Pass a build's configured set,
+			<code>render_theme_style(compiled)</code>. Pass a build's configured set,
 			<code>compile_theme(theme, {'{variables}'})</code>, to measure what a build with those
 			<code>variables</code> bakes. A build that bakes a theme reports its gate failures as warnings
 			and its <code>lint_theme</code> issues as errors and warnings.

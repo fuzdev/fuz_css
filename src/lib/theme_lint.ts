@@ -33,9 +33,44 @@ import {
  */
 export interface ThemeLintIssue {
 	level: 'error' | 'warning';
+	/**
+	 * Which check found it, so a tool can branch without reading `message`.
+	 * Each code has one `level`.
+	 */
+	code: ThemeLintCode;
 	message: string;
 	variable?: string;
 }
+
+/**
+ * The check behind a `ThemeLintIssue`, one per check. The schema's refusals
+ * are the two `*_malformed` codes, told apart by where the refused path lands.
+ */
+export type ThemeLintCode =
+	/**
+	 * Error: the `Theme` schema refuses the theme outside a variable entry, the
+	 * `variables` list included.
+	 */
+	| 'theme_malformed'
+	/** Error: the schema refuses a variable entry - its shape, an internal name, or a slot value. */
+	| 'variable_malformed'
+	/** Error: a name that is no declared variable or hook knob. */
+	| 'variable_unknown'
+	/** Warning: a contextual hook, which a theme is the wrong place to set. */
+	| 'variable_hook'
+	/** Warning: a dark slot under a single-scheme stance, which splits the one appearance. */
+	| 'stance_dark_slot'
+	/** Warning: a knob value outside its safe range. */
+	| 'value_out_of_range'
+	/** Warning: a knob value of the wrong form for its kind, or a length missing its unit. */
+	| 'value_invalid'
+	/** Warning: the accent hue sits too close to a status hue to tell them apart. */
+	| 'accent_on_status_hue'
+	/**
+	 * Warning: an intent hue binds a palette letter whose chroma multiplier
+	 * differs from the intent's.
+	 */
+	| 'binding_chroma_unpaired';
 
 /**
  * The variable names a theme may set: the declared defaults plus the hook
@@ -65,7 +100,7 @@ const TIME_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})(s|ms)$`, 'u');
 // length knobs read inside `max()`, where even 0 needs a unit
 const UNIT_REQUIRED_LENGTHS: ReadonlySet<string> = new Set(['border_radius_min']);
 
-const validate_knob_value = (
+const lint_knob_value = (
 	knob: ThemeKnob,
 	value: string,
 	variable: string,
@@ -78,6 +113,7 @@ const validate_knob_value = (
 		if (knob.range && (n < knob.range[0] || n > knob.range[1])) {
 			issues.push({
 				level: 'warning',
+				code: 'value_out_of_range',
 				message: `${variable} ${slot} ${trimmed} is outside the safe range [${knob.range[0]}, ${
 					knob.range[1]
 				}], the design envelope (knowingly exceedable)`,
@@ -94,6 +130,7 @@ const validate_knob_value = (
 			if (number === null && !is_reference) {
 				issues.push({
 					level: 'warning',
+					code: 'value_invalid',
 					message: `${variable} ${slot} "${value}" is not a numeric value`,
 					variable
 				});
@@ -109,6 +146,7 @@ const validate_knob_value = (
 			if (!percent_match && !is_reference) {
 				issues.push({
 					level: 'warning',
+					code: 'value_invalid',
 					message: `${variable} ${slot} "${value}" is not a CSS percentage like 60%`,
 					variable
 				});
@@ -122,6 +160,7 @@ const validate_knob_value = (
 			if (number === null && !is_reference) {
 				issues.push({
 					level: 'warning',
+					code: 'value_invalid',
 					message: `${variable} ${slot} "${value}" is not evaluated - write a hue as a unitless angle or a var() binding`,
 					variable
 				});
@@ -136,6 +175,7 @@ const validate_knob_value = (
 			if (!time_match && !is_reference) {
 				issues.push({
 					level: 'warning',
+					code: 'value_invalid',
 					message: `${variable} ${slot} "${value}" is not a CSS time value like 0.2s`,
 					variable
 				});
@@ -149,6 +189,7 @@ const validate_knob_value = (
 			if (knob.values && !knob.values.includes(trimmed) && !is_reference) {
 				issues.push({
 					level: 'warning',
+					code: 'value_invalid',
 					message: `${variable} ${slot} "${value}" is not one of ${knob.values.join(', ')}`,
 					variable
 				});
@@ -162,6 +203,7 @@ const validate_knob_value = (
 			if (number !== null && (number !== 0 || UNIT_REQUIRED_LENGTHS.has(knob.name))) {
 				issues.push({
 					level: 'warning',
+					code: 'value_invalid',
 					message: `${variable} ${slot} "${value}" needs a unit like rem or px - a bare number invalidates every value that reads it`,
 					variable
 				});
@@ -205,12 +247,15 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue =>
 				: undefined;
 		return {
 			level: 'error',
+			// a refusal of the list itself names no entry, so it's the theme's shape
+			code: index === undefined ? 'theme_malformed' : 'variable_malformed',
 			message: `invalid variable${name ? ` "${name}"` : ''}: ${message}`,
 			...(name ? { variable: name } : null)
 		};
 	}
 	return {
 		level: 'error',
+		code: 'theme_malformed',
 		message: path.length ? `${path.map(String).join('.')}: ${message}` : message
 	};
 };
@@ -224,7 +269,7 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue =>
  * intent's own `*_chroma_scale` twin (a binding shares only the hue angle, so
  * the slot's chroma character is otherwise silently dropped), and a
  * separation warning when the accent hue lands within
- * `ACCENT_STATUS_HUE_SEPARATION` of a status hue. Value validation is
+ * `ACCENT_STATUS_HUE_SEPARATION` of a status hue. The value checks are
  * advisory and never an error. An empty array means the theme is structurally
  * valid.
  *
@@ -244,6 +289,7 @@ export const lint_theme = (theme: unknown): Array<ThemeLintIssue> => {
 		if (hook) {
 			issues.push({
 				level: 'warning',
+				code: 'variable_hook',
 				message: hook.local
 					? `"${valid.name}" is a contextual hook the rules reading it declare themselves, so a theme value never reaches them - set it in a rule on the element`
 					: `"${valid.name}" is a contextual hook - from a theme it retunes every element that reads it, so set it on an element instead, or turn a knob`,
@@ -254,6 +300,7 @@ export const lint_theme = (theme: unknown): Array<ThemeLintIssue> => {
 		if (!known_theme_variable_names.has(valid.name)) {
 			issues.push({
 				level: 'error',
+				code: 'variable_unknown',
 				message: internal_variable_names.has(`_${valid.name}`)
 					? `unknown variable "${valid.name}" - the ramp intermediates are internal (--_${valid.name}), so a theme steers the ramps through their knobs and color stops instead`
 					: `unknown variable "${valid.name}"`,
@@ -267,6 +314,7 @@ export const lint_theme = (theme: unknown): Array<ThemeLintIssue> => {
 		if (stance && valid.dark !== undefined) {
 			issues.push({
 				level: 'warning',
+				code: 'stance_dark_slot',
 				message: `"${valid.name}" carries a dark slot under a '${
 					stance
 				}' scheme stance - stanced themes render one appearance in both color schemes, so author single-slot values`,
@@ -276,15 +324,15 @@ export const lint_theme = (theme: unknown): Array<ThemeLintIssue> => {
 		const knob = theme_knob_by_name.get(valid.name);
 		if (!knob) continue;
 		if (valid.base !== undefined) {
-			issues.push(...validate_knob_value(knob, valid.base, valid.name, 'base'));
+			issues.push(...lint_knob_value(knob, valid.base, valid.name, 'base'));
 		}
 		if (valid.dark !== undefined) {
-			issues.push(...validate_knob_value(knob, valid.dark, valid.name, 'dark'));
+			issues.push(...lint_knob_value(knob, valid.dark, valid.name, 'dark'));
 		}
 	}
 	const resolver = new ThemeResolver(parsed.value);
-	issues.push(...validate_binding_pairing(resolver));
-	issues.push(...validate_accent_separation(parsed.value, resolver));
+	issues.push(...lint_binding_pairing(resolver));
+	issues.push(...lint_accent_separation(parsed.value, resolver));
 	return issues;
 };
 
@@ -303,10 +351,7 @@ export const ACCENT_STATUS_HUE_SEPARATION = 20;
 // focus, and selection indistinguishable from that status. Each scheme is
 // read through its own effective slot, and a hue that won't resolve to a
 // number is skipped rather than guessed at
-const validate_accent_separation = (
-	theme: Theme,
-	resolver: ThemeResolver
-): Array<ThemeLintIssue> => {
+const lint_accent_separation = (theme: Theme, resolver: ThemeResolver): Array<ThemeLintIssue> => {
 	const issues: Array<ThemeLintIssue> = [];
 	// a stanced theme renders one appearance, so name that scheme alone
 	const stance = to_theme_stance(theme.scheme);
@@ -336,6 +381,7 @@ const validate_accent_separation = (
 			if (distance < ACCENT_STATUS_HUE_SEPARATION) {
 				issues.push({
 					level: 'warning',
+					code: 'accent_on_status_hue',
 					message: `hue_accent sits ${Math.round(distance)} degrees from hue_${
 						intent
 					} in ${scheme} - intents at one hue render the same color, so links, focus, and selection read as ${
@@ -361,7 +407,7 @@ const hue_distance = (a: number, b: number): number => {
 // the letter's chroma multiplier and the intent's twin disagree - the theme
 // probably meant the character to follow the binding (the neutral is exempt:
 // its character is `--neutral_chroma` by design)
-const validate_binding_pairing = (resolver: ThemeResolver): Array<ThemeLintIssue> => {
+const lint_binding_pairing = (resolver: ThemeResolver): Array<ThemeLintIssue> => {
 	const issues: Array<ThemeLintIssue> = [];
 	for (const intent of intent_variants) {
 		const hue_name = `hue_${intent}`;
@@ -389,6 +435,7 @@ const validate_binding_pairing = (resolver: ThemeResolver): Array<ThemeLintIssue
 			) {
 				issues.push({
 					level: 'warning',
+					code: 'binding_chroma_unpaired',
 					message: `${hue_name} binds palette letter ${letter} (chroma multiplier ${
 						letter_multiplier.value
 					}) but ${intent}_chroma_scale is ${

@@ -2,7 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { escape_js_string } from '@fuzdev/fuz_util/string.ts';
 
 import { pick_stance_slot, to_theme_stance } from '#lib/theme.ts';
-import type { StyleVariable, Theme, ThemeScheme } from '#lib/variable.ts';
+import type { StyleVariable, Theme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
 import { theme_knob_by_name } from '#lib/knobs.ts';
 import type { ThemeGateReport, ThemeGateEntry } from '#lib/theme_gates.ts';
@@ -41,10 +41,16 @@ export type StyleVariableSlot = 'base' | 'dark';
 export const to_scheme_slot = (scheme: ColorScheme): StyleVariableSlot =>
 	scheme === 'dark' ? 'dark' : 'base';
 
+/**
+ * The editor's scheme choice: a single-scheme stance, or `'dual'` for a theme
+ * with both, which the draft writes as no `scheme` at all.
+ */
+export type ThemeEditorScheme = ColorScheme | 'dual';
+
 export interface ThemeEditorSnapshotData {
 	name: string;
 	based_on: string;
-	scheme: ThemeScheme;
+	scheme: ThemeEditorScheme;
 	overrides: Array<[string, SlotOverride]>;
 }
 
@@ -91,7 +97,7 @@ export class ThemeEditorState {
 	name: string = $state.raw(NEW_THEME_NAME);
 	/** The base theme's name - the first theme until another loads. */
 	based_on: string = $state.raw('');
-	scheme: ThemeScheme = $state.raw('dual');
+	scheme: ThemeEditorScheme = $state.raw('dual');
 	readonly overrides: SvelteMap<string, SlotOverride> = new SvelteMap();
 
 	constructor({ themes }: ThemeEditorStateOptions) {
@@ -106,7 +112,7 @@ export class ThemeEditorState {
 		() => this.themes.find((t) => t.name === this.based_on) ?? this.themes[0]!
 	);
 
-	readonly base_scheme: ThemeScheme = $derived(this.base_theme.scheme ?? 'dual');
+	readonly base_scheme: ThemeEditorScheme = $derived(this.base_theme.scheme ?? 'dual');
 
 	/** The single-scheme stance, `null` for dual themes. */
 	readonly stance: ColorScheme | null = $derived(to_theme_stance(this.scheme));
@@ -318,7 +324,7 @@ export class ThemeEditorState {
 	 * the stanced scheme's slots while a stance holds, so leaving the stance
 	 * restores every edit made before it.
 	 */
-	set_scheme(scheme: ThemeScheme): void {
+	set_scheme(scheme: ThemeEditorScheme): void {
 		this.scheme = scheme;
 	}
 

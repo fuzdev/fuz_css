@@ -3,8 +3,7 @@ import type { ColorScheme } from './variable_data.ts';
 import {
 	css_comment_is_contained,
 	css_custom_property_name_is_contained,
-	css_value_is_contained,
-	escape_css_identifier
+	css_value_is_contained
 } from './css_containment.ts';
 
 /**
@@ -15,9 +14,25 @@ export type ColorSchemePreference = ColorScheme | 'auto';
 
 /**
  * The color scheme settings in picker order, light to dark with `auto`
- * between.
+ * between. A mutable `Array` because pickers take their options as one.
  */
-export const color_schemes: Array<ColorSchemePreference> = ['light', 'auto', 'dark'];
+export const color_scheme_preferences: Array<ColorSchemePreference> = ['light', 'auto', 'dark'];
+
+/**
+ * The same array as `color_scheme_preferences`, one object under two names,
+ * so the two can't disagree.
+ */
+export const color_schemes: Array<ColorSchemePreference> = color_scheme_preferences;
+
+/**
+ * Reads a stored or submitted color scheme setting, so a value from storage
+ * or a form needs no cast to be checked.
+ *
+ * @param value - any value
+ * @returns `value` when it's one of `color_scheme_preferences`, otherwise `null`
+ */
+export const parse_color_scheme_preference = (value: unknown): ColorSchemePreference | null =>
+	color_scheme_preferences.find((preference) => preference === value) ?? null;
 
 /**
  * The fuz_css cascade layer order: defaults (variables + element styles) in
@@ -106,7 +121,7 @@ export const FUZ_BAKED_THEME_LAYER = 'fuz.theme.baked';
 /**
  * Data derived from a theme rather than authored in it: what a theme's stance
  * implies, computed by `resolve_theme_stance` and `compile_theme`
- * (`theme_compile.ts`) and handed to `render_theme_style` beside the theme.
+ * (`theme_compile.ts`) and carried beside the theme in a `ResolvedTheme`.
  * Never part of a `Theme`, so a persisted or shared theme can't carry stale
  * derived values - it's recomputed from the theme wherever the theme renders,
  * and never validated.
@@ -124,9 +139,8 @@ export interface ThemeDerived {
 
 /**
  * A theme with its derived data beside it, ready to render:
- * `render_theme_style(resolved.theme, resolved)`. The theme is wrapped rather
- * than extended, so serializing `theme` can't leak the derived data into
- * what's persisted.
+ * `render_theme_style(resolved)`. The theme is wrapped rather than extended,
+ * so serializing `theme` can't leak the derived data into what's persisted.
  */
 export interface ResolvedTheme extends ThemeDerived {
 	theme: Theme;
@@ -134,27 +148,6 @@ export interface ResolvedTheme extends ThemeDerived {
 
 export interface RenderStyleVariablesOptions {
 	comments?: boolean;
-	/**
-	 * Scopes the rendered variables to `#id` instead of `:root`. Dark slots
-	 * render for both placements of the scheme class - on the scope element
-	 * itself (`#id.dark`) and on the root (`:root.dark #id`), the ecosystem
-	 * convention - so a scoped theme's dark appearance follows the page's.
-	 * A `.light` on the scope element wins over either: the scope takes the
-	 * theme's base slots under `:root.dark` and on a dark OS alike. With no
-	 * scheme class on the root or the scope, the dark slots follow the OS
-	 * preference.
-	 *
-	 * Only literal-valued variables take effect in a scope: the derived color
-	 * stops (`--palette_a_50`, `--shade_50`, ...) resolve their `calc()` on
-	 * `:root`, and a descendant inherits the computed color, so a curve knob
-	 * like `--chroma_scale` set at `#id` changes nothing. Knob-only themes
-	 * need `:root`.
-	 *
-	 * Any string works: it's escaped into the selector, so it matches the
-	 * element whose `id` attribute is that string and can't end the rule or
-	 * the `<style>` element. An empty string renders to `:root`.
-	 */
-	id?: string | null;
 	/**
 	 * The cascade layer wrapping the rendered variables. Theme overrides
 	 * default to `fuz.theme` so they beat the `fuz.base` defaults by layer
@@ -166,7 +159,6 @@ export interface RenderStyleVariablesOptions {
 	 * Whether the variables also render on the page's `.dark` and `.light`
 	 * sections (`COLOR_SCHEME_SECTIONS`), which declare the scheme-dependent
 	 * defaults themselves and so don't inherit a theme's values for them.
-	 * A theme scoped by `id` never does.
 	 * @default true
 	 */
 	sections?: boolean;
@@ -174,7 +166,8 @@ export interface RenderStyleVariablesOptions {
 
 /**
  * The options of `render_theme_style`: the rendering options plus the
- * theme's derived data, so a `ResolvedTheme` passes as is.
+ * derived data of a plain `Theme` rendered as the first argument. A
+ * `ResolvedTheme` passed first carries its own, which wins over these.
  */
 export interface RenderThemeStyleOptions extends RenderStyleVariablesOptions, ThemeDerived {}
 
@@ -265,13 +258,21 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
  * Renders a theme's variables as CSS, wrapped in the `fuz.theme` cascade
  * layer by default.
  *
- * Renders exactly what the theme carries plus the derived data in `options`:
- * the stance mirror (under a stance only, minus any name the theme sets),
- * then the theme's variables. An empty theme renders nothing (inheriting the
+ * Renders exactly what the theme carries plus its derived data: the stance
+ * mirror (under a stance only, minus any name the theme sets), then the
+ * theme's variables. An empty theme renders nothing (inheriting the
  * `fuz.base` defaults) unless a `scheme` stance needs pinning. To render a
- * single-scheme theme faithfully, resolve it first and pass the result as the
- * options:
- * `render_theme_style(resolved.theme, resolved)`.
+ * single-scheme theme faithfully, resolve it first and pass the result:
+ * `render_theme_style(resolved)`, or `render_theme_style(compile_theme(theme))`.
+ *
+ * The first argument is a `ResolvedTheme` when it's an object whose `theme`
+ * is an object (a parsed `Theme` can't carry a `theme` key), and then its own
+ * `scheme_mirror` is the mirror, absent included. Otherwise it's the theme,
+ * and the mirror comes from `options.scheme_mirror`. `options.theme` is never
+ * read, so a theme composed after resolving renders its composed variables
+ * with the resolved theme passed as the options, as fuz_ui's `ThemeRoot`
+ * renders a contrast modifier:
+ * `render_theme_style(compose_themes(resolved.theme, overlay), resolved)`.
  *
  * A theme can't set the internal ramp variables, so a `_`-prefixed name in
  * `theme.variables` is dropped - the schema rejects one, and this holds the
@@ -288,14 +289,22 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
  * that isn't a contained string drops its declaration, and a summary that
  * isn't one drops its comment (see `css_containment.ts`).
  *
- * @param theme - the theme to render
+ * @param theme - the theme to render, or a resolved theme carrying its mirror
  * @param options - see `RenderThemeStyleOptions`
  * @returns the theme CSS, or an empty string when there's nothing to render
  */
-export const render_theme_style = (theme: Theme, options: RenderThemeStyleOptions = {}): string => {
+export const render_theme_style = (
+	theme: Theme | ResolvedTheme,
+	options: RenderThemeStyleOptions = {}
+): string => {
 	// read as unchecked data: only null and undefined throw on a property read
-	const { scheme, variables } = (theme ?? {}) as Unchecked<Theme>;
-	const { scheme_mirror } = (options ?? {}) as Unchecked<RenderThemeStyleOptions>;
+	const first = (theme ?? {}) as Unchecked<ResolvedTheme>;
+	const resolved =
+		typeof first.theme === 'object' && first.theme !== null && !Array.isArray(first.theme);
+	const { scheme, variables } = (resolved ? first.theme : (theme ?? {})) as Unchecked<Theme>;
+	const { scheme_mirror } = resolved
+		? first
+		: ((options ?? {}) as Unchecked<RenderThemeStyleOptions>);
 	const stance = to_theme_stance(scheme);
 	// a theme can't set an intermediate; the derived data carries them by design
 	const own = to_array(variables).filter((v) => !to_entry_name(v)?.startsWith('_'));
@@ -335,7 +344,6 @@ const render_variables = (
 ): string => {
 	const {
 		comments,
-		id,
 		layer: layer_option,
 		sections
 	} = (options ?? {}) as Unchecked<RenderStyleVariablesOptions>;
@@ -355,10 +363,9 @@ const render_variables = (
 		.filter(Boolean);
 	// nothing declared - no variables, or every one of them empty or dropped
 	if (!rendered_base.length && !rendered_dark.length) return '';
-	const scope = typeof id === 'string' && id ? '#' + escape_css_identifier(id) : ':root';
-	const with_sections = scope === ':root' && sections !== false;
+	const with_sections = sections !== false;
 	const { dark, light } = COLOR_SCHEME_SECTIONS;
-	const base_scope = with_sections ? `${scope}, ${dark}, ${light}` : scope;
+	const base_scope = with_sections ? `:root, ${dark}, ${light}` : ':root';
 	const dark_declarations = rendered_dark.join('\n\t');
 	const blocks = [
 		rendered_base.length ? `${base_scope} {\n\t${rendered_base.join('\n\t')}\n}` : '',
@@ -367,7 +374,7 @@ const render_variables = (
 					// a section names its scheme, so it never follows the OS preference
 					const section =
 						with_sections && root === COLOR_SCHEME_ROOTS.dark.explicit ? `, ${dark}` : '';
-					return `${to_dark_scope(scope, root)}${section} {\n\t${dark_declarations}\n}`;
+					return `${root}${section} {\n\t${dark_declarations}\n}`;
 				})
 			: ''
 	]
@@ -378,17 +385,6 @@ const render_variables = (
 @layer ${layer} {
 ${blocks}
 }`;
-};
-
-// the selector for a theme scope's dark slots under a root selector - the
-// scheme class conventionally lives on the root element, so a scoped theme's
-// dark block matches both that and the class on the scope itself, and a
-// `.light` on the scope keeps it light under either root
-const to_dark_scope = (scope: string, root: string): string => {
-	if (scope === ':root') return root;
-	return root === COLOR_SCHEME_ROOTS.dark.explicit
-		? `${scope}.dark, ${root} ${scope}:not(.light)`
-		: `${root} ${scope}:not(.light)`;
 };
 
 // a type's properties before anything has checked them

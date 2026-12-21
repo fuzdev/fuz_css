@@ -61,10 +61,10 @@ describe('default_themes', () => {
 		for (const name of names) assert.isFalse(registry.has(name));
 	});
 
-	test('contrast modifiers validate with no errors', () => {
+	test('contrast modifiers lint with no errors', () => {
 		for (const modifier of Object.values(contrast_modifiers)) {
 			const errors = lint_theme(modifier).filter((issue) => issue.level === 'error');
-			assert.deepEqual(errors, [], `Modifier "${modifier.name}" has validation errors`);
+			assert.deepEqual(errors, [], `Modifier "${modifier.name}" has lint errors`);
 		}
 	});
 
@@ -72,10 +72,10 @@ describe('default_themes', () => {
 		assert.strictEqual(DEFAULT_THEME.name, 'base');
 	});
 
-	test('themes validate with no errors', () => {
+	test('themes lint with no errors', () => {
 		for (const theme of default_themes) {
 			const errors = lint_theme(theme).filter((issue) => issue.level === 'error');
-			assert.deepEqual(errors, [], `Theme "${theme.name}" has validation errors`);
+			assert.deepEqual(errors, [], `Theme "${theme.name}" has lint errors`);
 		}
 	});
 });
@@ -105,7 +105,7 @@ describe('shipped themes', () => {
 		}
 	});
 
-	test('all exemplar variables validate and exist in default_variables', () => {
+	test('all exemplar variables parse, and lint with no errors', () => {
 		assert.isAbove(exemplar_themes.length, 0);
 		for (const theme of exemplar_themes) {
 			assert.isAbove(theme.variables.length, 0);
@@ -114,7 +114,7 @@ describe('shipped themes', () => {
 				assert.isTrue(result.ok, `Invalid variable ${variable.name} in theme ${theme.name}`);
 			}
 			const errors = lint_theme(theme).filter((issue) => issue.level === 'error');
-			assert.deepEqual(errors, [], `Exemplar "${theme.name}" has validation errors`);
+			assert.deepEqual(errors, [], `Exemplar "${theme.name}" has lint errors`);
 		}
 	});
 });

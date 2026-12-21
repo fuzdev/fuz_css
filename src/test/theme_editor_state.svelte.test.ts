@@ -269,6 +269,23 @@ describe('scheme stance', () => {
 		const dual = create_editor();
 		assert.isUndefined(dual.compiled.scheme_mirror);
 	});
+
+	test("a dual editor writes no scheme, never 'dual'", () => {
+		const editor = create_editor();
+		// a dual draft after a stance, and one loaded from a stanced theme
+		editor.set_scheme('dark');
+		editor.set_scheme('dual');
+		const loaded = create_editor();
+		loaded.load_theme(marquee_theme);
+		loaded.set_scheme('dual');
+		for (const e of [create_editor(), editor, loaded]) {
+			assert.strictEqual(e.scheme, 'dual');
+			assert.isFalse('scheme' in e.draft);
+			assert.isFalse('scheme' in e.output);
+			assert.notInclude(render_theme_ts(e.output), 'dual');
+			assert.deepEqual(e.compiled.lint, []);
+		}
+	});
 });
 
 describe('scheme stance over a dual base theme', () => {
