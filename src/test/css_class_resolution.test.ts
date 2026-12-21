@@ -1,7 +1,7 @@
 import { test, assert, describe } from 'vitest';
 
 import { resolve_composes, resolve_class_definition } from '#lib/css_class_resolution.ts';
-import type { CssClassDefinition, CssClassDefinitionStatic } from '#lib/css_class_definitions.ts';
+import type { CssClassDefinition } from '#lib/css_class_definitions.ts';
 import {
 	assert_resolved_declaration,
 	assert_resolution_error,
@@ -189,20 +189,6 @@ describe('resolve_composes', () => {
 				'Cannot reference ruleset class "clickable" in composes array'
 			);
 			assert.include(result.error.suggestion, 'multiple selectors');
-		});
-	});
-
-	describe('interpreter pattern in composes error', () => {
-		test('returns error for interpreter pattern', () => {
-			const definitions: Record<string, CssClassDefinition> = {
-				'hover:*': {
-					pattern: /^hover:(.+)$/,
-					interpret: () => null
-				}
-			};
-			const result = resolve_composes(['hover:*'], definitions, new Set(), new Set(), 'test_class');
-
-			assert_resolution_error(result, 'Cannot reference interpreter pattern');
 		});
 	});
 
@@ -613,7 +599,7 @@ describe('resolve_composes', () => {
 describe('resolve_class_definition', () => {
 	describe('declaration-only definitions', () => {
 		test('returns declaration directly', () => {
-			const def: CssClassDefinitionStatic = { declaration: 'color: red;' };
+			const def: CssClassDefinition = { declaration: 'color: red;' };
 			const result = resolve_class_definition(def, 'test', {});
 
 			assert.isTrue(result.ok);
@@ -622,13 +608,13 @@ describe('resolve_class_definition', () => {
 		});
 
 		test('trims declaration whitespace', () => {
-			const def: CssClassDefinitionStatic = { declaration: '  color: red;  ' };
+			const def: CssClassDefinition = { declaration: '  color: red;  ' };
 			const result = resolve_class_definition(def, 'test', {});
 			assert_resolved_declaration(result, 'color: red;');
 		});
 
 		test('warns about empty declaration', () => {
-			const def: CssClassDefinitionStatic = { declaration: '' };
+			const def: CssClassDefinition = { declaration: '' };
 			const result = resolve_class_definition(def, 'test', {});
 
 			assert.isTrue(result.ok);
@@ -643,7 +629,7 @@ describe('resolve_class_definition', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				p_lg: { declaration: 'padding: var(--space_lg);' }
 			};
-			const def: CssClassDefinitionStatic = { composes: ['p_lg'] };
+			const def: CssClassDefinition = { composes: ['p_lg'] };
 			const result = resolve_class_definition(def, 'test', definitions);
 			assert_resolved_declaration(result, 'padding: var(--space_lg);');
 		});
@@ -654,7 +640,7 @@ describe('resolve_class_definition', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				p_lg: { declaration: 'padding: var(--space_lg);' }
 			};
-			const def: CssClassDefinitionStatic = {
+			const def: CssClassDefinition = {
 				composes: ['p_lg'],
 				declaration: 'margin: 10px;'
 			};
@@ -666,7 +652,7 @@ describe('resolve_class_definition', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				p_lg: { declaration: 'padding: var(--space_lg);' }
 			};
-			const def: CssClassDefinitionStatic = {
+			const def: CssClassDefinition = {
 				composes: ['p_lg'],
 				declaration: '  margin: 10px;  '
 			};
@@ -678,7 +664,7 @@ describe('resolve_class_definition', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				p_lg: { declaration: 'padding: var(--space_lg);' }
 			};
-			const def: CssClassDefinitionStatic = {
+			const def: CssClassDefinition = {
 				composes: ['p_lg'],
 				declaration: ''
 			};
@@ -693,7 +679,7 @@ describe('resolve_class_definition', () => {
 
 	describe('ruleset definitions', () => {
 		test('returns empty declaration for ruleset', () => {
-			const def: CssClassDefinitionStatic = { ruleset: '.test { color: red; }' };
+			const def: CssClassDefinition = { ruleset: '.test { color: red; }' };
 			const result = resolve_class_definition(def, 'test', {});
 			assert_resolved_declaration(result, '');
 		});
@@ -704,7 +690,7 @@ describe('resolve_class_definition', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				self_ref: { composes: ['self_ref'] }
 			};
-			const def: CssClassDefinitionStatic = { composes: ['self_ref'] };
+			const def: CssClassDefinition = { composes: ['self_ref'] };
 			const result = resolve_class_definition(def, 'self_ref', definitions);
 
 			assert_resolution_error(result, 'Circular reference');
@@ -713,7 +699,7 @@ describe('resolve_class_definition', () => {
 
 	describe('error propagation', () => {
 		test('propagates unknown class error', () => {
-			const def: CssClassDefinitionStatic = { composes: ['nonexistent'] };
+			const def: CssClassDefinition = { composes: ['nonexistent'] };
 			const result = resolve_class_definition(def, 'test', {});
 
 			assert_resolution_error(result, 'Unknown class "nonexistent" in composes array');

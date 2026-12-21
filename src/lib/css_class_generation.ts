@@ -29,9 +29,9 @@ import {
 import { resolve_class_definition } from './css_class_resolution.ts';
 import type {
 	CssClassDefinition,
-	CssClassDefinitionInterpreter,
-	CssClassDefinitionStatic,
-	CssClassInterpreterContext
+	CssClassInterpreter,
+	CssClassInterpreterContext,
+	CssClassInterpretResult
 } from './css_class_definitions.ts';
 import { compare_media_modifiers, get_modifier, type ModifierDefinition } from './modifiers.ts';
 import {
@@ -163,7 +163,7 @@ export interface GenerateClassesCssResult {
 export interface GenerateClassesCssOptions {
 	class_names: Iterable<string>;
 	class_definitions: Record<string, CssClassDefinition | undefined>;
-	interpreters: Array<CssClassDefinitionInterpreter>;
+	interpreters: Array<CssClassInterpreter>;
 	/** Valid CSS properties for literal validation, or null to skip validation */
 	css_properties: Set<string> | null;
 	class_locations?: Map<string, Array<SourceLocation> | null>;
@@ -378,7 +378,7 @@ const to_match_pattern = (pattern: RegExp): RegExp => {
 type ResolveClassNameResult =
 	| {
 			ok: true;
-			definition: CssClassDefinitionStatic;
+			definition: CssClassDefinition;
 			base_class_name: string;
 			modifiers: ExtractedModifiers;
 			from_interpreter: boolean;
@@ -393,7 +393,7 @@ type ResolveClassNameResult =
 
 interface ResolveClassNameContext {
 	class_definitions: Record<string, CssClassDefinition | undefined>;
-	interpreters: Array<CssClassDefinitionInterpreter>;
+	interpreters: Array<CssClassInterpreter>;
 	css_properties: Set<string> | null;
 }
 
@@ -404,16 +404,16 @@ interface ResolveClassNameContext {
  * doesn't resolve, so a base that starts with a modifier's name - the
  * `marker` property in `marker:none` or `before:marker:none` - still
  * resolves. Modifiers in the wrong order fail outright, and so does an
- * interpreter that throws, with no other reading of the name tried. When
- * nothing resolves, the diagnostics are those of the first attempt that
- * reported any.
+ * interpreter's failure (a `{ok: false}` result, a throw, or an invalid
+ * result), with no other reading of the name tried, so a class nothing claims
+ * comes back with no diagnostics.
  */
 const resolve_class_name = (
 	class_name: string,
 	ctx: ResolveClassNameContext
 ): ResolveClassNameResult => {
 	const static_definition = ctx.class_definitions[class_name];
-	if (static_definition && !('pattern' in static_definition)) {
+	if (static_definition) {
 		return {
 			ok: true,
 			definition: static_definition,
@@ -430,7 +430,6 @@ const resolve_class_name = (
 		modifier_count++;
 	}
 
-	let first_diagnostics: Array<InterpreterDiagnostic> | null = null;
 	let grammar_error: InterpreterDiagnostic | null = null;
 	for (let k = modifier_count; k >= 0; k--) {
 		const attempt_diagnostics: Array<InterpreterDiagnostic> = [];
@@ -457,8 +456,13 @@ const resolve_class_name = (
 		}
 		const base_class_name = k > 0 ? segments.slice(k).join(':') : class_name;
 		const base = resolve_base_class(base_class_name, ctx, attempt_diagnostics);
-		// an interpreter failing the base stops the search for the class
-		if (base === FAILED) return { ok: false, diagnostics: attempt_diagnostics, malformed: false };
+		if (base === FAILED) {
+			// after backing off a pseudo-element's name, the name is misordered
+			// whichever reading fails, so the grammar error stands for it
+			return grammar_error
+				? { ok: false, diagnostics: [grammar_error], malformed: true }
+				: { ok: false, diagnostics: attempt_diagnostics, malformed: false };
+		}
 		if (base) {
 			return {
 				ok: true,
@@ -469,35 +473,36 @@ const resolve_class_name = (
 				diagnostics: attempt_diagnostics
 			};
 		}
-		if (attempt_diagnostics.length) first_diagnostics ??= attempt_diagnostics;
 	}
 	if (grammar_error) return { ok: false, diagnostics: [grammar_error], malformed: true };
-	return { ok: false, diagnostics: first_diagnostics ?? [], malformed: false };
+	return { ok: false, diagnostics: [], malformed: false };
 };
 
 // a base class name's static definition, the first interpreter's result for
-// it, `FAILED` after reporting an interpreter that threw, or null when
-// nothing claims it
+// it, `FAILED` after reporting an interpreter that failed it, or null when
+// nothing claims it. Only the warnings of the interpreter whose result is
+// used reach `diagnostics`
 const resolve_base_class = (
 	base_class_name: string,
 	ctx: ResolveClassNameContext,
 	diagnostics: Array<InterpreterDiagnostic>
-): { definition: CssClassDefinitionStatic; from_interpreter: boolean } | typeof FAILED | null => {
+): { definition: CssClassDefinition; from_interpreter: boolean } | typeof FAILED | null => {
 	const static_definition = ctx.class_definitions[base_class_name];
-	if (static_definition && !('pattern' in static_definition)) {
-		return { definition: static_definition, from_interpreter: false };
-	}
-	const interpreter_ctx: CssClassInterpreterContext = {
-		diagnostics,
-		class_definitions: ctx.class_definitions,
-		css_properties: ctx.css_properties
-	};
+	if (static_definition) return { definition: static_definition, from_interpreter: false };
 	for (const interpreter of ctx.interpreters) {
 		const matched = base_class_name.match(to_match_pattern(interpreter.pattern));
 		if (!matched) continue;
-		let definition;
+		const warnings: Array<InterpreterDiagnostic> = [];
+		const interpreter_ctx: CssClassInterpreterContext = {
+			warn: (message, suggestion = null, code = 'class_interpreter') => {
+				warnings.push({ code, level: 'warning', identifier: base_class_name, message, suggestion });
+			},
+			class_definitions: ctx.class_definitions,
+			css_properties: ctx.css_properties
+		};
+		let result: unknown;
 		try {
-			definition = interpreter.interpret(matched, interpreter_ctx);
+			result = interpreter.interpret(matched, interpreter_ctx);
 		} catch (e) {
 			// one class's broken interpreter shouldn't take down the whole render
 			diagnostics.push({
@@ -509,18 +514,52 @@ const resolve_base_class = (
 			});
 			return FAILED;
 		}
-		if (definition) {
-			return {
-				definition: {
-					composite: interpreter.composite,
-					late: interpreter.late,
-					...definition
-				},
-				from_interpreter: true
-			};
+		if (result === null) continue;
+		if (!is_interpret_result(result)) {
+			// plain JS can return anything, and an unrecognized result dropped
+			// silently would read as a class nothing claims. An async
+			// interpreter's rejection is handled here, since unhandled it would
+			// end the process rather than fail the class
+			if (is_thenable(result)) result.then(undefined, () => undefined);
+			diagnostics.push({
+				code: 'class_interpreter_invalid',
+				level: 'error',
+				identifier: base_class_name,
+				message: `Interpreter ${String(interpreter.pattern)} returned an invalid result`,
+				suggestion: 'Return {ok: true, definition}, {ok: false, message}, or null'
+			});
+			return FAILED;
 		}
+		diagnostics.push(...warnings);
+		if (!result.ok) {
+			diagnostics.push({
+				code: result.code ?? 'class_interpreter',
+				level: 'error',
+				identifier: base_class_name,
+				message: result.message,
+				suggestion: result.suggestion ?? null
+			});
+			return FAILED;
+		}
+		return { definition: result.definition, from_interpreter: true };
 	}
 	return null;
+};
+
+const is_thenable = (value: unknown): value is PromiseLike<unknown> =>
+	typeof value === 'object' &&
+	value !== null &&
+	'then' in value &&
+	typeof value.then === 'function';
+
+const is_interpret_result = (value: unknown): value is CssClassInterpretResult => {
+	if (typeof value !== 'object' || value === null || !('ok' in value)) return false;
+	if (value.ok === true) {
+		return (
+			'definition' in value && typeof value.definition === 'object' && value.definition !== null
+		);
+	}
+	return value.ok === false && 'message' in value && typeof value.message === 'string';
 };
 
 // the rule a resolved class renders, or null after reporting why it renders nothing

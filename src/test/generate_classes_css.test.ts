@@ -2,10 +2,7 @@ import { test, describe, assert } from 'vitest';
 
 import { generate_classes_css, to_property_rank } from '#lib/css_class_generation.ts';
 import { css_class_composites } from '#lib/css_class_composites.ts';
-import {
-	css_class_definitions,
-	type CssClassDefinitionInterpreter
-} from '#lib/css_class_definitions.ts';
+import { css_class_definitions, type CssClassInterpreter } from '#lib/css_class_definitions.ts';
 import { css_class_interpreters } from '#lib/css_class_interpreters.ts';
 import {
 	assert_css_contains,
@@ -32,11 +29,11 @@ const BORDER_RADIUS_DEFS = {
 	}
 };
 
-const SIMPLE_LITERAL_INTERPRETER: CssClassDefinitionInterpreter = {
+const SIMPLE_LITERAL_INTERPRETER: CssClassInterpreter = {
 	pattern: /^.+:.+$/,
 	interpret: (matched) => {
 		const [prop, val] = matched[0].split(':');
-		return { declaration: `${prop}: ${val};` };
+		return { ok: true, definition: { declaration: `${prop}: ${val};` } };
 	}
 };
 
@@ -79,9 +76,12 @@ describe('generate_classes_css', () => {
 
 	describe('interpreters', () => {
 		test('uses interpreter for unknown classes', () => {
-			const interpreter: CssClassDefinitionInterpreter = {
+			const interpreter: CssClassInterpreter = {
 				pattern: /^test-(\w+)$/,
-				interpret: (matched) => ({ declaration: `test-prop: ${matched[1]};` })
+				interpret: (matched) => ({
+					ok: true,
+					definition: { declaration: `test-prop: ${matched[1]};` }
+				})
 			};
 
 			const result = generate_classes_css({
@@ -95,10 +95,13 @@ describe('generate_classes_css', () => {
 		});
 
 		test('interpreter can return full ruleset', () => {
-			const interpreter: CssClassDefinitionInterpreter = {
+			const interpreter: CssClassInterpreter = {
 				pattern: /^media-(\w+)$/,
 				interpret: (matched) => ({
-					ruleset: `@media (min-width: 800px) { .media-${matched[1]} { display: ${matched[1]}; } }`
+					ok: true,
+					definition: {
+						ruleset: `@media (min-width: 800px) { .media-${matched[1]} { display: ${matched[1]}; } }`
+					}
 				})
 			};
 
@@ -113,17 +116,11 @@ describe('generate_classes_css', () => {
 		});
 
 		test('collects interpreter diagnostics', () => {
-			const interpreter: CssClassDefinitionInterpreter = {
+			const interpreter: CssClassInterpreter = {
 				pattern: /^warn-(.+)$/,
 				interpret: (matched, ctx) => {
-					ctx.diagnostics.push({
-						code: 'class_interpreter',
-						level: 'warning',
-						message: 'test warning',
-						identifier: matched[0],
-						suggestion: null
-					});
-					return { declaration: `color: ${matched[1]};` };
+					ctx.warn('test warning');
+					return { ok: true, definition: { declaration: `color: ${matched[1]};` } };
 				}
 			};
 
@@ -137,18 +134,244 @@ describe('generate_classes_css', () => {
 			assert.lengthOf(result.diagnostics, 1);
 			assert.strictEqual(result.diagnostics[0]!.message, 'test warning');
 			assert.strictEqual(result.diagnostics[0]!.phase, 'generation');
+			// the generator fills what the interpreter left out
+			assert.strictEqual(result.diagnostics[0]!.code, 'class_interpreter');
+			assert.strictEqual(result.diagnostics[0]!.level, 'warning');
+			assert.strictEqual(result.diagnostics[0]!.identifier, 'warn-red');
+			assert.isNull(result.diagnostics[0]!.suggestion);
+		});
+
+		test('a warning keeps the suggestion and code it was given', () => {
+			const interpreter: CssClassInterpreter = {
+				pattern: /^calc-x$/,
+				interpret: (_matched, ctx) => {
+					ctx.warn('spacing', 'add spaces', 'class_calc_spacing');
+					return { ok: true, definition: { declaration: 'width: 1px;' } };
+				}
+			};
+
+			const result = generate_classes_css({
+				class_names: ['md:calc-x'],
+				class_definitions: {},
+				interpreters: [interpreter],
+				css_properties: null
+			});
+
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.level, d.identifier, d.message, d.suggestion]),
+				[['class_calc_spacing', 'warning', 'md:calc-x', 'spacing', 'add spaces']]
+			);
+		});
+
+		test('the warnings of an interpreter returning null are dropped', () => {
+			const decliner: CssClassInterpreter = {
+				pattern: /^.+:.+$/,
+				interpret: (_matched, ctx) => {
+					ctx.warn('not mine after all');
+					return null;
+				}
+			};
+
+			const result = generate_classes_css({
+				class_names: ['display:flex'],
+				class_definitions: {},
+				interpreters: [decliner, ...css_class_interpreters],
+				css_properties: null
+			});
+
+			assert_css_contains(result.css, '.display\\:flex { display: flex; }');
+			assert.deepEqual(result.diagnostics, []);
+		});
+
+		test('a failure errors for its class and stops the search', () => {
+			const rejecting: CssClassInterpreter = {
+				pattern: /^size-(\w+)$/,
+				interpret: (matched) =>
+					matched[1] === 'huge'
+						? { ok: false, message: 'too big', suggestion: 'use size-lg' }
+						: { ok: true, definition: { declaration: 'width: 1px;' } }
+			};
+			const fallback: CssClassInterpreter = {
+				pattern: /^size-(\w+)$/,
+				interpret: () => ({ ok: true, definition: { declaration: 'width: 2px;' } })
+			};
+
+			const result = generate_classes_css({
+				class_names: ['size-huge', 'size-sm'],
+				class_definitions: {},
+				interpreters: [rejecting, fallback],
+				css_properties: null
+			});
+
+			assert_css_contains(result.css, '.size-sm { width: 1px; }');
+			assert_css_not_contains(result.css, 'size-huge', 'width: 2px');
+			// an error whether or not the class was named explicitly
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.level, d.identifier, d.message, d.suggestion]),
+				[['class_interpreter', 'error', 'size-huge', 'too big', 'use size-lg']]
+			);
+		});
+
+		describe('a failure under a modifier stops the backoff to the whole name', () => {
+			// the classes docs page's example interpreter
+			const grid_cols_interpreter: CssClassInterpreter = {
+				pattern: /^grid-cols-(\d+)$/,
+				interpret: (matched) => {
+					const n = parseInt(matched[1]!, 10);
+					if (n < 1 || n > 24) {
+						return { ok: false, message: `Expected 1 to 24 columns, got ${n}` };
+					}
+					return {
+						ok: true,
+						definition: { declaration: `grid-template-columns: repeat(${n}, minmax(0, 1fr));` }
+					};
+				}
+			};
+
+			test.each([
+				['explicit', new Set(['md:grid-cols-99'])],
+				['implicit', null]
+			] as const)('%s', (_label, explicit_classes) => {
+				const result = generate_classes_css({
+					class_names: ['md:grid-cols-99', 'md:grid-cols-4'],
+					class_definitions: {},
+					interpreters: [grid_cols_interpreter, ...css_class_interpreters],
+					css_properties: new Set(['display', 'grid-template-columns']),
+					explicit_classes
+				});
+
+				assert_css_contains(result.css, '.md\\:grid-cols-4');
+				assert_css_not_contains(result.css, 'grid-cols-99');
+				assert.deepEqual(
+					result.diagnostics.map((d) => [d.code, d.level, d.identifier, d.message]),
+					[['class_interpreter', 'error', 'md:grid-cols-99', 'Expected 1 to 24 columns, got 99']]
+				);
+			});
+		});
+
+		test.each([
+			['an old-shape definition', { declaration: 'color: red;' }],
+			['undefined', undefined],
+			['a success with no definition', { ok: true }],
+			['a failure with no message', { ok: false }],
+			['a string', 'color: red;']
+		])('an interpreter returning %s is reported invalid', (_label, returned) => {
+			const fallback: CssClassInterpreter = {
+				pattern: /^x$/,
+				interpret: () => ({ ok: true, definition: { declaration: 'color: blue;' } })
+			};
+
+			const result = generate_classes_css({
+				class_names: ['x'],
+				class_definitions: {},
+				interpreters: [{ pattern: /^x$/, interpret: () => returned as never }, fallback],
+				css_properties: null
+			});
+
+			assert.strictEqual(result.css, '');
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.level, d.identifier, d.message, d.suggestion]),
+				[
+					[
+						'class_interpreter_invalid',
+						'error',
+						'x',
+						'Interpreter /^x$/ returned an invalid result',
+						'Return {ok: true, definition}, {ok: false, message}, or null'
+					]
+				]
+			);
+		});
+
+		test('an async interpreter that rejects fails its class without an unhandled rejection', async () => {
+			const unhandled: Array<unknown> = [];
+			const on_unhandled = (reason: unknown) => unhandled.push(reason);
+			process.on('unhandledRejection', on_unhandled);
+			try {
+				const result = generate_classes_css({
+					class_names: ['x', 'p_lg'],
+					class_definitions: COMMON_DEFS,
+					interpreters: [
+						{
+							pattern: /^x$/,
+							interpret: (async () => {
+								throw new Error('kaboom');
+							}) as never
+						}
+					],
+					css_properties: null
+				});
+				assert_css_contains(result.css, '.p_lg');
+				assert.deepEqual(
+					result.diagnostics.map((d) => [d.code, d.identifier]),
+					[['class_interpreter_invalid', 'x']]
+				);
+				// a rejection nobody handles is reported after the microtasks drain
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				assert.deepEqual(unhandled, []);
+			} finally {
+				process.off('unhandledRejection', on_unhandled);
+			}
+		});
+
+		test('the literal interpreter keeps the codes that only warn for an implicit class', () => {
+			const css_properties = new Set(['color', 'content']);
+			const class_names = ['hover:bg-blue-500', 'colr:red', 'content:"ab'];
+			const run = (explicit: boolean) =>
+				generate_classes_css({
+					class_names,
+					class_definitions: {},
+					interpreters: css_class_interpreters,
+					css_properties,
+					explicit_classes: explicit ? new Set(class_names) : null
+				}).diagnostics.map((d) => [d.code, d.level, d.identifier]);
+
+			assert.deepEqual(run(false), [
+				['class_property_unknown', 'warning', 'hover:bg-blue-500'],
+				['class_property_unknown', 'warning', 'colr:red'],
+				['class_value_uncontained', 'warning', 'content:"ab']
+			]);
+			assert.deepEqual(run(true), [
+				['class_property_unknown', 'error', 'hover:bg-blue-500'],
+				['class_property_unknown', 'error', 'colr:red'],
+				['class_value_uncontained', 'error', 'content:"ab']
+			]);
+		});
+
+		test('a failure after backing off a pseudo-element keeps the misordered name only a warning', () => {
+			// `marker` is a pseudo-element and a property, so the name backs off
+			// to read it as the base, and the literal interpreter then fails the
+			// whole name, which is malformed either way
+			const class_names = ['before:marker:color:red', 'before:cue:color:red'];
+			const run = (explicit: boolean) =>
+				generate_classes_css({
+					class_names,
+					class_definitions: {},
+					interpreters: css_class_interpreters,
+					css_properties: new Set(['color', 'cue', 'marker']),
+					explicit_classes: explicit ? new Set(class_names) : null
+				}).diagnostics.map((d) => [d.code, d.level, d.identifier]);
+
+			assert.deepEqual(run(false), [
+				['class_modifier_conflict', 'warning', 'before:marker:color:red'],
+				['class_modifier_conflict', 'warning', 'before:cue:color:red']
+			]);
+			assert.deepEqual(run(true), [
+				['class_modifier_conflict', 'error', 'before:marker:color:red'],
+				['class_modifier_conflict', 'error', 'before:cue:color:red']
+			]);
 		});
 
 		test('a throwing interpreter fails its class and the render goes on', () => {
-			const throwing: CssClassDefinitionInterpreter = {
+			const throwing: CssClassInterpreter = {
 				pattern: /^boom-(\w+)$/,
 				interpret: () => {
 					throw new Error('kaboom');
 				}
 			};
-			const fallback: CssClassDefinitionInterpreter = {
+			const fallback: CssClassInterpreter = {
 				pattern: /^boom-(\w+)$/,
-				interpret: () => ({ declaration: 'color: blue;' })
+				interpret: () => ({ ok: true, definition: { declaration: 'color: blue;' } })
 			};
 
 			const result = generate_classes_css({
@@ -184,9 +407,12 @@ describe('generate_classes_css', () => {
 		test.each([['g'], ['y'], ['gy']])(
 			'a pattern with the %s flag matches like one without it',
 			(flags) => {
-				const interpreter: CssClassDefinitionInterpreter = {
+				const interpreter: CssClassInterpreter = {
 					pattern: new RegExp('^order-(\\d+)$', flags),
-					interpret: (matched) => ({ declaration: `order: ${matched[1]};` })
+					interpret: (matched) => ({
+						ok: true,
+						definition: { declaration: `order: ${matched[1]};` }
+					})
 				};
 
 				const result = generate_classes_css({
@@ -488,9 +714,9 @@ describe('generate_classes_css', () => {
 		});
 
 		test('sorts interpreted classes alphabetically', () => {
-			const interpreter: CssClassDefinitionInterpreter = {
+			const interpreter: CssClassInterpreter = {
 				pattern: /^int-(\w+)$/,
-				interpret: (matched) => ({ declaration: `prop: ${matched[1]};` })
+				interpret: (matched) => ({ ok: true, definition: { declaration: `prop: ${matched[1]};` } })
 			};
 
 			const result = generate_classes_css({
@@ -548,9 +774,12 @@ describe('generate_classes_css', () => {
 		});
 
 		test('a state-modified class sorts after its unmodified form', () => {
-			const catch_all_interpreter: CssClassDefinitionInterpreter = {
+			const catch_all_interpreter: CssClassInterpreter = {
 				pattern: /./,
-				interpret: (matched) => ({ declaration: `content: "${matched[0]}";` })
+				interpret: (matched) => ({
+					ok: true,
+					definition: { declaration: `content: "${matched[0]}";` }
+				})
 			};
 
 			const result = generate_classes_css({
@@ -1301,9 +1530,9 @@ describe('generate_classes_css', () => {
 
 	describe('interpreter priority', () => {
 		test('static definition takes priority over interpreter', () => {
-			const interpreter: CssClassDefinitionInterpreter = {
+			const interpreter: CssClassInterpreter = {
 				pattern: /^box$/,
-				interpret: () => ({ declaration: 'from-interpreter: true;' })
+				interpret: () => ({ ok: true, definition: { declaration: 'from-interpreter: true;' } })
 			};
 
 			const result = generate_classes_css({
@@ -1318,13 +1547,13 @@ describe('generate_classes_css', () => {
 		});
 
 		test('first matching interpreter wins', () => {
-			const interpreter1: CssClassDefinitionInterpreter = {
+			const interpreter1: CssClassInterpreter = {
 				pattern: /^test-(.+)$/,
-				interpret: () => ({ declaration: 'first: true;' })
+				interpret: () => ({ ok: true, definition: { declaration: 'first: true;' } })
 			};
-			const interpreter2: CssClassDefinitionInterpreter = {
+			const interpreter2: CssClassInterpreter = {
 				pattern: /^test-(.+)$/,
-				interpret: () => ({ declaration: 'second: true;' })
+				interpret: () => ({ ok: true, definition: { declaration: 'second: true;' } })
 			};
 
 			const result = generate_classes_css({
@@ -1339,13 +1568,13 @@ describe('generate_classes_css', () => {
 		});
 
 		test('interpreter returning null falls through to next', () => {
-			const interpreter1: CssClassDefinitionInterpreter = {
+			const interpreter1: CssClassInterpreter = {
 				pattern: /^test-(.+)$/,
 				interpret: () => null
 			};
-			const interpreter2: CssClassDefinitionInterpreter = {
+			const interpreter2: CssClassInterpreter = {
 				pattern: /^test-(.+)$/,
-				interpret: () => ({ declaration: 'second: true;' })
+				interpret: () => ({ ok: true, definition: { declaration: 'second: true;' } })
 			};
 
 			const result = generate_classes_css({

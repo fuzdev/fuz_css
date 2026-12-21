@@ -12,7 +12,7 @@
 
 import type { Diagnostic, GenerationDiagnostic, SourceLocation } from './diagnostics.ts';
 import { generate_classes_css } from './css_class_generation.ts';
-import type { CssClassDefinition, CssClassDefinitionInterpreter } from './css_class_definitions.ts';
+import type { CssClassDefinition, CssClassInterpreter } from './css_class_definitions.ts';
 import { FUZ_LAYER_ORDER_STATEMENT, render_theme_style, type ResolvedTheme } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import { resolve_css, render_bundled_css } from './css_bundled_resolution.ts';
@@ -150,7 +150,7 @@ export interface GenerateCssOptions {
 	detected_css_variables: Iterable<string>;
 
 	class_definitions: Record<string, CssClassDefinition | undefined>;
-	interpreters: Array<CssClassDefinitionInterpreter>;
+	interpreters: Array<CssClassInterpreter>;
 	/** Valid CSS properties for literal validation, or null to skip. */
 	css_properties: Set<string> | null;
 

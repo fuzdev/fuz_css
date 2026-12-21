@@ -243,12 +243,17 @@ describe('generate_classes_css composites sublayer', () => {
 				interpreters: [
 					{
 						pattern: /^aa$/,
-						late,
-						interpret: () => ({ ruleset: '.aa { color: red; } .aa > * { color: blue; }' })
+						interpret: () => ({
+							ok: true,
+							definition: { ruleset: '.aa { color: red; } .aa > * { color: blue; }', late }
+						})
 					},
 					{
 						pattern: /^zz$/,
-						interpret: () => ({ ruleset: '.zz { color: red; } .zz > * { color: blue; }' })
+						interpret: () => ({
+							ok: true,
+							definition: { ruleset: '.zz { color: red; } .zz > * { color: blue; }' }
+						})
 					}
 				],
 				css_properties: null
@@ -393,7 +398,7 @@ describe('generate_classes_css hidden and the late flag', () => {
 		assert_css_order(run(false), '.faded', '.opacity\\:50\\%');
 	});
 
-	test('the flag is taken from an interpreter', () => {
+	test('the flag is taken from an interpreted definition', () => {
 		// by name `aa-late` would sort first
 		const css = generate_classes_css({
 			class_names: ['aa-late', 'zz-early'],
@@ -401,10 +406,12 @@ describe('generate_classes_css hidden and the late flag', () => {
 			interpreters: [
 				{
 					pattern: /^aa-late$/,
-					late: true,
-					interpret: () => ({ declaration: 'color: red;' })
+					interpret: () => ({ ok: true, definition: { declaration: 'color: red;', late: true } })
 				},
-				{ pattern: /^zz-early$/, interpret: () => ({ declaration: 'color: blue;' }) }
+				{
+					pattern: /^zz-early$/,
+					interpret: () => ({ ok: true, definition: { declaration: 'color: blue;' } })
+				}
 			],
 			css_properties: null
 		}).css;
@@ -489,7 +496,10 @@ describe('generate_classes_css modifier resolution', () => {
 				{
 					pattern: /^grid-cols-(\d+)$/,
 					interpret: (matched) => ({
-						declaration: `grid-template-columns: repeat(${matched[1]}, minmax(0, 1fr));`
+						ok: true,
+						definition: {
+							declaration: `grid-template-columns: repeat(${matched[1]}, minmax(0, 1fr));`
+						}
 					})
 				}
 			],

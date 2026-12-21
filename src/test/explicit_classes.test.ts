@@ -61,16 +61,11 @@ describe('explicit_classes diagnostics', () => {
 			interpreters: [
 				{
 					pattern: /^([^:]+):(.+)$/,
-					interpret: (_match, ctx) => {
-						ctx.diagnostics.push({
-							code: 'class_property_unknown',
-							level: 'error',
-							identifier: 'invalid-property:value',
-							message: 'Unknown CSS property "invalid-property"',
-							suggestion: null
-						});
-						return null;
-					}
+					interpret: () => ({
+						ok: false,
+						message: 'Unknown CSS property "invalid-property"',
+						code: 'class_property_unknown'
+					})
 				}
 			],
 			css_properties: null,
@@ -89,16 +84,11 @@ describe('explicit_classes diagnostics', () => {
 			interpreters: [
 				{
 					pattern: /^([^:]+):(.+)$/,
-					interpret: (_match, ctx) => {
-						ctx.diagnostics.push({
-							code: 'class_property_unknown',
-							level: 'error',
-							identifier: 'invalid-property:value',
-							message: 'Unknown CSS property "invalid-property"',
-							suggestion: null
-						});
-						return null;
-					}
+					interpret: () => ({
+						ok: false,
+						message: 'Unknown CSS property "invalid-property"',
+						code: 'class_property_unknown'
+					})
 				}
 			],
 			css_properties: null
@@ -112,24 +102,19 @@ describe('explicit_classes diagnostics', () => {
 	});
 
 	test('structural errors remain errors for non-explicit classes', () => {
-		// Structural errors like unknown composes or circular refs stay as errors
-		// regardless of whether the class is explicit - they indicate broken definitions
+		// a failure under any other code stays an error whether or not the class
+		// is explicit, since it reports a broken definition
 		const result = generate_classes_css({
 			class_names: ['some-class:value'],
 			class_definitions: {},
 			interpreters: [
 				{
 					pattern: /^([^:]+):(.+)$/,
-					interpret: (_match, ctx) => {
-						ctx.diagnostics.push({
-							code: 'class_composes_cycle',
-							level: 'error',
-							identifier: 'some-class:value',
-							message: 'Circular reference detected',
-							suggestion: null
-						});
-						return null;
-					}
+					interpret: () => ({
+						ok: false,
+						message: 'Circular reference detected',
+						code: 'class_composes_cycle'
+					})
 				}
 			],
 			css_properties: null

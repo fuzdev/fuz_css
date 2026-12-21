@@ -56,10 +56,10 @@ export interface SourceLocation {
  * - `class_composes_cycle` - `composes` entries that reach back to the class being resolved
  * - `class_composes_redundant` - a `composes` entry another entry already includes
  * - `class_composes_modified` - a modified class in `composes`
- * - `class_composes_interpreter` - a `composes` entry naming an interpreter
  * - `class_composes_ruleset` - a `composes` entry naming a ruleset class
- * - `class_interpreter` - reported by a custom interpreter, for what the other codes don't cover
+ * - `class_interpreter` - reported by a custom interpreter, for what the other codes don't cover (the default `code` of a failure or a `warn`)
  * - `class_interpreter_threw` - an interpreter that threw, which fails its class and no other
+ * - `class_interpreter_invalid` - an interpreter that returned something other than a result or null
  *
  * Elements:
  * - `element_unstyled` - an included element no base style rule targets
@@ -104,10 +104,10 @@ export type DiagnosticCode =
 	| 'class_composes_cycle'
 	| 'class_composes_redundant'
 	| 'class_composes_modified'
-	| 'class_composes_interpreter'
 	| 'class_composes_ruleset'
 	| 'class_interpreter'
 	| 'class_interpreter_threw'
+	| 'class_interpreter_invalid'
 	| 'element_unstyled'
 	| 'element_unknown'
 	| 'variable_unknown'
@@ -163,8 +163,10 @@ export interface GenerationDiagnostic extends BaseDiagnostic {
 export type Diagnostic = ExtractionDiagnostic | GenerationDiagnostic;
 
 /**
- * Diagnostic from CSS class interpretation.
- * Used internally by interpreters; converted to `GenerationDiagnostic` with locations.
+ * Diagnostic from resolving a class: the CSS-literal parser, the class
+ * resolution, and what the generator records for an interpreter. Internal;
+ * converted to `GenerationDiagnostic` with locations. An interpreter reports
+ * through its result and `CssClassInterpreterContext.warn` instead.
  */
 export interface InterpreterDiagnostic extends BaseDiagnostic {
 	/** The subject - the class name this diagnostic refers to. */

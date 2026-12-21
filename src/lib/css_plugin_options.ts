@@ -45,7 +45,7 @@
 import type { Parser } from 'acorn';
 
 import type { FileFilter } from './file_filter.ts';
-import type { CssClassDefinition, CssClassDefinitionInterpreter } from './css_class_definitions.ts';
+import type { CssClassDefinition, CssClassInterpreter } from './css_class_definitions.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import type { FsDeps } from './deps.ts';
 
@@ -110,13 +110,13 @@ export type ClassDefinitionsOption =
  *
  * Supports three forms:
  * - `undefined` - Use the default interpreters (the CSS-literal interpreter)
- * - `Array<CssClassDefinitionInterpreter>` - Interpreters replacing the defaults
- * - `(defaults) => Array<CssClassDefinitionInterpreter>` - Callback returning
+ * - `Array<CssClassInterpreter>` - Interpreters replacing the defaults
+ * - `(defaults) => Array<CssClassInterpreter>` - Callback returning
  *   the interpreters to use, which receives a copy of the defaults
  */
 export type ClassInterpretersOption =
-	| Array<CssClassDefinitionInterpreter>
-	| ((defaults: Array<CssClassDefinitionInterpreter>) => Array<CssClassDefinitionInterpreter>)
+	| Array<CssClassInterpreter>
+	| ((defaults: Array<CssClassInterpreter>) => Array<CssClassInterpreter>)
 	| undefined;
 
 /**

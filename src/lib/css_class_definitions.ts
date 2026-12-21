@@ -1,7 +1,7 @@
 /**
  * Built-in CSS class definitions combining composites, keyword classes, and
- * token classes, and the definition types custom classes are authored with
- * (`CssClassDefinition`, `CssClassDefinitionInterpreter`).
+ * token classes, and the types custom classes are authored with: definitions
+ * (`CssClassDefinition`) and interpreters (`CssClassInterpreter`).
  *
  * Token classes map to CSS variables (design tokens), and keyword classes are
  * CSS value keywords that identify their property (`flex`, `sticky`). For
@@ -11,7 +11,7 @@
  * @module
  */
 
-import type { InterpreterDiagnostic } from './diagnostics.ts';
+import type { DiagnosticCode } from './diagnostics.ts';
 import type { ClassDefinitionsOption } from './css_plugin_options.ts';
 import {
 	generate_classes,
@@ -89,26 +89,39 @@ export interface CssClassDefinitionRuleset extends CssClassDefinitionBase {
 	declaration?: never;
 }
 
-/** Static definitions (not interpreter-based). */
-export type CssClassDefinitionStatic =
+/**
+ * A class definition: a `composes` list, a `declaration` (optionally seeded
+ * with `composes`), or a `ruleset`. The class registry holds these, and an
+ * interpreter returns one; interpreters themselves go in the
+ * `class_interpreters` option, not the registry.
+ */
+export type CssClassDefinition =
 	CssClassDefinitionComposition | CssClassDefinitionDeclaration | CssClassDefinitionRuleset;
 
-/** Full union including interpreters. */
-export type CssClassDefinition = CssClassDefinitionStatic | CssClassDefinitionInterpreter;
+/**
+ * What a `CssClassInterpreter` returns for a class its pattern matched: a
+ * definition, rendered like a static one, or a failure, which errors for the
+ * class (`code` defaults to `class_interpreter`) and stops the search for
+ * it. Return null instead when the class isn't the interpreter's, so the
+ * next interpreter, or the name read with fewer leading modifiers, can claim
+ * it.
+ */
+export type CssClassInterpretResult =
+	| { ok: true; definition: CssClassDefinition }
+	| { ok: false; message: string; suggestion?: string | null; code?: DiagnosticCode };
 
 /**
- * Context passed to CSS class interpreters.
- * Provides access to diagnostics collection and the class registry.
+ * Context passed to CSS class interpreters: a way to report warnings, and
+ * the registry and property set the class resolves against.
  */
 export interface CssClassInterpreterContext {
 	/**
-	 * Diagnostics array to collect warnings and errors. Each carries a `code` -
-	 * `class_interpreter` unless a more specific `DiagnosticCode` fits; an error
-	 * coded `class_property_unknown`, `class_modifier_unknown`, or
-	 * `class_value_uncontained` warns instead for a class nobody named
-	 * explicitly.
+	 * Reports a warning for the class being interpreted. `code` defaults to
+	 * `class_interpreter`, and `suggestion` to none. The warnings survive only
+	 * when the interpreter's result is used: an interpreter returning null
+	 * leaves none behind.
 	 */
-	diagnostics: Array<InterpreterDiagnostic>;
+	warn: (message: string, suggestion?: string | null, code?: DiagnosticCode) => void;
 	/** All known CSS class definitions (token + composite classes). */
 	class_definitions: Record<string, CssClassDefinition | undefined>;
 	/** Valid CSS properties for literal validation, or null to skip validation. */
@@ -121,26 +134,31 @@ export interface CssClassInterpreterContext {
  * An interpreter sees a class name with its modifiers already stripped -
  * `md:hover:grid-cols-4` reaches it as `grid-cols-4` - and returns a
  * definition like a static one, so modifiers, ordering, and layering apply to
- * what it returns the same as to a static class. A `ruleset` names the class
- * it was given; the generator renames it to the full modified class. What
- * an interpreter returns renders verbatim, so containing values built from
- * class names found in markup is the interpreter's job.
+ * what it returns the same as to a static class; `composite` and `late` go
+ * on that definition. A `ruleset` names the class it was given; the
+ * generator renames it to the full modified class. What an interpreter
+ * returns renders verbatim, so containing values built from class names
+ * found in markup is the interpreter's job.
+ *
+ * Interpreters run in order, and the first to return a result decides the
+ * class: a definition renders, and a failure errors with no other reading
+ * of the name tried. An interpreter that throws fails its class the same
+ * way, under `class_interpreter_threw`. The `pattern` matches as if it had no
+ * `g` or `y` flag.
  *
  * Leading segments named like modifiers are stripped greedily, and the
  * generator backs off one at a time, so an interpreter is offered the
  * shortest base first: `marker:none` arrives as `none` before the full
  * literal, since `marker` is also a pseudo-element modifier (`cue` likewise).
- * A broad pattern shouldn't claim such a sub-base.
+ * A broad pattern should return null for such a sub-base, since a failure
+ * there stops the search before the full name is tried.
  */
-export interface CssClassDefinitionInterpreter extends CssClassDefinitionBase {
+export interface CssClassInterpreter {
 	pattern: RegExp;
-	/**
-	 * @mutates `ctx.diagnostics` - implementations push errors/warnings to the diagnostics array
-	 */
 	interpret: (
 		matched: RegExpMatchArray,
 		ctx: CssClassInterpreterContext
-	) => CssClassDefinitionStatic | null;
+	) => CssClassInterpretResult | null;
 }
 
 // `0` as-is, a radius variant as its `--border_radius_*` variable
@@ -439,15 +457,18 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
  * Resolves the `class_definitions` option against the built-in definitions.
  * A record merges over the defaults, taking precedence over a default with
  * the same name, and a callback receives a copy of the defaults and returns
- * the whole set.
+ * the whole set. An entry with a `pattern` is refused, since an interpreter
+ * in the registry would never run.
  *
  * @param option - the `class_definitions` option
  * @returns the class definitions to generate with
- * @throws Error - if a callback returns something other than an object
+ * @throws Error - if a callback returns something other than an object, or an entry has a `pattern`
  */
 export const resolve_class_definitions = (
 	option: ClassDefinitionsOption
 ): Record<string, CssClassDefinition | undefined> => {
+	// whatever the merge becomes, the definitions it takes from the consumer
+	// must pass `assert_no_interpreter_entries`
 	if (typeof option === 'function') {
 		const result: unknown = option({ ...css_class_definitions });
 		if (typeof result !== 'object' || result === null || Array.isArray(result)) {
@@ -457,7 +478,25 @@ export const resolve_class_definitions = (
 				}`
 			);
 		}
-		return result as Record<string, CssClassDefinition | undefined>;
+		const definitions = result as Record<string, CssClassDefinition | undefined>;
+		assert_no_interpreter_entries(definitions);
+		return definitions;
 	}
-	return option ? { ...css_class_definitions, ...option } : css_class_definitions;
+	if (!option) return css_class_definitions;
+	assert_no_interpreter_entries(option);
+	return { ...css_class_definitions, ...option };
+};
+
+// the registry holds definitions only, but nothing stops plain JS (or a cast)
+// from putting an interpreter there, where it would never run
+const assert_no_interpreter_entries = (
+	definitions: Record<string, CssClassDefinition | undefined>
+): void => {
+	for (const [name, definition] of Object.entries(definitions)) {
+		if (typeof definition === 'object' && definition !== null && 'pattern' in definition) {
+			throw new Error(
+				`class_definitions entry "${name}" has a pattern: interpreters go in class_interpreters`
+			);
+		}
+	}
 };

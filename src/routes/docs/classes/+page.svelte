@@ -1580,32 +1580,41 @@ vite_plugin_fuz_css({
 			For advanced use cases, you can define custom interpreters that generate CSS from arbitrary
 			class name patterns. This is similar to UnoCSS's dynamic rules, which also use regex +
 			function patterns. An interpreter has a regex <code>pattern</code> and an
-			<code>interpret</code> function that returns a definition shaped like a static one - a
-			<code>declaration</code>, a <code>ruleset</code>, or <code>composes</code> - or
-			<code>null</code> to pass:
+			<code>interpret</code> function that returns <code>{'{ok: true, definition}'}</code> with a
+			definition shaped like a static one (a <code>declaration</code>, a <code>ruleset</code>, or
+			<code>composes</code>), <code>{'{ok: false, message}'}</code> to reject a class it matched, or
+			<code>null</code> when the class isn't its own:
 		</p>
 		<Code
 			lang="ts"
-			content={`import type {CssClassDefinitionInterpreter} from '@fuzdev/fuz_css/css_class_definitions.ts';
+			content={`import type {CssClassInterpreter} from '@fuzdev/fuz_css/css_class_definitions.ts';
 
 // Example: grid-cols-N classes like "grid-cols-4"
 // Unlike composites, interpreters can parameterize values
-const grid_cols_interpreter: CssClassDefinitionInterpreter = {
+const grid_cols_interpreter: CssClassInterpreter = {
   pattern: /^grid-cols-(\\d+)$/,
   interpret: (matched) => {
     const n = parseInt(matched[1]!, 10);
-    if (n < 1 || n > 24) return null;
-    return {declaration: \`grid-template-columns: repeat(\${n}, minmax(0, 1fr));\`};
+    if (n < 1 || n > 24) {
+      return {ok: false, message: \`Expected 1 to 24 columns, got \${n}\`};
+    }
+    return {
+      ok: true,
+      definition: {declaration: \`grid-template-columns: repeat(\${n}, minmax(0, 1fr));\`},
+    };
   },
 };`}
 		/>
 		<p>
 			This generates <code>grid-cols-1</code> through <code>grid-cols-24</code> on-demand, something
 			that would require 24 separate composite definitions, and <code>md:grid-cols-4</code> works
-			with no extra code. Return <code>composite: true</code> alongside a multi-property declaration
-			to render it in the composites sublayer. Note the classes for this example could also be
-			created as composites with a helper function - fuz_css uses this strategy internally to create
-			its token classes in <ModuleLink module_path="css_class_definitions.ts" />.
+			with no extra code. <code>grid-cols-99</code> is an error naming the message, and no other
+			interpreter is tried for it; returning <code>null</code> instead would hand the class on, so
+			<code>md:grid-cols-99</code> would reach the CSS-literal interpreter as an unknown property
+			<code>md</code>. Set <code>composite: true</code> on a returned multi-property declaration to
+			render it in the composites sublayer. Note the classes for this example could also be created
+			as composites with a helper function - fuz_css uses this strategy internally to create its
+			token classes in <ModuleLink module_path="css_class_definitions.ts" />.
 		</p>
 		<p>Register with the Vite plugin:</p>
 		<Code
@@ -1615,11 +1624,12 @@ const grid_cols_interpreter: CssClassDefinitionInterpreter = {
 })`}
 		/>
 		<p>
-			The interpreter context provides access to <code>class_definitions</code>,
-			<code>css_properties</code> (for validation), and <code>diagnostics</code> (for
-			errors/warnings). This enables full programmatic control over class-to-CSS generation. A
-			diagnostic you push names a <code>code</code> from <DeclarationLink name="DiagnosticCode" />,
-			<code>class_interpreter</code> when nothing more specific fits.
+			The interpreter context provides <code>class_definitions</code>, <code>css_properties</code>
+			(for validation), and <code>warn(message, suggestion?, code?)</code> to report a warning for
+			the class, kept only when the interpreter's result is used. A failure and a warning can name a
+			<code>code</code> from <DeclarationLink name="DiagnosticCode" />, defaulting to
+			<code>class_interpreter</code>. An interpreter that throws, or returns anything else, fails
+			its class with an error, and the rest of the CSS still renders.
 		</p>
 		<aside>
 			An array of interpreters replaces the defaults entirely, so keep the defaults the callback

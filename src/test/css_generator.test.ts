@@ -10,7 +10,7 @@ import { test, describe, assert, vi, afterEach } from 'vitest';
 import { create_css_generator } from '#lib/css_generator.ts';
 import { extract_from_svelte } from '#lib/css_class_extractor.ts';
 import type { CssGeneratorBaseOptions } from '#lib/css_plugin_options.ts';
-import type { CssClassDefinitionInterpreter } from '#lib/css_class_definitions.ts';
+import type { CssClassInterpreter } from '#lib/css_class_definitions.ts';
 import { assert_css_contains, assert_css_not_contains } from './test_helpers.ts';
 
 /** Renders one Svelte source through a generator, collecting logged diagnostics. */
@@ -166,10 +166,11 @@ describe('class options over the defaults', () => {
 	const SOURCE = '<div class="my_gap p_md p_lg display:flex grid-cols-3"></div>';
 	const MY_GAP = { declaration: 'gap: 3px;' };
 
-	const grid_cols_interpreter: CssClassDefinitionInterpreter = {
+	const grid_cols_interpreter: CssClassInterpreter = {
 		pattern: /^grid-cols-(\d+)$/,
 		interpret: (matched) => ({
-			declaration: `grid-template-columns: repeat(${matched[1]}, 1fr);`
+			ok: true,
+			definition: { declaration: `grid-template-columns: repeat(${matched[1]}, 1fr);` }
 		})
 	};
 
@@ -232,6 +233,16 @@ describe('class options over the defaults', () => {
 				assert.throws(
 					() => create({ class_definitions: () => result as never }),
 					/class_definitions callback must return an object/
+				);
+			}
+		});
+
+		test('an entry with a pattern fails creation, from a record or a callback', () => {
+			const entry = { grid_cols: grid_cols_interpreter } as never;
+			for (const class_definitions of [entry, () => entry]) {
+				assert.throws(
+					() => create({ class_definitions }),
+					'class_definitions entry "grid_cols" has a pattern: interpreters go in class_interpreters'
 				);
 			}
 		});

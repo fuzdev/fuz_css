@@ -12,7 +12,7 @@
 import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
 
 import type { InterpreterDiagnostic } from './diagnostics.ts';
-import type { CssClassDefinition, CssClassDefinitionStatic } from './css_class_definitions.ts';
+import type { CssClassDefinition } from './css_class_definitions.ts';
 import {
 	try_resolve_literal,
 	extract_segments,
@@ -42,7 +42,7 @@ export type ResolveComposesResult =
  * @returns combined declaration or an error
  */
 export const resolve_class_definition = (
-	def: CssClassDefinitionStatic,
+	def: CssClassDefinition,
 	class_name: string,
 	definitions: Record<string, CssClassDefinition | undefined>,
 	css_properties: Set<string> | null = null
@@ -110,7 +110,7 @@ export const resolve_class_definition = (
  * Resolves an array of class names to their combined CSS declarations.
  *
  * Recursively resolves nested `composes` arrays and combines all declarations.
- * Validates that referenced classes exist and are resolvable (not rulesets or interpreters).
+ * Validates that referenced classes exist and are resolvable (not rulesets).
  * Supports unmodified CSS literals (e.g., `text-align:center`) in the composes array.
  *
  * Deduplication behavior:
@@ -268,20 +268,6 @@ export const resolve_composes = (
 					identifier: original_class_name,
 					message: `Unknown class "${name}" in composes array`,
 					suggestion: `Check that "${name}" is defined in class_definitions`
-				}
-			};
-		}
-
-		// Only static definitions allowed (not interpreters)
-		if ('pattern' in def) {
-			return {
-				ok: false,
-				error: {
-					code: 'class_composes_interpreter',
-					level: 'error',
-					identifier: original_class_name,
-					message: `Cannot reference interpreter pattern "${name}" in composes array`,
-					suggestion: 'Only static class definitions can be referenced'
 				}
 			};
 		}

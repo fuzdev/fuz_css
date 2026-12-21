@@ -4,11 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { DiagnosticCode, GenerationDiagnostic } from '#lib/diagnostics.ts';
 import { extract_from_svelte, extract_from_ts } from '#lib/css_class_extractor.ts';
 import { generate_classes_css } from '#lib/css_class_generation.ts';
-import type {
-	CssClassDefinition,
-	CssClassDefinitionInterpreter,
-	CssClassDefinitionStatic
-} from '#lib/css_class_definitions.ts';
+import type { CssClassDefinition, CssClassInterpreter } from '#lib/css_class_definitions.ts';
 import { css_class_interpreters } from '#lib/css_class_interpreters.ts';
 import { css_class_composites } from '#lib/css_class_composites.ts';
 import { parse_css_literal } from '#lib/css_literal.ts';
@@ -39,7 +35,7 @@ const to_emitted = (
 const classes = (
 	class_name: string,
 	class_definitions: Record<string, CssClassDefinition | undefined> = {},
-	interpreters: Array<CssClassDefinitionInterpreter> = css_class_interpreters
+	interpreters: Array<CssClassInterpreter> = css_class_interpreters
 ): Array<Emitted> =>
 	to_emitted(
 		generate_classes_css({
@@ -88,7 +84,7 @@ const css = (overrides: Partial<GenerateCssOptions>): Array<Emitted> =>
 		}).diagnostics
 	);
 
-const declaration = (d: string): CssClassDefinitionStatic => ({ declaration: d });
+const declaration = (d: string): CssClassDefinition => ({ declaration: d });
 
 /**
  * One input per code, with the diagnostics it emits. Typed as a record over
@@ -127,8 +123,6 @@ const cases: Record<DiagnosticCode, () => Array<Emitted>> = {
 		}),
 	class_composes_modified: () =>
 		classes('a', { a: { composes: ['hover:b'] }, b: declaration('color: red;') }),
-	class_composes_interpreter: () =>
-		classes('a', { a: { composes: ['i'] }, i: { pattern: /^i$/, interpret: () => null } }),
 	class_composes_ruleset: () =>
 		classes('a', {
 			a: { composes: ['r'] },
@@ -139,14 +133,8 @@ const cases: Record<DiagnosticCode, () => Array<Emitted>> = {
 			{
 				pattern: /^x$/,
 				interpret: (_matched, ctx) => {
-					ctx.diagnostics.push({
-						code: 'class_interpreter',
-						level: 'warning',
-						message: 'reported by the interpreter',
-						suggestion: null,
-						identifier: 'x'
-					});
-					return { declaration: 'color: red;' };
+					ctx.warn('reported by the interpreter');
+					return { ok: true, definition: { declaration: 'color: red;' } };
 				}
 			}
 		]),
@@ -158,6 +146,10 @@ const cases: Record<DiagnosticCode, () => Array<Emitted>> = {
 					throw new Error('kaboom');
 				}
 			}
+		]),
+	class_interpreter_invalid: () =>
+		classes('x', {}, [
+			{ pattern: /^x$/, interpret: () => ({ declaration: 'color: red;' }) as never }
 		]),
 	element_unstyled: () =>
 		resolution('', [], { detected_elements: new Set(['blink']), warn_unmatched_elements: true }),
@@ -221,10 +213,10 @@ const subjects: Record<DiagnosticCode, string | null> = {
 	class_composes_cycle: 'a',
 	class_composes_redundant: 'a',
 	class_composes_modified: 'a',
-	class_composes_interpreter: 'a',
 	class_composes_ruleset: 'a',
 	class_interpreter: 'x',
 	class_interpreter_threw: 'x',
+	class_interpreter_invalid: 'x',
 	element_unstyled: 'blink',
 	element_unknown: 'blink',
 	variable_unknown: 'nope',
