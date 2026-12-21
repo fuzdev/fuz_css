@@ -588,7 +588,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		hook: true
 	},
 	{
-		// how a link is marked at rest; hover and selected carry their own
+		// how a link is marked at rest; hover carries its own, and the current link has none
 		name: 'link_decoration',
 		kind: 'enum',
 		axis: 'typography',

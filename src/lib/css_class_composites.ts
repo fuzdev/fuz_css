@@ -97,9 +97,9 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 	selectable: {
 		ruleset: `
 			.selectable {
-				--button_fill: color-mix(in oklab, var(--shade_50) 8%, transparent);
-				--button_fill_hover: color-mix(in oklab, var(--shade_50) 16%, transparent);
-				--button_fill_active: color-mix(in oklab, var(--shade_50) 24%, transparent);
+				--button_fill: color-mix(in oklab, var(--fill, var(--shade_50)) 8%, transparent);
+				--button_fill_hover: color-mix(in oklab, var(--fill, var(--shade_50)) 16%, transparent);
+				--button_fill_active: color-mix(in oklab, var(--fill, var(--shade_50)) 24%, transparent);
 				cursor: pointer;
 				background-color: var(--button_fill);
 				/* the border role, so the edge follows the contrast knob and .plain can
@@ -108,7 +108,14 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				border-style: var(--border_style);
 				border-width: var(--border_width);
 			}
-			.selectable:hover {
+			/* on the anchor itself, since a decoration propagates to the content
+				and can't be removed there - neither the link hover nor an underlined
+				theme reaches it */
+			a.selectable {
+				text-decoration: none;
+			}
+			/* a disabled one doesn't react */
+			.selectable:where(:not(:disabled):not([aria-disabled='true'])):hover {
 				background-color: var(--button_fill_hover);
 			}
 			.selectable.selected,
@@ -127,6 +134,9 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			}
 			.selectable.selected.deselectable:not(:disabled):not([aria-disabled='true']) {
 				cursor: pointer;
+			}
+			.selectable:is(:disabled, [aria-disabled='true']) {
+				cursor: default;
 			}
 			/* Highlight marks selection alone, so a focus ring and the edge take the
 				text color; before the selected rules, which outrank it to keep their ring */
@@ -180,7 +190,17 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			.clickable:focus-visible {
 				transform: var(--clickable_transform_focus, scale3d(1.07, 1.07, 1.07));
 			}
-			.clickable:hover {
+			/* on the anchor itself, since a decoration propagates to the content
+				and can't be removed there - neither the link hover nor an underlined
+				theme reaches it */
+			a.clickable {
+				text-decoration: none;
+			}
+			.clickable:is(:disabled, [aria-disabled='true']) {
+				cursor: default;
+			}
+			/* a disabled one doesn't react */
+			.clickable:where(:not(:disabled):not([aria-disabled='true'])):hover {
 				transform: var(--clickable_transform_hover, scale3d(1.1, 1.1, 1.1));
 			}
 			.clickable:where(:not(:disabled):not([aria-disabled='true'])):active,
@@ -319,12 +339,18 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 		`
 	},
 	// TODO maybe this belongs with the reset, like `selected`? or does `selected` belong here?
+	// no edge at rest, hovered, or pressed - the base button mixes its hover and
+	// press edges from `--border_color` toward `--shade_max`, which would leave a
+	// faint one - and no fill or shadow but on an enabled one's hover, so a
+	// disabled `.plain.selectable` doesn't tint
 	plain: {
 		ruleset: `
 			.plain:not(.selected, [aria-pressed='true']) {
 				--border_color: transparent;
+				--button_border_color_hover: transparent;
+				--button_border_color_active: transparent;
 			}
-			.plain:not(.selected, [aria-pressed='true'], :hover) {
+			.plain:not(.selected, [aria-pressed='true']):where(:not(:hover), :disabled, [aria-disabled='true']) {
 				box-shadow: none;
 				--button_fill: transparent;
 			}
@@ -334,7 +360,6 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 	menuitem: {
 		ruleset: `
 			.menuitem {
-				--border_color: var(--border_color_30);
 				border-radius: 0;
 				position: relative;
 				cursor: pointer;
@@ -360,17 +385,24 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			.menuitem.selected.deselectable:not(:disabled):not([aria-disabled='true']) {
 				cursor: pointer;
 			}
-			.menuitem:hover {
-				--border_color: var(--border_color_30);
+			.menuitem:is(:disabled, [aria-disabled='true']) {
+				cursor: default;
+			}
+			/* on the anchor itself, since a decoration propagates to the content
+				and can't be removed there - neither the link hover nor an underlined
+				theme reaches it */
+			a.menuitem {
+				text-decoration: none;
+			}
+			/* a disabled one doesn't react */
+			.menuitem:where(:not(:disabled):not([aria-disabled='true'])):hover {
 				background-color: var(--ink_10);
 			}
 			.menuitem:where(:not(:disabled):not([aria-disabled='true'])):active {
-				--border_color: var(--border_color_30);
 				background-color: var(--ink_20);
 			}
-			/* hover deepens the fill and keeps the selected edge */
-			.menuitem:is(.selected, [aria-pressed='true']):hover {
-				--border_color: var(--accent_50);
+			/* hover deepens the selected fill */
+			.menuitem:is(.selected, [aria-pressed='true']):where(:not(:disabled):not([aria-disabled='true'])):hover {
 				background-color: var(--ink_20);
 			}
 			.menuitem.plain {
@@ -451,7 +483,7 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				display: block;
 				content: '';
 				border: 4px solid transparent;
-				border-left-color: var(--text_70);
+				border-left-color: currentcolor;
 			}
 		`
 	},
@@ -465,8 +497,12 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				background-color: var(--ink_10);
 				border-radius: var(--border_radius, var(--border_radius_xs));
 			}
+			/* on the anchor itself, since a decoration propagates to the content
+				and can't be removed there - neither the link hover nor an underlined
+				theme reaches it */
 			a.chip {
 				font-weight: 600;
+				text-decoration: none;
 			}
 			/* each tone class puts its scale in effect as the --tone_NN stops a
 				chip reads, here rather than in the base styles, so a colored chip

@@ -184,7 +184,7 @@ describe('generate_classes_css modifiers', () => {
 				result.css,
 				'@media (width >= 48rem)',
 				'.md\\:selectable',
-				'.md\\:selectable:hover',
+				".md\\:selectable:where(:not(:disabled):not([aria-disabled='true'])):hover",
 				'.md\\:selectable.selected'
 			);
 		});
@@ -295,7 +295,7 @@ describe('generate_classes_css modifiers', () => {
 			assert_css_contains(
 				result.css,
 				".focus\\:plain:not(.selected, [aria-pressed='true']):focus",
-				".focus\\:plain:not(.selected, [aria-pressed='true'], :hover):focus"
+				".focus\\:plain:not(.selected, [aria-pressed='true']):where(:not(:hover), :disabled, [aria-disabled='true']):focus"
 			);
 		});
 
@@ -312,7 +312,7 @@ describe('generate_classes_css modifiers', () => {
 				'@media (width >= 48rem)',
 				'.md\\:clickable',
 				'.md\\:clickable:focus',
-				'.md\\:clickable:hover',
+				".md\\:clickable:where(:not(:disabled):not([aria-disabled='true'])):hover",
 				".md\\:clickable:where(:not(:disabled):not([aria-disabled='true'])):active"
 			);
 		});
@@ -417,7 +417,7 @@ describe('generate_classes_css modifiers', () => {
 				result.css,
 				".hover\\:plain:not(.selected, [aria-pressed='true']):hover",
 				// already names :hover, so only the class is renamed
-				".hover\\:plain:not(.selected, [aria-pressed='true'], :hover) {"
+				".hover\\:plain:not(.selected, [aria-pressed='true']):where(:not(:hover), :disabled, [aria-disabled='true']) {"
 			);
 			assert_css_not_contains(result.css, ':hover:hover', ':hover):hover');
 			assert.isAbove(result.diagnostics.length, 0);

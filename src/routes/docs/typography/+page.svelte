@@ -154,7 +154,8 @@
 		<p>Font weight values can be any integer from 1 to 1000.</p>
 		<p>
 			A theme sets <MdnLink path="Web/CSS/font-weight" /> with <code>--font_weight</code> for body
-			text, <code>--link_font_weight</code> for links (default <code>700</code>), and
+			text, <code>--link_font_weight</code> for links (default <code>700</code>; the current page's
+			link and a link in a heading take the weight around them), and
 			<code>--heading_font_weight</code> for headings. There's no scale of weight tokens, but there
 			are <TomeLink slug="classes" hash="Utility-class-types">utility classes</TomeLink>.
 		</p>

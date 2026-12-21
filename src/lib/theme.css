@@ -1555,10 +1555,9 @@
 		--line_height_lg: 1.8;
 		--line_height_xl: 2.2;
 		--link_color: var(--accent_60);
-		--link_font_weight: 700; /* link font weight, which a link in a heading gives up for the heading weight */
+		--link_font_weight: 700; /* link font weight, which the current link and a link in a heading give up for the surrounding weight */
 		--link_decoration: none;
 		--link_decoration_hover: underline;
-		--link_decoration_selected: underline;
 		--link_color_selected: var(--text_color);
 		--selection_color: oklch(
 			var(--_palette_lightness_20)

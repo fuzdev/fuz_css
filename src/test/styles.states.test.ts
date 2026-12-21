@@ -324,7 +324,11 @@ describe('selected composites', () => {
 			}
 		}
 		// hover changes the fill alone
-		const hover = rules.find((r) => r.selector === '.selectable:hover' && r.media.length === 0);
+		const hover = rules.find(
+			(r) =>
+				r.selector === ".selectable:where(:not(:disabled):not([aria-disabled='true'])):hover" &&
+				r.media.length === 0
+		);
 		assert(hover);
 		assert.deepEqual([...hover.declarations.keys()], ['background-color']);
 		const plain = resolve_declarations(
@@ -347,6 +351,113 @@ describe('selected composites', () => {
 		const unselected = resolve_declarations(rules, null, '<button class="plain"></button>');
 		assert.strictEqual(unselected.get('--button_fill'), 'transparent');
 		assert.strictEqual(unselected.get('--border_color'), 'transparent');
+	});
+
+	test('a .plain button shows no edge hovered or pressed', () => {
+		// the base button mixes these from the transparent role toward
+		// `--shade_max`, which would leave a faint edge
+		const rules = flatten_rules(composite_css('plain'));
+		for (const state of STATES) {
+			const declarations = resolve_declarations(
+				rules,
+				null,
+				`<button class="plain" ${state}></button>`
+			);
+			assert.strictEqual(declarations.get('--button_border_color_hover'), 'transparent', state);
+			assert.strictEqual(declarations.get('--button_border_color_active'), 'transparent', state);
+		}
+	});
+
+	test('a .menuitem edge reads the border role unless selected or pressed', () => {
+		const rules = flatten_rules(composite_css('menuitem'));
+		for (const state of STATES) {
+			const html = `<button class="menuitem" ${state}></button>`;
+			assert.isUndefined(resolve_declarations(rules, null, html).get('--border_color'), html);
+		}
+	});
+});
+
+describe('composite anchors and disabled composites', () => {
+	const ANCHOR_COMPOSITES = ['menuitem', 'chip', 'selectable', 'clickable'];
+	const DISABLED_COMPOSITES = ['menuitem', 'selectable', 'clickable'];
+
+	test('an anchor composite never underlines', () => {
+		// on the anchor, since a decoration propagates to the content and can't
+		// be removed there; the composites layer outranks the base link rules
+		for (const name of ANCHOR_COMPOSITES) {
+			const rules = flatten_rules(composite_css(name));
+			for (const state of ['', 'data-hover']) {
+				const html = `<a class="${name}" ${state}></a>`;
+				assert.strictEqual(
+					resolve_declarations(rules, null, html).get('text-decoration'),
+					'none',
+					html
+				);
+			}
+			// a `del` keeps its own decoration
+			assert.isUndefined(
+				resolve_declarations(rules, null, `<del class="${name}"></del>`).get('text-decoration'),
+				name
+			);
+		}
+	});
+
+	test('a disabled composite takes the default cursor and no hover change', () => {
+		// order-independent, since the composites' rules differ in specificity:
+		// hover changes nothing when the same rules match hovered and not, and
+		// the pointer comes only from the bare class rule, which every other
+		// rule outranks
+		const cases: Array<[Array<string>, string]> = [
+			...DISABLED_COMPOSITES.map((name): [Array<string>, string] => [[name], name]),
+			...DISABLED_COMPOSITES.map((name): [Array<string>, string] => [
+				[name, 'plain'],
+				`${name} plain`
+			]),
+			[['menuitem', 'plain', 'selectable'], 'menuitem plain selectable']
+		];
+		for (const [names, base_classes] of cases) {
+			const rules = names.flatMap((n) => flatten_rules(composite_css(n)));
+			const matching = (html: string) => {
+				const element = create_element(html);
+				return rules.filter(
+					(r) =>
+						r.media.length === 0 &&
+						r.declarations.size > 0 &&
+						element.matches(to_matchable(r.selector))
+				);
+			};
+			for (const shape of ['button', 'li']) {
+				for (const disabled of ['disabled', 'aria-disabled="true"']) {
+					if (shape === 'li' && disabled === 'disabled') continue;
+					for (const extra of ['', ' selected', ' selected deselectable']) {
+						const html = `<${shape} class="${base_classes}${extra}" ${disabled}></${shape}>`;
+						const rest = matching(html);
+						const hover = matching(html.replace(`<${shape} `, `<${shape} data-hover `));
+						assert.deepEqual(
+							hover.map((r) => r.selector),
+							rest.map((r) => r.selector),
+							html
+						);
+						const cursors = rest.filter((r) => r.declarations.has('cursor'));
+						assert(
+							cursors.some((r) => r.declarations.get('cursor') === 'default'),
+							html
+						);
+						for (const r of cursors) {
+							if (names.some((n) => r.selector === `.${n}`)) continue;
+							assert.strictEqual(r.declarations.get('cursor'), 'default', `${html} ${r.selector}`);
+						}
+					}
+				}
+			}
+			// an enabled one still reacts
+			const html = `<button class="${base_classes}"></button>`;
+			assert.notDeepEqual(
+				matching(html.replace('<button ', '<button data-hover ')).map((r) => r.selector),
+				matching(html).map((r) => r.selector),
+				html
+			);
+		}
 	});
 });
 
@@ -492,6 +603,16 @@ describe('ARIA states', () => {
 		assert.isFalse(matches(rule, '<a></a>'));
 	});
 
+	test('the current link takes the surrounding weight and underlines only on hover', () => {
+		const rule = find_rule(base_rules, '--text_color', 'var(--link_color_selected)');
+		assert.strictEqual(rule.declarations.get('font-weight'), 'inherit');
+		assert.strictEqual(rule.declarations.get('text-decoration'), 'none');
+		// the hover rule comes after it, at the same specificity, so it wins
+		const hover = find_rule(base_rules, 'text-decoration', 'var(--link_decoration_hover)');
+		assert.isAbove(base_rules.indexOf(hover), base_rules.indexOf(rule));
+		assert.isTrue(matches(hover, '<a class="selected" data-hover></a>'));
+	});
+
 	test('aria-invalid turns the border and the focus ring negative on form controls', () => {
 		const rule = find_rule(base_rules, '--outline_color', 'var(--negative_50)');
 		assert.strictEqual(rule.declarations.get('--border_color'), 'var(--negative_50)');
@@ -509,6 +630,12 @@ describe('ARIA states', () => {
 });
 
 describe('form controls', () => {
+	test('the range thumb previews the focus color on hover', () => {
+		const rule = find_rule(base_rules, '--thumb_background_color', 'var(--outline_color)');
+		assert.isTrue(matches(rule, '<input type="range" data-hover />'));
+		assert.isFalse(matches(rule, '<input type="range" disabled data-hover />'));
+	});
+
 	test('the select chevron draws on single selects only', () => {
 		const rule = find_rule(base_rules, '--select_arrow_size', '0.35em');
 		assert.isTrue(matches(rule, '<select></select>'));

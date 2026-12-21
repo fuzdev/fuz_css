@@ -614,11 +614,11 @@ export const default_variables: Array<StyleVariable> = [
 	{
 		name: 'link_font_weight',
 		base: '700',
-		summary: 'link font weight, which a link in a heading gives up for the heading weight'
+		summary:
+			'link font weight, which the current link and a link in a heading give up for the surrounding weight'
 	},
 	{ name: 'link_decoration', base: 'none' },
 	{ name: 'link_decoration_hover', base: 'underline' },
-	{ name: 'link_decoration_selected', base: 'underline' },
 	{ name: 'link_color_selected', base: 'var(--text_color)' },
 	// a light tint in both schemes (light stop 20, dark stop 80), following
 	// the accent intent and every ramp knob

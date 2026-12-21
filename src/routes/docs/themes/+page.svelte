@@ -140,7 +140,7 @@
 			<code>compose_themes(theme, contrast_modifiers.high)</code> does in code, so every theme gets
 			a high contrast variant for free. It sets <code>--contrast</code> to 0.5, replacing the
 			theme's own value, which raises neutral text to 7:1 and colored text to 6:1, and it underlines
-			links.
+			links, all but the current page's.
 		</p>
 		<p>
 			A reader whose OS asks for more contrast (<MdnLink path="Web/CSS/@media/prefers-contrast" />)

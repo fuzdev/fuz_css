@@ -168,10 +168,11 @@
 			<li>
 				<code>aria-disabled="true"</code> on a button or form control takes the disabled look with
 				no hover or active states, but keeps its focus ring and pointer events, so it stays
-				reachable by keyboard and can explain why it's disabled; on a <code>.deselectable</code>
-				<code>.menuitem</code> or <code>.selectable</code>, it drops the pointer cursor, and a
-				<code>label</code> wrapping a disabled <code>input</code>, <code>textarea</code>, or
-				<code>select</code>, by <code>aria-disabled</code> or <code>disabled</code>, dims with it
+				reachable by keyboard and can explain why it's disabled; a <code>.menuitem</code>,
+				<code>.selectable</code>, or <code>.clickable</code> disabled either way drops the pointer
+				cursor and its hover change, and a <code>label</code> wrapping a disabled
+				<code>input</code>, <code>textarea</code>, or <code>select</code>, by
+				<code>aria-disabled</code> or <code>disabled</code>, dims with it
 			</li>
 			<li>
 				<code>aria-invalid="true"</code> on an <code>input</code>, <code>textarea</code>, or

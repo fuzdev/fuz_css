@@ -132,10 +132,10 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 	// buttons
 	{
 		name: 'fill',
-		read_by: ['button'],
+		read_by: ['button', '.selectable'],
 		fallbacks: ['var(--shade_50)', 'var(--shade_70)'],
 		summary:
-			"the color a button's fills mix from (tinted at rest, solid when selected) - the button rule sets it to tone_60 for a tone class"
+			"the color a button's and a .selectable's fills mix from (tinted at rest, solid when selected) - the button rule sets it to tone_60 for a tone class"
 	},
 	{
 		name: 'button_fill',

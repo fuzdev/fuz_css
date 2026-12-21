@@ -61,6 +61,12 @@
 		</TomeSectionHeader>
 		<p><a href={resolve('/docs')}>a link</a></p>
 		<p><a class="selected" href={resolve('/docs')}>a link</a> with <code>.selected</code></p>
+		<p>
+			The current page's link, marked by <code>.selected</code> or <code>aria-current</code>, takes
+			the text color and the weight around it, with no underline until hovered, even in a theme that
+			underlines links. Inside a heading, or with a class that sets the link's color or weight (a
+			chip, an intent), only what's left marks it, so a component marks it on its own anchor.
+		</p>
 		<p><a class="unstyled" href={resolve('/docs')}>a link</a> with <code>.unstyled</code></p>
 	</TomeSection>
 	<TomeSection>
