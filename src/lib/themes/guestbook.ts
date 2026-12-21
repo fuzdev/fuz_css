@@ -50,7 +50,7 @@ export const guestbook_theme: Theme = {
 		{ name: 'space_scale', base: '0.9' },
 		{ name: 'line_height_md', base: '1.45' },
 		// links are underlined at rest, not on hover
-		{ name: 'text_decoration', base: 'underline' },
+		{ name: 'link_decoration', base: 'underline' },
 		// the era's dotted focus rectangle, kept at the default width - at 1px
 		// the dots blur into the bevel and the ring stops reading
 		{ name: 'outline_style', base: 'dotted' }

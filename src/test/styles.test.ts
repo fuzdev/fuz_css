@@ -304,12 +304,12 @@ test('the prefers-contrast mapping sets the preference input and underlines link
 	);
 	assert.deepEqual(declarations, [
 		`--_contrast_preference: ${HIGH_CONTRAST}`,
-		'--text_decoration: underline'
+		'--link_decoration: underline'
 	]);
 	// the modifier sets the knob to the same value
 	assert.deepEqual(high_contrast_theme.variables, [
 		{ name: 'contrast', base: String(HIGH_CONTRAST) },
-		{ name: 'text_decoration', base: 'underline' }
+		{ name: 'link_decoration', base: 'underline' }
 	]);
 });
 
@@ -496,6 +496,10 @@ test('headings size and weigh what they hold', () => {
 		assert.notStrictEqual(i, -1, suffix);
 		return i;
 	};
+	// a link outside a heading takes the link weight
+	const link_rule = index.rules.find((r) => r.css.startsWith(':where(a:not(.unstyled)) {'));
+	assert(link_rule);
+	assert.include(link_rule.css, 'font-weight: var(--link_font_weight);');
 	// equal specificity, so each has to follow the rule it overrides
 	const link = find('a:not(.unstyled)');
 	assert.include(index.rules[link]!.css, 'font-weight: inherit;');

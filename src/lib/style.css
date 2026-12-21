@@ -57,7 +57,7 @@ Notes:
 		:root {
 			--_contrast_preference: 0.5;
 			/* links end up closer to the body text around them, so they underline too */
-			--text_decoration: underline;
+			--link_decoration: underline;
 		}
 	}
 
@@ -255,8 +255,8 @@ Respects `hidden="until-found"` for find-in-page support.
 		cursor: pointer;
 		--text_color: var(--link_color);
 		color: var(--text_color);
-		font-weight: 700;
-		text-decoration: var(--text_decoration);
+		font-weight: var(--link_font_weight);
+		text-decoration: var(--link_decoration);
 		border-radius: var(--border_radius, var(--border_radius_xs3));
 		outline: var(--outline_width) var(--outline_style) var(--outline_color);
 		/* gap between border and ring so the same-color pair reads as two
@@ -264,7 +264,7 @@ Respects `hidden="until-found"` for find-in-page support.
 		outline-offset: var(--outline_offset);
 	}
 	:where(a:not(.unstyled):hover) {
-		text-decoration: var(--text_decoration_hover);
+		text-decoration: var(--link_decoration_hover);
 	}
 	/* `:focus-visible`, so a clicked link doesn't hold the ring */
 	:where(a:not(.unstyled):focus-visible) {
@@ -275,7 +275,7 @@ Respects `hidden="until-found"` for find-in-page support.
 	}
 	:where(a:not(.unstyled):is(.selected, [aria-current]:not([aria-current='false']))) {
 		--text_color: var(--link_color_selected);
-		text-decoration: var(--text_decoration_selected);
+		text-decoration: var(--link_decoration_selected);
 	}
 
 	:where(:is(ul, ol, menu):not(.unstyled)) {

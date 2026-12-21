@@ -586,12 +586,21 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	},
 	{
 		// how a link is marked at rest; hover and selected carry their own
-		name: 'text_decoration',
+		name: 'link_decoration',
 		kind: 'enum',
 		axis: 'typography',
 		leverage: 'md',
 		tier: 'semantic',
 		values: ['none', 'underline', 'underline dotted', 'underline dashed']
+	},
+	{
+		name: 'link_font_weight',
+		kind: 'number',
+		axis: 'typography',
+		leverage: 'md',
+		tier: 'semantic',
+		range: [100, 900],
+		step: 100
 	},
 	...line_height_variants.map((v): ThemeKnob => ({
 		name: `line_height_${v}`,

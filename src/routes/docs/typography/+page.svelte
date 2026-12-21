@@ -153,8 +153,10 @@
 		<TomeSectionHeader text="Font weights" />
 		<p>Font weight values can be any integer from 1 to 1000.</p>
 		<p>
-			There are no variables for <MdnLink path="Web/CSS/font-weight" /> but there are
-			<TomeLink slug="classes" hash="Utility-class-types">utility classes</TomeLink>.
+			A theme sets <MdnLink path="Web/CSS/font-weight" /> with <code>--font_weight</code> for body
+			text, <code>--link_font_weight</code> for links (default <code>700</code>), and
+			<code>--heading_font_weight</code> for headings. There's no scale of weight tokens, but there
+			are <TomeLink slug="classes" hash="Utility-class-types">utility classes</TomeLink>.
 		</p>
 		<form>
 			<FontSizeControl bind:selected_size />

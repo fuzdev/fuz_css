@@ -23,13 +23,13 @@
 	},
 	{
 		"name": "guestbook",
-		"compiled": "7df68762b4c45a16deb3f1a337e0c5af130977ada75553411dc262eee45b790d",
+		"compiled": "8ca031d277b646f878e9691cf1151e0a81af7f1500a9528d7edc2ccb43696f48",
 		"baked_defaults": {
-			"resolved": "c9dcfa8d7398c8832bc53aae1dca183bc07a8e30fd8a3f2f30e3af1350801df6",
+			"resolved": "d03d7012e3bfe2b34ae94da5580b767d47ae352c3b35b5a29ade0be5769500c7",
 			"diagnostics": []
 		},
 		"baked_retuned": {
-			"resolved": "c9dcfa8d7398c8832bc53aae1dca183bc07a8e30fd8a3f2f30e3af1350801df6",
+			"resolved": "d03d7012e3bfe2b34ae94da5580b767d47ae352c3b35b5a29ade0be5769500c7",
 			"diagnostics": [
 				{
 					"phase": "generation",
@@ -45,13 +45,13 @@
 	},
 	{
 		"name": "high contrast",
-		"compiled": "eed93d18cb42f0fa38be24dc63b82dd44dbac73b3e79d4fdf3dedd1911ea15ec",
+		"compiled": "721872e5a37a41f4c6f7ff33a2dce512d055359e8fb323d68a29e729ea57c228",
 		"baked_defaults": {
-			"resolved": "39793adce923bb583de392218c2b1d7cd4dac9eddeb17a0466c21487f3e311bf",
+			"resolved": "cf9fa36cd2cdde47dc88a560165d1816d80d2907ca713e4c34a21fdf07c91952",
 			"diagnostics": []
 		},
 		"baked_retuned": {
-			"resolved": "39793adce923bb583de392218c2b1d7cd4dac9eddeb17a0466c21487f3e311bf",
+			"resolved": "cf9fa36cd2cdde47dc88a560165d1816d80d2907ca713e4c34a21fdf07c91952",
 			"diagnostics": [
 				{
 					"phase": "generation",
@@ -167,13 +167,13 @@
 	},
 	{
 		"name": "signage",
-		"compiled": "d0e5e3e136399f77feb57e6d8441e5b0f04f3f004b4fe217d06325aaa7a5b48b",
+		"compiled": "17f8724d2d180b8119ebed57322e42ca2930fd1db6136b715e5c1ebd7c13fabe",
 		"baked_defaults": {
-			"resolved": "87edaeccc6bcfd5261716fc5ee54f4dc4d891eb901e814cb5b6e01d61fca3ea8",
+			"resolved": "eea3a509aec41c5283492540c11cad7ea2881adbda69dedb63b06dec60d3f417",
 			"diagnostics": []
 		},
 		"baked_retuned": {
-			"resolved": "87edaeccc6bcfd5261716fc5ee54f4dc4d891eb901e814cb5b6e01d61fca3ea8",
+			"resolved": "eea3a509aec41c5283492540c11cad7ea2881adbda69dedb63b06dec60d3f417",
 			"diagnostics": [
 				{
 					"phase": "generation",
@@ -189,13 +189,13 @@
 	},
 	{
 		"name": "zine",
-		"compiled": "e932ce1b094bb2393232e427090a93c282be3a3884c2223519b50e4cf4b61c92",
+		"compiled": "d76373436bcf7fc9a0b50a615b9b4ee0e29ec168e7df05f9cd8375fd95f1c390",
 		"baked_defaults": {
-			"resolved": "e414506f22052b6294c887691c3aec76fa626d7c0342ee4dea4339a9267bb810",
+			"resolved": "9dcf6f3fc448cb4ef6f56df5c194995ad208f530a4d965c6a19a0fcedb6ee492",
 			"diagnostics": []
 		},
 		"baked_retuned": {
-			"resolved": "e414506f22052b6294c887691c3aec76fa626d7c0342ee4dea4339a9267bb810",
+			"resolved": "9dcf6f3fc448cb4ef6f56df5c194995ad208f530a4d965c6a19a0fcedb6ee492",
 			"diagnostics": [
 				{
 					"phase": "generation",

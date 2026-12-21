@@ -38,7 +38,7 @@
 			content={`/* any styles you apply will override these */
 :where(a:not(.unstyled)) {
   color: var(--link_color);
-  font-weight: 700;
+  font-weight: var(--link_font_weight);
 }
 
 :where(button:not(.unstyled)) {

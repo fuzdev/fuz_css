@@ -45,7 +45,7 @@ export const zine_theme: Theme = {
 		// headlines shout: the type scale opens up, body text stays where it is
 		{ name: 'type_scale_ratio', base: '1.33' },
 		// links are underlined at rest: ink is the only way to mark one
-		{ name: 'text_decoration', base: 'underline' },
+		{ name: 'link_decoration', base: 'underline' },
 		// print doesn't ease - the three shortest duration tokens zero out, for
 		// the transitions a consumer times with them, while the longer tiers
 		// keep their timing

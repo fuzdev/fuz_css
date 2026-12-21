@@ -43,7 +43,7 @@ export const signage_theme: Theme = {
 		{ name: 'border_width', base: 'var(--border_width_2)' },
 		{ name: 'shadow_alpha_scale', base: '0' },
 		// links are underlined at rest, never marked by color alone
-		{ name: 'text_decoration', base: 'underline' },
+		{ name: 'link_decoration', base: 'underline' },
 		// a focus ring too wide to miss, set off from the control
 		{ name: 'outline_width_focus', base: 'var(--border_width_4)' },
 		{ name: 'outline_offset', base: '2px' }

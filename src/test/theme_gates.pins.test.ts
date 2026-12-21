@@ -816,7 +816,7 @@ describe('references to variables the gates have no formula for', () => {
 describe('variables no gate reads', () => {
 	test('leave the report identical to the base theme', () => {
 		const report = check(
-			{ name: 'text_decoration', base: 'underline' },
+			{ name: 'link_decoration', base: 'underline' },
 			{ name: 'font_family', base: 'var(--font_family_serif)' },
 			// colors outside the gated pairings: stops no gate measures, and
 			// micro-surfaces whose pairing no gate models

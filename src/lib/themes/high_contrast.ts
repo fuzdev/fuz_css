@@ -28,6 +28,6 @@ export const high_contrast_theme: Theme = {
 	variables: [
 		{ name: 'contrast', base: String(HIGH_CONTRAST) },
 		// a link ends up closer to the body text around it, so it's underlined too
-		{ name: 'text_decoration', base: 'underline' }
+		{ name: 'link_decoration', base: 'underline' }
 	]
 };
