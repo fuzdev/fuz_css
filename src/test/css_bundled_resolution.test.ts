@@ -736,6 +736,51 @@ describe('resolve_css', () => {
 			assert.include(result.base_css, 'a { color: purple');
 		});
 
+		test('exclude_elements subtracts from "all" the rules only excluded elements need', () => {
+			const { style_rule_index, variable_graph } = create_test_fixtures(
+				`
+					:root { color: black; }
+					button { color: var(--button_color); }
+					input { color: var(--input_color); }
+					:is(button, textarea) { border: var(--field_border); }
+					:is(button, input) { outline: var(--focus_ring); }
+					button.selected { color: var(--selected_color); }
+					[hidden] { display: none; }
+				`,
+				[
+					{ name: 'button_color', base: 'blue' },
+					{ name: 'input_color', base: 'green' },
+					{ name: 'field_border', base: '1px solid' },
+					{ name: 'focus_ring', base: '2px solid' },
+					{ name: 'selected_color', base: 'red' }
+				]
+			);
+
+			const result = resolve_css({
+				style_rule_index,
+				variable_graph,
+				...empty_detection(),
+				additional_elements: 'all',
+				exclude_elements: ['button', 'input']
+			});
+
+			// the always-ship rules, a rule another element keeps, and a class rule stay
+			assert.include(result.base_css, ':root { color: black');
+			assert.include(result.base_css, '[hidden]');
+			assert.include(result.base_css, ':is(button, textarea)');
+			assert.include(result.base_css, 'button.selected');
+			// a rule only excluded elements target drops, multi-element selectors included
+			assert.notInclude(result.base_css, 'button { color');
+			assert.notInclude(result.base_css, 'input { color');
+			assert.notInclude(result.base_css, ':is(button, input)');
+			// and the variables only they read drop with them
+			assert.include(result.theme_css, '--field_border:');
+			assert.include(result.theme_css, '--selected_color:');
+			assert.notInclude(result.theme_css, '--button_color:');
+			assert.notInclude(result.theme_css, '--input_color:');
+			assert.notInclude(result.theme_css, '--focus_ring:');
+		});
+
 		test('default behavior only includes matching rules', () => {
 			const { style_rule_index, variable_graph } = create_test_fixtures(
 				`

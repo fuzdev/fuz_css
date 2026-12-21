@@ -12,6 +12,7 @@
 import { overlay_style_variable, type ResolvedTheme } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import { compile_theme } from './theme_compile.ts';
+import { lint_theme } from './theme_lint.ts';
 import { contain_variable } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
 
@@ -37,7 +38,9 @@ const to_list = (items: Array<string>): string =>
  * `build_variable_graph` applies them: a slot the stylesheet can't hold, or
  * an entry without a plain-identifier name, is reported as a
  * `variable_value_uncontained` error and left out, and the gates and the
- * overlay both see the contained theme - what renders.
+ * overlay both see the contained theme - what renders. A theme whose
+ * `variables` isn't a list skips containment: the lint reports it as
+ * `theme_malformed`, and the theme renders no variables.
  *
  * The gates report as warnings, since a theme can knowingly give up a gate:
  * `theme_gate_failed` lists the report's `failures`, worst first and only
@@ -58,8 +61,13 @@ export const bake_theme = (
 	variables: Array<StyleVariable>,
 	diagnostics?: Array<GenerationDiagnostic>
 ): ResolvedTheme => {
-	const wire = contain_theme(theme, diagnostics);
-	const { scheme_mirror, gates, lint } = compile_theme(wire, { variables });
+	// a list containment can't read is a shape the schema refuses, so the
+	// lint of the theme as given reports it, and the theme renders no variables
+	const listed = Array.isArray(theme.variables);
+	const wire = listed ? contain_theme(theme, diagnostics) : { ...theme, variables: [] };
+	const compiled = compile_theme(wire, { variables });
+	const { scheme_mirror, gates } = compiled;
+	const lint = listed ? compiled.lint : lint_theme(theme);
 	if (diagnostics) {
 		for (const issue of lint) {
 			diagnostics.push({

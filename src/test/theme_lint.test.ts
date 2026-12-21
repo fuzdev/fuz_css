@@ -37,6 +37,22 @@ describe('lint_theme', () => {
 		);
 	});
 
+	test('a refusal of the variables list itself reads as its path', () => {
+		for (const [variables, received] of [
+			['nope', 'string'],
+			[null, 'null'],
+			[3, 'number']
+		] as const) {
+			assert.deepEqual(lint_theme({ name: 't', variables }), [
+				{
+					level: 'error',
+					code: 'theme_malformed',
+					message: `variables: expected array, received ${received}`
+				}
+			]);
+		}
+	});
+
 	test('an unknown variable name is an error', () => {
 		const issues = lint_theme({
 			name: 't',

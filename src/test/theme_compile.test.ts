@@ -54,6 +54,22 @@ describe('compile_theme', () => {
 });
 
 describe('compile_theme over configured variables', () => {
+	test('a repeated name mirrors and renders as its last entry under a stance', () => {
+		const default_text_80 = default_variables.find((v) => v.name === 'text_80')!;
+		// an earlier entry with a dark slot, then the default, which has none
+		const repeated = [
+			...default_variables,
+			{ name: 'text_80', base: 'oklch(0.5 0 0)', dark: 'oklch(0.25 0 0)' },
+			default_text_80
+		];
+		const theme: Theme = { name: 't', scheme: 'dark', variables: [] };
+		const compiled = compile_theme(theme, { variables: repeated });
+		const lone = compile_theme(theme, { variables: default_variables });
+
+		assert.deepEqual(compiled.scheme_mirror, lone.scheme_mirror);
+		assert.strictEqual(render_theme_style(compiled), render_theme_style(lone));
+	});
+
 	test('the defaults as configured fold nothing', () => {
 		for (const theme of shipped_themes) {
 			const compiled = compile_theme(theme, { variables: default_variables });

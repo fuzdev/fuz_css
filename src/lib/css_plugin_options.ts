@@ -366,7 +366,9 @@ export interface CssOutputOptions {
 	exclude_classes?: Iterable<string>;
 	/**
 	 * Elements to exclude from base CSS output, even if detected.
-	 * Useful for filtering out elements you don't want styles for.
+	 * Useful for filtering out elements you don't want styles for. It
+	 * applies under `additional_elements: 'all'` too: a rule drops when every
+	 * element it targets is excluded and it targets no class.
 	 */
 	exclude_elements?: Iterable<string>;
 	/**

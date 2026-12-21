@@ -58,6 +58,27 @@ describe('bake_theme lint', () => {
 		assert.strictEqual(diagnostics.length, 1);
 	});
 
+	test('a variables that is not a list is theme_malformed, and nothing is contained', () => {
+		const diagnostics: Array<GenerationDiagnostic> = [];
+		const baked = bake_theme(
+			{ name: 'j', variables: 'nope' } as unknown as Theme,
+			default_variables,
+			diagnostics
+		);
+		assert.deepEqual(diagnostics, [
+			{
+				phase: 'generation',
+				code: 'theme_lint',
+				level: 'error',
+				message: 'Baked theme "j": variables: expected array, received string',
+				suggestion: null,
+				identifier: 'j',
+				locations: null
+			}
+		]);
+		assert.deepEqual(baked.theme.variables, []);
+	});
+
 	test('a lint-clean theme adds no lint diagnostics', () => {
 		const diagnostics: Array<GenerationDiagnostic> = [];
 		bake_theme(marquee_theme, default_variables, diagnostics);

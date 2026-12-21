@@ -141,7 +141,10 @@ export interface CssResolutionOptions {
 	/** Warn when detected elements have no matching style rules (default false) */
 	warn_unmatched_elements?: boolean;
 	/**
-	 * Elements to exclude from base CSS output, even if detected.
+	 * Elements to exclude from base CSS output, even if detected. Under
+	 * `additional_elements: 'all'` a rule drops when every element it targets
+	 * is excluded and it targets no class, as a detected element set leaves it
+	 * out.
 	 */
 	exclude_elements?: Iterable<string>;
 	/**
@@ -224,8 +227,23 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	// Step 2: Get matching rules from style.css
 	let included_rule_indices: Set<number>;
 	if (include_all_base_css) {
-		// Include ALL rules (no tree-shaking)
-		included_rule_indices = new Set(style_rule_index.rules.map((_, i) => i));
+		// every rule, but for the ones in the output only for an excluded
+		// element - the test a detected element set gets, with every element
+		// but the excluded ones and every class detected: a rule stays while it
+		// always ships, targets a class, or targets an element that is kept (a
+		// rule that does neither names only excluded elements)
+		included_rule_indices = new Set();
+		for (let i = 0; i < style_rule_index.rules.length; i++) {
+			const rule = style_rule_index.rules[i]!;
+			if (
+				!exclude_elements ||
+				rule.is_core ||
+				rule.classes.size > 0 ||
+				!rule.elements.isSubsetOf(exclude_elements)
+			) {
+				included_rule_indices.add(i);
+			}
+		}
 	} else {
 		// Only include rules matching detected elements and classes
 		included_rule_indices = get_matching_rules(

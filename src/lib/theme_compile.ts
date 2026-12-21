@@ -51,7 +51,8 @@ export interface CompileThemeOptions {
 	 * evaluate lands in `unchecked`. The lint runs on the theme as authored,
 	 * and the theme comes back unfolded. A partial set mirrors only what it
 	 * contains, and the gates still measure the default for anything it leaves
-	 * out.
+	 * out. A name the set repeats counts as its last entry, the one that
+	 * renders.
 	 */
 	variables?: Array<StyleVariable>;
 }
@@ -66,7 +67,8 @@ export interface CompileThemeOptions {
  * @returns the theme with its mirror, gate report, and lint
  */
 export const compile_theme = (theme: Theme, options: CompileThemeOptions = {}): CompiledTheme => {
-	const { variables } = options;
+	// each name once, so the mirror re-slots the entry that renders
+	const variables = options.variables && dedupe_style_variables(options.variables);
 	const stance = to_theme_stance(theme.scheme);
 	const measured = variables ? fold_configured_variables(theme, variables, stance) : theme;
 	return {
@@ -75,6 +77,25 @@ export const compile_theme = (theme: Theme, options: CompileThemeOptions = {}): 
 		gates: gate_theme(measured),
 		lint: lint_theme(theme)
 	};
+};
+
+/**
+ * A variable set with each name once: a repeated name keeps its last entry,
+ * the one that renders, at its first position. An entry without a string
+ * name (untyped data) is kept as is, for containment to report.
+ *
+ * @internal Shared with `variable_graph.ts` - not stable API.
+ *
+ * @param variables - the variable set
+ * @returns the set with each name once, `variables` itself when none repeats
+ */
+export const dedupe_style_variables = (variables: Array<StyleVariable>): Array<StyleVariable> => {
+	const by_name: Map<unknown, StyleVariable> = new Map();
+	for (const v of variables) {
+		const name: unknown = v?.name;
+		by_name.set(typeof name === 'string' ? name : Symbol(), v);
+	}
+	return by_name.size === variables.length ? variables : [...by_name.values()];
 };
 
 const defaults_by_name: ReadonlyMap<string, StyleVariable> = new Map(
@@ -95,15 +116,12 @@ const fold_configured_variables = (
 	const by_name: Map<string, StyleVariable> = new Map();
 	for (const v of variables) {
 		if (typeof v.name !== 'string' || v.name.startsWith('_')) continue;
-		// a repeated name renders its last entry, so an entry left out here
-		// also drops an earlier one folded under the same name
+		// each name comes once (`compile_theme` deduplicates), so an entry left
+		// out here leaves nothing of its name behind
 		const fallback = defaults_by_name.get(v.name);
 		const contained =
 			fallback && v.base === fallback.base && v.dark === fallback.dark ? null : contain_variable(v);
-		if (!contained) {
-			by_name.delete(v.name);
-			continue;
-		}
+		if (!contained) continue;
 		by_name.set(
 			v.name,
 			(stance ? compute_scheme_mirror(stance, [contained])[0] : undefined) ?? contained

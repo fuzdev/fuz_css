@@ -236,7 +236,9 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue =>
 		message = issue.message ?? `expected ${issue.expected}, received ${issue.received}`;
 	}
 	const [head, index] = path;
-	if (head === 'variables') {
+	// a refusal of the list itself names no entry, so it reads as any other
+	// path into the theme
+	if (head === 'variables' && index !== undefined) {
 		const list =
 			typeof theme === 'object' && theme !== null
 				? (theme as Record<string, unknown>).variables
@@ -251,8 +253,7 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue =>
 				: undefined;
 		return {
 			level: 'error',
-			// a refusal of the list itself names no entry, so it's the theme's shape
-			code: index === undefined ? 'theme_malformed' : 'variable_malformed',
+			code: 'variable_malformed',
 			message: `invalid variable${name ? ` "${name}"` : ''}: ${message}`,
 			...(name ? { variable: name } : null)
 		};

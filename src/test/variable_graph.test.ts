@@ -774,6 +774,62 @@ describe('build_variable_graph_from_options', () => {
 	});
 });
 
+describe('a repeated name in the configured variables', () => {
+	const default_text_80 = default_variables.find((v) => v.name === 'text_80')!;
+	// an earlier entry with a dark slot, then the default, which has none
+	const repeated: Array<StyleVariable> = [
+		...default_variables,
+		{ name: 'text_80', base: 'oklch(0.5 0 0)', dark: 'oklch(0.25 0 0)' },
+		default_text_80
+	];
+
+	test('renders and gates as its last entry under a stance', () => {
+		const theme: Theme = { name: 't', scheme: 'dark', variables: [] };
+		const graph = build_variable_graph_from_options(repeated, theme);
+		const lone = build_variable_graph_from_options(default_variables, theme);
+
+		// the earlier entry's dark slot isn't mirrored into the stance
+		assert.deepEqual(graph.variables.get('text_80'), lone.variables.get('text_80'));
+		assert.strictEqual(graph.variables.get('text_80')!.base_value, default_text_80.base);
+		assert.deepEqual(graph.diagnostics, lone.diagnostics);
+		assert.deepEqual(graph.theme, lone.theme);
+	});
+
+	test('a callback result is deduplicated the same way', () => {
+		const graph = build_variable_graph_from_options(() => repeated, {
+			name: 't',
+			scheme: 'dark',
+			variables: []
+		});
+		assert.strictEqual(graph.variables.get('text_80')!.base_value, default_text_80.base);
+		assert.isUndefined(graph.variables.get('text_80')!.dark_value);
+	});
+});
+
+describe('the variables callback', () => {
+	test('receives a copy, so editing its argument leaves the defaults intact', () => {
+		const before = [...default_variables];
+		build_variable_graph_from_options((defaults) => {
+			defaults.push({ name: 'leaked_var', base: '1' });
+			defaults.shift();
+			return defaults;
+		});
+		assert.deepEqual(default_variables, before);
+	});
+
+	test.each([
+		['null', null, 'null'],
+		['an object', {}, 'object'],
+		['a string', 'nope', 'string'],
+		['undefined', undefined, 'undefined']
+	])('returning %s throws naming the callback', (_label, result, type) => {
+		assert.throws(
+			() => build_variable_graph_from_options((() => result) as never),
+			`The variables callback must return an array of variables, got ${type}`
+		);
+	});
+});
+
 describe('find_similar_variable', () => {
 	describe('finds typos', () => {
 		test.each<[string, string, Array<StyleVariable>, string]>([

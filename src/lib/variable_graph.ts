@@ -21,6 +21,7 @@ import { extract_css_variables } from './css_variable_utils.ts';
 import { contain_variable } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
 import { apply_theme_variables, bake_theme } from './theme_bake.ts';
+import { dedupe_style_variables } from './theme_compile.ts';
 
 import type { VariablesOption } from './css_plugin_options.ts';
 import type { ColorScheme } from './variable_data.ts';
@@ -370,16 +371,31 @@ export const find_similar_variable = (
 };
 
 /**
- * Resolves a variables option to a concrete array of style variables.
+ * Resolves a variables option to a concrete array of style variables, with
+ * each name once. A repeated name keeps its last entry, at its first
+ * position, since the last entry is the one that renders: deduplicating here,
+ * before the stance mirror and the gates read the set, keeps them measuring
+ * what renders.
  *
  * @param variables - the variables option (undefined, null, array, or callback)
  * @returns resolved array of style variables, or empty array if null
+ * @throws Error - if a callback returns something other than an array
  */
 const resolve_variables_option = (variables: VariablesOption): Array<StyleVariable> => {
 	if (variables === null) return [];
-	return typeof variables === 'function'
-		? variables(default_variables)
-		: (variables ?? default_variables);
+	if (typeof variables === 'function') {
+		// a copy, so a callback that edits its argument leaves the defaults intact
+		const result: unknown = variables([...default_variables]);
+		if (!Array.isArray(result)) {
+			throw new Error(
+				`The variables callback must return an array of variables, got ${
+					result === null ? 'null' : typeof result
+				}`
+			);
+		}
+		return dedupe_style_variables(result);
+	}
+	return variables ? dedupe_style_variables(variables) : default_variables;
 };
 
 /**
