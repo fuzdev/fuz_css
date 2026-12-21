@@ -844,10 +844,11 @@ export const ramp_chroma_at_shape = (
 
 /**
  * Combines resolved palette-ramp inputs into a color stop's OKLCH - the one
- * formula behind `--palette_X_NN`/`--<intent>_NN` (`chroma * chroma_scale *
- * slot multiplier` at the ramp lightness), shared by the default twins below
- * and `gate_theme`'s theme-resolved gates so the two can't drift. Clamped
- * as the browser clamps the `oklch()` it renders.
+ * formula behind `--palette_X_NN` (`chroma * chroma_scale * slot multiplier`
+ * at the ramp lightness) and `--<intent>_NN` (the same with no slot
+ * multiplier), shared by the default twins below and `gate_theme`'s
+ * theme-resolved gates so the two can't drift. Clamped as the browser clamps
+ * the `oklch()` it renders.
  */
 export const ramp_color_oklch = (
 	lightness: number,
@@ -1245,10 +1246,11 @@ export const render_chroma_stop_css = (stop: NumericScaleVariant): string =>
 /**
  * Renders a color derived from the palette ramps at a stop for a hue slot -
  * the shared template behind palette stops and intent stops (`--accent_50`
- * renders with `var(--hue_accent)`). Both slot references are built from the
- * slot name, so the hue (`--hue_<slot>`) and its chroma-character multiplier
- * (`--palette_X_chroma_scale`/`--<intent>_chroma_scale`) stay paired in the
- * emitted CSS by construction.
+ * renders with `var(--hue_accent)`). A letter's references are both built from
+ * the slot name, so its hue (`--hue_X`) and chroma multiplier
+ * (`--palette_X_chroma_scale`) stay paired in the emitted CSS by construction.
+ * An intent has a hue alone: bound to a letter, it takes the letter's angle
+ * and not its multiplier.
  *
  * @param slot - a palette letter or intent name
  * @param alpha - optional CSS alpha (e.g. `40%`) appended inside the `oklch()`
@@ -1259,11 +1261,11 @@ export const render_ramp_color_css = (
 	alpha?: string
 ): string => {
 	const slot_scale = (palette_variants as ReadonlyArray<string>).includes(slot)
-		? `var(--palette_${slot}_chroma_scale, 1)`
-		: `var(--${slot}_chroma_scale, 1)`;
+		? ` * var(--palette_${slot}_chroma_scale, 1)`
+		: '';
 	return `oklch(var(--${to_lightness_stop_name('palette', stop)}) calc(var(--${to_palette_chroma_name(
 		stop
-	)}) * var(--chroma_scale, 1) * ${slot_scale}) var(--hue_${slot})${alpha ? ` / ${alpha}` : ''})`;
+	)}) * var(--chroma_scale, 1)${slot_scale}) var(--hue_${slot})${alpha ? ` / ${alpha}` : ''})`;
 };
 
 /**

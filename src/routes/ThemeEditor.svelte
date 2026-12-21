@@ -73,8 +73,8 @@
 	// visual main flow; each axis labels what its disclosure actually holds
 	const sm_details: Partial<Record<KnobAxis, { title: string; hint: string }>> = {
 		color: {
-			title: 'chroma character & surface colors',
-			hint: 'per-slot multipliers and micro-surface colors'
+			title: 'surface colors',
+			hint: 'borders, fills, caret, scrollbar, and disabled opacity'
 		},
 		shape: {
 			title: 'border width & radius tokens',

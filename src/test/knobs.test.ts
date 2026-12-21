@@ -9,7 +9,7 @@ import {
 } from '#lib/knobs.ts';
 import { default_variables } from '#lib/variables.ts';
 import { palette_variants } from '#lib/variable_data.ts';
-import { PALETTE_LETTER_MATCHER, VAR_MATCHER } from '#lib/theme_resolver.ts';
+import { VAR_MATCHER } from '#lib/theme_resolver.ts';
 
 const declared_names = new Set(default_variables.map((v) => v.name));
 
@@ -107,9 +107,8 @@ describe('HUE_BINDING_MATCHER', () => {
 			'calc(var(--hue_a))',
 			'250'
 		]) {
-			const resolver_letter = PALETTE_LETTER_MATCHER.exec(
-				VAR_MATCHER.exec(value.trim())?.[1] ?? ''
-			)?.[1];
+			const reference = VAR_MATCHER.exec(value.trim())?.[1];
+			const resolver_letter = palette_variants.find((letter) => reference === `hue_${letter}`);
 			assert.strictEqual(HUE_BINDING_MATCHER.exec(value)?.[1], resolver_letter, value);
 		}
 	});

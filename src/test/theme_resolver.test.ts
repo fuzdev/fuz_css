@@ -53,7 +53,6 @@ describe('resolution', () => {
 			PALETTE_CHROMA_MULTIPLIERS.f
 		);
 		assert.strictEqual(resolve_theme_knob(empty, 'palette_a_chroma_scale', 'light'), 1);
-		assert.strictEqual(resolve_theme_knob(empty, 'accent_chroma_scale', 'light'), 1);
 		const pinned: Theme = {
 			name: 't',
 			variables: [{ name: 'palette_f_chroma_scale', base: '1' }]

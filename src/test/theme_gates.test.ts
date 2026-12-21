@@ -43,7 +43,6 @@ import {
 } from './theme_test_helpers.ts';
 import {
 	HIGH_CONTRAST,
-	PALETTE_CHROMA_MULTIPLIERS,
 	palette_stop_oklch,
 	shade_stop_oklch,
 	overlay_alpha,
@@ -323,27 +322,61 @@ describe('gate_theme', () => {
 		assert.isAbove(failing.length, 0);
 	});
 
-	test('an intent folds into a letter only when hue and multiplier both match', () => {
-		// bound to the muted brown slot with the default twin of 1: same hue,
-		// different chroma, so the accent gets its own gamut entries
-		const unpaired: Theme = {
-			name: 't',
-			variables: [{ name: 'hue_accent', base: 'var(--hue_f)' }]
-		};
-		assert.isTrue(
-			gate_theme(unpaired).entries.some((e) => e.gate === 'gamut' && e.subject === 'accent_50')
+	test("an intent folds into a letter only when the letter's chroma multiplier is 1", () => {
+		const has_accent_gamut = (variables: Theme['variables']): boolean =>
+			gate_theme({ name: 't', variables }).entries.some(
+				(e) => e.gate === 'gamut' && e.subject === 'accent_50'
+			);
+		// bound to the muted brown slot: same hue, different chroma, so the accent
+		// gets its own gamut entries
+		assert.isTrue(has_accent_gamut([{ name: 'hue_accent', base: 'var(--hue_f)' }]));
+		// at a multiplier of 1 the accent renders identically to the letter and folds
+		assert.isFalse(
+			has_accent_gamut([
+				{ name: 'hue_accent', base: 'var(--hue_f)' },
+				{ name: 'palette_f_chroma_scale', base: '1' }
+			])
 		);
-		// with the twin carried, the accent renders identically to the letter and folds
-		const paired: Theme = {
+	});
+
+	test('an intent bound to a letter gates at its hue and not its chroma multiplier', () => {
+		const contrast_of = (variables: Theme['variables'], subject: string): number => {
+			const entry = gate_theme({ name: 't', variables }).entries.find(
+				(e) => e.scheme === 'light' && e.subject === subject
+			);
+			assert(entry, subject);
+			return entry.value;
+		};
+		const bound = { name: 'hue_accent', base: 'var(--hue_f)' };
+		const muted = contrast_of([bound], 'accent_50 vs shade_00');
+		assert.strictEqual(
+			muted,
+			contrast_of(
+				[bound, { name: 'palette_f_chroma_scale', base: '1' }],
+				'palette_f_50 vs shade_00'
+			)
+		);
+		assert.notStrictEqual(muted, contrast_of([bound], 'palette_f_50 vs shade_00'));
+	});
+
+	test("a letter's unreadable chroma multiplier is unchecked in its scheme, and an intent bound to it still gates", () => {
+		const report = gate_theme({
 			name: 't',
 			variables: [
 				{ name: 'hue_accent', base: 'var(--hue_f)' },
-				{ name: 'accent_chroma_scale', base: String(PALETTE_CHROMA_MULTIPLIERS.f) }
+				{ name: 'palette_f_chroma_scale', base: '1', dark: 'min(1, 2)' }
 			]
-		};
-		assert.isFalse(
-			gate_theme(paired).entries.some((e) => e.gate === 'gamut' && e.subject === 'accent_50')
+		});
+		assert.deepEqual(
+			report.unchecked.map((u) => [u.variable, u.value]),
+			[['palette_f_chroma_scale', 'min(1, 2)']]
 		);
+		const has = (scheme: 'light' | 'dark', subject: string): boolean =>
+			report.entries.some((e) => e.scheme === scheme && e.subject === subject);
+		assert.isTrue(has('light', 'palette_f_50 vs shade_00'));
+		assert.isFalse(has('dark', 'palette_f_50'));
+		assert.isFalse(has('dark', 'palette_f_50 vs shade_00'));
+		assert.isTrue(has('dark', 'accent_50 vs shade_00'));
 	});
 
 	test('a ground tint reaches the gates measured against the page', () => {

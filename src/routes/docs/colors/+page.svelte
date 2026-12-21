@@ -232,10 +232,11 @@
 			</li>
 			<li>
 				per-slot chroma multipliers - <code>--palette_a_chroma_scale</code> …
-				<code>--palette_j_chroma_scale</code> and intent twins (<code>--accent_chroma_scale</code>,
-				…), each multiplying one slot's chroma under <code>--chroma_scale</code>. A binding shares
-				only the hue angle, so an intent bound to the muted brown slot needs its twin set too, and
-				<code>lint_theme</code> warns when it isn't
+				<code>--palette_j_chroma_scale</code>, each multiplying one letter's chroma under
+				<code>--chroma_scale</code>. An intent bound to a letter shares only its hue angle, so one
+				bound to the muted brown slot renders at full palette chroma. To carry the mute over, set
+				every stop of the intent to the letter's (<code>--accent_60</code> to
+				<code>var(--palette_f_60)</code>, and so on)
 			</li>
 			<li>
 				<code>--hue_a</code> … <code>--hue_j</code> - the palette letters' angles. Rotating one

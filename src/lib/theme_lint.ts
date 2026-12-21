@@ -1,8 +1,8 @@
 /**
  * `lint_theme`, the structural lint for themes: the `Theme` schema, known
  * variable names, and advisory type/range warnings for the knob-tier
- * variables, plus the accent-separation and binding-pairing lints, all read
- * through the resolution core in `theme_resolver.ts`.
+ * variables, plus the accent-separation lint, read through the resolution
+ * core in `theme_resolver.ts`.
  *
  * @module
  */
@@ -14,17 +14,10 @@ import { to_theme_stance } from './theme.ts';
 import { default_variables } from './variables.ts';
 import { theme_knob_by_name, theme_knob_hook_names, type ThemeKnob } from './knobs.ts';
 import { style_hook_by_name } from './style_hooks.ts';
-import {
-	palette_variants,
-	intent_variants,
-	intent_hue_defaults,
-	color_scheme_variants
-} from './variable_data.ts';
+import { palette_variants, intent_variants, color_scheme_variants } from './variable_data.ts';
 import { CSS_NUMBER_PATTERN } from './ramps.ts';
 import { find_similar_variable_name } from './css_variable_utils.ts';
 import {
-	NUMERIC_EPSILON,
-	PALETTE_LETTER_MATCHER,
 	SCALED_VAR_MATCHER,
 	ThemeResolver,
 	VAR_MATCHER,
@@ -70,12 +63,7 @@ export type ThemeLintCode =
 	/** Warning: a knob value of the wrong form for its kind, or a length missing its unit. */
 	| 'value_invalid'
 	/** Warning: the accent hue sits too close to a status hue to tell them apart. */
-	| 'accent_on_status_hue'
-	/**
-	 * Warning: an intent hue binds a palette letter whose chroma multiplier
-	 * differs from the intent's.
-	 */
-	| 'binding_chroma_unpaired';
+	| 'accent_on_status_hue';
 
 /**
  * The variable names a theme may set: the declared defaults plus the hook
@@ -295,14 +283,10 @@ export interface LintThemeOptions {
  * Lints a theme's structure: the `Theme` schema (errors), a known name per
  * variable (errors, with a warning instead for a contextual hook from
  * `style_hooks.ts`, which a theme shouldn't set), and advisory type/range
- * warnings for the knob-tier variables - including a pairing warning when an
- * intent hue binds a palette letter whose chroma multiplier differs from the
- * intent's own `*_chroma_scale` twin (a binding shares only the hue angle, so
- * the slot's chroma character is otherwise silently dropped), and a
- * separation warning when the accent hue lands within
- * `ACCENT_STATUS_HUE_SEPARATION` of a status hue. The value checks are
- * advisory and never an error. An empty array means the theme is structurally
- * valid.
+ * warnings for the knob-tier variables, including a separation warning when
+ * the accent hue lands within `ACCENT_STATUS_HUE_SEPARATION` of a status hue.
+ * The value checks are advisory and never an error. An empty array means the
+ * theme is structurally valid.
  *
  * A shape failure returns on its own: the knob lint reads values the schema
  * hasn't vouched for, so it runs only over a theme that parsed. Takes
@@ -376,9 +360,7 @@ export const lint_theme = (
 			issues.push(...lint_knob_value(knob, valid.dark, valid.name, 'dark'));
 		}
 	}
-	const resolver = new ThemeResolver(parsed.value);
-	issues.push(...lint_binding_pairing(resolver));
-	issues.push(...lint_accent_separation(parsed.value, resolver));
+	issues.push(...lint_accent_separation(parsed.value));
 	return issues;
 };
 
@@ -397,8 +379,9 @@ export const ACCENT_STATUS_HUE_SEPARATION = 20;
 // focus, and selection indistinguishable from that status. Each scheme is
 // read through its own effective slot, and a hue that won't resolve to a
 // number is skipped rather than guessed at
-const lint_accent_separation = (theme: Theme, resolver: ThemeResolver): Array<ThemeLintIssue> => {
+const lint_accent_separation = (theme: Theme): Array<ThemeLintIssue> => {
 	const issues: Array<ThemeLintIssue> = [];
+	const resolver = new ThemeResolver(theme);
 	// a stanced theme renders one appearance, so name that scheme alone
 	const stance = to_theme_stance(theme.scheme);
 	const schemes = stance ? [stance] : color_scheme_variants;
@@ -446,54 +429,4 @@ const lint_accent_separation = (theme: Theme, resolver: ThemeResolver): Array<Th
 const hue_distance = (a: number, b: number): number => {
 	const turn = (((a - b) % 360) + 360) % 360;
 	return Math.min(turn, 360 - turn);
-};
-
-// the pairing lint: an intent hue bound to a palette letter (authored
-// `var(--hue_X)` or the default binding) shares only the angle, so warn when
-// the letter's chroma multiplier and the intent's twin disagree - the theme
-// probably meant the character to follow the binding (the neutral is exempt:
-// its character is `--neutral_chroma` by design)
-const lint_binding_pairing = (resolver: ThemeResolver): Array<ThemeLintIssue> => {
-	const issues: Array<ThemeLintIssue> = [];
-	for (const intent of intent_variants) {
-		const hue_name = `hue_${intent}`;
-		const default_letter = intent_hue_defaults[intent];
-		for (const scheme of color_scheme_variants) {
-			// each scheme binds through its own effective slot, so a theme that
-			// binds a muted letter in only one scheme still gets the warning
-			const slot = resolver.authored(hue_name, scheme);
-			// the reference form the resolver follows, so the lint sees every
-			// binding the gates do
-			const bound = slot === undefined ? undefined : VAR_MATCHER.exec(slot.trim())?.[1];
-			const letter =
-				slot === undefined
-					? default_letter
-					: bound === undefined
-						? undefined
-						: PALETTE_LETTER_MATCHER.exec(bound)?.[1];
-			if (!letter) continue; // a literal angle binds no letter
-			const letter_multiplier = resolver.resolve(`palette_${letter}_chroma_scale`, scheme);
-			const intent_multiplier = resolver.resolve(`${intent}_chroma_scale`, scheme);
-			if (
-				letter_multiplier.ok &&
-				intent_multiplier.ok &&
-				Math.abs(letter_multiplier.value - intent_multiplier.value) > NUMERIC_EPSILON
-			) {
-				issues.push({
-					level: 'warning',
-					code: 'binding_chroma_unpaired',
-					message: `${hue_name} binds palette letter ${letter} (chroma multiplier ${
-						letter_multiplier.value
-					}) but ${intent}_chroma_scale is ${
-						intent_multiplier.value
-					} - a binding shares only the hue angle, so set ${
-						intent
-					}_chroma_scale to carry the slot's chroma character`,
-					variable: hue_name
-				});
-				break;
-			}
-		}
-	}
-	return issues;
 };

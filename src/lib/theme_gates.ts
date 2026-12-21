@@ -46,11 +46,12 @@ import {
 	color_scheme_variants,
 	type NumericScaleVariant,
 	type ColorScheme,
+	type IntentVariant,
 	type PaletteVariant,
 	type tone_stops
 } from './variable_data.ts';
 import { wcag_contrast_ratio } from './wcag.ts';
-import { NUMERIC_EPSILON, STOPS_PATTERN, ThemeResolver, VAR_MATCHER } from './theme_resolver.ts';
+import { STOPS_PATTERN, ThemeResolver, VAR_MATCHER } from './theme_resolver.ts';
 
 //
 // Gate thresholds - the WCAG levels the derived palette is designed to clear.
@@ -291,6 +292,15 @@ const mix_oklab = (a: RgbUnit, weight: number, b: RgbUnit): RgbUnit => {
 	);
 };
 
+/** The resolved inputs of a palette letter's or an intent's stops. */
+interface GateSlot {
+	/** The stops' name prefix: `palette_a`, `accent`. */
+	name: string;
+	hue: number;
+	/** The letter's own chroma multiplier, always 1 for an intent, which has none. */
+	multiplier: number;
+}
+
 /** A color a gate reads: unclamped gamma-encoded sRGB and alpha in [0, 1]. */
 interface GateColor {
 	rgb: RgbUnit;
@@ -461,6 +471,9 @@ export const theme_gate_role_names: ReadonlyArray<string> = PAIRING_GATES.map(
 	(gate) => gate.color
 ).filter((name) => name === BORDER_ROLE || ALIAS_DEFAULTS.has(name));
 
+// equality slack for resolved hue angles and chroma multipliers
+const NUMERIC_EPSILON = 1e-9;
+
 const NO_VISITS: ReadonlySet<string> = new Set();
 
 /**
@@ -558,18 +571,31 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		return authored.rgb;
 	};
 
+	// a palette letter's resolved slot, or null when an input doesn't resolve
+	const letter_slot = (letter: PaletteVariant, scheme: ColorScheme): GateSlot | null => {
+		const hue = num(`hue_${letter}`, scheme);
+		const multiplier = num(`palette_${letter}_chroma_scale`, scheme);
+		return hue === null || multiplier === null
+			? null
+			: { name: `palette_${letter}`, hue, multiplier };
+	};
+
+	// an intent's resolved slot, which reads a hue alone
+	const intent_slot = (intent: IntentVariant, scheme: ColorScheme): GateSlot | null => {
+		const hue = num(`hue_${intent}`, scheme);
+		return hue === null ? null : { name: intent, hue, multiplier: 1 };
+	};
+
 	// a palette letter's or intent's color at a stop (`palette_a_50`,
-	// `accent_60`), derived from the slot's hue angle and chroma multiplier
+	// `accent_60`), derived from its slot
 	const slot_color = (
-		slot: string,
-		hue: number,
-		multiplier: number,
+		slot: GateSlot,
 		stop: NumericScaleVariant,
 		scheme: ColorScheme,
 		visited?: ReadonlySet<string>
 	): RgbUnit | null =>
 		opaque_color(
-			`${slot}_${stop}`,
+			`${slot.name}_${stop}`,
 			scheme,
 			() => {
 				const lightness = num(to_lightness_stop_name('palette', stop), scheme);
@@ -579,7 +605,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 					return null;
 				}
 				return oklch_to_srgb(
-					ramp_color_oklch(lightness, chroma_stop, hue, chroma_scale, multiplier)
+					ramp_color_oklch(lightness, chroma_stop, slot.hue, chroma_scale, slot.multiplier)
 				);
 			},
 			visited
@@ -638,15 +664,15 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 				reason: 'cyclic var() reference'
 			});
 		}
-		const slot_match = PALETTE_STOP_MATCHER.exec(name) ?? INTENT_STOP_MATCHER.exec(name);
+		const letter_match = PALETTE_STOP_MATCHER.exec(name);
+		const slot_match = letter_match ?? INTENT_STOP_MATCHER.exec(name);
 		if (slot_match) {
-			const letter = name.startsWith('palette_');
-			const slot = letter ? `palette_${slot_match[1]}` : slot_match[1]!;
-			const hue = num(`hue_${slot_match[1]}`, scheme);
-			const multiplier = num(`${slot}_chroma_scale`, scheme);
-			if (hue === null || multiplier === null) return null;
+			const slot = letter_match
+				? letter_slot(slot_match[1] as PaletteVariant, scheme)
+				: intent_slot(slot_match[1] as IntentVariant, scheme);
+			if (!slot) return null;
 			const stop = slot_match[2] as NumericScaleVariant;
-			return opaque(slot_color(slot, hue, multiplier, stop, scheme, visited));
+			return opaque(slot_color(slot, stop, scheme, visited));
 		}
 		const neutral_match = NEUTRAL_STOP_MATCHER.exec(name);
 		if (neutral_match) {
@@ -815,36 +841,34 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		};
 
 		// gamut: palette letters × stops
-		const letter_slots: Array<[letter: PaletteVariant, hue: number, multiplier: number]> = [];
+		const letter_slots: Array<GateSlot> = [];
 		for (const letter of palette_variants) {
-			const hue = num(`hue_${letter}`, scheme);
-			const multiplier = num(`palette_${letter}_chroma_scale`, scheme);
-			if (hue === null || multiplier === null) continue;
-			letter_slots.push([letter, hue, multiplier]);
+			const slot = letter_slot(letter, scheme);
+			if (!slot) continue;
+			letter_slots.push(slot);
 			for (const stop of numeric_scale_variants) {
-				const color = slot_color(`palette_${letter}`, hue, multiplier, stop, scheme);
-				if (color) push_gamut(`palette_${letter}_${stop}`, color, scheme);
+				const color = slot_color(slot, stop, scheme);
+				if (color) push_gamut(`${slot.name}_${stop}`, color, scheme);
 			}
 		}
 		// gamut: each intent stop that renders differently from every letter's -
 		// it folds into a letter's entry only when hue AND multiplier match and
 		// neither stop is authored as its own color
+		const intent_slots: Array<GateSlot> = [];
 		for (const intent of intent_variants) {
-			const hue = num(`hue_${intent}`, scheme);
-			const multiplier = num(`${intent}_chroma_scale`, scheme);
-			if (hue === null || multiplier === null) continue;
-			const twins = letter_slots.filter(
-				([, h, m]) =>
-					Math.abs(h - hue) < NUMERIC_EPSILON && Math.abs(m - multiplier) < NUMERIC_EPSILON
+			const slot = intent_slot(intent, scheme);
+			if (!slot) continue;
+			intent_slots.push(slot);
+			const matches = letter_slots.filter(
+				(l) =>
+					Math.abs(l.hue - slot.hue) < NUMERIC_EPSILON &&
+					Math.abs(l.multiplier - slot.multiplier) < NUMERIC_EPSILON
 			);
 			for (const stop of numeric_scale_variants) {
-				if (
-					!authored(`${intent}_${stop}`) &&
-					twins.some(([letter]) => !authored(`palette_${letter}_${stop}`))
-				) {
+				if (!authored(`${intent}_${stop}`) && matches.some((l) => !authored(`${l.name}_${stop}`))) {
 					continue;
 				}
-				const color = slot_color(intent, hue, multiplier, stop, scheme);
+				const color = slot_color(slot, stop, scheme);
 				if (color) push_gamut(`${intent}_${stop}`, color, scheme);
 			}
 		}
@@ -914,22 +938,10 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 				);
 			}
 		}
-		const fills: Array<[label: string, hue: number, multiplier: number]> = [];
-		for (const letter of palette_variants) {
-			const hue = num(`hue_${letter}`, scheme);
-			const multiplier = num(`palette_${letter}_chroma_scale`, scheme);
-			if (hue !== null && multiplier !== null) {
-				fills.push([`palette_${letter}`, hue, multiplier]);
-			}
-		}
-		for (const intent of intent_variants) {
-			const hue = num(`hue_${intent}`, scheme);
-			const multiplier = num(`${intent}_chroma_scale`, scheme);
-			if (hue !== null && multiplier !== null) fills.push([intent, hue, multiplier]);
-		}
 		if (shade_00) {
-			for (const [label, hue, multiplier] of fills) {
-				const fill = slot_color(label, hue, multiplier, '50', scheme);
+			for (const slot of [...letter_slots, ...intent_slots]) {
+				const label = slot.name;
+				const fill = slot_color(slot, '50', scheme);
 				if (fill) {
 					const ui = contrast(fill, shade_00);
 					push_contrast(`${label}_50 vs shade_00`, ui, GATE_UI, scheme);
@@ -938,7 +950,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 						push_contrast(`text_max on ${label}_50`, on_fill, GATE_FILL_TEXT, scheme);
 					}
 				}
-				const stop_60 = slot_color(label, hue, multiplier, '60', scheme);
+				const stop_60 = slot_color(slot, '60', scheme);
 				if (!stop_60) continue;
 				if (text_00) {
 					const selected = contrast(text_00, stop_60);
@@ -956,7 +968,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 				if (!measured) {
 					push_contrast(on_page_subject, contrast(stop_60, shade_00), GATE_TONE_TEXT, scheme);
 				}
-				const tint = slot_color(label, hue, multiplier, '10', scheme);
+				const tint = slot_color(slot, '10', scheme);
 				if (tint) {
 					const on_tint = contrast(stop_60, tint);
 					push_contrast(`${label}_60 on ${label}_10`, on_tint, GATE_TONE_TEXT, scheme);
@@ -978,8 +990,8 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 				// fill stop over the page - at rest (focus keeps the rest fill),
 				// hovered (with the hovered label), and pressed by mouse (hovered
 				// too) and by keyboard (not hovered, so the plain label)
-				const label_color = slot_color(label, hue, multiplier, TONE_BUTTON_LABEL_STOP, scheme);
-				const fill_color = slot_color(label, hue, multiplier, TONE_BUTTON_FILL_STOP, scheme);
+				const label_color = slot_color(slot, TONE_BUTTON_LABEL_STOP, scheme);
+				const fill_color = slot_color(slot, TONE_BUTTON_FILL_STOP, scheme);
 				if (!label_color || !fill_color) continue;
 				const button_label = clamp_rgb(label_color);
 				const ground = clamp_rgb(shade_00);

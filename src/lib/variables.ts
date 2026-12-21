@@ -223,8 +223,6 @@ const intent_hue_summaries: Record<IntentVariant, string> = {
 };
 
 const slot_chroma_summary = "the slot's chroma multiplier under the global chroma_scale";
-const intent_chroma_summary =
-	"the intent's chroma multiplier; set it when binding the intent to a muted palette slot";
 
 /*
 
@@ -409,14 +407,9 @@ export const default_variables: Array<StyleVariable> = [
 		base: `var(--hue_${intent_hue_defaults[intent]})`,
 		summary: intent_hue_summaries[intent]
 	})),
-	// intent chroma-character twins - an intent hue binding shares only the
-	// angle, so binding an intent to a muted palette slot needs the twin set too
-	...intent_variants.map((intent) => ({
-		name: `${intent}_chroma_scale`,
-		base: '1',
-		summary: intent_chroma_summary
-	})),
-	// intent stops - the full scales derive through the shared ramps
+	// intent stops - the full scales derive through the shared ramps, at the
+	// palette's chroma whatever letter the hue binds, since a binding shares
+	// only the angle and not the letter's chroma multiplier
 	...intent_variants.flatMap((intent) => ramp_color_variables(intent)),
 
 	/*

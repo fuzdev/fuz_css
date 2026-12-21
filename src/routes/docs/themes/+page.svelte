@@ -278,10 +278,9 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 			<code>lint_theme(theme)</code> in <ModuleLink module_path="theme_lint.ts" /> is the structural
 			lint. Unknown variable names are errors, naming the nearest known name when one is close, and
 			everything else it flags is an advisory warning: type and range mismatches on the knob-tier
-			variables, a dark slot under a single-scheme stance, and intent bindings that put the accent
-			beside a status hue or drop a palette slot's chroma character. It returns an array of issues,
-			each carrying a <code>code</code> that names the check behind it - empty means the theme is
-			structurally sound.
+			variables, a dark slot under a single-scheme stance, and an accent hue too close to a status
+			hue. It returns an array of issues, each carrying a <code>code</code> that names the check
+			behind it - empty means the theme is structurally sound.
 		</p>
 		<p>
 			<code>gate_theme(theme)</code> in <ModuleLink module_path="theme_gates.ts" /> runs the gamut,

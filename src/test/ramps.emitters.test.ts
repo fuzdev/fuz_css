@@ -310,7 +310,6 @@ const knob_vars = (scheme: ColorScheme): Record<string, number> => {
 		border_color_chroma: border_color_oklch(scheme)[1],
 		hue_neutral: PALETTE_HUES.f,
 		hue_accent: PALETTE_HUES.a,
-		accent_chroma_scale: 1,
 		palette_chroma_min: PALETTE_CHROMA_KNOBS[scheme].chroma_min,
 		palette_chroma_max: PALETTE_CHROMA_KNOBS[scheme].chroma_max,
 		chroma_curve: PALETTE_CHROMA_KNOBS[scheme].curve,
@@ -736,8 +735,8 @@ describe('the contrast intermediates', () => {
 });
 
 describe('ramp color emitter', () => {
-	test('an intent hue reference picks up its chroma multiplier twin', () => {
-		const vars = { ...knob_vars('light'), accent_chroma_scale: 0.7 };
+	test("an intent stop takes the ramp's chroma with no multiplier of its own", () => {
+		const vars = knob_vars('light');
 		const [, c_css] = parse_oklch_args(render_ramp_color_css('accent', '50'));
 		assert.closeTo(
 			evaluate_css_number(c_css, vars),
@@ -745,16 +744,18 @@ describe('ramp color emitter', () => {
 				'50',
 				PALETTE_CHROMA_KNOBS.light,
 				ramp_lightness(LIGHTNESS_KNOBS.palette.light, '50')
-			) * 0.7,
+			),
 			TOLERANCE
 		);
 	});
 
-	test('letter and intent slots pair their hue with their own multiplier', () => {
+	test('a letter slot pairs its hue with its multiplier, and an intent has a hue alone', () => {
 		assert.include(render_ramp_color_css('a', '50'), 'var(--palette_a_chroma_scale, 1)');
 		assert.include(render_ramp_color_css('a', '50'), 'var(--hue_a)');
-		assert.include(render_ramp_color_css('accent', '50'), 'var(--accent_chroma_scale, 1)');
-		assert.include(render_ramp_color_css('accent', '50'), 'var(--hue_accent)');
+		assert.strictEqual(
+			render_ramp_color_css('accent', '50'),
+			'oklch(var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1)) var(--hue_accent))'
+		);
 	});
 
 	test('the alpha channel renders into the oklch()', () => {

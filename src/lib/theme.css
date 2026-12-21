@@ -47,334 +47,264 @@
 		--hue_negative: var(--hue_c); /* errors, destructive actions */
 		--hue_caution: var(--hue_h); /* warnings */
 		--hue_info: var(--hue_i); /* informational callouts */
-		--accent_chroma_scale: 1; /* the intent's chroma multiplier; set it when binding the intent to a muted palette slot */
-		--positive_chroma_scale: 1; /* the intent's chroma multiplier; set it when binding the intent to a muted palette slot */
-		--negative_chroma_scale: 1; /* the intent's chroma multiplier; set it when binding the intent to a muted palette slot */
-		--caution_chroma_scale: 1; /* the intent's chroma multiplier; set it when binding the intent to a muted palette slot */
-		--info_chroma_scale: 1; /* the intent's chroma multiplier; set it when binding the intent to a muted palette slot */
 		--accent_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--positive_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--negative_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--caution_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--info_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--palette_lightness_00: 0.985;
@@ -1560,8 +1490,7 @@
 		--link_decoration_hover: underline;
 		--link_color_selected: var(--text_color);
 		--selection_color: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_accent) / 40%
 		);
 		--space_scale: 1; /* multiplies the space scale, below 1 is tighter and above 1 is more spacious */
@@ -1849,8 +1778,7 @@
 			var(--_text_lightness_bound)
 		);
 		--selection_color: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_accent) / 40%
 		);
 		--button_shadow:
@@ -2016,8 +1944,7 @@
 				var(--_text_lightness_bound)
 			);
 			--selection_color: oklch(
-				var(--_palette_lightness_80)
-					calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+				var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 					var(--hue_accent) / 40%
 			);
 			--button_shadow:
@@ -2291,68 +2218,55 @@
 		);
 		--_text_lightness_curve: calc(var(--text_lightness_curve) * (1 - 0.66 * var(--_contrast)));
 		--accent_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--accent_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_accent)
 		);
 		--border_color: color-mix(
@@ -2368,201 +2282,162 @@
 		);
 		--caret_color: var(--accent_50);
 		--caution_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--caution_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--caution_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_caution)
 		);
 		--info_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--info_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--info_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_info)
 		);
 		--input_fill: var(--paper_80);
 		--link_color: var(--accent_60);
 		--link_color_selected: var(--text_color);
 		--negative_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--negative_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--negative_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_negative)
 		);
 		--outline_color: var(--accent_50);
@@ -3220,68 +3095,55 @@
 			color-mix(in oklab, var(--shadow_color_umbra) var(--shadow_alpha_50), transparent);
 		--panel_fill: var(--ink_10);
 		--positive_00: oklch(
-			var(--palette_lightness_00)
-				calc(var(--_palette_chroma_00) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--palette_lightness_00) calc(var(--_palette_chroma_00) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_05: oklch(
-			var(--_palette_lightness_05)
-				calc(var(--_palette_chroma_05) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_05) calc(var(--_palette_chroma_05) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_10: oklch(
-			var(--_palette_lightness_10)
-				calc(var(--_palette_chroma_10) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_10) calc(var(--_palette_chroma_10) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_100: oklch(
-			var(--palette_lightness_100)
-				calc(var(--_palette_chroma_100) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--palette_lightness_100) calc(var(--_palette_chroma_100) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_20: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_30: oklch(
-			var(--_palette_lightness_30)
-				calc(var(--_palette_chroma_30) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_30) calc(var(--_palette_chroma_30) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_40: oklch(
-			var(--_palette_lightness_40)
-				calc(var(--_palette_chroma_40) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_50: oklch(
-			var(--_palette_lightness_50)
-				calc(var(--_palette_chroma_50) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_50) calc(var(--_palette_chroma_50) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_60: oklch(
-			var(--_palette_lightness_60)
-				calc(var(--_palette_chroma_60) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_60) calc(var(--_palette_chroma_60) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_70: oklch(
-			var(--_palette_lightness_70)
-				calc(var(--_palette_chroma_70) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_70) calc(var(--_palette_chroma_70) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_80: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_90: oklch(
-			var(--_palette_lightness_90)
-				calc(var(--_palette_chroma_90) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_90) calc(var(--_palette_chroma_90) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--positive_95: oklch(
-			var(--_palette_lightness_95)
-				calc(var(--_palette_chroma_95) * var(--chroma_scale, 1) * var(--positive_chroma_scale, 1))
+			var(--_palette_lightness_95) calc(var(--_palette_chroma_95) * var(--chroma_scale, 1))
 				var(--hue_positive)
 		);
 		--scrollbar_thumb_color: var(--shade_40);
@@ -3525,8 +3387,7 @@
 		--paper_90: var(--lighten_90);
 		--paper_95: var(--lighten_95);
 		--selection_color: oklch(
-			var(--_palette_lightness_20)
-				calc(var(--_palette_chroma_20) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_20) calc(var(--_palette_chroma_20) * var(--chroma_scale, 1))
 				var(--hue_accent) / 40%
 		);
 		--shade_lightness_00: 0.97;
@@ -3690,8 +3551,7 @@
 		--paper_90: var(--darken_90);
 		--paper_95: var(--darken_95);
 		--selection_color: oklch(
-			var(--_palette_lightness_80)
-				calc(var(--_palette_chroma_80) * var(--chroma_scale, 1) * var(--accent_chroma_scale, 1))
+			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
 				var(--hue_accent) / 40%
 		);
 		--shade_lightness_00: 0.171;

@@ -115,20 +115,12 @@ import {
 } from './ramps.ts';
 import {
 	numeric_scale_variants,
-	intent_variants,
 	intent_hue_defaults,
 	palette_variants,
 	type NumericScaleVariant,
 	type ColorScheme,
 	type PaletteVariant
 } from './variable_data.ts';
-
-/**
- * Equality slack for resolved hue angles and chroma multipliers.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
- */
-export const NUMERIC_EPSILON = 1e-9;
 
 //
 // Resolution core.
@@ -158,17 +150,12 @@ const CSS_NUMBER_MATCHER = new RegExp(`^${CSS_NUMBER_PATTERN}$`, 'u');
 export const parse_css_number = (text: string): number | null =>
 	CSS_NUMBER_MATCHER.test(text) ? Number(text) : null;
 
-/**
- * Matches a palette letter's hue name, capturing the letter.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
- */
-export const PALETTE_LETTER_MATCHER = new RegExp(`^hue_(${palette_variants.join('|')})$`, 'u');
+// matches a palette letter's hue name, capturing the letter
+const PALETTE_LETTER_MATCHER = new RegExp(`^hue_(${palette_variants.join('|')})$`, 'u');
 const PALETTE_MULTIPLIER_MATCHER = new RegExp(
 	`^palette_(${palette_variants.join('|')})_chroma_scale$`,
 	'u'
 );
-const INTENT_MULTIPLIER_MATCHER = new RegExp(`^(${intent_variants.join('|')})_chroma_scale$`, 'u');
 const LIGHTNESS_KNOB_MATCHER = /^(palette|shade|text)_lightness_(00|100|curve)$/u;
 /**
  * The stop alternation as a pattern source, built from the variant list so a
@@ -319,7 +306,6 @@ export class ThemeResolver {
 				value: PALETTE_CHROMA_MULTIPLIERS[multiplier_match[1] as PaletteVariant]
 			};
 		}
-		if (INTENT_MULTIPLIER_MATCHER.test(name)) return { ok: true, value: 1 };
 		// scalar knobs
 		if (name === 'chroma_scale') return { ok: true, value: 1 };
 		if (name === 'neutral_chroma') return { ok: true, value: NEUTRAL_CHROMA[scheme] };

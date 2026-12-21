@@ -59,7 +59,6 @@ describe('create_theme_resolver defaults', () => {
 			'shade_chroma_00',
 			'palette_a_chroma_scale',
 			'palette_f_chroma_scale',
-			'accent_chroma_scale',
 			'border_color_lightness',
 			'palette_chroma_min',
 			'palette_lightness_00',

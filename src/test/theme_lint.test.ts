@@ -10,7 +10,8 @@ import {
 } from '#lib/theme_lint.ts';
 import { resolve_theme_stance } from '#lib/theme_stance.ts';
 import { shipped_base_themes, create_monochrome_theme } from './theme_test_helpers.ts';
-import { PALETTE_HUES, PALETTE_CHROMA_MULTIPLIERS, render_chroma_stop_css } from '#lib/ramps.ts';
+import { PALETTE_HUES, render_chroma_stop_css } from '#lib/ramps.ts';
+import { intent_variants } from '#lib/variable_data.ts';
 import { INTERNAL_VARIABLE_NAME_MATCHER, type StyleVariable, type Theme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
 
@@ -375,66 +376,30 @@ describe('lint_theme', () => {
 		);
 	});
 
-	test('binding an intent to the muted brown slot warns about the dropped character', () => {
-		const issues = lint_theme({
-			name: 't',
-			variables: [{ name: 'hue_accent', base: 'var(--hue_f)' }]
-		});
-		assert.isTrue(
-			issues.some(
-				(i) =>
-					i.level === 'warning' &&
-					i.code === 'binding_chroma_unpaired' &&
-					i.variable === 'hue_accent'
-			)
-		);
-	});
-
-	test('setting the intent chroma twin to match the bound slot silences the pairing warning', () => {
-		const issues = lint_theme({
-			name: 't',
-			variables: [
-				{ name: 'hue_accent', base: 'var(--hue_f)' },
-				{ name: 'accent_chroma_scale', base: String(PALETTE_CHROMA_MULTIPLIERS.f) },
-				// brown sits near the default orange caution
-				{ name: 'hue_caution', base: 'var(--hue_e)' }
-			]
-		});
-		assert.deepEqual(issues, []);
-	});
-
-	test('muting a letter warns through the default binding that points at it', () => {
-		// hue_negative defaults to var(--hue_c)
-		const issues = lint_theme({
-			name: 't',
-			variables: [{ name: 'palette_c_chroma_scale', base: '0.5' }]
-		});
-		assert.isTrue(
-			issues.some(
-				(i) =>
-					i.level === 'warning' &&
-					i.code === 'binding_chroma_unpaired' &&
-					i.variable === 'hue_negative'
-			)
-		);
-	});
-
-	test('a muted binding in one scheme warns even when the other binds a full-chroma slot', () => {
-		for (const variable of [
-			{ name: 'hue_accent', base: 'var(--hue_f)', dark: 'var(--hue_a)' },
-			{ name: 'hue_accent', base: 'var(--hue_a)', dark: 'var(--hue_f)' }
-		]) {
-			const issues = lint_theme({ name: 't', variables: [variable] });
-			assert.isTrue(
-				issues.some(
-					(i) =>
-						i.level === 'warning' &&
-						i.code === 'binding_chroma_unpaired' &&
-						i.variable === 'hue_accent'
-				),
-				JSON.stringify(variable)
+	test('an intent has no chroma multiplier to set', () => {
+		for (const intent of intent_variants) {
+			const name = `${intent}_chroma_scale`;
+			const issues = lint_theme({ name: 't', variables: [{ name, base: '0.5' }] });
+			assert.deepEqual(
+				issues.map((i) => [i.level, i.code, i.variable]),
+				[['error', 'variable_unknown', name]]
 			);
 		}
+	});
+
+	test('binding an intent to a muted letter is no issue', () => {
+		assert.deepEqual(
+			lint_theme({
+				name: 't',
+				variables: [
+					{ name: 'hue_accent', base: 'var(--hue_f)' },
+					// brown sits near the default orange caution
+					{ name: 'hue_caution', base: 'var(--hue_e)' },
+					{ name: 'palette_c_chroma_scale', base: '0.5' }
+				]
+			}),
+			[]
+		);
 	});
 
 	const separation_warnings = (theme: Theme): Array<string> =>
@@ -564,17 +529,6 @@ describe('lint_theme', () => {
 			assert.deepEqual(separation_warnings(theme), [], theme.name);
 		}
 	});
-
-	test('a literal intent hue never triggers the pairing warning', () => {
-		const issues = lint_theme({
-			name: 't',
-			variables: [
-				{ name: 'hue_negative', base: '20' },
-				{ name: 'palette_c_chroma_scale', base: '0.5' }
-			]
-		});
-		assert.deepEqual(issues, []);
-	});
 });
 
 describe('lint_theme codes', () => {
@@ -587,8 +541,7 @@ describe('lint_theme codes', () => {
 		stance_dark_slot: 'warning',
 		value_out_of_range: 'warning',
 		value_invalid: 'warning',
-		accent_on_status_hue: 'warning',
-		binding_chroma_unpaired: 'warning'
+		accent_on_status_hue: 'warning'
 	};
 
 	// one row per producer, each naming the code it must produce
@@ -685,11 +638,6 @@ describe('lint_theme codes', () => {
 			'an accent on a status hue',
 			{ name: 't', variables: [{ name: 'hue_accent', base: 'var(--hue_b)' }] },
 			'accent_on_status_hue'
-		],
-		[
-			'an unpaired binding',
-			{ name: 't', variables: [{ name: 'palette_c_chroma_scale', base: '0.5' }] },
-			'binding_chroma_unpaired'
 		]
 	];
 

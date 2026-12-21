@@ -154,7 +154,6 @@ test('the loop-built families cover every variant list', () => {
 		]),
 		...intent_variants.flatMap((intent) => [
 			`hue_${intent}`,
-			`${intent}_chroma_scale`,
 			...numeric_scale_variants.map((stop) => `${intent}_${stop}`)
 		]),
 		...numeric_scale_variants.flatMap((stop) => [
@@ -198,11 +197,6 @@ test('per-slot chroma multiplier defaults pin the numeric twin', () => {
 		assert(v, `palette_${letter}_chroma_scale is declared`);
 		assert.strictEqual(v.base, String(PALETTE_CHROMA_MULTIPLIERS[letter]), v.name);
 		assert.isUndefined(v.dark, `${v.name} is scheme-agnostic`);
-	}
-	for (const intent of intent_variants) {
-		const v = by_name.get(`${intent}_chroma_scale`);
-		assert(v, `${intent}_chroma_scale is declared`);
-		assert.strictEqual(v.base, '1', v.name);
 	}
 });
 

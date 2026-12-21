@@ -26,7 +26,6 @@ import {
 	border_radius_variants,
 	border_width_variants,
 	duration_variants,
-	intent_variants,
 	line_height_variants,
 	palette_variants,
 	space_variants
@@ -143,12 +142,12 @@ const hue = (
 
 // a slot chroma multiplier: [0, 1] is the safe envelope (1 = inside sRGB at
 // every hue); direct entry above 1 knowingly clips, like the global chroma_scale
-const chroma_multiplier = (name: StyleVariableName, tier: KnobTier): ThemeKnob => ({
+const chroma_multiplier = (name: StyleVariableName): ThemeKnob => ({
 	name,
 	kind: 'number',
 	axis: 'color',
 	leverage: 'sm',
-	tier,
+	tier: 'palette',
 	range: [0, 1],
 	step: 0.01
 });
@@ -259,8 +258,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	hue('hue_negative', 'md', 'semantic', true),
 	hue('hue_caution', 'md', 'semantic', true),
 	hue('hue_info', 'md', 'semantic', true),
-	// intent chroma-character twins - pair with a binding to a muted slot
-	...intent_variants.map((i) => chroma_multiplier(`${i}_chroma_scale`, 'semantic')),
 	...lightness_ramp('palette'),
 	...lightness_ramp('shade'),
 	...lightness_ramp('text'),
@@ -378,7 +375,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	// color - the palette tier (moving these makes a theme an exemplar)
 	...palette_variants.map((l) => hue(`hue_${l}`, 'sm', 'palette')),
 	// per-slot chroma multipliers - a slot's chroma character under chroma_scale
-	...palette_variants.map((l) => chroma_multiplier(`palette_${l}_chroma_scale`, 'palette')),
+	...palette_variants.map((l) => chroma_multiplier(`palette_${l}_chroma_scale`)),
 	// shape
 	{
 		name: 'radius_scale',
