@@ -52,11 +52,12 @@
  *
  * An option that a combination leaves without effect fails generator
  * creation, naming the two and why: an option for a layer `imported` names
- * (`base_css: null` and `variables: null` included), `theme` or
- * `additional_variables` with no theme output, `exclude_variables` with
- * neither a theme nor bundled base styles to apply to, and
- * `additional_elements` or `exclude_elements` with no base styles in effect
- * or nothing for them to steer.
+ * (`base_css: null` and `variables: null` included), `theme`,
+ * `theme_waivers`, or `additional_variables` with no theme output,
+ * `theme_waivers` with neither `theme` nor `variables` to gate,
+ * `exclude_variables` with neither a theme nor bundled base styles to apply
+ * to, and `additional_elements` or `exclude_elements` with no base styles in
+ * effect or nothing for them to steer.
  *
  * The bundled layers are checked against each other: base styles that
  * reference a theme variable nothing defines raise the
@@ -385,8 +386,8 @@ export interface CssOutputOptions {
 	 * - `'all'`: both, for utility-only mode
 	 *
 	 * An imported layer's own option (`base_css` for `'base'`, and
-	 * `variables`, `theme`, `additional_variables`, and `exclude_variables`
-	 * for `'theme'`) fails generator creation, `base_css: null` and
+	 * `variables`, `theme`, `theme_waivers`, `additional_variables`, and
+	 * `exclude_variables` for `'theme'`) fails generator creation, `base_css: null` and
 	 * `variables: null` included, as does `additional_elements` or
 	 * `exclude_elements` with `'all'`, or with `'base'` and `variables: null`.
 	 *
@@ -430,8 +431,8 @@ export interface CssOutputOptions {
 	 *   variable, so they measure what renders - a retuned role or color stop,
 	 *   and a build's own variable a role points at, included. Failures list
 	 *   worst first, and a stanced theme lists only its stanced scheme's. A
-	 *   theme can fail a gate knowingly: marquee bakes with a gamut warning,
-	 *   since it leaves sRGB on purpose
+	 *   theme can fail a gate knowingly, as marquee leaves sRGB on purpose,
+	 *   and `theme_waivers` accepts what it fails
 	 * - the lint: `lint_theme` runs over the theme, knowing the configured
 	 *   `variables`' names, each issue a `theme_lint` diagnostic at its own
 	 *   level - an unknown variable is an error naming the nearest known one,
@@ -450,6 +451,36 @@ export interface CssOutputOptions {
 	 * ```
 	 */
 	theme?: Theme | null;
+	/**
+	 * The gate failures and lint warnings the build accepts knowingly, so they
+	 * aren't reported, while the rest still are. It applies to `theme`, or
+	 * to `variables` gated with no theme. Each entry matches exactly:
+	 *
+	 * - a gate failure as its `theme_gate_failed` warning prints it, without
+	 *   the numbers in parentheses: the gate, the scheme, and the subject.
+	 *   The warning lists the worst failures and counts the rest, so read them
+	 *   all from the `gates.failures` that `compile_theme(theme, {variables})`
+	 *   returns
+	 * - a lint warning's code (`ThemeLintCode`), which accepts every warning
+	 *   with that code
+	 *
+	 * A lint error and an input the gates can't evaluate can't be waived. An
+	 * entry that matches nothing - a typo, a failure since fixed, an error's
+	 * code, or any lint code with no `theme`, since `variables` alone aren't
+	 * linted - is the `theme_waiver_unused` warning. An empty array accepts
+	 * nothing. With nothing gated (no `theme` and no `variables`,
+	 * `variables: null`, or an imported theme), the option fails generator
+	 * creation, empty or not.
+	 *
+	 * @example
+	 * ```ts
+	 * vite_plugin_fuz_css({
+	 * 	theme: brand_theme,
+	 * 	theme_waivers: ['contrast light border_color vs shade_00', 'accent_on_status_hue']
+	 * });
+	 * ```
+	 */
+	theme_waivers?: Array<string>;
 	/**
 	 * Classes to always include in the output, regardless of detection.
 	 * Useful for dynamically generated class names that can't be statically extracted.

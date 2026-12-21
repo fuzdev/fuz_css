@@ -288,6 +288,11 @@ import 'virtual:fuz.css';`}
 				bake into the generated CSS, overlaid onto <code>variables</code> last-wins by name
 			</li>
 			<li>
+				<code>theme_waivers</code> - the gate failures and lint warnings, of the theme or of
+				<code>variables</code> gated without one, that the build
+				<TomeLink slug="themes" hash="Validating-and-compiling-themes">accepts</TomeLink>
+			</li>
+			<li>
 				<code>additional_elements</code> - elements to always include styles for (for
 				runtime-created elements), or <code>'all'</code> to include all base styles
 			</li>

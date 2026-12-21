@@ -13,7 +13,7 @@
 import { overlay_style_variable, type ResolvedTheme } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import { compile_theme } from './theme_compile.ts';
-import type { ThemeGateReport } from './theme_gates.ts';
+import type { ThemeGateEntry, ThemeGateReport } from './theme_gates.ts';
 import { lint_theme } from './theme_lint.ts';
 import { contain_variable } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
@@ -27,6 +27,29 @@ const to_list = (items: Array<string>): string =>
 				items.length - DIAGNOSTIC_LIST_LIMIT
 			} more`
 		: items.join('; ');
+
+// a gate failure as its warning names it, which is what a waiver spells
+const to_gate_failure_name = (e: ThemeGateEntry): string => `${e.gate} ${e.scheme} ${e.subject}`;
+
+// what a build accepts (the `theme_waivers` option), and which of it matched
+interface ThemeWaivers {
+	/** Whether a failure's name or a lint warning's code is waived, marking it used. */
+	accepts: (item: string) => boolean;
+	/** The waivers nothing has matched yet. */
+	unused: Set<string>;
+}
+
+const create_theme_waivers = (waivers: ReadonlyArray<string>): ThemeWaivers => {
+	const all = new Set(waivers);
+	const unused = new Set(waivers);
+	return {
+		accepts: (item) => {
+			unused.delete(item);
+			return all.has(item);
+		},
+		unused
+	};
+};
 
 /**
  * Bakes a build-time theme: contains it, compiles it over the configured
@@ -54,41 +77,62 @@ const to_list = (items: Array<string>): string =>
  * diagnostic at the issue's level, so an unknown variable fails a build that
  * throws on errors.
  *
+ * The waivers leave out what the build accepts, as `theme_waivers` in
+ * `CssOutputOptions` describes: a gate failure by its name, a lint warning by
+ * its code. The rest report as without them, and the waivers that matched
+ * nothing are one `theme_waiver_unused` warning.
+ *
  * @param theme - the configured `theme` option
  * @param variables - the configured variable set the theme overlays
  * @param diagnostics - collects the containment errors, the lint issues, and the gate warnings, when given
+ * @param theme_waivers - the gate failures and lint warnings the build accepts
  * @returns the contained wire theme with its mirror
  */
 export const bake_theme = (
 	theme: Theme,
 	variables: Array<StyleVariable>,
-	diagnostics?: Array<GenerationDiagnostic>
+	diagnostics?: Array<GenerationDiagnostic>,
+	theme_waivers: ReadonlyArray<string> = []
 ): ResolvedTheme => {
 	// a list containment can't read is a shape the schema refuses, so the
 	// lint of the theme as given reports it, and the theme renders no variables
 	const listed = Array.isArray(theme.variables);
+	const reported = diagnostics?.length;
 	const wire = listed ? contain_theme(theme, diagnostics) : { ...theme, variables: [] };
 	const compiled = compile_theme(wire, { variables });
 	const { scheme_mirror, gates } = compiled;
 	const lint = listed ? compiled.lint : lint_theme(theme, { variables });
 	if (diagnostics) {
+		const waivers = create_theme_waivers(theme_waivers);
+		// a theme with a value left out or a shape the schema refuses isn't
+		// checked whole, so a waiver it doesn't match may still be needed
+		if (
+			diagnostics.length !== reported ||
+			lint.some((i) => i.code === 'theme_malformed' || i.code === 'variable_malformed')
+		) {
+			waivers.unused.clear();
+		}
 		for (const issue of lint) {
+			const waivable = issue.level === 'warning';
+			if (waivable && waivers.accepts(issue.code)) continue;
 			diagnostics.push({
 				phase: 'generation',
 				code: 'theme_lint',
 				level: issue.level,
 				message: `Baked theme "${wire.name}": ${issue.message}`,
-				suggestion: null,
+				suggestion: waivable
+					? `To accept every warning of this kind, list '${issue.code}' in theme_waivers.`
+					: null,
 				identifier: wire.name,
 				locations: null
 			});
 		}
-		report_gates(gates, diagnostics, {
+		report_gates(gates, diagnostics, waivers, {
 			identifier: wire.name,
 			subject: `Baked theme "${wire.name}"`,
-			verb: { failed: 'fails', unchecked: 'has' },
+			verb: { failed: 'fails', has: 'has' },
 			failed_suggestion:
-				'Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.'
+				'Run compile_theme on the theme and read the gates it returns, then retune its knobs'
 		});
 	}
 	return { theme: wire, ...(scheme_mirror && { scheme_mirror }) };
@@ -102,22 +146,25 @@ export const bake_theme = (
  * `theme` does, so it is gated the same way, as warnings with the subject
  * `variables`; it isn't linted, since a theme is the place a retune is
  * checked by name. A set that only adds variables no gate reads reports
- * nothing.
+ * nothing. The waivers apply as they do to a theme's gates, and one naming a
+ * lint code matches nothing here.
  *
  * @param variables - the configured variable set
  * @param diagnostics - collects the gate warnings
+ * @param theme_waivers - the gate failures the build accepts
  */
 export const gate_configured_variables = (
 	variables: Array<StyleVariable>,
-	diagnostics: Array<GenerationDiagnostic>
+	diagnostics: Array<GenerationDiagnostic>,
+	theme_waivers: ReadonlyArray<string> = []
 ): void => {
 	const { gates } = compile_theme({ name: 'variables', variables: [] }, { variables });
-	report_gates(gates, diagnostics, {
+	report_gates(gates, diagnostics, create_theme_waivers(theme_waivers), {
 		identifier: 'variables',
 		subject: 'Configured variables',
-		verb: { failed: 'fail', unchecked: 'have' },
+		verb: { failed: 'fail', has: 'have' },
 		failed_suggestion:
-			'Run compile_theme with these variables and read the gates it returns, then retune them, or keep the failures if the build gives them up knowingly.'
+			'Run compile_theme with these variables and read the gates it returns, then retune them'
 	});
 };
 
@@ -126,19 +173,22 @@ interface GateReportSubject {
 	/** What the message names, leading it. */
 	subject: string;
 	/** The verbs agreeing with `subject`. */
-	verb: { failed: string; unchecked: string };
+	verb: { failed: string; has: string };
+	/** How to fix a failure, which how to accept one completes. */
 	failed_suggestion: string;
 }
 
-// a gate report as warnings: the failures worst first, and the inputs the
-// gates couldn't evaluate
+// a gate report as warnings: the failures no waiver accepts, worst first, the
+// inputs the gates couldn't evaluate, and the waivers that matched nothing,
+// the lint's included, so this runs after it
 const report_gates = (
 	gates: ThemeGateReport,
 	diagnostics: Array<GenerationDiagnostic>,
+	waivers: ThemeWaivers,
 	subject: GateReportSubject
 ): void => {
 	const warn = (
-		code: 'theme_gate_failed' | 'theme_gate_unchecked',
+		code: 'theme_gate_failed' | 'theme_gate_unchecked' | 'theme_waiver_unused',
 		message: string,
 		suggestion: string
 	): void => {
@@ -152,25 +202,38 @@ const report_gates = (
 			locations: null
 		});
 	};
-	if (gates.failures.length) {
+	const failures = gates.failures.filter((e) => !waivers.accepts(to_gate_failure_name(e)));
+	if (failures.length) {
 		warn(
 			'theme_gate_failed',
 			`${subject.subject} ${subject.verb.failed} accessibility gates: ${to_list(
-				gates.failures.map(
-					(e) =>
-						`${e.gate} ${e.scheme} ${e.subject} (${round_gate_value(e.value)} against ${e.threshold})`
+				failures.map(
+					(e) => `${to_gate_failure_name(e)} (${round_gate_value(e.value)} against ${e.threshold})`
 				)
 			)}`,
-			subject.failed_suggestion
+			`${subject.failed_suggestion}, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as '${to_gate_failure_name(
+				failures[0]!
+			)}'.`
 		);
 	}
 	if (gates.unchecked.length) {
 		warn(
 			'theme_gate_unchecked',
-			`${subject.subject} ${subject.verb.unchecked} gate inputs the checker can't evaluate: ${to_list(
+			`${subject.subject} ${subject.verb.has} gate inputs the checker can't evaluate: ${to_list(
 				gates.unchecked.map((u) => `${u.variable}: ${u.value} (${u.reason})`)
 			)}`,
 			'Author those values as numbers, var() references, hex colors, or oklch() literals so the gates can read them.'
+		);
+	}
+	if (waivers.unused.size) {
+		warn(
+			'theme_waiver_unused',
+			`${subject.subject} ${subject.verb.has} theme_waivers that match nothing: ${[
+				...waivers.unused
+			]
+				.map((waiver) => `'${waiver}'`)
+				.join('; ')}`,
+			"Remove a waiver whose failure is fixed. To correct one, copy a gate failure exactly as theme_gate_failed prints it, without the numbers in parentheses, or use the code a theme_lint warning's suggestion names."
 		);
 	}
 };

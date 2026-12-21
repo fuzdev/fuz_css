@@ -83,6 +83,7 @@ export interface SourceLocation {
  * - `theme_lint` - a `lint_theme` issue in the baked theme, at the issue's level
  * - `theme_gate_failed` - the baked theme, or a build's configured variables with no theme, fails accessibility gates
  * - `theme_gate_unchecked` - the baked theme, or a build's configured variables with no theme, has gate inputs the checker can't evaluate
+ * - `theme_waiver_unused` - `theme_waivers` entries that match no gate failure or lint warning
  */
 export type DiagnosticCode =
 	| 'file_parse_failed'
@@ -120,7 +121,8 @@ export type DiagnosticCode =
 	| 'base_css_unsupported_at_rule'
 	| 'theme_lint'
 	| 'theme_gate_failed'
-	| 'theme_gate_unchecked';
+	| 'theme_gate_unchecked'
+	| 'theme_waiver_unused';
 
 /**
  * Base diagnostic with common fields.

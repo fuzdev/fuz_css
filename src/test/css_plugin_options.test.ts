@@ -32,6 +32,7 @@ describe('shared options interface', () => {
 			// CssOutputOptions
 			base_css: undefined,
 			variables: undefined,
+			theme_waivers: [],
 			additional_classes: ['p_md'],
 			additional_elements: ['dialog'],
 			additional_variables: ['hue_a'],

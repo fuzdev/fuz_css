@@ -348,6 +348,17 @@ test('my theme clears the accessibility gates', () => {
 			through a <code>variables</code> callback renders like the same retune in a theme.
 		</p>
 		<p>
+			To accept a gate failure or a lint warning knowingly, list it in the plugin's
+			<code>theme_waivers</code>: a failure as its warning prints it, without the numbers in
+			parentheses, or a lint code, which accepts every warning with that code. The rest still
+			report, and so does a waiver that matches nothing.
+		</p>
+		<Code
+			lang="ts"
+			content={`theme: brand_theme,
+theme_waivers: ['contrast light border_color vs shade_00', 'accent_on_status_hue']`}
+		/>
+		<p>
 			fuz_css gates its own themes with these functions in its test suite, every theme alone and
 			composed with high contrast, and declares what an exemplar knowingly gives up, like marquee's
 			clipped gamut, as exact exceptions. The editor above runs the same lint and gates live on

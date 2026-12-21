@@ -76,11 +76,24 @@ const refuse_option = (option: string, other: string, why: string): never => {
 
 const IMPORTED_VALUES: ReadonlySet<unknown> = new Set(['base', 'theme', 'all']);
 
+// a string would otherwise read as a list of its characters
+const assert_theme_waivers = (theme_waivers: unknown): void => {
+	if (theme_waivers === undefined) return;
+	const to_type = (value: unknown): string => (value === null ? 'null' : typeof value);
+	const expected = 'The theme_waivers option must be an array of strings, got';
+	if (!Array.isArray(theme_waivers)) throw new Error(`${expected} ${to_type(theme_waivers)}`);
+	for (const waiver of theme_waivers as Array<unknown>) {
+		if (typeof waiver !== 'string') {
+			throw new Error(`${expected} an entry of type ${to_type(waiver)}`);
+		}
+	}
+};
+
 /**
- * Throws for an `imported` value it doesn't name, then for an option that
- * another one leaves without effect, so a configuration that can't mean what
- * it says fails before anything renders. Checked in order, so the first
- * contradiction is the one named.
+ * Throws for an `imported` or `theme_waivers` value of the wrong shape, then
+ * for an option that another one leaves without effect, so a configuration
+ * that can't mean what it says fails before anything renders. Checked in
+ * order, so the first contradiction is the one named.
  */
 const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
 	const { imported, base_css, variables, theme } = options;
@@ -96,6 +109,7 @@ const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
 			}`
 		);
 	}
+	assert_theme_waivers(options.theme_waivers);
 	const base_imported = imported === 'base' || imported === 'all';
 	const theme_imported = imported === 'theme' || imported === 'all';
 	const imported_label = `imported: '${imported}'`;
@@ -118,6 +132,12 @@ const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
 	};
 	if (theme != null) no_theme('theme');
 	if (options.additional_variables !== undefined) no_theme('additional_variables');
+	if (options.theme_waivers !== undefined) {
+		no_theme('theme_waivers');
+		if (theme == null && variables === undefined) {
+			refuse_option('theme_waivers', 'no theme or variables', 'nothing is gated');
+		}
+	}
 
 	// excluding a variable names it defined elsewhere, for the bundled theme
 	// or the bundled base styles' check
@@ -192,6 +212,7 @@ export const create_css_generator = (
 		base_css,
 		variables,
 		theme,
+		theme_waivers,
 		imported,
 		additional_elements,
 		additional_variables,
@@ -240,6 +261,7 @@ export const create_css_generator = (
 					theme: include_theme ? theme : null,
 					// a set the app configured is gated even with no theme to bake
 					gate_variables: include_theme && variables != null,
+					theme_waivers,
 					deps
 				})
 			]);

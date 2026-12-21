@@ -57,9 +57,12 @@ const resolution = (
 			.diagnostics
 	);
 
-const bake = (theme: Parameters<typeof bake_theme>[0]): Array<Emitted> => {
+const bake = (
+	theme: Parameters<typeof bake_theme>[0],
+	theme_waivers?: Array<string>
+): Array<Emitted> => {
 	const diagnostics: Array<GenerationDiagnostic> = [];
-	bake_theme(theme, default_variables, diagnostics);
+	bake_theme(theme, default_variables, diagnostics, theme_waivers);
 	return to_emitted(diagnostics);
 };
 
@@ -193,7 +196,8 @@ const cases: Record<DiagnosticCode, () => Array<Emitted>> = {
 	base_css_unsupported_at_rule: () => to_emitted(parse_style_css('@import "x.css";').diagnostics),
 	theme_lint: () => bake({ name: 't', variables: [{ name: 'nope', base: '1' }] }),
 	theme_gate_failed: () => bake(marquee_theme),
-	theme_gate_unchecked: () => bake({ name: 't', variables: [{ name: 'hue_j', base: 'var(--x)' }] })
+	theme_gate_unchecked: () => bake({ name: 't', variables: [{ name: 'hue_j', base: 'var(--x)' }] }),
+	theme_waiver_unused: () => bake({ name: 't', variables: [] }, ['nope'])
 };
 
 // the subject each case's diagnostic names
@@ -233,7 +237,8 @@ const subjects: Record<DiagnosticCode, string | null> = {
 	base_css_unsupported_at_rule: '@import "x.css"',
 	theme_lint: 't',
 	theme_gate_failed: 'marquee',
-	theme_gate_unchecked: 't'
+	theme_gate_unchecked: 't',
+	theme_waiver_unused: 't'
 };
 
 describe('diagnostic codes', () => {

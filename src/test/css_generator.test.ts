@@ -14,6 +14,7 @@ import type { CssClassInterpreter } from '#lib/css_class_definitions.ts';
 import type { StyleVariable, Theme } from '#lib/variable.ts';
 import type { ColorScheme } from '#lib/variable_data.ts';
 import { CssGenerationError } from '#lib/diagnostics.ts';
+import { gate_theme } from '#lib/theme_gates.ts';
 import { assert_css_contains, assert_css_not_contains } from './test_helpers.ts';
 
 /** Renders one Svelte source through a generator, collecting logged diagnostics. */
@@ -367,6 +368,22 @@ describe('contradictory options fail creation', () => {
 		[
 			{ imported: 'base', variables: null, exclude_elements: ['p'] },
 			"exclude_elements has no effect with imported: 'base' and variables: null - neither base styles nor a theme ship"
+		],
+		[
+			{ theme_waivers: ['accent_on_status_hue'] },
+			'theme_waivers has no effect with no theme or variables - nothing is gated'
+		],
+		[
+			{ theme: null, theme_waivers: [] },
+			'theme_waivers has no effect with no theme or variables - nothing is gated'
+		],
+		[
+			{ variables: null, theme_waivers: ['accent_on_status_hue'] },
+			'theme_waivers has no effect with variables: null - theme output is off'
+		],
+		[
+			{ imported: 'theme', theme_waivers: ['accent_on_status_hue'] },
+			"theme_waivers has no effect with imported: 'theme' - the app imports theme.css itself, so no theme ships"
 		]
 	];
 
@@ -381,7 +398,9 @@ describe('contradictory options fail creation', () => {
 			{ imported: 'base', theme: THEME, additional_variables: ['shade_00'] },
 			{ imported: 'theme', additional_elements: 'all' },
 			{ base_css: null, theme: THEME, exclude_variables: ['shade_00'] },
-			{ theme: null, variables: null }
+			{ theme: null, variables: null },
+			{ theme: THEME, theme_waivers: [] },
+			{ variables: [], theme_waivers: ['contrast light border_color vs shade_00'] }
 		] satisfies Array<CssGeneratorBaseOptions>) {
 			create(options);
 		}
@@ -883,7 +902,9 @@ describe('the bake against the configured variables', () => {
 		assert.match(failed.message, /^Configured variables fail accessibility gates: contrast light /);
 		assert.strictEqual(
 			failed.suggestion,
-			'Run compile_theme with these variables and read the gates it returns, then retune them, or keep the failures if the build gives them up knowingly.'
+			`Run compile_theme with these variables and read the gates it returns, then retune them, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as '${
+				/: (contrast light .+?) \(/.exec(failed.message)![1]
+			}'.`
 		);
 		// a retune through variables isn't linted
 		assert.isUndefined(diagnostics.find((d) => d.code === 'theme_lint'));
@@ -925,8 +946,147 @@ describe('the bake against the configured variables', () => {
 		);
 		assert.include(
 			gate_warnings[0],
-			'Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.'
+			"Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'contrast light "
 		);
+	});
+});
+
+describe('theme_waivers', () => {
+	// a border under its gate in light, and an accent on the positive hue
+	const BORDER_WAIVER = 'contrast light border_color vs shade_00';
+	const PINS: Array<StyleVariable> = [
+		{ name: 'hue_accent', base: 'var(--hue_b)' },
+		{ name: 'border_color', base: '#e4dfce', dark: 'var(--shade_30)' }
+	];
+	const BRAND: Theme = { name: 'brand', variables: PINS };
+	const WAIVERS = [BORDER_WAIVER, 'accent_on_status_hue'];
+
+	const warnings_of = async (options: CssGeneratorBaseOptions): Promise<Array<string>> => {
+		const { errors, warnings } = await render_source('<div></div>', options);
+		assert.deepEqual(errors, []);
+		return warnings;
+	};
+
+	test('waiving what a theme gives up leaves nothing to report', async () => {
+		const unwaived = await warnings_of({ theme: BRAND });
+		assert.lengthOf(unwaived, 2);
+		assert.include(
+			unwaived[0],
+			"(To accept every warning of this kind, list 'accent_on_status_hue' in theme_waivers.)"
+		);
+		assert.include(unwaived[1], `without the numbers in parentheses, as '${BORDER_WAIVER}'.)`);
+		assert.deepEqual(
+			await warnings_of({ theme: BRAND, theme_waivers: WAIVERS, on_warning: 'throw' }),
+			[]
+		);
+	});
+
+	test('a new failure reports alone', async () => {
+		const warnings = await warnings_of({
+			theme: { ...BRAND, variables: [...PINS, { name: 'text_disabled', base: 'var(--shade_10)' }] },
+			theme_waivers: WAIVERS
+		});
+		assert.lengthOf(warnings, 1);
+		assert.include(warnings[0], '[theme_gate_failed]');
+		assert.include(warnings[0], 'text_disabled');
+		assert.notInclude(warnings[0], 'border_color');
+	});
+
+	test('a waiver matches the whole name, and an unmatched one is reported once', async () => {
+		const warnings: Array<string> = [];
+		const generator = create_css_generator(
+			{
+				theme: { name: 'quiet', variables: [] },
+				theme_waivers: ['contrast light border_color', 'accent_on_status_hue']
+			},
+			{ error: () => {}, warn: (m) => warnings.push(m) }
+		);
+		await generator.ensure_ready();
+		for (let i = 0; i < 3; i++) {
+			generator.render({ css_classes: generator.create_css_classes(), detected_css_variables: [] });
+		}
+		assert.deepEqual(warnings, [
+			"  - [theme_waiver_unused] quiet: Baked theme \"quiet\" has theme_waivers that match nothing: 'contrast light border_color'; 'accent_on_status_hue' (Remove a waiver whose failure is fixed. To correct one, copy a gate failure exactly as theme_gate_failed prints it, without the numbers in parentheses, or use the code a theme_lint warning's suggestion names.)"
+		]);
+		const partial = await warnings_of({
+			theme: BRAND,
+			theme_waivers: ['contrast light border_color', 'accent_on_status_hue']
+		});
+		assert.lengthOf(partial, 2);
+		assert.include(partial[0], `${BORDER_WAIVER} (`);
+		assert.include(partial[1], "match nothing: 'contrast light border_color' (");
+	});
+
+	test("a lint error and an unchecked input can't be waived", async () => {
+		const { errors, warnings } = await render_source('<div></div>', {
+			theme: {
+				name: 't',
+				variables: [
+					{ name: 'nope', base: '1' },
+					{ name: 'hue_j', base: 'var(--x)' }
+				]
+			},
+			theme_waivers: ['variable_unknown', 'hue_j: var(--x)']
+		});
+		assert.lengthOf(errors, 1);
+		assert.include(errors[0], '[theme_lint]');
+		assert.notInclude(errors[0], 'theme_waivers');
+		assert.lengthOf(warnings, 2);
+		assert.include(warnings[0], '[theme_gate_unchecked]');
+		assert.include(warnings[1], "match nothing: 'variable_unknown'; 'hue_j: var(--x)' (");
+	});
+
+	test("a theme that isn't checked whole reports no unused waivers", async () => {
+		for (const theme of [
+			{ name: 't', variables: 'nope' as never },
+			{ name: 't', variables: [{ name: 'hue_accent', base: 'var(--hue_b)', extra: 1 } as never] },
+			{ name: 't', variables: [{ name: 'border_color', base: '#eee;} x{' }] }
+		] satisfies Array<Theme>) {
+			const { errors, warnings } = await render_source('<div></div>', {
+				theme,
+				theme_waivers: WAIVERS
+			});
+			assert.isAbove(errors.length, 0);
+			assert.deepEqual(warnings, []);
+		}
+	});
+
+	test('configured variables with no theme take gate waivers alone', async () => {
+		const variables = (defaults: Array<StyleVariable>): Array<StyleVariable> =>
+			defaults.map((v) => PINS.find((p) => p.name === v.name) ?? v);
+		assert.deepEqual(await warnings_of({ variables, theme_waivers: [BORDER_WAIVER] }), []);
+		const warnings = await warnings_of({ variables, theme_waivers: WAIVERS });
+		assert.lengthOf(warnings, 1);
+		assert.include(
+			warnings[0],
+			"[theme_waiver_unused] variables: Configured variables have theme_waivers that match nothing: 'accent_on_status_hue' ("
+		);
+	});
+
+	test('a waived failure past the printed ones leaves the list', async () => {
+		const theme: Theme = { name: 'vivid', variables: [{ name: 'chroma_scale', base: '2' }] };
+		const { failures } = gate_theme(theme);
+		const all = failures.map((e) => `${e.gate} ${e.scheme} ${e.subject}`);
+		assert.isAbove(all.length, 8);
+		assert.deepEqual(await warnings_of({ theme, theme_waivers: all }), []);
+	});
+
+	test('the wrong shape fails creation', () => {
+		for (const [value, got] of [
+			['accent_on_status_hue', 'string'],
+			[null, 'null'],
+			[{}, 'object'],
+			[[1], 'an entry of type number']
+		] as const) {
+			assert.throws(
+				() =>
+					create_css_generator(
+						{ theme: BRAND, theme_waivers: value as never },
+						{ error: () => {}, warn: () => {} }
+					),
+				`The theme_waivers option must be an array of strings, got ${got}`
+			);
+		}
 	});
 });
 

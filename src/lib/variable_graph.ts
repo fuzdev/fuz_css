@@ -386,16 +386,20 @@ export const resolve_variables_option = (
  * @param theme - an optional theme to bake onto the variables
  * @param gate_variables - whether to gate `variables` when there's no theme
  *   (`gate_configured_variables`), for a set the app configured
+ * @param theme_waivers - the gate failures and lint warnings the build accepts
  * @returns `VariableDependencyGraph` built from the variables, carrying the baked theme
  */
 export const build_baked_variable_graph = (
 	variables: Array<StyleVariable>,
 	theme?: Theme | null,
-	gate_variables = false
+	gate_variables = false,
+	theme_waivers?: ReadonlyArray<string>
 ): VariableDependencyGraph => {
 	const theme_diagnostics: Array<GenerationDiagnostic> = [];
-	const baked = theme ? bake_theme(theme, variables, theme_diagnostics) : null;
-	if (!theme && gate_variables) gate_configured_variables(variables, theme_diagnostics);
+	const baked = theme ? bake_theme(theme, variables, theme_diagnostics, theme_waivers) : null;
+	if (!theme && gate_variables) {
+		gate_configured_variables(variables, theme_diagnostics, theme_waivers);
+	}
 	const graph = build_variable_graph(apply_theme_variables(variables, baked));
 	graph.theme = baked;
 	// the theme's own uncontained slots never reach the graph, so the bake
