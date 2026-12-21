@@ -147,6 +147,12 @@
 			gets the same result with nothing to pick. The larger of that and the theme's own contrast
 			applies, so a theme can go further but can't turn the preference down.
 		</p>
+		<p>
+			A role a theme pins to a literal color, like <code>border_color</code> at
+			<code>#b5b5b5</code>, doesn't follow <code>--contrast</code>, so it can fall under the high
+			contrast floors. A build gates the theme as authored and won't say so. To check it, gate the
+			composition too: <code>compile_theme(compose_themes(theme, contrast_modifiers.high))</code>.
+		</p>
 	</TomeSection>
 	<TomeSection>
 		<TomeSectionHeader text="Color scheme" />
