@@ -23,7 +23,6 @@ Notes:
 	while keeping normalizations (font inheritance, border-collapse) -
 	applied to interactive elements (links, buttons, inputs, summary) and decorative containers,
 	but not structural elements where styling aids usability (tables) or is semantic (small)
-- needs more variables
 
 */
 
@@ -254,7 +253,6 @@ Respects `hidden="until-found"` for find-in-page support.
 
 	:where(a:not(.unstyled)) {
 		cursor: pointer;
-		/* TODO should the generic be --link_color or --color? */
 		--text_color: var(--link_color);
 		color: var(--text_color);
 		font-weight: 700;
@@ -265,7 +263,6 @@ Respects `hidden="until-found"` for find-in-page support.
 			shapes instead of one thick band */
 		outline-offset: var(--outline_offset);
 	}
-	/* TODO should these be customizable with utility classes? */
 	:where(a:not(.unstyled):hover) {
 		text-decoration: var(--text_decoration_hover);
 	}
@@ -294,7 +291,6 @@ Respects `hidden="until-found"` for find-in-page support.
 		line-height: var(--line_height_sm);
 		letter-spacing: var(--heading_letter_spacing);
 		text-wrap: balance; /* @see https://developer.mozilla.org/en-US/docs/Web/CSS/text-wrap#balance */
-		/* TODO use this pattern elsewhere? provides API to components like `MdnLogo` */
 		overflow-wrap: break-word; /* TODO @many is this best? `anywhere` instead? what about adding elsewhere? */
 	}
 
@@ -455,7 +451,6 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 
 	:where(code.inline) {
 		display: inline-block;
-		vertical-align: baseline;
 	}
 
 	:where(pre:not(.unstyled)) {
@@ -618,7 +613,6 @@ so for consistent visuals we opt to include no active state */
 		border-radius: 50%;
 	}
 
-	/* TODO @many figure these variables out so they're easily customized (similar pattern in a lot of places) */
 	:where(input[type='range']:not(.unstyled)) {
 		--thumb_size: var(--space_xl);
 		--thumb_background_color: var(--text_70);
@@ -771,16 +765,6 @@ for disabled colors without needing a wrapper .disabled class */
 		color: var(--tone_60);
 	}
 
-	/*
-
-TODO think through these patterns to get somewhere consistent
-
-- declaring variables with variants like `_hover` enables simpler theming, so you don't have to write complex selectors and can just change a variable
-- should the variants therefore be changed to style variables or inlined here?
-- inlining them here avoids the overhead of variables, but is that optimizable anyway? are there added costs in theory that aren't avoidable?
-- but these need to be resolved locally to get overrides, couldn't set `fill` for example - can you use a variable still though, just also locally declare it?
-
-*/
 	:where(button:not(.unstyled)) {
 		--text_color: var(--text_70);
 		--button_text_color: var(--text_color);
@@ -1053,9 +1037,6 @@ TODO think through these patterns to get somewhere consistent
 	:where(thead) {
 		text-align: left;
 	}
-	:where(th) {
-		font-weight: bold;
-	}
 	:where(th, td) {
 		padding: var(--space_xs3) var(--space_sm);
 	}
@@ -1066,10 +1047,15 @@ TODO think through these patterns to get somewhere consistent
 		background-color: var(--ink_10);
 	}
 
+	/* the HTML rendering rule, which current Chromium, Firefox, and WebKit
+		sheets carry; kept for older Safari releases inside the floor */
 	:where(abbr[title]) {
 		text-decoration: underline dotted;
 	}
 
+	/* the HTML rendering rule, `bolder` so a heavy parent steps up, which
+		current Chromium, Firefox, and WebKit sheets carry; kept for older
+		Safari releases inside the floor */
 	:where(b, strong) {
 		font-weight: bolder;
 	}
