@@ -32,6 +32,7 @@ import {
 	palette_variants,
 	palette_glosses,
 	intent_variants,
+	intent_hue_defaults,
 	font_size_variants,
 	line_height_variants,
 	space_variants,
@@ -212,6 +213,15 @@ the knobs and may pin a color stop; the intermediates aren't settable.
 
 */
 
+// what each intent hue colors, the summary its knob carries
+const intent_hue_summaries: Record<IntentVariant, string> = {
+	accent: 'links, focus, selection, selected states',
+	positive: 'success affordances',
+	negative: 'errors, destructive actions',
+	caution: 'warnings',
+	info: 'informational callouts'
+};
+
 const slot_chroma_summary = "the slot's chroma multiplier under the global chroma_scale";
 const intent_chroma_summary =
 	"the intent's chroma multiplier; set it when binding the intent to a muted palette slot";
@@ -312,7 +322,7 @@ export const default_variables: Array<StyleVariable> = [
 	...palette_variants.map((letter) => ({
 		name: `hue_${letter}`,
 		base: String(PALETTE_HUES[letter]),
-		summary: palette_glosses[letter].color
+		summary: palette_glosses[letter]
 	})),
 
 	// per-slot chroma-character knobs - each multiplies its slot's chroma under
@@ -342,7 +352,7 @@ export const default_variables: Array<StyleVariable> = [
 	than a neutral_00-100 family
 
 	*/
-	{ name: 'hue_neutral', base: 'var(--hue_f)' },
+	{ name: 'hue_neutral', base: `var(--hue_${intent_hue_defaults.neutral})` },
 	{
 		name: 'neutral_chroma',
 		base: String(NEUTRAL_CHROMA.light),
@@ -394,15 +404,11 @@ export const default_variables: Array<StyleVariable> = [
 	scales, and tree-shake like everything else - unused stops cost nothing.
 
 	*/
-	{
-		name: 'hue_accent',
-		base: 'var(--hue_a)',
-		summary: 'links, focus, selection, selected states'
-	},
-	{ name: 'hue_positive', base: 'var(--hue_b)', summary: 'success affordances' },
-	{ name: 'hue_negative', base: 'var(--hue_c)', summary: 'errors, destructive actions' },
-	{ name: 'hue_caution', base: 'var(--hue_h)', summary: 'warnings' },
-	{ name: 'hue_info', base: 'var(--hue_i)', summary: 'informational callouts' },
+	...intent_variants.map((intent) => ({
+		name: `hue_${intent}`,
+		base: `var(--hue_${intent_hue_defaults[intent]})`,
+		summary: intent_hue_summaries[intent]
+	})),
 	// intent chroma-character twins - an intent hue binding shares only the
 	// angle, so binding an intent to a muted palette slot needs the twin set too
 	...intent_variants.map((intent) => ({

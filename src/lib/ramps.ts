@@ -27,6 +27,7 @@ import { clamp_oklch, type Oklch } from '@fuzdev/fuz_util/oklch.ts';
 
 import {
 	OVERLAY_ALPHAS,
+	intent_hue_defaults,
 	palette_variants,
 	type IntentVariant,
 	type PaletteVariant,
@@ -153,10 +154,10 @@ export const PALETTE_CHROMA_KNOBS: Readonly<Record<ColorScheme, Readonly<ChromaR
 
 /**
  * Default OKLCH hue angle of the neutral intent. In CSS the knob chains to the
- * palette (`--hue_neutral: var(--hue_f)`); this constant mirrors that default
- * numerically.
+ * palette letter `intent_hue_defaults` binds it to; this constant mirrors that
+ * default numerically.
  */
-const NEUTRAL_HUE = PALETTE_HUES.f;
+const NEUTRAL_HUE = PALETTE_HUES[intent_hue_defaults.neutral];
 
 /**
  * Peak chroma of the neutral (shade/text) scales. The neutral rides the

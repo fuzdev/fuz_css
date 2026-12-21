@@ -14,10 +14,14 @@ import { to_theme_stance } from './theme.ts';
 import { default_variables } from './variables.ts';
 import { theme_knob_by_name, theme_knob_hook_names, type ThemeKnob } from './knobs.ts';
 import { style_hook_by_name } from './style_hooks.ts';
-import { palette_variants, intent_variants, color_scheme_variants } from './variable_data.ts';
+import {
+	palette_variants,
+	intent_variants,
+	intent_hue_defaults,
+	color_scheme_variants
+} from './variable_data.ts';
 import { CSS_NUMBER_PATTERN } from './ramps.ts';
 import {
-	INTENT_HUE_DEFAULT_BINDING,
 	NUMERIC_EPSILON,
 	PALETTE_LETTER_MATCHER,
 	SCALED_VAR_MATCHER,
@@ -411,7 +415,7 @@ const lint_binding_pairing = (resolver: ThemeResolver): Array<ThemeLintIssue> =>
 	const issues: Array<ThemeLintIssue> = [];
 	for (const intent of intent_variants) {
 		const hue_name = `hue_${intent}`;
-		const default_letter = INTENT_HUE_DEFAULT_BINDING[hue_name]!.slice('hue_'.length);
+		const default_letter = intent_hue_defaults[intent];
 		for (const scheme of color_scheme_variants) {
 			// each scheme binds through its own effective slot, so a theme that
 			// binds a muted letter in only one scheme still gets the warning

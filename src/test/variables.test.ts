@@ -20,7 +20,6 @@ import { theme_knobs } from '#lib/knobs.ts';
 import {
 	palette_variants,
 	intent_variants,
-	palette_glosses,
 	numeric_scale_variants,
 	font_size_variants,
 	line_height_variants,
@@ -204,19 +203,6 @@ test('per-slot chroma multiplier defaults pin the numeric twin', () => {
 		const v = by_name.get(`${intent}_chroma_scale`);
 		assert(v, `${intent}_chroma_scale is declared`);
 		assert.strictEqual(v.base, '1', v.name);
-	}
-});
-
-test('intent hue defaults agree with palette_glosses bindings', () => {
-	// theme_gates derives its numeric-twin bindings from palette_glosses, so a
-	// hand-edit to a hue_<intent> default here without the gloss (or vice
-	// versa) would make the gates evaluate the wrong hue
-	const by_name = new Map(default_variables.map((v) => [v.name, v]));
-	for (const [letter, gloss] of Object.entries(palette_glosses)) {
-		if (!gloss.binding) continue;
-		const v = by_name.get(`hue_${gloss.binding}`);
-		assert(v, `hue_${gloss.binding} is declared`);
-		assert.strictEqual(v.base, `var(--hue_${letter})`, v.name);
 	}
 });
 

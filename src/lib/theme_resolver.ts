@@ -116,7 +116,7 @@ import {
 import {
 	numeric_scale_variants,
 	intent_variants,
-	palette_glosses,
+	intent_hue_defaults,
 	palette_variants,
 	type NumericScaleVariant,
 	type ColorScheme,
@@ -142,16 +142,10 @@ export const NUMERIC_EPSILON = 1e-9;
 export type Resolved =
 	{ ok: true; value: number } | { ok: false; variable: string; value: string; reason: string };
 
-/**
- * Intent and neutral hues default to a palette-letter binding - derived by
- * inverting `palette_glosses` so rebinding an intent there flows through.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
- */
-export const INTENT_HUE_DEFAULT_BINDING: Record<string, string> = Object.fromEntries(
-	Object.entries(palette_glosses).flatMap(([letter, gloss]) =>
-		gloss.binding ? [[`hue_${gloss.binding}`, `hue_${letter}`]] : []
-	)
+// intent and neutral hue names to the palette letter hue each defaults to
+// (`hue_accent` to `hue_a`), from `intent_hue_defaults`
+const INTENT_HUE_DEFAULT_BINDING: ReadonlyMap<string, string> = new Map(
+	Object.entries(intent_hue_defaults).map(([intent, letter]) => [`hue_${intent}`, `hue_${letter}`])
 );
 
 const CSS_NUMBER_MATCHER = new RegExp(`^${CSS_NUMBER_PATTERN}$`, 'u');
@@ -315,7 +309,7 @@ export class ThemeResolver {
 		const letter_match = PALETTE_LETTER_MATCHER.exec(name);
 		if (letter_match) return { ok: true, value: PALETTE_HUES[letter_match[1] as PaletteVariant] };
 		// intent/neutral hues default to a palette-letter binding
-		const binding = INTENT_HUE_DEFAULT_BINDING[name];
+		const binding = INTENT_HUE_DEFAULT_BINDING.get(name);
 		if (binding) return this.#resolve(binding, scheme, visited);
 		// per-slot chroma multipliers
 		const multiplier_match = PALETTE_MULTIPLIER_MATCHER.exec(name);

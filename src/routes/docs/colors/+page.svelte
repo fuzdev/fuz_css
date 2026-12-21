@@ -13,19 +13,13 @@
 	import {
 		palette_variants,
 		intent_variants,
-		palette_glosses,
-		format_palette_gloss,
-		type IntentVariant,
-		type PaletteVariant
+		intent_hue_defaults,
+		format_palette_gloss
 	} from '#lib/variable_data.ts';
 
 	const LIBRARY_ITEM_NAME = 'colors';
 
 	const tome = tome_get_by_slug(LIBRARY_ITEM_NAME);
-
-	// the letter each intent hue binds to by default
-	const intent_letter = (intent: IntentVariant): PaletteVariant =>
-		palette_variants.find((letter) => palette_glosses[letter].binding === intent)!;
 
 	// TODO button to add an inline hue input for runtime modification of the theme
 </script>
@@ -126,7 +120,7 @@
 			(<code>--hue_accent</code> and the rest). Each hue binds to a palette letter by default, so an
 			intent scale matches its letter's until a theme rebinds it:
 			{#each intent_variants as intent, i (intent)}
-				{i ? ', ' : ''}<code>{intent}</code> → <code>{intent_letter(intent)}</code>
+				{i ? ', ' : ''}<code>{intent}</code> → <code>{intent_hue_defaults[intent]}</code>
 			{/each}.
 		</p>
 		<p>

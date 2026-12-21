@@ -248,6 +248,24 @@ export type IntentVariant = ArrayElement<typeof intent_variants>;
 export const intent_variants = ['accent', 'positive', 'negative', 'caution', 'info'] as const;
 
 /**
+ * The palette letter each intent hue binds by default: the `--hue_<intent>`
+ * knobs default to `var(--hue_<letter>)`, so an intent follows its letter
+ * until a theme rebinds it. The neutral binds like an intent
+ * (`--hue_neutral`) despite being absent from `intent_variants`. It is the
+ * one source of these defaults: `default_variables` renders them, and the
+ * resolver, the lint, and `format_palette_gloss` read them. If two intents
+ * ever share a letter, the gloss names the first.
+ */
+export const intent_hue_defaults: Readonly<Record<IntentVariant | 'neutral', PaletteVariant>> = {
+	accent: 'a',
+	positive: 'b',
+	negative: 'c',
+	caution: 'h',
+	info: 'i',
+	neutral: 'f'
+};
+
+/**
  * A tone class: `.palette_X` puts a hue in effect with no meaning, and
  * `.intent_X` a meaning, each as its own scale's `--tone_NN` stops.
  */
@@ -279,36 +297,32 @@ export const tone_class_scale = (name: ToneClassName): string =>
 export const tone_stops = ['10', '60', '70'] as const satisfies ReadonlyArray<NumericScaleVariant>;
 
 /**
- * Letter glosses: each palette slot's default color plus its default intent
- * binding where one exists. Display data for docs and the theme editor -
- * themes recolor the slots, so these describe the defaults, not promises.
- * The neutral binds like an intent (`--hue_neutral: var(--hue_f)`) despite
- * being absent from `intent_variants`.
+ * Letter glosses: the color name of each palette slot's default hue. Display
+ * data for docs and the theme editor - themes recolor the slots, so these
+ * describe the defaults, not promises.
  */
-export const palette_glosses: Record<
-	PaletteVariant,
-	{ color: string; binding?: IntentVariant | 'neutral' }
-> = {
-	a: { color: 'blue', binding: 'accent' },
-	b: { color: 'green', binding: 'positive' },
-	c: { color: 'red', binding: 'negative' },
-	d: { color: 'purple' },
-	e: { color: 'yellow' },
-	f: { color: 'brown', binding: 'neutral' },
-	g: { color: 'pink' },
-	h: { color: 'orange', binding: 'caution' },
-	i: { color: 'cyan', binding: 'info' },
-	j: { color: 'teal' }
+export const palette_glosses: Readonly<Record<PaletteVariant, string>> = {
+	a: 'blue',
+	b: 'green',
+	c: 'red',
+	d: 'purple',
+	e: 'yellow',
+	f: 'brown',
+	g: 'pink',
+	h: 'orange',
+	i: 'cyan',
+	j: 'teal'
 };
 
 /**
- * Formats a letter's gloss for display: the color name plus the default
- * intent binding where one exists, e.g. `blue · default accent`. Shared by
- * display surfaces so the phrasing can't drift.
+ * Formats a letter's gloss for display: the color name plus the intent that
+ * binds it by default (`intent_hue_defaults`) where one does, e.g.
+ * `blue · default accent`. Shared by display surfaces so the phrasing can't
+ * drift.
  */
 export const format_palette_gloss = (letter: PaletteVariant): string => {
-	const gloss = palette_glosses[letter];
-	return gloss.binding ? `${gloss.color} · default ${gloss.binding}` : gloss.color;
+	const binding = Object.entries(intent_hue_defaults).find(([, bound]) => bound === letter)?.[0];
+	return binding ? `${palette_glosses[letter]} · default ${binding}` : palette_glosses[letter];
 };
 
 export type IntensityVariant = NumericScaleVariant;
