@@ -164,10 +164,11 @@ export interface RenderStyleVariablesOptions {
 	sections?: boolean;
 }
 
+// TODO drop `ThemeDerived` from this interface once fuz_ui renders a `ResolvedTheme`
 /**
- * The options of `render_theme_style`: the rendering options plus the
- * derived data of a plain `Theme` rendered as the first argument. A
- * `ResolvedTheme` passed first carries its own, which wins over these.
+ * The options of `render_theme_style`: the rendering options, plus the
+ * `scheme_mirror` of a plain `Theme` passed first. Prefer passing a
+ * `ResolvedTheme`, which carries its own mirror and ignores this one.
  */
 export interface RenderThemeStyleOptions extends RenderStyleVariablesOptions, ThemeDerived {}
 
@@ -213,9 +214,9 @@ export const overlay_style_variable = (
  * Composes a base theme with overlay fragments by flatten + last-wins: later
  * variables replace same-named earlier ones wholesale, a dark-only overlay
  * keeping the base slot beneath it (see `overlay_style_variable`). Any
- * knob-only theme is already a valid fragment - the high-contrast modifier
- * in `contrast_modifiers` is the canonical overlay. This is the hand-flatten
- * precursor to a first-class `extends`, with the same merge semantics.
+ * knob-only theme is already a valid fragment - `high_contrast_theme` is
+ * the canonical overlay. This is the hand-flatten precursor to a
+ * first-class `extends`, with the same merge semantics.
  *
  * The base's `scheme` stance wins; when the base is single-scheme, each
  * overlay variable is re-slotted to the stanced scheme's value so a
@@ -268,11 +269,10 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
  * The first argument is a `ResolvedTheme` when it's an object whose `theme`
  * is an object (a parsed `Theme` can't carry a `theme` key), and then its own
  * `scheme_mirror` is the mirror, absent included. Otherwise it's the theme,
- * and the mirror comes from `options.scheme_mirror`. `options.theme` is never
- * read, so a theme composed after resolving renders its composed variables
- * with the resolved theme passed as the options, as fuz_ui's `ThemeRoot`
- * renders a contrast modifier:
- * `render_theme_style(compose_themes(resolved.theme, overlay), resolved)`.
+ * and the mirror comes from `options.scheme_mirror`. A theme composed after
+ * resolving keeps the resolved mirror by replacing the theme in the
+ * resolved result, as a contrast modifier renders over a resolved theme:
+ * `render_theme_style({...resolved, theme: compose_themes(resolved.theme, overlay)})`.
  *
  * A theme can't set the internal ramp variables, so a `_`-prefixed name in
  * `theme.variables` is dropped - the schema rejects one, and this holds the

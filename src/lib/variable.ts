@@ -190,8 +190,8 @@ const THEME_FIELDS = Object.keys(Theme.def) as Array<keyof Theme>;
  * storage or another process. A field that is `undefined` is left out, and
  * `variables` is shared by reference with its entries as they are.
  *
- * Doesn't validate: an object that isn't a theme comes back with whichever
- * wire fields it has, for `parse_theme` to judge.
+ * Doesn't validate: data from outside, cast to `Theme` at the call, comes
+ * back with whichever wire fields it has, for `parse_theme` to judge.
  *
  * @param theme - the theme to copy
  * @returns a new object holding only the wire fields
