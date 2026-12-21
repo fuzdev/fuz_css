@@ -243,9 +243,9 @@
 		</div>
 		<h4><code>.selected</code> variants</h4>
 		<p>
-			<code>.plain</code> strips the fill, border, and shadow from buttons that are neither selected
-			nor pressed at rest (the fill and shadow return on hover), so a selected or pressed plain
-			button looks like any other selected button.
+			<code>.plain</code> strips the fill, border, and shadow at rest. The fill and shadow return on
+			hover, and a selected or <code>aria-pressed</code> plain button looks like any other selected
+			one.
 		</p>
 		<Code
 			content={`<button class="plain selected">

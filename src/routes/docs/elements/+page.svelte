@@ -48,11 +48,8 @@
 		<p>p</p>
 		<p>p</p>
 		<p>
-			This paragraph has no bottom margin because default spacing is omitted for the
-			<code>:last-child</code> of all otherwise-spaced elements, streamlining the common case. This
-			has some unfortunate edge cases that can usually be solved by adding <code>.mb_flow</code>.
-			Coupling markup structure to styles like this may be something we change,
-			<a href="https://github.com/fuzdev/fuz_css">feedback</a> is welcome.
+			This paragraph has no bottom margin because it's the <code>:last-child</code>, see
+			<TomeLink slug="semantic" hash="Document-flow-by-default">document flow</TomeLink>.
 		</p>
 	</TomeSection>
 	<TomeSection>
@@ -112,7 +109,7 @@ const b = 2;</code
 		to see the rest of the <code>details</code>
 	</summary>
 	<p>The children of the <code>details</code> excluding the <code>summary</code>.</p>
-	<Code code={'...'} />
+	<Code content={'...'} />
 </details>`}
 			/>
 		</details>

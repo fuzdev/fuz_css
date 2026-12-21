@@ -88,15 +88,19 @@
 	...
 </form>`}
 		/>
+		<p>
+			Inside a <code>label</code>, <code>.title</code> styles the caption. <code>.inline</code> on a
+			field or button sets it in the line of text, as being inside a <code>p</code> does.
+		</p>
 		<div class="width_atmost_sm">
 			<form>
 				<fieldset>
 					<legend>This is a <MdnLink path="Web/HTML/Element/legend" /></legend>
-					<label class:disabled={created_account}>
+					<label>
 						<div class="title">username</div>
 						<input bind:value={username} disabled={created_account} placeholder=">" />
 					</label>
-					<label class:disabled={created_account}>
+					<label>
 						<div class="title">password</div>
 						<input
 							type="password"
@@ -109,11 +113,11 @@
 						More info can be included in <code>{'<'}p></code> tags like this one. Here we could
 						include info about passwords.
 					</p>
-					<label class:disabled={created_account}>
+					<label>
 						<div class="title">lifestory</div>
 						<textarea bind:value={lifestory} disabled={created_account} placeholder="👀"></textarea>
 					</label>
-					<label class:disabled={created_account}>
+					<label>
 						<div class="title">select</div>
 						<select class="text-align:center font_size_xl5" disabled={created_account}>
 							{#each faces as face (face)}
@@ -163,19 +167,18 @@
 		<UnfinishedImplementationWarning>
 			Checkbox styles will likely change, probably to toggles.
 		</UnfinishedImplementationWarning>
-		<!-- TODO make this a form, but figure out the checkbox problem - maybe a last-child exception? -->
 		<form>
 			<fieldset>
 				<label class="row">
-					<input type="checkbox" bind:checked={checked1} style:margin-right="var(--space_lg)" />
+					<input type="checkbox" bind:checked={checked1} />
 					<Code content={`<input type="checkbox" ${checked1 ? 'checked ' : ''}/>`} />
 				</label>
 				<label class="row">
-					<input type="checkbox" bind:checked={checked2} style:margin-right="var(--space_lg)" />
+					<input type="checkbox" bind:checked={checked2} />
 					<Code content={`<input type="checkbox" ${checked2 ? 'checked ' : ''}/>`} />
 				</label>
 				<label class="row">
-					<input type="checkbox" disabled style:margin-right="var(--space_lg)" />
+					<input type="checkbox" disabled />
 					<Code content={`<input type="checkbox" disabled />`} />
 					(disabled)
 				</label>
@@ -269,9 +272,5 @@
 				</fieldset>
 			</form>
 		</div>
-		<UnfinishedImplementationWarning class="mt_lg">
-			Table cell padding doesn't yet respond to size composites. A size-composite region containing
-			a table will scale inputs and buttons but leave cells at their default padding.
-		</UnfinishedImplementationWarning>
 	</TomeSection>
 </TomeContent>

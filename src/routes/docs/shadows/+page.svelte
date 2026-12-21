@@ -101,7 +101,9 @@
 		<p>
 			Use <code>shadow_{'{letter}'}_{'{intensity}'}</code> classes to apply colored shadows. The
 			intensity controls the color's prominence; 60 is a fine starting point for visible colored
-			shadows.
+			shadows. They set only the color, so pair one with a shape class, like
+			<code>shadow_md shadow_a_60</code>. The intents have them too, like
+			<code>shadow_negative_40</code>.
 		</p>
 		{#each palette_variants as color_variant (color_variant)}
 			<TomeSection>

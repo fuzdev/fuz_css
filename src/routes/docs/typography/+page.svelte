@@ -27,7 +27,6 @@
 
 	const tome = tome_get_by_slug(LIBRARY_ITEM_NAME);
 
-	// TODO refactor, also maybe add `950`?
 	const font_weights = [100, 200, 300, 400, 500, 600, 700, 800, 900, 950, 234, 555, 997];
 	// @fuz-classes font-weight:100 font-weight:200 font-weight:300 font-weight:400 font-weight:500 font-weight:600 font-weight:700 font-weight:800 font-weight:900 font-weight:950 font-weight:234 font-weight:555 font-weight:997
 
@@ -287,12 +286,12 @@
 			the defaults. Use it inside a sized container to restore normal sizing for a subtree.
 		</p>
 		<Code
-			content={`<div class="sized_sm">\n\t<p>small text</p>\n\t<div class="sized_md">\n\t\t<p>back to normal</p>\n\t</div>\n</div>`}
+			content={`<div class="sized_sm">\n\t<button>small</button>\n\t<div class="sized_md">\n\t\t<button>back to normal</button>\n\t</div>\n</div>`}
 		/>
 		<div class="display:flex align-items:start gap_lg">
 			<div class="panel p_md sized_sm">
 				<h4>small region</h4>
-				<p>Everything here is <span class="chip">small</span>.</p>
+				<p>Spacing and controls here are small, like this <span class="chip">chip</span>.</p>
 				<div class="panel p_md sized_md">
 					<h4>normal nested inside</h4>
 					<p>

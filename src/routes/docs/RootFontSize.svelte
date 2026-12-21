@@ -20,12 +20,13 @@
 </p>
 <p>
 	Coming from Tailwind, whose spacing scale assumes a 16px <code>rem</code> (<code>p-4</code> is
-	<code>1rem</code>, 16px): here 16px is <code>1.6rem</code>, and the spacing tokens like
-	<code>p_lg</code> carry the scale, so pasted Tailwind lengths come out smaller.
+	<code>1rem</code>, 16px): here 16px is <code>1.6rem</code>, and the spacing tokens carry the scale
+	(<code>p_xl</code> is 16px at the defaults). A pasted Tailwind <code>rem</code> length comes out
+	at 62.5% of its size.
 </p>
 <Code
 	lang="css"
 	content={`/* with fuz_css's root, 1rem is 10px */
 .card { padding: 1rem; }               /* 10px, not 16px */
-.card { padding: var(--space_lg); }    /* the spacing scale */`}
+.card { padding: var(--space_xl); }    /* 16px, on the spacing scale */`}
 />

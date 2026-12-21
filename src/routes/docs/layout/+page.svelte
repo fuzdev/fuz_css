@@ -13,8 +13,6 @@
 	const LIBRARY_ITEM_NAME = 'layout';
 
 	const tome = tome_get_by_slug(LIBRARY_ITEM_NAME);
-
-	// TODO width/height classes
 </script>
 
 <TomeContent {tome}>
@@ -96,7 +94,10 @@
 		</ul>
 		<p>
 			Distance variants have <a href={resolve('/docs/classes')}>classes</a> like
-			<code>.width_atmost_sm</code> and <code>.width_atleast_md</code>.
+			<code>.width_atmost_sm</code> and <code>.width_atleast_md</code>. Both set
+			<code>width: 100%</code> too, so <code>.width_atmost_sm</code> fills its container up to the
+			cap. The <code>.height_atmost_*</code> and <code>.height_atleast_*</code> classes set
+			<code>height: 100%</code>, which fills only a container with a height of its own.
 		</p>
 	</TomeSection>
 </TomeContent>

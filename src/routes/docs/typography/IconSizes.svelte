@@ -9,7 +9,7 @@
 <TomeSection>
 	<TomeSectionHeader text="Icon sizes" />
 	<aside>
-		unlike <code>--font_size_</code> variables, <code>--icon_</code> variables are in
+		unlike <code>--font_size_</code> variables, <code>--icon_size_</code> variables are in
 		<code>px</code> not <code>rem</code>, so they're insensitive to browser font size
 	</aside>
 </TomeSection>

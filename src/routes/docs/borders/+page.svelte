@@ -66,10 +66,11 @@
 	<TomeSection>
 		<TomeSectionHeader text="Border style" />
 		<p>
-			<code>--border_style</code> is global - asides, blockquotes, and form fields all read it.
-			Buttons take <code>--button_border_style</code> instead (defaulting to
-			<code>var(--border_style)</code>), and swap to <code>--button_border_style_active</code> while
-			pressed. Buttons are the only element with a pressed state, so only they get the pair.
+			<code>--border_style</code> is global - asides, blockquotes, table rows, form fields, and
+			<code>.selectable</code> all read it. Buttons take <code>--button_border_style</code> instead
+			(defaulting to <code>var(--border_style)</code>), and swap to
+			<code>--button_border_style_active</code> while pressed. Only buttons change border style
+			while pressed, so only they get the pair.
 		</p>
 		<p>
 			That pair makes beveled chrome expressible, since <MdnLink path="Web/CSS/border-style" />'s
@@ -114,19 +115,20 @@
 			{/each}
 		</div>
 		<TomeSection>
-			<TomeSectionHeader text="Opaque borders with shades" tag="h4" />
+			<TomeSectionHeader text="Opaque borders with shades" />
 			<UnfinishedImplementationWarning>
 				There's no opaque shade border family yet (<code>border_shade_NN</code>), though outlines
 				have <code>outline_shade_NN</code> and the palette and intent border classes are opaque.
 			</UnfinishedImplementationWarning>
 			<p>
 				For opaque borders, use <TomeLink slug="shading">shade</TomeLink> variables directly. This
-				avoids alpha transparency but requires inline styles or custom classes:
+				avoids alpha transparency. Use a
+				<TomeLink slug="classes" hash="Literal-classes">literal class</TomeLink> like
+				<code>border-color:var(--shade_30)</code>, or CSS:
 			</p>
 			<Code
 				lang="css"
-				content={`/* inline style */
-border-color: var(--shade_30);
+				content={`border-color: var(--shade_30);
 
 /* or set the contextual variable */
 --border_color: var(--shade_30);`}
@@ -228,11 +230,11 @@ border-color: var(--shade_30);
 	<TomeSection>
 		<TomeSectionHeader text="Border radius" />
 		<p>
-			Border variables with <TomeLink slug="classes" hash="Token-classes">token classes</TomeLink>.
+			Radius variables have <TomeLink slug="classes" hash="Token-classes">token classes</TomeLink>.
 			Each tier is the base radius times <code>--radius_scale</code>, floored at
-			<code>--border_radius_min</code>. Buttons and form fields other than checkboxes read
-			<code>--control_radius</code> (the <code>sm</code> tier by default), so a theme can round its
-			controls apart from its panels:
+			<code>--border_radius_min</code>. Buttons and form fields other than checkboxes and radios
+			read <code>--control_radius</code> (the <code>sm</code> tier by default), so a theme can round
+			its controls apart from its panels:
 		</p>
 		<div class="border_examples border_radii">
 			{#each border_radius_variants as radius (radius)}
@@ -261,7 +263,7 @@ border-color: var(--shade_30);
 			{/each}
 		</div>
 		<TomeSection>
-			<TomeSectionHeader tag="h4" text="Custom values" />
+			<TomeSectionHeader text="Custom values" />
 			<p>
 				Border <TomeLink slug="classes" hash="Literal-classes">literal classes</TomeLink> for
 				open-ended values:

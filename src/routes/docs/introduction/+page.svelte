@@ -69,6 +69,8 @@
 			<Code
 				lang="ts"
 				content={`// vite.config.ts
+import {defineConfig} from 'vite';
+import {sveltekit} from '@sveltejs/kit/vite';
 import {vite_plugin_fuz_css} from '@fuzdev/fuz_css/vite_plugin_fuz_css.ts';
 
 export default defineConfig({plugins: [sveltekit(), vite_plugin_fuz_css()]});

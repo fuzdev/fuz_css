@@ -116,6 +116,7 @@ When the defaults don't cover something, reach for a class:
   `flex`, `hidden`, or `sticky` gets the same CSS here,
   but `items-center` and `justify-between` generate nothing, with no warning,
   so `flex items-center` half-works. Spell those as literals (`align-items:center`).
+  A modified name, like `md:items-center`, does warn.
 - **Tokens, keywords, and literals beat composites:** composites render in a lower cascade layer,
   so `panel shadow_md` gets the medium shadow whatever the class order.
 

@@ -89,31 +89,11 @@ export default defineConfig({
 			content={`// src/main.tsx
 import 'virtual:fuz.css';`}
 		/>
-		<p>Supported JSX patterns:</p>
-		<ul>
-			<li>
-				<code>className="..."</code> and <code>class="..."</code> - static strings
-			</li>
-			<li>
-				<code>{'className={clsx(...)}'}</code> - utility function calls
-			</li>
-			<li>
-				<code>{'className={cond ? "a" : "b"}'}</code> - ternary and logical expressions
-			</li>
-			<li>
-				<code>{'classList={{active: cond}}'}</code> - Solid's classList
-			</li>
-			<li>
-				usage tracking: variables in <code>className</code>, <code>class</code>, and
-				<code>classList</code> are tracked back to their definitions, within one file
-			</li>
-		</ul>
-		<Code
-			lang="ts"
-			content={`// variable tracking works in JSX too
-const styles = 'box hover:shadow_lg';
-const Component = () => <div className={styles} />;`}
-		/>
+		<p>
+			The extractor reads <code>className</code>, <code>class</code>, and Solid's
+			<code>classList</code>, and follows variables used in them - see
+			<TomeLink slug="classes" hash="Class-detection">class detection</TomeLink>.
+		</p>
 		<p>
 			The <code>acorn_plugins</code> option accepts any Acorn-compatible plugin, so other syntax
 			extensions can be supported the same way.
@@ -328,8 +308,11 @@ import 'virtual:fuz.css';`}
 			<tbody>
 				<tr>
 					<td>plain HTML</td>
-					<td>full</td>
-					<td>static <code>class="..."</code> attributes, script variables</td>
+					<td>partial</td>
+					<td>
+						static <code>class="..."</code> attributes; classes in a page's inline scripts aren't
+						read, so put them in a <code>.js</code> or <code>.ts</code> file or hint them
+					</td>
 				</tr>
 				<tr>
 					<td>Svelte</td>
@@ -368,44 +351,10 @@ import 'virtual:fuz.css';`}
 		</table>
 		<p>
 			The <DeclarationLink name="CssOutputOptions">additional_classes</DeclarationLink> option is an
-			escape hatch for classes that can't be statically detected. Angular and Vue's single-file
-			components aren't supported; we could revisit this if there's demand.
+			escape hatch for classes that can't be statically detected, see
+			<TomeLink slug="classes" hash="Forcing-and-excluding">forcing and excluding</TomeLink>.
+			Angular and Vue's single-file components aren't supported; we could revisit this if there's
+			demand.
 		</p>
-
-		<TomeSection>
-			<TomeSectionHeader text="Svelte-first" tag="h3" />
-			<p>
-				The <ModuleLink module_path="css_class_extractor.ts">extractor</ModuleLink> parses and
-				analyzes the AST to understand
-				<a href="https://svelte.dev/docs/svelte/class">Svelte's class syntax</a>. Supported
-				constructs:
-			</p>
-			<ul>
-				<li>
-					<strong>attributes:</strong> <code>class="..."</code>, <code>{'class={[...]}'}</code>,
-					<code>{'class={{...}}'}</code> (identifier and string-literal keys),
-					<code>class:name</code>
-				</li>
-				<li>
-					<strong>expressions:</strong> logical (<code>&&</code>, <code>||</code>, <code>??</code>),
-					ternaries, template literals (complete tokens only -
-					<code>`color_a_50 $&#123;base&#125;`</code> extracts <code>color_a_50</code>, but
-					<code>`color_$&#123;hue&#125;_50`</code> cannot be extracted; use
-					<code>@fuz-classes</code> or <code>additional_classes</code>)
-				</li>
-				<li>
-					<strong>Svelte 5 runes:</strong> <code>$derived()</code> and <code>$derived.by()</code>
-					for class variables
-				</li>
-				<li>
-					<strong>utility calls:</strong> <code>clsx()</code>, <code>cn()</code>, <code>cx()</code>,
-					<code>classNames()</code> with nested arrays, objects, and utility calls
-				</li>
-				<li>
-					<strong>scripts:</strong> both <code>&lt;script&gt;</code> and
-					<code>&lt;script module&gt;</code>, with naming convention and usage tracking
-				</li>
-			</ul>
-		</TomeSection>
 	</TomeSection>
 </TomeContent>

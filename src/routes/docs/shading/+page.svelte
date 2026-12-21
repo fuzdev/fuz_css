@@ -63,16 +63,18 @@
 			{/each}
 		</div>
 		<TomeSection>
-			<TomeSectionHeader text="Key values" tag="h4" />
+			<TomeSectionHeader text="Key values" />
 			<ul>
 				<li>
-					<code>shade_min</code>: untinted surface-side extreme (white in light mode, black in dark
-					mode); used for input backgrounds
+					<code>shade_min</code>: untinted surface-side extreme: white in light mode, black in dark
+					mode; rarely needed directly
 				</li>
 				<li><code>shade_00</code>: the base background</li>
-				<li><code>shade_05</code>: very subtle: hover states on surface, code backgrounds</li>
-				<li><code>shade_10</code>: subtle elevation: panels, cards, aside</li>
-				<li><code>shade_20</code>: more elevated: active/pressed states</li>
+				<li>
+					<code>shade_05</code>, <code>shade_10</code>, <code>shade_20</code>: opaque steps off the
+					page, for a surface that shouldn't stack; the base styles use the matching
+					<code>--ink_NN</code> overlays
+				</li>
 				<li>
 					<code>shade_30</code>: the control border's base, mixed a little toward
 					<code>shade_50</code> by default and all the way as <code>--contrast</code> rises
@@ -122,7 +124,7 @@
 			<code>bg_</code> classes (<code>.bg_a_50</code>, <code>.bg_positive_50</code>) are opaque.
 		</p>
 		<TomeSection>
-			<TomeSectionHeader text="ink (toward the text color)" tag="h4" />
+			<TomeSectionHeader text="ink (toward the text color)" />
 			<p>Adaptive alpha overlays that add contrast with the surface.</p>
 			<div class="overlay_swatch shade_20">
 				{#each alpha_variants as v (v)}
@@ -135,7 +137,7 @@
 			</div>
 		</TomeSection>
 		<TomeSection>
-			<TomeSectionHeader text="paper (toward the ground)" tag="h4" />
+			<TomeSectionHeader text="paper (toward the ground)" />
 			<p>Adaptive alpha overlays that reduce contrast with the surface.</p>
 			<div class="overlay_swatch shade_20">
 				{#each alpha_variants as v (v)}
@@ -148,7 +150,7 @@
 			</div>
 		</TomeSection>
 		<TomeSection>
-			<TomeSectionHeader text="Stacking behavior" tag="h4" />
+			<TomeSectionHeader text="Stacking behavior" />
 			<p>
 				Unlike the opaque shade scale, alpha overlays <strong>stack</strong> when nested. Each layer
 				adds more contrast:
@@ -180,7 +182,7 @@
 			</div>
 			<p class="mt_md">
 				This is useful for nested UI elements like cards within cards, or hover states inside
-				elevated containers. Composites like <code>.panel</code>, <code>.chip</code>, and
+				elevated containers. <code>.panel</code>, <code>.chip</code>, and a hovered or selected
 				<code>.menuitem</code> use <code>var(--ink_10)</code> by default for this stacking behavior.
 			</p>
 		</TomeSection>
@@ -196,7 +198,7 @@
 			primitives that <code>ink</code> and <code>paper</code> reference.
 		</p>
 		<TomeSection>
-			<TomeSectionHeader text="Darken" tag="h4" />
+			<TomeSectionHeader text="Darken" />
 			<p>Alpha overlays that always add black.</p>
 			<div class="overlay_swatch shade_20">
 				{#each alpha_variants as v (v)}
@@ -209,7 +211,7 @@
 			</div>
 		</TomeSection>
 		<TomeSection>
-			<TomeSectionHeader text="Lighten" tag="h4" />
+			<TomeSectionHeader text="Lighten" />
 			<p>Alpha overlays that always add white.</p>
 			<div class="overlay_swatch shade_20">
 				{#each alpha_variants as v (v)}
@@ -222,7 +224,7 @@
 			</div>
 		</TomeSection>
 		<TomeSection>
-			<TomeSectionHeader text="Visual balance" tag="h4" />
+			<TomeSectionHeader text="Visual balance" />
 			<p>
 				Both scales are tuned for visual balance, not mathematical spacing: 0%, 3%, 6%, 12%, 21%,
 				32%, 45%, 65%, 80%, 89%, 96%, 98%, 100%. This provides visually even steps across the range.
@@ -259,16 +261,14 @@ background-color: var(--ink_20);`}
 background-color: var(--shade_00);
 
 /* opaque border */
-border-color: var(--shade_30);
-
-/* input backgrounds (untinted for contrast) */
-background-color: var(--shade_min);`}
+border-color: var(--shade_30);`}
 		/>
 		<p>
-			The composites (<code>.panel</code>, <code>.chip</code>, <code>.menuitem</code>) use
-			<code>--ink_NN</code> for stacking. The page background uses <code>shade_00</code> as the
-			opaque base. A <code>.panel</code> reads its fill from <code>--panel_fill</code>
-			(<code>--ink_10</code> by default), so a theme can make panels opaque cards instead.
+			The composites (<code>.panel</code>, <code>.chip</code>, a hovered or selected
+			<code>.menuitem</code>) use <code>--ink_NN</code> for stacking. The page background uses
+			<code>shade_00</code> as the opaque base. A <code>.panel</code> reads its fill from
+			<code>--panel_fill</code> (<code>--ink_10</code> by default), so a theme can make panels
+			opaque cards instead.
 		</p>
 	</TomeSection>
 	<TomeSection>

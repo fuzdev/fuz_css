@@ -30,8 +30,11 @@
 			All opinionated styles live in the <code>fuz.base</code> cascade layer, so your unlayered
 			styles and the generated utility classes override them by layer order alone. Their selectors
 			are also wrapped in <code>:where()</code> for zero specificity, so overrides stay easy even
-			inside the fuz layers. The exceptions are the document-wide rules: <code>:root</code>,
-			<code>body</code>, <code>[hidden]</code>, and <code>::selection</code>.
+			inside the fuz layers. The exceptions are the document-wide rules - the <code>*</code> reset,
+			<code>:root</code>, <code>body</code>, <code>[hidden]</code>, and <code>::selection</code> -
+			and <TomeLink slug="themes" hash="Dark-and-light-sections">dark and light sections</TomeLink>,
+			whose background replaces the element's own. Rules for pseudo-elements, like a range's thumb,
+			keep the pseudo-element's own specificity.
 		</p>
 		<Code
 			lang="css"
@@ -74,6 +77,31 @@
 			<button type="button">styled button</button>
 			<button type="button" class="unstyled">unstyled button</button>
 		</p>
+		<p>
+			The opt-out is part of the selector of each rule it turns off. Tables and <code>small</code>
+			have no opt-out:
+		</p>
+		<Code
+			lang="css"
+			content={`:where(:is(ul, ol, menu):not(.unstyled)) {
+  padding-left: var(--space_xl4);
+}`}
+		/>
+		<Code
+			lang="svelte"
+			content={`<ul>
+	<li>styled list</li>
+</ul>
+<ul class="unstyled">
+	<li>unstyled list</li>
+</ul>`}
+		/>
+		<ul>
+			<li>styled list</li>
+		</ul>
+		<ul class="unstyled">
+			<li>unstyled list</li>
+		</ul>
 	</TomeSection>
 
 	<TomeSection>
@@ -101,15 +129,15 @@
 			Some elements take a multiple of <code>--flow_margin</code> instead of the whole step. List
 			items in a styled <code>ul</code> or <code>ol</code> sit two space steps below it -
 			<code>--space_sm</code> by default - so items group tighter than the blocks around the list,
-			and a <code>section</code> takes a large multiple as the page-level gap. Both scale with the
-			size composites.
+			and a <code>section</code> or <code>hr</code> takes a large multiple as the page-level gap.
+			All scale with the size composites.
 		</p>
 		<p>
-			Headings add a top margin too, a larger multiple of <code>--flow_margin</code>. A heading that
-			opens a padded or bordered box - <code>.panel</code>, <code>.pane</code>, <code>aside</code>,
-			<code>blockquote</code>, <code>fieldset</code>, <code>dialog</code>, <code>li</code>,
-			<code>td</code>, or <code>th</code> - drops it, so it sits on the box's padding instead of
-			stacking a gap on it.
+			Headings below <code>h1</code> add a top margin too, a larger multiple of
+			<code>--flow_margin</code>. A heading that opens a padded or bordered box -
+			<code>.panel</code>, <code>.pane</code>, <code>aside</code>, <code>blockquote</code>,
+			<code>fieldset</code>, <code>dialog</code>, <code>li</code>, <code>td</code>, or
+			<code>th</code> - drops it, so it sits on the box's padding instead of stacking a gap on it.
 		</p>
 		<p>
 			For elements not in the flow list, use the <code>.mb_flow</code> and <code>.mt_flow</code>
@@ -121,7 +149,8 @@
 			style, including usage with Svelte's component-level CSS variables, because it adds a wrapper
 			div. Perhaps the better global optimum is to omit the last child exception? This would add
 			unwanted margin in many cases, but perhaps that's better overall; <code>mb_0</code> removes
-			it.
+			it. For now, <code>.mb_flow</code> restores the margin on a last child that needs it.
+			<a href="https://github.com/fuzdev/fuz_css/discussions">Feedback</a> is welcome.
 		</aside>
 	</TomeSection>
 
@@ -168,11 +197,16 @@
 			<li>
 				<code>aria-disabled="true"</code> on a button or form control takes the disabled look with
 				no hover or active states, but keeps its focus ring and pointer events, so it stays
-				reachable by keyboard and can explain why it's disabled; a <code>.menuitem</code>,
-				<code>.selectable</code>, or <code>.clickable</code> disabled either way drops the pointer
-				cursor and its hover change, and a <code>label</code> wrapping a disabled
-				<code>input</code>, <code>textarea</code>, or <code>select</code>, by
-				<code>aria-disabled</code> or <code>disabled</code>, dims with it
+				reachable by keyboard and can explain why it's disabled
+			</li>
+			<li>
+				<code>aria-disabled="true"</code> or <code>disabled</code> on a <code>.menuitem</code>,
+				<code>.selectable</code>, or <code>.clickable</code> drops the pointer cursor and the hover
+				change
+			</li>
+			<li>
+				a <code>label</code> wrapping an <code>input</code>, <code>textarea</code>, or
+				<code>select</code> that's disabled either way dims with it
 			</li>
 			<li>
 				<code>aria-invalid="true"</code> on an <code>input</code>, <code>textarea</code>, or
