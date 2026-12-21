@@ -150,6 +150,15 @@ const cases: Record<DiagnosticCode, () => Array<Emitted>> = {
 				}
 			}
 		]),
+	class_interpreter_threw: () =>
+		classes('x', {}, [
+			{
+				pattern: /^x$/,
+				interpret: () => {
+					throw new Error('kaboom');
+				}
+			}
+		]),
 	element_unstyled: () =>
 		resolution('', [], { detected_elements: new Set(['blink']), warn_unmatched_elements: true }),
 	element_unknown: () => resolution('', [], { explicit_elements: new Set(['blink']) }),
@@ -215,6 +224,7 @@ const subjects: Record<DiagnosticCode, string | null> = {
 	class_composes_interpreter: 'a',
 	class_composes_ruleset: 'a',
 	class_interpreter: 'x',
+	class_interpreter_threw: 'x',
 	element_unstyled: 'blink',
 	element_unknown: 'blink',
 	variable_unknown: 'nope',

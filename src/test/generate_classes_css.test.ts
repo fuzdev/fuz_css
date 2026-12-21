@@ -138,6 +138,74 @@ describe('generate_classes_css', () => {
 			assert.strictEqual(result.diagnostics[0]!.message, 'test warning');
 			assert.strictEqual(result.diagnostics[0]!.phase, 'generation');
 		});
+
+		test('a throwing interpreter fails its class and the render goes on', () => {
+			const throwing: CssClassDefinitionInterpreter = {
+				pattern: /^boom-(\w+)$/,
+				interpret: () => {
+					throw new Error('kaboom');
+				}
+			};
+			const fallback: CssClassDefinitionInterpreter = {
+				pattern: /^boom-(\w+)$/,
+				interpret: () => ({ declaration: 'color: blue;' })
+			};
+
+			const result = generate_classes_css({
+				class_names: ['p_lg', 'boom-x', 'hover:boom-y', 'display:flex'],
+				class_definitions: COMMON_DEFS,
+				interpreters: [throwing, fallback, SIMPLE_LITERAL_INTERPRETER],
+				css_properties: null
+			});
+
+			// the throw stops the search for its class, so neither a later
+			// interpreter nor a backed-off reading of the name claims it
+			assert_css_contains(result.css, '.p_lg', '.display\\:flex');
+			assert_css_not_contains(result.css, 'boom', 'color: blue');
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.level, d.identifier, d.message]),
+				[
+					[
+						'class_interpreter_threw',
+						'error',
+						'boom-x',
+						'Interpreter /^boom-(\\w+)$/ threw: kaboom'
+					],
+					[
+						'class_interpreter_threw',
+						'error',
+						'hover:boom-y',
+						'Interpreter /^boom-(\\w+)$/ threw: kaboom'
+					]
+				]
+			);
+		});
+
+		test.each([['g'], ['y'], ['gy']])(
+			'a pattern with the %s flag matches like one without it',
+			(flags) => {
+				const interpreter: CssClassDefinitionInterpreter = {
+					pattern: new RegExp('^order-(\\d+)$', flags),
+					interpret: (matched) => ({ declaration: `order: ${matched[1]};` })
+				};
+
+				const result = generate_classes_css({
+					class_names: ['order-1', 'order-2', 'order-3', 'md:order-4'],
+					class_definitions: {},
+					interpreters: [interpreter],
+					css_properties: null
+				});
+
+				assert_css_contains(
+					result.css,
+					'.order-1 { order: 1; }',
+					'.order-2 { order: 2; }',
+					'.order-3 { order: 3; }',
+					'.md\\:order-4 { order: 4; }'
+				);
+				assert.strictEqual(interpreter.pattern.lastIndex, 0);
+			}
+		);
 	});
 
 	describe('comments', () => {

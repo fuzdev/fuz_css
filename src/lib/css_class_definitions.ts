@@ -48,9 +48,9 @@ export interface CssClassDefinitionBase {
 	 * Whether the class is a composite, rendered in the
 	 * `fuz.utilities.composites` sublayer beneath every single-purpose class,
 	 * so a token or literal class on the same element always wins over the
-	 * composite's declaration of the same property. Defaults to `true` for
-	 * `composes` and `ruleset` definitions, `false` for a `declaration`
-	 * without `composes`.
+	 * composite's declaration of the same property. Defaults to `true` for a
+	 * `ruleset` definition or one with a non-empty `composes`, and `false` for
+	 * a lone `declaration`, however many properties it sets.
 	 */
 	composite?: boolean;
 	/**
@@ -59,9 +59,11 @@ export interface CssClassDefinitionBase {
 	 * order, interpreted literals included, so `display:flex hidden` hides
 	 * while a media query still outranks it (`hidden md:flex` shows at `md`
 	 * and up). For an override that should win its ties whatever else names
-	 * the same property, like `hidden`. Composites order by their registry
-	 * position, which no two share, so the flag only reorders single-purpose
-	 * classes.
+	 * the same property, like `hidden`. Composites rank by their registry
+	 * position: a static composite's is its own, so the flag never moves one,
+	 * but every interpreted class shares one position after the static
+	 * definitions, so the flag orders interpreted composites among
+	 * themselves too.
 	 */
 	late?: boolean;
 }

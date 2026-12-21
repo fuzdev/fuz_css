@@ -59,6 +59,7 @@ export interface SourceLocation {
  * - `class_composes_interpreter` - a `composes` entry naming an interpreter
  * - `class_composes_ruleset` - a `composes` entry naming a ruleset class
  * - `class_interpreter` - reported by a custom interpreter, for what the other codes don't cover
+ * - `class_interpreter_threw` - an interpreter that threw, which fails its class and no other
  *
  * Elements:
  * - `element_unstyled` - an included element no base style rule targets
@@ -106,6 +107,7 @@ export type DiagnosticCode =
 	| 'class_composes_interpreter'
 	| 'class_composes_ruleset'
 	| 'class_interpreter'
+	| 'class_interpreter_threw'
 	| 'element_unstyled'
 	| 'element_unknown'
 	| 'variable_unknown'

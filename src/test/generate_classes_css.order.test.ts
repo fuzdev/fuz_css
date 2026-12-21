@@ -204,6 +204,59 @@ describe('generate_classes_css composites sublayer', () => {
 		assert.notInclude(composites, '.plain');
 	});
 
+	test('an empty composes leaves a declaration single-purpose', () => {
+		const css = generate_classes_css({
+			class_names: ['seeded', 'plain'],
+			class_definitions: {
+				seeded: { declaration: 'margin: 0; padding: 0;', composes: [] },
+				plain: { declaration: 'margin: 0; padding: 0;' }
+			},
+			interpreters: [],
+			css_properties: null
+		}).css;
+		// both order by rank, then registry position, as single-purpose classes do
+		assert.notInclude(css, '@layer composites');
+		assert_css_order(css, '.seeded', '.plain');
+	});
+
+	test('an explicit composite flag wins over the content', () => {
+		const css = generate_classes_css({
+			class_names: ['composed', 'flagged', 'p_md'],
+			class_definitions: {
+				p_md: { declaration: 'padding: var(--space_md);' },
+				composed: { composes: ['p_md'], composite: false },
+				flagged: { declaration: 'margin: 0;', composite: true }
+			},
+			interpreters: [],
+			css_properties: null
+		}).css;
+		const composites = css.slice(css.indexOf('@layer composites {'), css.indexOf('.p_md'));
+		assert.include(composites, '.flagged');
+		assert.notInclude(composites, '.composed');
+	});
+
+	test('the flag orders interpreted composites, which share a registry position', () => {
+		const run = (late: boolean): string =>
+			generate_classes_css({
+				class_names: ['aa', 'zz'],
+				class_definitions: {},
+				interpreters: [
+					{
+						pattern: /^aa$/,
+						late,
+						interpret: () => ({ ruleset: '.aa { color: red; } .aa > * { color: blue; }' })
+					},
+					{
+						pattern: /^zz$/,
+						interpret: () => ({ ruleset: '.zz { color: red; } .zz > * { color: blue; }' })
+					}
+				],
+				css_properties: null
+			}).css;
+		assert_css_order(run(false), '.aa {', '.zz {');
+		assert_css_order(run(true), '.zz {', '.aa {');
+	});
+
 	test('single-property shortcuts in the composites registry stay single-purpose', () => {
 		const css = generate(['mb_flow', 'mt_flow']);
 		assert.notInclude(css, '@layer composites');

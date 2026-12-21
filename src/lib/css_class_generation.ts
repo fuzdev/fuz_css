@@ -359,6 +359,22 @@ const NO_MODIFIERS: ExtractedModifiers = {
 	pseudo_element: null
 };
 
+const FAILED = Symbol('failed');
+
+// with `g`, `match` returns every match and no capture groups, and with `y`,
+// matching starts at the pattern's `lastIndex`, left over from the previous
+// class, so a pattern carrying either matches through a copy without them
+const unflagged_patterns: WeakMap<RegExp, RegExp> = new WeakMap();
+const to_match_pattern = (pattern: RegExp): RegExp => {
+	if (!pattern.global && !pattern.sticky) return pattern;
+	let unflagged = unflagged_patterns.get(pattern);
+	if (!unflagged) {
+		unflagged = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ''));
+		unflagged_patterns.set(pattern, unflagged);
+	}
+	return unflagged;
+};
+
 type ResolveClassNameResult =
 	| {
 			ok: true;
@@ -387,8 +403,10 @@ interface ResolveClassNameContext {
  * are taken as modifiers greedily, backing off one at a time when the base
  * doesn't resolve, so a base that starts with a modifier's name - the
  * `marker` property in `marker:none` or `before:marker:none` - still
- * resolves. Modifiers in the wrong order fail outright. When nothing
- * resolves, the diagnostics are those of the first attempt that reported any.
+ * resolves. Modifiers in the wrong order fail outright, and so does an
+ * interpreter that throws, with no other reading of the name tried. When
+ * nothing resolves, the diagnostics are those of the first attempt that
+ * reported any.
  */
 const resolve_class_name = (
 	class_name: string,
@@ -439,6 +457,8 @@ const resolve_class_name = (
 		}
 		const base_class_name = k > 0 ? segments.slice(k).join(':') : class_name;
 		const base = resolve_base_class(base_class_name, ctx, attempt_diagnostics);
+		// an interpreter failing the base stops the search for the class
+		if (base === FAILED) return { ok: false, diagnostics: attempt_diagnostics, malformed: false };
 		if (base) {
 			return {
 				ok: true,
@@ -455,12 +475,14 @@ const resolve_class_name = (
 	return { ok: false, diagnostics: first_diagnostics ?? [], malformed: false };
 };
 
-// a base class name's static definition, or the first interpreter's result for it
+// a base class name's static definition, the first interpreter's result for
+// it, `FAILED` after reporting an interpreter that threw, or null when
+// nothing claims it
 const resolve_base_class = (
 	base_class_name: string,
 	ctx: ResolveClassNameContext,
 	diagnostics: Array<InterpreterDiagnostic>
-): { definition: CssClassDefinitionStatic; from_interpreter: boolean } | null => {
+): { definition: CssClassDefinitionStatic; from_interpreter: boolean } | typeof FAILED | null => {
 	const static_definition = ctx.class_definitions[base_class_name];
 	if (static_definition && !('pattern' in static_definition)) {
 		return { definition: static_definition, from_interpreter: false };
@@ -471,9 +493,22 @@ const resolve_base_class = (
 		css_properties: ctx.css_properties
 	};
 	for (const interpreter of ctx.interpreters) {
-		const matched = base_class_name.match(interpreter.pattern);
+		const matched = base_class_name.match(to_match_pattern(interpreter.pattern));
 		if (!matched) continue;
-		const definition = interpreter.interpret(matched, interpreter_ctx);
+		let definition;
+		try {
+			definition = interpreter.interpret(matched, interpreter_ctx);
+		} catch (e) {
+			// one class's broken interpreter shouldn't take down the whole render
+			diagnostics.push({
+				code: 'class_interpreter_threw',
+				level: 'error',
+				identifier: base_class_name,
+				message: `Interpreter ${String(interpreter.pattern)} threw: ${to_error_message(e)}`,
+				suggestion: null
+			});
+			return FAILED;
+		}
 		if (definition) {
 			return {
 				definition: {
@@ -499,8 +534,12 @@ const to_class_rule = (
 ): CssClassRule | null => {
 	const { definition, base_class_name, modifiers, from_interpreter } = resolved;
 	const escaped = escape_css_selector(class_name);
+	// a ruleset or a non-empty `composes` makes a composite by default, and a
+	// lone declaration is single-purpose however many properties it sets
 	const composite =
-		definition.composite ?? ('ruleset' in definition || definition.composes !== undefined);
+		definition.composite ??
+		(definition.ruleset !== undefined ||
+			(definition.composes !== undefined && definition.composes.length > 0));
 	const late = definition.late ?? false;
 	const selector_suffix =
 		modifiers.states.map((s) => s.css).join('') + (modifiers.pseudo_element?.css ?? '');
