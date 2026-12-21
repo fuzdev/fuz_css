@@ -1,5 +1,5 @@
 /**
- * `validate_theme`, the structural lint for themes: the `Theme` schema, known
+ * `lint_theme`, the structural lint for themes: the `Theme` schema, known
  * variable names, and advisory type/range warnings for the knob-tier
  * variables, plus the accent-separation and binding-pairing lints, all read
  * through the resolution core in `theme_resolver.ts`.
@@ -31,7 +31,7 @@ import {
  * variable); `warning` is advisory (value doesn't match the knob's kind, sits
  * outside its safe range, or is a dark slot on a single-scheme-stanced theme).
  */
-export interface ThemeIssue {
+export interface ThemeLintIssue {
 	level: 'error' | 'warning';
 	message: string;
 	variable?: string;
@@ -41,7 +41,7 @@ export interface ThemeIssue {
  * The variable names a theme may set: the declared defaults plus the hook
  * knobs `style.css` consumes through `var()` fallbacks, leaving out the
  * internal ramp intermediates (`INTERNAL_VARIABLE_NAME_MATCHER`). The
- * authoring-side companion to `validate_theme`, for tooling that completes or
+ * authoring-side companion to `lint_theme`, for tooling that completes or
  * checks names before a theme is assembled.
  */
 export const known_theme_variable_names: ReadonlySet<string> = new Set([
@@ -56,7 +56,7 @@ const internal_variable_names: ReadonlySet<string> = new Set(
 );
 
 //
-// validate_theme - the structural lint.
+// lint_theme - the structural lint.
 //
 
 const PERCENT_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})%$`, 'u');
@@ -70,8 +70,8 @@ const validate_knob_value = (
 	value: string,
 	variable: string,
 	slot: string
-): Array<ThemeIssue> => {
-	const issues: Array<ThemeIssue> = [];
+): Array<ThemeLintIssue> => {
+	const issues: Array<ThemeLintIssue> = [];
 	const trimmed = value.trim();
 	const number = parse_css_number(trimmed);
 	const check_range = (n: number): void => {
@@ -175,12 +175,12 @@ const validate_knob_value = (
 	return issues;
 };
 
-// maps one schema issue onto a `ThemeIssue`, naming the variable it landed on
+// maps one schema issue onto a `ThemeLintIssue`, naming the variable it landed on
 // when the path points into `variables` - the schema reports
 // the whole theme at once, so the path is what carries the location. An
 // unknown key is reported at the object holding it, naming the key, and a
 // failure with no text of fuz_css's own reads as what was expected and received
-const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeIssue => {
+const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue => {
 	let { path } = issue;
 	let message: string;
 	if (issue.kind === 'unknown_key') {
@@ -233,10 +233,10 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeIssue => {
  * `unknown` so untrusted input (a theme restored from storage, a pasted
  * object) needs no cast to be checked.
  */
-export const validate_theme = (theme: unknown): Array<ThemeIssue> => {
+export const lint_theme = (theme: unknown): Array<ThemeLintIssue> => {
 	const parsed = s.parse(Theme, theme);
 	if (!parsed.ok) return parsed.issues.map((issue) => to_shape_issue(theme, issue));
-	const issues: Array<ThemeIssue> = [];
+	const issues: Array<ThemeLintIssue> = [];
 	const stance = to_theme_stance(parsed.value.scheme);
 	for (const valid of parsed.value.variables) {
 		// a contextual hook is legal CSS, but a theme is the wrong place for it
@@ -290,7 +290,7 @@ export const validate_theme = (theme: unknown): Array<ThemeIssue> => {
 
 /**
  * How far in degrees the accent hue has to sit from each status hue before
- * `validate_theme` stops warning. At the chroma links and labels render at,
+ * `lint_theme` stops warning. At the chroma links and labels render at,
  * 12 degrees reads as one color with a shift (a red accent beside the default
  * orange caution) while 30 reads as two (a pink accent beside the default
  * red negative), so the threshold sits between them. The defaults' closest
@@ -303,8 +303,11 @@ export const ACCENT_STATUS_HUE_SEPARATION = 20;
 // focus, and selection indistinguishable from that status. Each scheme is
 // read through its own effective slot, and a hue that won't resolve to a
 // number is skipped rather than guessed at
-const validate_accent_separation = (theme: Theme, resolver: ThemeResolver): Array<ThemeIssue> => {
-	const issues: Array<ThemeIssue> = [];
+const validate_accent_separation = (
+	theme: Theme,
+	resolver: ThemeResolver
+): Array<ThemeLintIssue> => {
+	const issues: Array<ThemeLintIssue> = [];
 	// a stanced theme renders one appearance, so name that scheme alone
 	const stance = to_theme_stance(theme.scheme);
 	const schemes = stance ? [stance] : color_scheme_variants;
@@ -358,8 +361,8 @@ const hue_distance = (a: number, b: number): number => {
 // the letter's chroma multiplier and the intent's twin disagree - the theme
 // probably meant the character to follow the binding (the neutral is exempt:
 // its character is `--neutral_chroma` by design)
-const validate_binding_pairing = (resolver: ThemeResolver): Array<ThemeIssue> => {
-	const issues: Array<ThemeIssue> = [];
+const validate_binding_pairing = (resolver: ThemeResolver): Array<ThemeLintIssue> => {
+	const issues: Array<ThemeLintIssue> = [];
 	for (const intent of intent_variants) {
 		const hue_name = `hue_${intent}`;
 		const default_letter = INTENT_HUE_DEFAULT_BINDING[hue_name]!.slice('hue_'.length);

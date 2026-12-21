@@ -1,11 +1,11 @@
 import { test, assert, describe } from 'vitest';
 
-import { check_theme } from '#lib/theme_check.ts';
+import { gate_theme } from '#lib/theme_gates.ts';
 import { compile_theme } from '#lib/theme_compile.ts';
 import type { Theme } from '#lib/variable.ts';
 import { render_theme_style } from '#lib/theme.ts';
 import { compute_scheme_mirror } from '#lib/theme_stance.ts';
-import { validate_theme } from '#lib/theme_validate.ts';
+import { lint_theme } from '#lib/theme_lint.ts';
 import { default_variables } from '#lib/variables.ts';
 import { create_monochrome_theme, shipped_themes } from './theme_test_helpers.ts';
 import { configure } from './theme_bake_helpers.ts';
@@ -19,7 +19,7 @@ describe('compile_theme', () => {
 		const compiled = compile_theme(input);
 		assert.strictEqual(compiled.theme, input);
 		assert.deepEqual(input, before);
-		assert.sameMembers(Object.keys(compiled), ['theme', 'scheme_mirror', 'report', 'issues']);
+		assert.sameMembers(Object.keys(compiled), ['theme', 'scheme_mirror', 'gates', 'lint']);
 	});
 
 	test('reports the gates and the lint over the theme', () => {
@@ -30,11 +30,11 @@ describe('compile_theme', () => {
 				{ name: 'not_a_variable', base: '1' }
 			]
 		};
-		const { report, issues } = compile_theme(input);
-		assert.deepEqual(report, check_theme(input));
-		assert.isFalse(report.passed);
-		assert.deepEqual(issues, validate_theme(input));
-		assert.isAbove(issues.length, 0);
+		const { gates, lint } = compile_theme(input);
+		assert.deepEqual(gates, gate_theme(input));
+		assert.isFalse(gates.passed);
+		assert.deepEqual(lint, lint_theme(input));
+		assert.isAbove(lint.length, 0);
 	});
 
 	test("a stanced theme carries its stance's mirror, a dual one none", () => {
@@ -57,7 +57,7 @@ describe('compile_theme over configured variables', () => {
 	test('the defaults as configured fold nothing', () => {
 		for (const theme of shipped_themes) {
 			const compiled = compile_theme(theme, { variables: default_variables });
-			assert.deepEqual(compiled.report, compile_theme(theme).report, theme.name);
+			assert.deepEqual(compiled.gates, compile_theme(theme).gates, theme.name);
 		}
 	});
 
@@ -71,8 +71,8 @@ describe('compile_theme over configured variables', () => {
 		for (const theme of [base_theme, marquee_theme]) {
 			const compiled = compile_theme(theme, { variables });
 			const plain = compile_theme(theme);
-			assert.deepEqual(compiled.report, plain.report, theme.name);
-			assert.deepEqual(compiled.issues, plain.issues, theme.name);
+			assert.deepEqual(compiled.gates, plain.gates, theme.name);
+			assert.deepEqual(compiled.lint, plain.lint, theme.name);
 		}
 	});
 
@@ -84,8 +84,8 @@ describe('compile_theme over configured variables', () => {
 			text_color
 		];
 		assert.deepEqual(
-			compile_theme(base_theme, { variables }).report,
-			compile_theme(base_theme).report
+			compile_theme(base_theme, { variables }).gates,
+			compile_theme(base_theme).gates
 		);
 	});
 
@@ -97,8 +97,8 @@ describe('compile_theme over configured variables', () => {
 			{ name: 'text_color', base: 'red; }' }
 		];
 		assert.deepEqual(
-			compile_theme(base_theme, { variables }).report,
-			compile_theme(base_theme).report
+			compile_theme(base_theme, { variables }).gates,
+			compile_theme(base_theme).gates
 		);
 	});
 
@@ -107,24 +107,24 @@ describe('compile_theme over configured variables', () => {
 		const compiled = compile_theme(theme, {
 			variables: configure({ name: 'text_color', base: 'var(--text_30)' })
 		});
-		assert.isFalse(compiled.report.passed);
+		assert.isFalse(compiled.gates.passed);
 		assert.include(
-			compiled.report.failures.map((e) => `${e.scheme} ${e.subject}`),
+			compiled.gates.failures.map((e) => `${e.scheme} ${e.subject}`),
 			'light text_color on shade_00'
 		);
-		assert.isTrue(compile_theme(theme).report.passed);
+		assert.isTrue(compile_theme(theme).gates.passed);
 		// the theme comes back as authored, and its lint doesn't see the fold
 		assert.strictEqual(compiled.theme, theme);
-		assert.deepEqual(compiled.issues, validate_theme(theme));
+		assert.deepEqual(compiled.lint, lint_theme(theme));
 	});
 
 	test('a configured color stop is gated at what renders', () => {
-		const { report } = compile_theme(base_theme, {
+		const { gates } = compile_theme(base_theme, {
 			variables: configure({ name: 'shade_00', base: 'oklch(0.5 0 0)' })
 		});
-		assert.isTrue(report.complete);
+		assert.isTrue(gates.complete);
 		assert.include(
-			report.failures.map((e) => `${e.scheme} ${e.subject}`),
+			gates.failures.map((e) => `${e.scheme} ${e.subject}`),
 			'light text_80 on shade_00'
 		);
 	});
@@ -134,9 +134,9 @@ describe('compile_theme over configured variables', () => {
 			{ name: 'border_color', base: 'var(--brand_piedra)' },
 			{ name: 'brand_piedra', base: '#fbfbfb' }
 		);
-		const { report } = compile_theme(base_theme, { variables });
-		assert.deepEqual(report.unchecked, []);
-		const border = report.entries.find(
+		const { gates } = compile_theme(base_theme, { variables });
+		assert.deepEqual(gates.unchecked, []);
+		const border = gates.entries.find(
 			(e) => e.scheme === 'light' && e.subject === 'border_color vs shade_00'
 		);
 		assert(border);
@@ -147,7 +147,7 @@ describe('compile_theme over configured variables', () => {
 			{ variables }
 		);
 		assert.isTrue(
-			repointed.report.entries.find(
+			repointed.gates.entries.find(
 				(e) => e.scheme === 'light' && e.subject === 'border_color vs shade_00'
 			)!.pass
 		);

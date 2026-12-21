@@ -10,7 +10,7 @@
 	import { contrast_modifiers } from '#lib/themes.ts';
 	import type { Theme, ThemeScheme } from '#lib/variable.ts';
 	import { theme_knobs, theme_knob_axes, type KnobAxis, type ThemeKnob } from '#lib/knobs.ts';
-	import type { ThemeGateEntry } from '#lib/theme_check.ts';
+	import type { ThemeGateEntry } from '#lib/theme_gates.ts';
 	import { PALETTE_HUES } from '#lib/ramps.ts';
 	import {
 		palette_variants,
@@ -266,12 +266,12 @@
 	</p>
 	{#if editor.gates_pass}
 		<p class="positive_60">
-			all gates pass <small>({editor.check_report.entries.length} checks)</small>
+			all gates pass <small>({editor.gates.entries.length} checks)</small>
 		</p>
 	{:else}
-		{#if editor.issues.length}
+		{#if editor.lint.length}
 			<ul class="unstyled">
-				{#each editor.issues as issue (issue.level + (issue.variable ?? '') + issue.message)}
+				{#each editor.lint as issue (issue.level + (issue.variable ?? '') + issue.message)}
 					<li class={issue.level === 'error' ? 'negative_60' : 'caution_60'}>
 						{issue.level}: {issue.message}
 					</li>
@@ -287,14 +287,14 @@
 				{/each}
 			</ul>
 		{/if}
-		{#if editor.check_report.unchecked.length}
+		{#if editor.gates.unchecked.length}
 			<details>
 				<summary>
-					{editor.check_report.unchecked.length} unchecked
+					{editor.gates.unchecked.length} unchecked
 					<small>(values the gates can't evaluate)</small>
 				</summary>
 				<ul class="unstyled">
-					{#each editor.check_report.unchecked as u (u.variable + u.value)}
+					{#each editor.gates.unchecked as u (u.variable + u.value)}
 						<li><code>{u.variable}</code>: {u.value} <small>({u.reason})</small></li>
 					{/each}
 				</ul>

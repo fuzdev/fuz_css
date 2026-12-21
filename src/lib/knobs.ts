@@ -35,7 +35,7 @@ import {
 /**
  * Matches a `var(--hue_X)` palette-letter binding, capturing the letter -
  * the value form `bindable` hue knobs default to. It accepts the whitespace
- * the theme checks do when they follow a binding, so a value the gates read
+ * the gates and the lint do when they follow a binding, so a value the gates read
  * as bound to a letter reads that way here too.
  */
 export const HUE_BINDING_MATCHER: RegExp = /^\s*var\(\s*--hue_([a-j])\s*\)\s*$/u;
@@ -637,7 +637,7 @@ export const theme_knob_by_name: ReadonlyMap<string, ThemeKnob> = new Map(
 
 /**
  * Names of hook knobs - consumed by `style.css` via fallbacks, not declared
- * in `default_variables`. Theme validation unions these with the declared
+ * in `default_variables`. The lint unions these with the declared
  * variable names.
  */
 export const theme_knob_hook_names: ReadonlySet<string> = new Set(

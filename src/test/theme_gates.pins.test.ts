@@ -10,14 +10,14 @@ import { test, assert, describe } from 'vitest';
 import { oklch_to_srgb, type Oklch, type RgbUnit } from '@fuzdev/fuz_util/oklch.ts';
 
 import {
-	check_theme,
+	gate_theme,
 	theme_gate_role_names,
 	GATE_BORDER,
 	GATE_LINK,
 	GATE_UI,
-	type ThemeCheckReport,
+	type ThemeGateReport,
 	type ThemeGateId
-} from '#lib/theme_check.ts';
+} from '#lib/theme_gates.ts';
 import { create_theme_resolver } from '#lib/theme_resolver.ts';
 import type { StyleVariable } from '#lib/variable.ts';
 import { base_theme } from '#lib/themes/base.ts';
@@ -34,25 +34,25 @@ import {
 import { wcag_contrast_ratio } from '#lib/wcag.ts';
 import type { ColorScheme, NumericScaleVariant } from '#lib/variable_data.ts';
 
-const base_report = check_theme(base_theme);
+const base_report = gate_theme(base_theme);
 
-const check = (...variables: Array<StyleVariable>): ThemeCheckReport =>
-	check_theme({ name: 't', variables });
+const check = (...variables: Array<StyleVariable>): ThemeGateReport =>
+	gate_theme({ name: 't', variables });
 
 const find_entry = (
-	report: ThemeCheckReport,
+	report: ThemeGateReport,
 	gate: ThemeGateId,
 	scheme: ColorScheme,
 	subject: string
-): ThemeCheckReport['entries'][number] | undefined =>
+): ThemeGateReport['entries'][number] | undefined =>
 	report.entries.find((e) => e.gate === gate && e.scheme === scheme && e.subject === subject);
 
 const get_entry = (
-	report: ThemeCheckReport,
+	report: ThemeGateReport,
 	gate: ThemeGateId,
 	scheme: ColorScheme,
 	subject: string
-): ThemeCheckReport['entries'][number] => {
+): ThemeGateReport['entries'][number] => {
 	const entry = find_entry(report, gate, scheme, subject);
 	assert(entry, `${gate} ${scheme} ${subject} exists`);
 	return entry;
@@ -453,7 +453,7 @@ describe('role variables', () => {
 	});
 
 	test("zine's border gate measures the text stop its borders render", () => {
-		const report = check_theme(zine_theme);
+		const report = gate_theme(zine_theme);
 		const resolver = create_theme_resolver(zine_theme);
 		for (const scheme of ['light', 'dark'] as const) {
 			const n = (name: string): number => resolver.resolve(name, scheme)!;
@@ -623,12 +623,12 @@ describe('authored ink overlays', () => {
 			);
 		}
 		// a light stance renders its light wash in both schemes
-		const stanced = check_theme({
+		const stanced = gate_theme({
 			name: 't',
 			scheme: 'light',
 			variables: [{ name: 'border_color', base: 'var(--paper_50)' }]
 		});
-		const lighten = check_theme({
+		const lighten = gate_theme({
 			name: 't',
 			scheme: 'light',
 			variables: [{ name: 'border_color', base: 'var(--lighten_50)' }]

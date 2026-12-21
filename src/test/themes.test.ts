@@ -3,12 +3,12 @@ import * as s from '@fuzdev/fuz_schema/schema.ts';
 
 import { default_themes, DEFAULT_THEME, contrast_modifiers } from '#lib/themes.ts';
 import { StyleVariable, type Theme } from '#lib/variable.ts';
-import { validate_theme } from '#lib/theme_validate.ts';
+import { lint_theme } from '#lib/theme_lint.ts';
 import { theme_knob_by_name } from '#lib/knobs.ts';
 import { compose_themes, to_theme_stance } from '#lib/theme.ts';
 import { create_theme_resolver } from '#lib/theme_resolver.ts';
 import { color_scheme_variants, type ColorScheme } from '#lib/variable_data.ts';
-import { check_theme } from '#lib/theme_check.ts';
+import { gate_theme } from '#lib/theme_gates.ts';
 import { to_lightness_stop_name } from '#lib/ramps.ts';
 import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 import { shipped_themes, shipped_base_themes } from './theme_test_helpers.ts';
@@ -63,7 +63,7 @@ describe('default_themes', () => {
 
 	test('contrast modifiers validate with no errors', () => {
 		for (const modifier of Object.values(contrast_modifiers)) {
-			const errors = validate_theme(modifier).filter((issue) => issue.level === 'error');
+			const errors = lint_theme(modifier).filter((issue) => issue.level === 'error');
 			assert.deepEqual(errors, [], `Modifier "${modifier.name}" has validation errors`);
 		}
 	});
@@ -74,7 +74,7 @@ describe('default_themes', () => {
 
 	test('themes validate with no errors', () => {
 		for (const theme of default_themes) {
-			const errors = validate_theme(theme).filter((issue) => issue.level === 'error');
+			const errors = lint_theme(theme).filter((issue) => issue.level === 'error');
 			assert.deepEqual(errors, [], `Theme "${theme.name}" has validation errors`);
 		}
 	});
@@ -113,7 +113,7 @@ describe('shipped themes', () => {
 				const result = s.parse(StyleVariable, variable);
 				assert.isTrue(result.ok, `Invalid variable ${variable.name} in theme ${theme.name}`);
 			}
-			const errors = validate_theme(theme).filter((issue) => issue.level === 'error');
+			const errors = lint_theme(theme).filter((issue) => issue.level === 'error');
 			assert.deepEqual(errors, [], `Exemplar "${theme.name}" has validation errors`);
 		}
 	});
@@ -159,9 +159,9 @@ describe('contrast modifiers over shipped themes', () => {
 		// below, and the translucent divider tracks the stretched ground
 		const guarded = /^\S+ (?:on|vs) shade_(?:00|70)$/u;
 		for (const theme of shipped_base_themes) {
-			const own = check_theme(theme);
+			const own = gate_theme(theme);
 			const composed = compose_themes(theme, high_contrast_theme);
-			const high = check_theme(composed);
+			const high = gate_theme(composed);
 			const own_values = new Map(
 				own.entries
 					.filter((e) => e.gate === 'contrast')
@@ -189,9 +189,9 @@ describe('contrast modifiers over shipped themes', () => {
 		const exceptions = new Set(['zine|light']);
 		let measured = 0;
 		for (const theme of shipped_base_themes) {
-			const own = check_theme(theme);
+			const own = gate_theme(theme);
 			const composed = compose_themes(theme, high_contrast_theme);
-			const high = check_theme(composed);
+			const high = gate_theme(composed);
 			const by_key = (report: typeof own): Map<string, number> =>
 				new Map(
 					report.entries

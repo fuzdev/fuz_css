@@ -143,7 +143,7 @@ used content is included. In utility-only mode, import `style.css` and
   authored. What it implies (a stanced theme's `scheme_mirror`) travels
   beside it as `ThemeDerived` and is recomputed where it renders, so a
   persisted theme never carries stale derived values.
-- **Theme checks**: `validate_theme` lints a theme, `check_theme` runs the
+- **Theme lint and gates**: `lint_theme` lints a theme, `gate_theme` runs the
   gamut, monotonicity, and contrast gates and reports an input it can't
   evaluate as `unchecked` rather than passing it, and `compile_theme` returns
   both with the mirror.
@@ -276,7 +276,7 @@ Definitions are in `variables.ts`, variants in `variable_data.ts`.
 - Stops run `00` (nearest the background) to `100`. **`_60` is the
   text-safe stop**: links, chip labels, and selected-button fills use it;
   the `.palette_X` button label is `_70`, holding AA on its tinted fills.
-  `check_theme` gates these.
+  `gate_theme` measures these.
 - **Tone classes**: `.palette_a`…`.palette_j` put a hue in effect, and
   `.intent_accent` and the other intents a meaning, as the `--tone_NN`
   stops; each component reads the stops it needs, so the element picks the
@@ -357,7 +357,9 @@ are module-level `@internal`, except the Vite plugin, its options,
 `modifiers.ts`, the diagnostic types, the file filter, and the class
 registries consumers spread.
 
-**Variables and themes** (public, but for `variable_registration.ts`):
+**Variables and themes** (public, but for `ramps.ts`, `theme_resolver.ts`,
+`variable_registration.ts`, and `scheme_adaptive_variables.ts`, which are
+`@internal`):
 
 - `variables.ts` - `default_variables`, every style variable
 - `variable.ts` - the `StyleVariable` and `Theme` schemas
@@ -377,8 +379,8 @@ registries consumers spread.
 - `knobs.ts` - the theme knob catalog
 - `style_hooks.ts` - the contextual hook catalog
 - `theme_resolver.ts` - the string→number resolution core
-- `theme_validate.ts` - `validate_theme`
-- `theme_check.ts` - `check_theme`, the accessibility gates
+- `theme_lint.ts` - `lint_theme`
+- `theme_gates.ts` - `gate_theme`, the accessibility gates
 - `theme_compile.ts` - `compile_theme`
 - `theme.gen.css.ts`, `scheme_adaptive_variables.gen.ts` - generators
 

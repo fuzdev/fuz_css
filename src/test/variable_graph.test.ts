@@ -1089,7 +1089,7 @@ describe('bake_theme', () => {
 	test("the failure list is the report's failures, in order", () => {
 		const theme: Theme = { name: 'loud', variables: [{ name: 'chroma_scale', base: '2' }] };
 		const [message] = gate_messages(theme, default_variables);
-		const { failures } = compile_theme(theme, { variables: default_variables }).report;
+		const { failures } = compile_theme(theme, { variables: default_variables }).gates;
 		assert.isAbove(failures.length, 8);
 		const listed = failures
 			.slice(0, 8)

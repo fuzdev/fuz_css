@@ -8,7 +8,7 @@
  *
  * Lives in its own leaf module so the root layout (which only needs this
  * string to skip persisting drafts) doesn't pull the whole editor-state
- * module - and with it `variables.ts`, `theme_check.ts`, and `knobs.ts` - into
+ * module - and with it `variables.ts`, `theme_gates.ts`, and `knobs.ts` - into
  * every page's bundle.
  */
 export const UNSAVED_THEME_NAME = 'unsaved';

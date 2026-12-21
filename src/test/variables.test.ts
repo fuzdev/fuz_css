@@ -208,7 +208,7 @@ test('per-slot chroma multiplier defaults pin the numeric twin', () => {
 });
 
 test('intent hue defaults agree with palette_glosses bindings', () => {
-	// theme_check derives its numeric-twin bindings from palette_glosses, so a
+	// theme_gates derives its numeric-twin bindings from palette_glosses, so a
 	// hand-edit to a hue_<intent> default here without the gloss (or vice
 	// versa) would make the gates evaluate the wrong hue
 	const by_name = new Map(default_variables.map((v) => [v.name, v]));

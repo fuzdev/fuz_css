@@ -5,7 +5,7 @@ import type { Theme } from '../variable.ts';
  * a magenta accent over a deep purple-cast dark, shadows turned to cyan and
  * magenta glows, corners rounded onto a common floor like tube
  * bends. Vivid past the gamut on purpose - lightness holds through the
- * clipping, so `check_theme` reports gamut failures and baking it through the
+ * clipping, so `gate_theme` reports gamut failures and baking it through the
  * build-time `theme` option warns with them. Dark-only via the `scheme`
  * stance: a lit sign has no daytime appearance, so it renders through
  * `resolve_theme_stance`, which computes the stance mirror beside it.

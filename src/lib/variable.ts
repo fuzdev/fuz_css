@@ -185,7 +185,7 @@ export type Theme = s.Infer<typeof Theme>;
  * match. For untrusted input - a theme restored from storage, a theme handed
  * across a boundary - where a malformed value should fall back to a default
  * rather than throw. Use `s.parse(Theme, value)` directly when the failure
- * detail matters, or `validate_theme` in `theme_validate.ts` for the full lint.
+ * detail matters, or `lint_theme` in `theme_lint.ts` for the full lint.
  *
  * @param value - the value to parse
  * @returns the theme, or `null` when the value isn't one

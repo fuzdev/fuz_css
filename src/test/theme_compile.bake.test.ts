@@ -66,8 +66,8 @@ describe('compile_theme with variables', () => {
 		const plain = compile_theme(theme);
 		const retuned = compile_theme(theme, { variables: retuned_variables });
 		assert.strictEqual(retuned.theme, theme);
-		assert.isTrue(plain.report.passed);
+		assert.isTrue(plain.gates.passed);
 		// the retuned chroma_scale lifts chroma past the gamut
-		assert.isFalse(retuned.report.passed);
+		assert.isFalse(retuned.gates.passed);
 	});
 });

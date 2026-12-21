@@ -1,39 +1,39 @@
 import { test, assert, describe } from 'vitest';
 
-import { check_theme } from '#lib/theme_check.ts';
+import { gate_theme } from '#lib/theme_gates.ts';
 import {
-	validate_theme,
+	lint_theme,
 	known_theme_variable_names,
 	ACCENT_STATUS_HUE_SEPARATION
-} from '#lib/theme_validate.ts';
+} from '#lib/theme_lint.ts';
 import { resolve_theme_stance } from '#lib/theme_stance.ts';
 import { shipped_base_themes, create_monochrome_theme } from './theme_test_helpers.ts';
 import { PALETTE_HUES, PALETTE_CHROMA_MULTIPLIERS, render_chroma_stop_css } from '#lib/ramps.ts';
 import { INTERNAL_VARIABLE_NAME_MATCHER, type StyleVariable, type Theme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
 
-describe('validate_theme', () => {
+describe('lint_theme', () => {
 	test('registry and exemplar themes produce no errors', () => {
 		const themes = [
 			...shipped_base_themes,
 			create_monochrome_theme(70) // amber, exercises the palette-tier collapse
 		];
 		for (const theme of themes) {
-			const errors = validate_theme(theme).filter((issue) => issue.level === 'error');
+			const errors = lint_theme(theme).filter((issue) => issue.level === 'error');
 			assert.deepEqual(errors, [], `${theme.name}: ${JSON.stringify(errors)}`);
 		}
 	});
 
 	test('an empty theme is valid', () => {
-		assert.deepEqual(validate_theme({ name: 'base', variables: [] }), []);
+		assert.deepEqual(lint_theme({ name: 'base', variables: [] }), []);
 	});
 
 	test('a blank name is an error', () => {
-		assert.isTrue(validate_theme({ name: '', variables: [] }).some((i) => i.level === 'error'));
+		assert.isTrue(lint_theme({ name: '', variables: [] }).some((i) => i.level === 'error'));
 	});
 
 	test('an unknown variable name is an error', () => {
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [{ name: 'not_a_real_var', base: '1' }]
 		});
@@ -42,7 +42,7 @@ describe('validate_theme', () => {
 
 	test('a malformed StyleVariable is an error', () => {
 		// light === dark trips the schema refine
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [{ name: 'chroma_scale', base: '1', dark: '1' }]
 		});
@@ -50,14 +50,14 @@ describe('validate_theme', () => {
 	});
 
 	test('an out-of-range number is a warning, not an error', () => {
-		const issues = validate_theme({ name: 't', variables: [{ name: 'chroma_scale', base: '5' }] });
+		const issues = lint_theme({ name: 't', variables: [{ name: 'chroma_scale', base: '5' }] });
 		assert.isTrue(issues.some((i) => i.level === 'warning' && i.variable === 'chroma_scale'));
 		assert.isFalse(issues.some((i) => i.level === 'error'));
 	});
 
 	test('a knob warning names the slot it read', () => {
 		const messages = (variable: StyleVariable): Array<string> =>
-			validate_theme({ name: 't', variables: [variable] }).map((i) => i.message);
+			lint_theme({ name: 't', variables: [variable] }).map((i) => i.message);
 		assert.isTrue(
 			messages({ name: 'chroma_scale', base: '5' }).some((m) =>
 				m.startsWith('chroma_scale base 5 is outside the safe range')
@@ -71,7 +71,7 @@ describe('validate_theme', () => {
 	});
 
 	test('a bad enum value is a warning', () => {
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [{ name: 'border_style', base: 'wavy' }]
 		});
@@ -81,7 +81,7 @@ describe('validate_theme', () => {
 
 	test('a var(--hue_X) binding on a hue knob is accepted', () => {
 		assert.deepEqual(
-			validate_theme({ name: 't', variables: [{ name: 'hue_accent', base: 'var(--hue_d)' }] }),
+			lint_theme({ name: 't', variables: [{ name: 'hue_accent', base: 'var(--hue_d)' }] }),
 			[]
 		);
 	});
@@ -91,12 +91,12 @@ describe('validate_theme', () => {
 		// false positive (derived defaults are var() references and calc()s);
 		// the intermediates are left out, since a theme can't set them
 		const variables = default_variables.filter((v) => !INTERNAL_VARIABLE_NAME_MATCHER.test(v.name));
-		assert.deepEqual(validate_theme({ name: 't', variables }), []);
+		assert.deepEqual(lint_theme({ name: 't', variables }), []);
 	});
 
 	test('setting a ramp intermediate is an error naming it', () => {
 		for (const name of ['_palette_lightness_30', '_chroma_shape_50', '_text_lightness_95']) {
-			const issues = validate_theme({ name: 't', variables: [{ name, base: '0.5' }] });
+			const issues = lint_theme({ name: 't', variables: [{ name, base: '0.5' }] });
 			assert.strictEqual(issues.length, 1, name);
 			assert.strictEqual(issues[0]!.level, 'error');
 			assert.strictEqual(issues[0]!.variable, name);
@@ -106,7 +106,7 @@ describe('validate_theme', () => {
 
 	test('a palette chroma intermediate is an error, the declared form included', () => {
 		for (const base of ['0.05', render_chroma_stop_css('50')]) {
-			const issues = validate_theme({
+			const issues = lint_theme({
 				name: 't',
 				variables: [{ name: '_palette_chroma_50', base }]
 			});
@@ -117,7 +117,7 @@ describe('validate_theme', () => {
 	});
 
 	test('a contextual hook is a warning, not an unknown variable', () => {
-		const local = validate_theme({
+		const local = lint_theme({
 			name: 't',
 			variables: [{ name: 'button_fill', base: 'red' }]
 		});
@@ -125,7 +125,7 @@ describe('validate_theme', () => {
 		assert.strictEqual(local[0]!.level, 'warning');
 		assert.strictEqual(local[0]!.variable, 'button_fill');
 		assert.include(local[0]!.message, 'never reaches');
-		const inherited = validate_theme({
+		const inherited = lint_theme({
 			name: 't',
 			variables: [{ name: 'flow_margin', base: '0' }]
 		});
@@ -134,7 +134,7 @@ describe('validate_theme', () => {
 		assert.include(inherited[0]!.message, 'retunes every element');
 		// the knob-tier hook is a theme variable
 		assert.deepEqual(
-			validate_theme({ name: 't', variables: [{ name: 'heading_font_weight', base: '700' }] }),
+			lint_theme({ name: 't', variables: [{ name: 'heading_font_weight', base: '700' }] }),
 			[]
 		);
 		assert.isFalse(known_theme_variable_names.has('flow_margin'));
@@ -149,7 +149,7 @@ describe('validate_theme', () => {
 	});
 
 	test('the public spelling of an intermediate is unknown, with a pointer', () => {
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [{ name: 'palette_lightness_30', base: '0.5' }]
 		});
@@ -161,7 +161,7 @@ describe('validate_theme', () => {
 
 	test('a var() reference passes the hue, enum, and time lints', () => {
 		assert.deepEqual(
-			validate_theme({
+			lint_theme({
 				name: 't',
 				variables: [
 					{ name: 'hue_positive', base: 'var(--hue_j)' },
@@ -175,10 +175,10 @@ describe('validate_theme', () => {
 
 	test('a time knob takes milliseconds, range-checked in seconds', () => {
 		assert.deepEqual(
-			validate_theme({ name: 't', variables: [{ name: 'duration_1', base: '80ms' }] }),
+			lint_theme({ name: 't', variables: [{ name: 'duration_1', base: '80ms' }] }),
 			[]
 		);
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [{ name: 'duration_1', base: '90000ms' }]
 		});
@@ -187,7 +187,7 @@ describe('validate_theme', () => {
 
 	test('a number form CSS lacks is not a numeric knob value, and never resolves', () => {
 		for (const value of ['0x10', '0b11', 'Infinity', '1.']) {
-			const issues = validate_theme({
+			const issues = lint_theme({
 				name: 't',
 				variables: [{ name: 'chroma_scale', base: value }]
 			});
@@ -196,7 +196,7 @@ describe('validate_theme', () => {
 				value
 			);
 			// the gates agree with the lint: the value is unchecked, not read as a number
-			const report = check_theme({ name: 't', variables: [{ name: 'hue_a', base: value }] });
+			const report = gate_theme({ name: 't', variables: [{ name: 'hue_a', base: value }] });
 			assert.deepEqual(
 				report.unchecked.map((u) => u.variable),
 				['hue_a'],
@@ -208,7 +208,7 @@ describe('validate_theme', () => {
 	test('every CSS number form is a numeric knob value', () => {
 		for (const value of ['1e0', '+1', '.9', '1.0', '1E0']) {
 			assert.deepEqual(
-				validate_theme({ name: 't', variables: [{ name: 'chroma_scale', base: value }] }),
+				lint_theme({ name: 't', variables: [{ name: 'chroma_scale', base: value }] }),
 				[],
 				value
 			);
@@ -217,9 +217,9 @@ describe('validate_theme', () => {
 
 	test('scheme stance values validate, a stance needing nothing beside it', () => {
 		for (const scheme of ['dual', 'light', 'dark'] as const) {
-			assert.deepEqual(validate_theme({ name: 't', variables: [], scheme }), []);
+			assert.deepEqual(lint_theme({ name: 't', variables: [], scheme }), []);
 		}
-		const issues = validate_theme({ name: 't', variables: [], scheme: 'dusk' as 'dark' });
+		const issues = lint_theme({ name: 't', variables: [], scheme: 'dusk' as 'dark' });
 		assert.isTrue(issues.some((i) => i.level === 'error'));
 	});
 
@@ -229,13 +229,13 @@ describe('validate_theme', () => {
 			variables: [],
 			scheme: 'dark'
 		});
-		const issues = validate_theme({ ...theme, scheme_mirror });
+		const issues = lint_theme({ ...theme, scheme_mirror });
 		assert.isTrue(issues.some((i) => i.level === 'error' && i.message.includes('scheme_mirror')));
 	});
 
 	test('a dark slot under a single-scheme stance is a warning, not an error', () => {
 		for (const scheme of ['light', 'dark'] as const) {
-			const issues = validate_theme({
+			const issues = lint_theme({
 				name: 't',
 				scheme,
 				variables: [{ name: 'neutral_chroma', base: '0.02', dark: '0.03' }]
@@ -245,7 +245,7 @@ describe('validate_theme', () => {
 		}
 		// single-slot stanced and dual-slot unstanced themes stay clean
 		assert.deepEqual(
-			validate_theme({
+			lint_theme({
 				name: 't',
 				scheme: 'dark',
 				variables: [{ name: 'neutral_chroma', base: '0.02' }]
@@ -253,7 +253,7 @@ describe('validate_theme', () => {
 			[]
 		);
 		assert.deepEqual(
-			validate_theme({
+			lint_theme({
 				name: 't',
 				variables: [{ name: 'neutral_chroma', base: '0.02', dark: '0.03' }]
 			}),
@@ -262,7 +262,7 @@ describe('validate_theme', () => {
 	});
 
 	test('binding an intent to the muted brown slot warns about the dropped character', () => {
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [{ name: 'hue_accent', base: 'var(--hue_f)' }]
 		});
@@ -270,7 +270,7 @@ describe('validate_theme', () => {
 	});
 
 	test('setting the intent chroma twin to match the bound slot silences the pairing warning', () => {
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [
 				{ name: 'hue_accent', base: 'var(--hue_f)' },
@@ -284,7 +284,7 @@ describe('validate_theme', () => {
 
 	test('muting a letter warns through the default binding that points at it', () => {
 		// hue_negative defaults to var(--hue_c)
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [{ name: 'palette_c_chroma_scale', base: '0.5' }]
 		});
@@ -296,7 +296,7 @@ describe('validate_theme', () => {
 			{ name: 'hue_accent', base: 'var(--hue_f)', dark: 'var(--hue_a)' },
 			{ name: 'hue_accent', base: 'var(--hue_a)', dark: 'var(--hue_f)' }
 		]) {
-			const issues = validate_theme({ name: 't', variables: [variable] });
+			const issues = lint_theme({ name: 't', variables: [variable] });
 			assert.isTrue(
 				issues.some((i) => i.level === 'warning' && i.variable === 'hue_accent'),
 				JSON.stringify(variable)
@@ -305,7 +305,7 @@ describe('validate_theme', () => {
 	});
 
 	const separation_warnings = (theme: Theme): Array<string> =>
-		validate_theme(theme)
+		lint_theme(theme)
 			.filter((i) => i.level === 'warning' && i.message.includes('degrees from'))
 			.map((i) => i.message);
 
@@ -336,7 +336,7 @@ describe('validate_theme', () => {
 
 	test('a unitless length warns, and a bare 0 only where it lands inside max()', () => {
 		const length_warnings = (name: string, base: string): number =>
-			validate_theme({ name: 't', variables: [{ name, base }] }).filter(
+			lint_theme({ name: 't', variables: [{ name, base }] }).filter(
 				(i) => i.level === 'warning' && i.message.includes('needs a unit')
 			).length;
 		assert.strictEqual(length_warnings('border_radius_min', '0'), 1);
@@ -432,7 +432,7 @@ describe('validate_theme', () => {
 	});
 
 	test('a literal intent hue never triggers the pairing warning', () => {
-		const issues = validate_theme({
+		const issues = lint_theme({
 			name: 't',
 			variables: [
 				{ name: 'hue_negative', base: '20' },

@@ -4,7 +4,7 @@
  * This is the numeric single source of truth for the OKLCH palette: the same
  * constants and formulas that `variables.ts` renders as pure-CSS
  * `calc()`/`pow()`/`oklch()` defaults, evaluated here in TypeScript so
- * design-time tests and the theme gates (`theme_check.ts`) can reason about
+ * design-time tests and the theme gates (`theme_gates.ts`) can reason about
  * the palette without a browser.
  *
  * The knob values were fitted against the pre-OKLCH HSL palette to minimize
@@ -17,6 +17,8 @@
  *   mid-peaked curve, clamped to the chroma every hue holds at the stop's
  *   lightness (`gamut_chroma`)
  * - the neutral scale rides the same chroma shape scaled by a single knob
+ *
+ * @internal
  *
  * @module
  */
@@ -199,7 +201,7 @@ export const SHADE_GROUND_CHROMA_REACH = 0.5;
  * (`shade_00`), easing quadratically to 0 at `SHADE_GROUND_CHROMA_REACH`, and
  * 0 for every text stop. Rounded to four places, so the emitted CSS
  * multiplier and the numeric twins use the same number. Shared by the
- * emitter, both numeric twins, and `check_theme`.
+ * emitter, both numeric twins, and `gate_theme`.
  *
  * @param family - the neutral ramp
  * @param stop - the stop on it
@@ -429,7 +431,7 @@ const CONTRAST_FLOOR_SLACK = 0.03;
  * contrast because the ratio costs chroma, which is what tells the hues apart.
  *
  * A surface is the page, `code`'s `ink_05`, a panel's `ink_10`, or
- * `shade_10`. Not covered, so `check_theme` still gates them: a chroma
+ * `shade_10`. Not covered, so `gate_theme` still measures them: a chroma
  * multiplier above 1, which takes a hue's luminance outside `HUE_LUMINANCE`,
  * and a directly authored color stop. A theme's own `panel_fill` is outside
  * both the floors and the gates.
@@ -844,7 +846,7 @@ export const ramp_chroma_at_shape = (
  * Combines resolved palette-ramp inputs into a color stop's OKLCH - the one
  * formula behind `--palette_X_NN`/`--<intent>_NN` (`chroma * chroma_scale *
  * slot multiplier` at the ramp lightness), shared by the default twins below
- * and `check_theme`'s theme-resolved gates so the two can't drift. Clamped
+ * and `gate_theme`'s theme-resolved gates so the two can't drift. Clamped
  * as the browser clamps the `oklch()` it renders.
  */
 export const ramp_color_oklch = (
@@ -860,7 +862,7 @@ export const ramp_color_oklch = (
  * peak `neutral_chroma` scaled by the shared chroma shape, plus the stop's
  * share of the ground's own chroma (`ground_chroma`, already weighted by
  * `neutral_ground_chroma_weight`; 0 past its reach and on text). The neutral twin
- * of `ramp_color_oklch`, shared with `check_theme` for the same reason.
+ * of `ramp_color_oklch`, shared with `gate_theme` for the same reason.
  */
 export const neutral_color_oklch = (
 	lightness: number,

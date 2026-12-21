@@ -103,8 +103,8 @@ export type StyleVariable = {
 		<p>
 			Both are <code>@fuzdev/fuz_schema</code> schemas, so the same names validate at runtime:
 			<code>s.parse(Theme, value)</code> reports what's wrong, <code>parse_theme(value)</code>
-			returns a theme or <code>null</code>, and <code>validate_theme(theme)</code> in
-			<ModuleLink module_path="theme_validate.ts" /> runs the full lint.
+			returns a theme or <code>null</code>, and <code>lint_theme(theme)</code> in
+			<ModuleLink module_path="theme_lint.ts" /> runs the full lint.
 		</p>
 	</section>
 	<TomeSection>
@@ -120,7 +120,7 @@ export type StyleVariable = {
 		</p>
 		<p>
 			Hooks aren't theme variables: from a theme's root, an inherited hook retunes every element
-			that reads it and a local one reaches nothing, so <code>validate_theme</code> warns on a theme
+			that reads it and a local one reaches nothing, so <code>lint_theme</code> warns on a theme
 			that sets one. Themes turn the knobs instead. The catalog is
 			<ModuleLink module_path="style_hooks.ts" />.
 		</p>

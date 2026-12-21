@@ -16,7 +16,7 @@
  * Hooks are contextual, not theme variables. A theme's values render on its
  * root, where a `local` hook never reaches the element that reads it, and an
  * inherited hook retunes every reader at once - which the knobs do with the
- * gates watching - so `validate_theme` warns on a theme that sets one. The
+ * gates watching - so `lint_theme` warns on a theme that sets one. The
  * one theme-level hook, `heading_font_weight`, is a knob in `knobs.ts`.
  *
  * @module

@@ -3,8 +3,8 @@
  * gates and the lint run over that rendering, in one call. The build-time
  * bake (`bake_theme`) compiles over the configured variable set the same way.
  *
- * Apart from `theme_check.ts` so the gates stay importable without the lint
- * (`validate_theme`) and the schemas it parses with.
+ * Apart from `theme_gates.ts` so the gates stay importable without the lint
+ * (`lint_theme`) and the schemas it parses with.
  *
  * @module
  */
@@ -13,8 +13,8 @@ import type { StyleVariable, Theme } from './variable.ts';
 import type { ColorScheme } from './variable_data.ts';
 import { overlay_style_variable, to_theme_stance, type ResolvedTheme } from './theme.ts';
 import { compute_scheme_mirror } from './theme_stance.ts';
-import { check_theme, type ThemeCheckReport } from './theme_check.ts';
-import { validate_theme, type ThemeIssue } from './theme_validate.ts';
+import { gate_theme, type ThemeGateReport } from './theme_gates.ts';
+import { lint_theme, type ThemeLintIssue } from './theme_lint.ts';
 import { default_variables } from './variables.ts';
 import { contain_variable } from './css_containment.ts';
 
@@ -28,10 +28,10 @@ export interface CompiledTheme extends ResolvedTheme {
 	theme: Theme;
 	/** The stance mirror for a single-scheme theme, `undefined` for a dual one. */
 	scheme_mirror: Array<StyleVariable> | undefined;
-	/** The gates over the theme, from `check_theme`. */
-	report: ThemeCheckReport;
-	/** The theme's lint, from `validate_theme`. */
-	issues: Array<ThemeIssue>;
+	/** The gates over the theme, from `gate_theme`. */
+	gates: ThemeGateReport;
+	/** The theme's lint, from `lint_theme`. */
+	lint: Array<ThemeLintIssue>;
 }
 
 /**
@@ -71,8 +71,8 @@ export const compile_theme = (theme: Theme, options: CompileThemeOptions = {}): 
 	return {
 		theme,
 		scheme_mirror: stance ? compute_scheme_mirror(stance, variables) : undefined,
-		report: check_theme(measured),
-		issues: validate_theme(theme)
+		gates: gate_theme(measured),
+		lint: lint_theme(theme)
 	};
 };
 

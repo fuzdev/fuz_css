@@ -5,8 +5,8 @@ import { pick_stance_slot, to_theme_stance } from '#lib/theme.ts';
 import type { StyleVariable, Theme, ThemeScheme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
 import { theme_knob_by_name } from '#lib/knobs.ts';
-import type { ThemeCheckReport, ThemeGateEntry } from '#lib/theme_check.ts';
-import type { ThemeIssue } from '#lib/theme_validate.ts';
+import type { ThemeGateReport, ThemeGateEntry } from '#lib/theme_gates.ts';
+import type { ThemeLintIssue } from '#lib/theme_lint.ts';
 import { compile_theme, type CompiledTheme } from '#lib/theme_compile.ts';
 import { create_theme_resolver, type ThemeKnobResolver } from '#lib/theme_resolver.ts';
 import type { ColorScheme } from '#lib/variable_data.ts';
@@ -222,24 +222,24 @@ export class ThemeEditorState {
 	 */
 	readonly compiled: CompiledTheme = $derived(compile_theme(this.output));
 
-	/** Structural lint findings for the draft, from `validate_theme`. */
-	readonly issues: Array<ThemeIssue> = $derived(this.compiled.issues);
+	/** Structural lint findings for the draft, from `lint_theme`. */
+	readonly lint: Array<ThemeLintIssue> = $derived(this.compiled.lint);
 
 	/**
 	 * The gamut/monotonicity/contrast gate report for the draft - the same
 	 * gates the shipped themes are held to in CI.
 	 */
-	readonly check_report: ThemeCheckReport = $derived(this.compiled.report);
+	readonly gates: ThemeGateReport = $derived(this.compiled.gates);
 
 	/**
 	 * The gate entries that fail for the draft, worst first, and for a stanced
 	 * draft only the scheme it renders - the report's `failures`.
 	 */
-	readonly failing_gates: Array<ThemeGateEntry> = $derived(this.check_report.failures);
+	readonly failing_gates: Array<ThemeGateEntry> = $derived(this.gates.failures);
 
 	/** Whether the draft lints clean and passes every gate with nothing unchecked. */
 	readonly gates_pass: boolean = $derived(
-		this.issues.length === 0 && this.check_report.passed && this.check_report.complete
+		this.lint.length === 0 && this.gates.passed && this.gates.complete
 	);
 
 	/** Whether the draft's name is taken by a theme it could be confused with in a picker. */
@@ -251,7 +251,7 @@ export class ThemeEditorState {
 
 	/**
 	 * The memoized numeric resolver over the draft, rebuilt per edit like
-	 * `check_report` - agreement with `display_value` is structural since both
+	 * `gates` - agreement with `display_value` is structural since both
 	 * read the same `output` (the same effective-value merge and stance mirror).
 	 */
 	readonly resolver: ThemeKnobResolver = $derived(create_theme_resolver(this.output));

@@ -9,7 +9,7 @@ import {
 import { default_variables } from '#lib/variables.ts';
 import { render_theme_style } from '#lib/theme.ts';
 import { parse_theme, type Theme } from '#lib/variable.ts';
-import { validate_theme } from '#lib/theme_validate.ts';
+import { lint_theme } from '#lib/theme_lint.ts';
 
 const theme_modules: Record<string, Record<string, unknown>> = import.meta.glob(
 	'../lib/themes/*.ts',
@@ -176,7 +176,7 @@ describe('the theme boundary', () => {
 
 	test('the schema rejects an escaping value and an escaping summary', () => {
 		assert.isNull(parse_theme(hostile));
-		const issues = validate_theme(hostile);
+		const issues = lint_theme(hostile);
 		assert.isTrue(issues.some((i) => i.level === 'error' && i.variable === 'chroma_scale'));
 		assert.isTrue(issues.some((i) => i.level === 'error' && i.variable === 'neutral_chroma'));
 	});

@@ -80,8 +80,8 @@
 			with 50 at the middle of the ramp. The 60 variant is the text-safe stop: links, the labels of
 			<TomeLink slug="chips" />, and a selected <code>.palette_X</code> button's fill use it.
 			<code>.palette_X</code> <TomeLink slug="buttons" /> label at 70, one step further, since their
-			own tint deepens behind the label as it's hovered and pressed. <code>check_theme</code> gates
-			all of these pairings at AA.
+			own tint deepens behind the label as it's hovered and pressed. <code>gate_theme</code> holds
+			all of these pairings to AA.
 		</p>
 		<p>
 			From 60 up, a color reads as text on the page, on inline <code>code</code>, a
@@ -91,7 +91,7 @@
 			those surfaces, and the stops past it shift to keep their order. High contrast raises it to
 			6:1 on a single surface, about 7.5:1 on the page in light. What it doesn't cover is
 			<code>--chroma_scale</code> above 1 or a stop a theme sets directly, so
-			<code>check_theme</code> still measures both.
+			<code>gate_theme</code> still measures both.
 		</p>
 		<p>
 			Palette variables work for both text and backgrounds through utility classes:
@@ -241,7 +241,7 @@
 				<code>--palette_j_chroma_scale</code> and intent twins (<code>--accent_chroma_scale</code>,
 				…), each multiplying one slot's chroma under <code>--chroma_scale</code>. A binding shares
 				only the hue angle, so an intent bound to the muted brown slot needs its twin set too, and
-				<code>validate_theme</code> warns when it isn't
+				<code>lint_theme</code> warns when it isn't
 			</li>
 			<li>
 				<code>--hue_a</code> … <code>--hue_j</code> - the palette letters' angles. Rotating one

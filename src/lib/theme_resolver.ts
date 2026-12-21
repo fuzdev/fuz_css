@@ -1,8 +1,9 @@
 /**
- * The numeric resolution core under `theme_validate.ts` and `theme_check.ts`:
+ * The numeric resolution core under `theme_lint.ts` and `theme_gates.ts`:
  * it turns the CSS strings themes author back into numbers so the lint and
- * the gates can run. `create_theme_resolver` exposes it for UI lookups; the
- * rest of the module's exports are the internals the two modules share.
+ * the gates can run. `create_theme_resolver` exposes it for UI lookups, such
+ * as the docs site's theme editor; the rest of the module's exports are the
+ * internals the two modules share.
  *
  * Its contract:
  *
@@ -66,6 +67,8 @@
  * mirror `resolve_theme_stance` computes, so the gates evaluate the stanced
  * reality in both schemes.
  *
+ * @internal
+ *
  * @module
  */
 
@@ -122,7 +125,7 @@ import {
 /**
  * Equality slack for resolved hue angles and chroma multipliers.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export const NUMERIC_EPSILON = 1e-9;
 
@@ -133,7 +136,7 @@ export const NUMERIC_EPSILON = 1e-9;
 /**
  * A resolved numeric value, or the offending variable/value/reason on failure.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export type Resolved =
 	{ ok: true; value: number } | { ok: false; variable: string; value: string; reason: string };
@@ -142,7 +145,7 @@ export type Resolved =
  * Intent and neutral hues default to a palette-letter binding - derived by
  * inverting `palette_glosses` so rebinding an intent there flows through.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export const INTENT_HUE_DEFAULT_BINDING: Record<string, string> = Object.fromEntries(
 	Object.entries(palette_glosses).flatMap(([letter, gloss]) =>
@@ -155,7 +158,7 @@ const CSS_NUMBER_MATCHER = new RegExp(`^${CSS_NUMBER_PATTERN}$`, 'u');
 /**
  * Parses text as a CSS `<number>`, or `null` when it isn't one.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export const parse_css_number = (text: string): number | null =>
 	CSS_NUMBER_MATCHER.test(text) ? Number(text) : null;
@@ -163,7 +166,7 @@ export const parse_css_number = (text: string): number | null =>
 /**
  * Matches a palette letter's hue name, capturing the letter.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export const PALETTE_LETTER_MATCHER = /^hue_([a-j])$/u;
 const PALETTE_MULTIPLIER_MATCHER = /^palette_([a-j])_chroma_scale$/u;
@@ -173,7 +176,7 @@ const LIGHTNESS_KNOB_MATCHER = /^(palette|shade|text)_lightness_(00|100|curve)$/
  * The stop alternation as a pattern source, built from the variant list so a
  * scale change can't strand a matcher.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export const STOPS_PATTERN = numeric_scale_variants.join('|');
 const DERIVED_STOPS_PATTERN = numeric_scale_variants.slice(1, -1).join('|');
@@ -188,7 +191,7 @@ const CHROMA_SHAPE_STOP_MATCHER = new RegExp(`^_chroma_shape_(${STOPS_PATTERN})$
  * Matches exactly `var(--x)`, capturing the name - the reference form the
  * resolver follows.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export const VAR_MATCHER = /^var\(\s*--([a-z][a-z0-9_]*)\s*\)$/u;
 /**
@@ -196,7 +199,7 @@ export const VAR_MATCHER = /^var\(\s*--([a-z][a-z0-9_]*)\s*\)$/u;
  * (`calc(var(--neutral_chroma) * 2.12)`), also useful for authored
  * multipliers, capturing the name and the factor.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export const SCALED_VAR_MATCHER = new RegExp(
 	String.raw`^calc\(\s*var\(\s*--([a-z][a-z0-9_]*)\s*\)\s*\*\s*(${CSS_NUMBER_PATTERN})\s*\)$`,
@@ -206,9 +209,9 @@ export const SCALED_VAR_MATCHER = new RegExp(
 /**
  * Resolves knob-tier and derived-stop variables of a single theme to numbers,
  * mirroring the renderer's effective-value merge and the `ramps.ts` formulas.
- * `create_theme_resolver` is the public surface over it.
+ * `create_theme_resolver` is the narrower surface over it.
  *
- * @internal Shared by `theme_validate.ts` and `theme_check.ts` - not stable API.
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
  */
 export class ThemeResolver {
 	readonly #by_name: Map<string, StyleVariable>;
@@ -571,7 +574,7 @@ export interface ThemeKnobResolver {
 
 /**
  * Creates a `ThemeKnobResolver` for `theme`, sharing the resolution core used
- * by `validate_theme`/`check_theme`/`compile_theme`. The instance memoizes per
+ * by `lint_theme`/`gate_theme`/`compile_theme`. The instance memoizes per
  * name+scheme, so repeated lookups (a UI rendering every knob) stay cheap -
  * create one per theme value and discard when the theme changes.
  *

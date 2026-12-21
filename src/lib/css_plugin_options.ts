@@ -313,7 +313,7 @@ export interface CssOutputOptions {
 	 * - a single-scheme theme's stance mirror, re-slotted from the configured
 	 *   `variables`, so a customized scheme-adaptive variable keeps its own
 	 *   value under the stance
-	 * - the gates: `check_theme` runs over the theme and reports as warnings,
+	 * - the gates: `gate_theme` runs over the theme and reports as warnings,
 	 *   `theme_gate_failed` and `theme_gate_unchecked`, measured against the
 	 *   shipped defaults' numeric twin with the configured `variables` folded
 	 *   in beneath the theme wherever they differ from the defaults or add a
@@ -322,7 +322,7 @@ export interface CssOutputOptions {
 	 *   worst first, and a stanced theme lists only its stanced scheme's. A
 	 *   theme can fail a gate knowingly: marquee bakes with a gamut warning,
 	 *   since it leaves sRGB on purpose
-	 * - the lint: `validate_theme` runs over the theme, each issue a
+	 * - the lint: `lint_theme` runs over the theme, each issue a
 	 *   `theme_lint` diagnostic at its own level - an unknown variable is an
 	 *   error, the knob range and type checks are warnings
 	 *

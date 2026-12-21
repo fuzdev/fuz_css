@@ -60,14 +60,14 @@ describe('gates and naming', () => {
 	test("a stanced draft lists its stanced scheme's failures once, worst first", () => {
 		const editor = create_editor();
 		editor.load_theme(marquee_theme);
-		const { entries } = editor.check_report;
+		const { entries } = editor.gates;
 		const dark = entries.filter((e) => !e.pass && e.scheme === 'dark');
 		assert.isAbove(dark.length, 0);
 		// both schemes resolve the same under the stance, so each failure would show twice
 		assert.isTrue(entries.some((e) => !e.pass && e.scheme === 'light'));
 		assert.sameDeepMembers(editor.failing_gates, dark);
 		assert.lengthOf(editor.failing_gates, dark.length);
-		assert.deepEqual(editor.failing_gates, editor.check_report.failures);
+		assert.deepEqual(editor.failing_gates, editor.gates.failures);
 	});
 
 	test('a name taken by a pickable theme or the unsaved draft collides', () => {
@@ -301,7 +301,7 @@ describe('scheme stance over a dual base theme', () => {
 			{ name: 'chroma_scale', base: '1.4' }
 		);
 		// no dark-slot stance warnings - the merge re-slotted them away
-		assert.isUndefined(editor.issues.find((i) => i.message.includes('dark slot')));
+		assert.isUndefined(editor.lint.find((i) => i.message.includes('dark slot')));
 	});
 
 	test('a light stance keeps the base value and drops the dark slot', () => {
@@ -565,18 +565,18 @@ describe('discard_confirm_message', () => {
 describe('gates', () => {
 	test('an untouched draft passes the lint and gates', () => {
 		const editor = create_editor();
-		assert.deepEqual(editor.issues, []);
-		assert.isTrue(editor.check_report.passed);
-		assert.isTrue(editor.check_report.complete);
+		assert.deepEqual(editor.lint, []);
+		assert.isTrue(editor.gates.passed);
+		assert.isTrue(editor.gates.complete);
 		assert.isTrue(editor.gates_pass);
-		assert.isAbove(editor.check_report.entries.length, 0);
+		assert.isAbove(editor.gates.entries.length, 0);
 	});
 
 	test('a moved lightness curve stays in gamut', () => {
 		const editor = create_editor();
 		editor.set_value('palette_lightness_curve', '0.9', 'light');
 		editor.set_value('palette_lightness_curve', '0.9', 'dark');
-		assert.isTrue(editor.check_report.passed);
+		assert.isTrue(editor.gates.passed);
 	});
 
 	test('a gate-breaking edit surfaces failing entries', () => {
@@ -587,10 +587,10 @@ describe('gates', () => {
 		editor.set_value('shade_lightness_00', '0.5', 'dark');
 		editor.set_value('shade_lightness_100', '0.5', 'light');
 		editor.set_value('shade_lightness_100', '0.5', 'dark');
-		assert.isFalse(editor.check_report.passed);
+		assert.isFalse(editor.gates.passed);
 		assert.isFalse(editor.gates_pass);
 		assert.isTrue(
-			editor.check_report.entries.some((e) => e.gate === 'monotonicity' && !e.pass),
+			editor.gates.entries.some((e) => e.gate === 'monotonicity' && !e.pass),
 			'the collapsed ramp fails the monotonicity gate'
 		);
 	});
@@ -599,7 +599,7 @@ describe('gates', () => {
 		const editor = create_editor();
 		editor.set_value('not_a_real_variable', '1', 'light');
 		assert.isTrue(
-			editor.issues.some((i) => i.level === 'error' && i.variable === 'not_a_real_variable')
+			editor.lint.some((i) => i.level === 'error' && i.variable === 'not_a_real_variable')
 		);
 	});
 });

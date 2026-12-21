@@ -1,6 +1,6 @@
 /**
  * The shipped themes, discovered by glob rather than listed by hand, so a new
- * module under `themes/` can't silently skip validation, the gates, or the
+ * module under `themes/` can't silently skip the lint, the gates, or the
  * contrast composition matrix by being left off a list.
  *
  * @module

@@ -16,10 +16,10 @@ import {
 } from '#lib/variable_data.ts';
 
 // The gamut, monotonicity, and contrast gates for the default palette live in
-// `theme_check.test.ts`: `check_theme(base_theme)` resolves exactly these
+// `theme_gates.test.ts`: `gate_theme(base_theme)` resolves exactly these
 // defaults through the numeric twins, so asserting its report covers them
 // without a hand-rolled copy here. This file keeps the constants-only checks
-// that `check_theme` can't express.
+// that `gate_theme` can't express.
 
 describe('chroma multipliers', () => {
 	test('defaults are in (0, 1]', () => {

@@ -1,6 +1,6 @@
 /**
  * The numeric-twin accessibility gates for the derived OKLCH color system,
- * over the resolution core in `theme_resolver.ts`: `check_theme` evaluates the
+ * over the resolution core in `theme_resolver.ts`: `gate_theme` evaluates the
  * gamut, ramp-monotonicity, and contrast gates against an arbitrary theme (the
  * base theme's defaults included), reusing the `ramps.ts` numeric twin,
  * `oklch.ts` conversions, and `wcag.ts` ratios. It is report-only and never
@@ -187,12 +187,12 @@ export interface ThemeUncheckedEntry {
 }
 
 /**
- * The result of `check_theme`. The two verdicts are separate questions:
+ * The result of `gate_theme`. The two verdicts are separate questions:
  * whether what was measured holds, and whether everything was measured - a
  * theme that passes every gate it could evaluate may still have inputs the
  * gates couldn't read.
  */
-export interface ThemeCheckReport {
+export interface ThemeGateReport {
 	/** Every evaluated entry passes - vacuously true when there are none. */
 	passed: boolean;
 	/** Nothing was left unchecked, so `entries` covers every gate input. */
@@ -242,7 +242,7 @@ const to_gate_failures = (
 		);
 
 //
-// check_theme - the numeric-twin accessibility gates.
+// gate_theme - the numeric-twin accessibility gates.
 //
 
 const clamp_rgb = (rgb: RgbUnit): RgbUnit => [
@@ -400,8 +400,8 @@ interface PairingGate {
 
 // the single-color pairings, in report order. A role is gated here and
 // nowhere else: its default comes from `ALIAS_DEFAULTS` - except the control
-// border's, a contrast-driven mix of two shade stops that `check_theme`
-// derives - and `check_theme` measures whatever the theme points it at
+// border's, a contrast-driven mix of two shade stops that `gate_theme`
+// derives - and `gate_theme` measures whatever the theme points it at
 const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 	// body text on the page and the first raised surfaces
 	{ color: 'text_color', relation: 'on', grounds: ['00', '05', '10'], threshold: GATE_BODY_TEXT },
@@ -451,7 +451,7 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
  * The role variables the contrast gates follow - each aliases a color stop or
  * another role by default (`text_color` is `var(--text_80)`), except the
  * control border, which mixes two shade stops by the effective contrast - and
- * `check_theme` measures whatever a theme points it at instead of the
+ * `gate_theme` measures whatever a theme points it at instead of the
  * default it left.
  */
 export const theme_gate_role_names: ReadonlyArray<string> = PAIRING_GATES.map(
@@ -491,7 +491,7 @@ const NO_VISITS: ReadonlySet<string> = new Set();
  *
  * @param theme - the theme to check
  */
-export const check_theme = (theme: Theme): ThemeCheckReport => {
+export const gate_theme = (theme: Theme): ThemeGateReport => {
 	const resolver = new ThemeResolver(theme);
 	const stance = to_theme_stance(theme.scheme);
 	const entries: Array<ThemeGateEntry> = [];

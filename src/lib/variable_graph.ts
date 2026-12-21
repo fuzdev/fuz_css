@@ -429,9 +429,9 @@ export const bake_theme = (
 	diagnostics?: Array<GenerationDiagnostic>
 ): ResolvedTheme => {
 	const wire = contain_theme(theme, diagnostics);
-	const { scheme_mirror, report, issues } = compile_theme(wire, { variables });
+	const { scheme_mirror, gates, lint } = compile_theme(wire, { variables });
 	if (diagnostics) {
-		for (const issue of issues) {
+		for (const issue of lint) {
 			diagnostics.push({
 				phase: 'generation',
 				code: 'theme_lint',
@@ -457,23 +457,23 @@ export const bake_theme = (
 				locations: null
 			});
 		};
-		if (report.failures.length) {
+		if (gates.failures.length) {
 			warn(
 				'theme_gate_failed',
 				`Baked theme "${wire.name}" fails accessibility gates: ${to_list(
-					report.failures.map(
+					gates.failures.map(
 						(e) =>
 							`${e.gate} ${e.scheme} ${e.subject} (${round_gate_value(e.value)} against ${e.threshold})`
 					)
 				)}`,
-				'Run compile_theme on the theme and read its report, then retune its knobs, or keep the failures if the theme gives them up knowingly.'
+				'Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.'
 			);
 		}
-		if (report.unchecked.length) {
+		if (gates.unchecked.length) {
 			warn(
 				'theme_gate_unchecked',
 				`Baked theme "${wire.name}" has gate inputs the checker can't evaluate: ${to_list(
-					report.unchecked.map((u) => `${u.variable}: ${u.value} (${u.reason})`)
+					gates.unchecked.map((u) => `${u.variable}: ${u.value} (${u.reason})`)
 				)}`,
 				'Author those values as numbers, var() references, hex colors, or oklch() literals so the gates can read them.'
 			);

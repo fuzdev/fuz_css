@@ -78,7 +78,7 @@ export interface SourceLocation {
  *
  * Themes:
  * - `theme_discarded` - a configured `theme` with theme output disabled
- * - `theme_lint` - a `validate_theme` issue in the baked theme, at the issue's level
+ * - `theme_lint` - a `lint_theme` issue in the baked theme, at the issue's level
  * - `theme_gate_failed` - the baked theme fails accessibility gates
  * - `theme_gate_unchecked` - the baked theme has gate inputs the checker can't evaluate
  */

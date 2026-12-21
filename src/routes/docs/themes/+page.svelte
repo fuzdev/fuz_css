@@ -275,15 +275,14 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 	<TomeSection>
 		<TomeSectionHeader text="Validating and compiling themes" />
 		<p>
-			<code>validate_theme(theme)</code> in <ModuleLink module_path="theme_validate.ts" /> is the
-			structural lint. Unknown variable names are errors, and everything else it flags is an
-			advisory warning: type and range mismatches on the knob-tier variables, a dark slot under a
-			single-scheme stance, and intent bindings that put the accent beside a status hue or drop a
-			palette slot's chroma character. It returns an array of issues - empty means the theme is
-			structurally sound.
+			<code>lint_theme(theme)</code> in <ModuleLink module_path="theme_lint.ts" /> is the structural
+			lint. Unknown variable names are errors, and everything else it flags is an advisory warning:
+			type and range mismatches on the knob-tier variables, a dark slot under a single-scheme
+			stance, and intent bindings that put the accent beside a status hue or drop a palette slot's
+			chroma character. It returns an array of issues - empty means the theme is structurally sound.
 		</p>
 		<p>
-			<code>check_theme(theme)</code> in <ModuleLink module_path="theme_check.ts" /> runs the gamut,
+			<code>gate_theme(theme)</code> in <ModuleLink module_path="theme_gates.ts" /> runs the gamut,
 			ramp-monotonicity, and contrast gates against the theme's resolved values. It reports rather
 			than throws, returning <code>{'{passed, complete, entries, failures, unchecked}'}</code>,
 			where <code>failures</code> lists the failing entries worst first, for the schemes the theme
@@ -310,11 +309,11 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 		<Code
 			lang="ts"
 			content={`import {test, assert} from 'vitest';
-import {check_theme} from '@fuzdev/fuz_css/theme_check.ts';
+import {gate_theme} from '@fuzdev/fuz_css/theme_gates.ts';
 import {my_theme} from './my_theme.ts';
 
 test('my theme clears the accessibility gates', () => {
-	const report = check_theme(my_theme);
+	const report = gate_theme(my_theme);
 	assert.isTrue(report.passed);
 	assert.isTrue(report.complete);
 });`}
@@ -330,11 +329,11 @@ test('my theme clears the accessibility gates', () => {
 		<p>
 			<code>compile_theme(theme)</code> in <ModuleLink module_path="theme_compile.ts" /> runs the
 			lint and the gates together and computes a single-scheme theme's stance mirror, returning
-			<code>{'{theme, scheme_mirror, report, issues}'}</code>, which renders as
+			<code>{'{theme, scheme_mirror, lint, gates}'}</code>, which renders as
 			<code>render_theme_style(compiled.theme, compiled)</code>. Pass a build's configured set,
 			<code>compile_theme(theme, {'{variables}'})</code>, to measure what a build with those
 			<code>variables</code> bakes. A build that bakes a theme reports its gate failures as warnings
-			and its <code>validate_theme</code> issues as errors and warnings.
+			and its <code>lint_theme</code> issues as errors and warnings.
 		</p>
 		<p>
 			fuz_css gates its own themes with these functions in its test suite, every theme alone and

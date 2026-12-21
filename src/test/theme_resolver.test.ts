@@ -1,6 +1,6 @@
 import { test, assert, describe } from 'vitest';
 
-import { check_theme } from '#lib/theme_check.ts';
+import { gate_theme } from '#lib/theme_gates.ts';
 import { create_theme_resolver } from '#lib/theme_resolver.ts';
 import type { Theme } from '#lib/variable.ts';
 import { base_theme } from '#lib/themes/base.ts';
@@ -83,7 +83,7 @@ describe('resolution', () => {
 				{ name: 'hue_b', base: 'var(--hue_a)' }
 			]
 		};
-		const report = check_theme(mutual);
+		const report = gate_theme(mutual);
 		assert.isFalse(report.complete);
 		assert.isAbove(report.unchecked.length, 0);
 	});
@@ -94,7 +94,7 @@ describe('resolution', () => {
 			variables: [{ name: 'text_lightness_curve', base: 'calc(1 + 2)' }]
 		};
 		assert.strictEqual(resolve_theme_knob(theme, '_text_lightness_50', 'light'), null);
-		const report = check_theme(theme);
+		const report = gate_theme(theme);
 		assert.isFalse(report.complete);
 		assert.isTrue(report.unchecked.some((u) => u.variable === 'text_lightness_curve'));
 	});
@@ -220,7 +220,7 @@ describe('ramp intermediates', () => {
 		} as unknown as Theme;
 		const resolver = create_theme_resolver(theme);
 		assert.strictEqual(resolver.resolve('hue_a', 'light'), 20);
-		assert.isTrue(check_theme(theme).entries.length > 0);
+		assert.isTrue(gate_theme(theme).entries.length > 0);
 	});
 
 	test('an unset intermediate derives from the knobs', () => {
