@@ -31,6 +31,7 @@ import {
 	ramp_color_oklch,
 	neutral_color_oklch,
 	neutral_ground_chroma_weight,
+	overlay_alpha,
 	SHADE_GROUND_CHROMA_NAME,
 	to_chroma_shape_name,
 	to_lightness_stop_name,
@@ -39,7 +40,6 @@ import {
 	type RampFamily
 } from './ramps.ts';
 import {
-	OVERLAY_ALPHAS,
 	numeric_scale_variants,
 	palette_variants,
 	intent_variants,
@@ -707,7 +707,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			}
 			return {
 				rgb: family === 'darken' ? [0, 0, 0] : [1, 1, 1],
-				alpha: Number.parseInt(OVERLAY_ALPHAS[stop].hex, 16) / 255
+				alpha: overlay_alpha(stop)
 			};
 		}
 		const alias = ALIAS_DEFAULTS.get(name);

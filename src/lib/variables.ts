@@ -61,6 +61,7 @@ import {
 	render_chroma_shape_css,
 	render_chroma_stop_css,
 	render_shadow_tint_css,
+	overlay_alpha,
 	render_lightness_stop_css,
 	render_floored_lightness_stop_css,
 	render_lightness_bound_css,
@@ -182,6 +183,11 @@ const ramp_color_variables = (slot: PaletteVariant | IntentVariant): Array<Style
 	}));
 };
 
+// whether a font size is a fitted literal in `FONT_SIZES`, rather than a step
+// above `md` the CSS derives
+const is_fitted_font_size = (size: string): size is keyof typeof FONT_SIZES =>
+	Object.hasOwn(FONT_SIZES, size);
+
 // a neutral (shade/text) scale, riding the palette's chroma shape
 const neutral_scale_variables = (family: Exclude<RampFamily, 'palette'>): Array<StyleVariable> =>
 	numeric_scale_variants.map((stop) => ({
@@ -221,10 +227,12 @@ consistent contrast. Unlike the adaptive shade scale, these don't flip.
 */
 
 const overlay_variables = (family: 'darken' | 'lighten', rgb: string): Array<StyleVariable> =>
-	numeric_scale_variants.map((stop) => {
-		const { hex, percent } = OVERLAY_ALPHAS[stop];
-		return { name: `${family}_${stop}`, base: rgb + hex, summary: percent };
-	});
+	numeric_scale_variants.map((stop) => ({
+		name: `${family}_${stop}`,
+		base: rgb + OVERLAY_ALPHAS[stop],
+		// the alpha as a whole percentage, for display
+		summary: `${Math.round(overlay_alpha(stop) * 100)}%`
+	}));
 
 /*
 
@@ -578,14 +586,15 @@ export const default_variables: Array<StyleVariable> = [
 		summary: 'the ratio between font size steps above md'
 	},
 	...font_size_variants.map((size, i) => {
+		const name = `font_size_${size}`;
+		if (is_fitted_font_size(size)) {
+			return { name, base: `calc(${FONT_SIZES[size]}rem * var(--font_size_scale))` };
+		}
 		// steps counted from `md`, the size the scale grows from
 		const step = i - font_size_variants.indexOf('md');
 		return {
-			name: `font_size_${size}`,
-			base:
-				step > 0
-					? `calc(${FONT_SIZES.md}rem * var(--font_size_scale) * pow(var(--type_scale_ratio), ${step}))`
-					: `calc(${FONT_SIZES[size]}rem * var(--font_size_scale))`
+			name,
+			base: `calc(${FONT_SIZES.md}rem * var(--font_size_scale) * pow(var(--type_scale_ratio), ${step}))`
 		};
 	}),
 

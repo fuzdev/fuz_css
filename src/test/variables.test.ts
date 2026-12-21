@@ -220,11 +220,12 @@ test('intent hue defaults agree with palette_glosses bindings', () => {
 	}
 });
 
-test('font sizes follow the size scale, and above md the type scale ratio, matching the fitted table', () => {
+test('font sizes through md are the fitted table, and above md climb by the type scale ratio', () => {
 	const by_name = new Map(default_variables.map((v) => [v.name, v]));
 	assert.strictEqual(by_name.get('type_scale_ratio')?.base, String(TYPE_SCALE_RATIO));
 	assert.strictEqual(by_name.get('font_size_scale')?.base, '1');
 	const base = font_size_variants.indexOf('md');
+	assert.deepEqual(Object.keys(FONT_SIZES), font_size_variants.slice(0, base + 1));
 	for (const [i, size] of font_size_variants.entries()) {
 		const light = by_name.get(`font_size_${size}`)?.base;
 		const step = i - base;
@@ -233,16 +234,24 @@ test('font sizes follow the size scale, and above md the type scale ratio, match
 				light,
 				`calc(${FONT_SIZES.md}rem * var(--font_size_scale) * pow(var(--type_scale_ratio), ${step}))`
 			);
-			// the numeric twin can't drift from what the derived default computes
-			assert.strictEqual(
-				(FONT_SIZES.md * TYPE_SCALE_RATIO ** step).toFixed(2),
-				FONT_SIZES[size].toFixed(2),
-				`font_size_${size}`
-			);
 		} else {
 			// body and smaller text take the size scale only, out of the ratio's reach
-			assert.strictEqual(light, `calc(${FONT_SIZES[size]}rem * var(--font_size_scale))`);
+			const fitted = FONT_SIZES[size as keyof typeof FONT_SIZES];
+			assert.strictEqual(light, `calc(${fitted}rem * var(--font_size_scale))`);
 		}
+	}
+});
+
+test('the overlay summaries show each alpha rounded to a whole percent', () => {
+	const by_name = new Map(default_variables.map((v) => [v.name, v]));
+	for (const [stop, summary] of [
+		['00', '0%'],
+		['05', '3%'],
+		['10', '6%'],
+		['60', '65%'],
+		['100', '100%']
+	]) {
+		assert.strictEqual(by_name.get(`darken_${stop}`)?.summary, summary, stop);
 	}
 });
 

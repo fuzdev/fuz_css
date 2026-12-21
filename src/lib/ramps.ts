@@ -449,8 +449,15 @@ export const HUE_LUMINANCE: Readonly<{ min: number; max: number }> = { min: 0.93
  */
 const SURFACE_TINT_LUMINANCE = 0.39;
 
-// the `ink_10` overlay's alpha, read from the table the gates composite the overlay with
-const SURFACE_WASH_ALPHA = Number.parseInt(OVERLAY_ALPHAS['10'].hex, 16) / 255;
+/**
+ * The alpha an overlay stop renders with, from 0 to 1: its `OVERLAY_ALPHAS`
+ * byte over 255.
+ */
+export const overlay_alpha = (stop: NumericScaleVariant): number =>
+	Number.parseInt(OVERLAY_ALPHAS[stop], 16) / 255;
+
+// the `ink_10` overlay's alpha, the same one the gates composite it at
+const SURFACE_WASH_ALPHA = overlay_alpha('10');
 
 /**
  * An `ink_10` wash over a gray. The wash composites the sRGB-encoded value

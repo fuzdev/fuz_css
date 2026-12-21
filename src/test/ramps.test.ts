@@ -6,10 +6,10 @@ import {
 	PALETTE_CHROMA_MULTIPLIERS,
 	SURFACE_WASH,
 	gamut_chroma,
+	overlay_alpha,
 	shade_stop_oklch
 } from '#lib/ramps.ts';
 import {
-	OVERLAY_ALPHAS,
 	color_scheme_variants,
 	numeric_scale_variants,
 	palette_variants
@@ -79,7 +79,7 @@ describe('neutral', () => {
 
 describe('the surface wash', () => {
 	test('is the ink_10 overlay composited at its own alpha', () => {
-		const alpha = Number.parseInt(OVERLAY_ALPHAS['10'].hex, 16) / 255;
+		const alpha = overlay_alpha('10');
 		for (const scheme of color_scheme_variants) {
 			// the wash moves toward black in light and white in dark
 			const ink = scheme === 'light' ? 0 : 1;

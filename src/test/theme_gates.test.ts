@@ -46,11 +46,11 @@ import {
 	PALETTE_CHROMA_MULTIPLIERS,
 	palette_stop_oklch,
 	shade_stop_oklch,
+	overlay_alpha,
 	BORDER_CONTRAST_REST_SHARE
 } from '#lib/ramps.ts';
 import { wcag_contrast_ratio } from '#lib/wcag.ts';
 import {
-	OVERLAY_ALPHAS,
 	palette_variants,
 	intent_variants,
 	color_scheme_variants,
@@ -125,7 +125,7 @@ describe('gate_theme', () => {
 			const text = oklch_to_srgb(palette_stop_oklch('c', '60', scheme));
 			const surfaces: Array<[string, RgbUnit]> = [
 				...(['05', '10'] as const).map((stop): [string, RgbUnit] => {
-					const alpha = Number.parseInt(OVERLAY_ALPHAS[stop].hex, 16) / 255;
+					const alpha = overlay_alpha(stop);
 					const over = ground.map((c) => alpha * ink + (1 - alpha) * c) as RgbUnit;
 					return [`ink_${stop} over shade_00`, over];
 				}),

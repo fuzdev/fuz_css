@@ -6,17 +6,16 @@
  * the tables beside them hold what those steps are worth, keyed by variant and
  * unitless - the emitters in `variables.ts` add the unit and any `calc()`
  * wrapper, so one table serves both the CSS and anything that wants the
- * numbers. A step the CSS derives from a knob instead (the font sizes above
- * `md`) keeps its default value here as the numeric twin, which the CSS never
- * reads. Colors are the exception: their values are derived rather than
- * fitted per step, and live in `ramps.ts`.
+ * numbers. A step the CSS derives from a knob instead has no table entry: the
+ * font sizes above `md` climb from `md` by `--type_scale_ratio`. Colors are
+ * the exception: their values are derived rather than fitted per step, and
+ * live in `ramps.ts`.
  *
  * @module
  */
 
 import type { ArrayElement } from '@fuzdev/fuz_util/types.ts';
 
-export type SizeVariant = ArrayElement<typeof font_size_variants>;
 export const font_size_variants = [
 	'xs',
 	'sm',
@@ -42,29 +41,16 @@ export const font_size_names = font_size_variants.map((s) => 'font_size_' + s);
 export const TYPE_SCALE_RATIO = 1.272;
 
 /**
- * Font sizes in rem. `md` and the steps below it are fitted literals the CSS
- * emits. The steps above `md` are `md * TYPE_SCALE_RATIO ** n` rounded to two
- * places - the numeric twin of the CSS defaults, which derive from
- * `--type_scale_ratio` and never read these values - kept for anything that
- * wants the default numbers, and pinned to the formula by the tests.
+ * Font sizes in rem for `md` and the steps below it, the fitted literals the
+ * CSS emits before the `--font_size_scale` multiplier. The steps above `md`
+ * have no entry: the CSS derives each from `md` by `--type_scale_ratio`.
  */
-export const FONT_SIZES: Readonly<Record<SizeVariant, number>> = {
+export const FONT_SIZES: Readonly<Record<'xs' | 'sm' | 'md', number>> = {
 	xs: 1,
 	sm: 1.3,
-	md: 1.6,
-	lg: 2.04,
-	xl: 2.59,
-	xl2: 3.29,
-	xl3: 4.19,
-	xl4: 5.33,
-	xl5: 6.78,
-	xl6: 8.62,
-	xl7: 10.97,
-	xl8: 13.95,
-	xl9: 17.74
+	md: 1.6
 };
 
-export type FontFamilyVariant = ArrayElement<typeof font_family_variants>;
 export const font_family_variants = [
 	'font_family_sans',
 	'font_family_serif',
@@ -72,8 +58,8 @@ export const font_family_variants = [
 ] as const;
 
 /**
- * The standard numeric scale used across multiple variable families.
- * Provides 13 steps from 00 (surface/subtle) to 100 (contrast/bold).
+ * The standard numeric scale used across multiple variable families, from 00
+ * (surface/subtle) to 100 (contrast/bold).
  */
 export type NumericScaleVariant = ArrayElement<typeof numeric_scale_variants>;
 export const numeric_scale_variants = [
@@ -96,21 +82,16 @@ export const numeric_scale_variants = [
  * Numeric scale with min/max extremes for scales that need untinted endpoints.
  * Used by text and shade scales where min/max represent pure black/white values.
  */
-export type NumericScaleWithExtremesVariant = ArrayElement<typeof numeric_scale_with_extremes>;
 export const numeric_scale_with_extremes = ['min', ...numeric_scale_variants, 'max'] as const;
 
-export type TextVariant = NumericScaleVariant;
 export const text_variants = numeric_scale_variants;
 
 /** Full text scale including min/max extremes for knockout text. */
-export type TextScaleVariant = NumericScaleWithExtremesVariant;
 export const text_scale_variants = numeric_scale_with_extremes;
 
-export type ShadeVariant = NumericScaleVariant;
 export const shade_variants = numeric_scale_variants;
 
 /** Full shade scale including min/max extremes for untinted surfaces. */
-export type ShadeScaleVariant = NumericScaleWithExtremesVariant;
 export const shade_scale_variants = numeric_scale_with_extremes;
 
 export type SpaceVariant = ArrayElement<typeof space_variants>;
@@ -333,38 +314,32 @@ export const format_palette_gloss = (letter: PaletteVariant): string => {
 export type IntensityVariant = NumericScaleVariant;
 export const intensity_variants = numeric_scale_variants;
 
-export type BorderWidthVariant = ArrayElement<typeof border_width_variants>;
 export const border_width_variants = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
-export type AlphaVariant = NumericScaleVariant;
 export const alpha_variants = numeric_scale_variants;
 
-export type DarkenLightenVariant = ArrayElement<typeof darken_lighten_variants>;
 export const darken_lighten_variants = alpha_variants;
 
 /**
  * The perceptual alpha curve the `darken_*`/`lighten_*` overlays share: the
- * hex alpha byte each stop renders with, and the percentage it works out to.
+ * hex alpha byte each stop renders with, appended to the overlay's color.
  */
-export const OVERLAY_ALPHAS: Readonly<
-	Record<NumericScaleVariant, Readonly<{ hex: string; percent: string }>>
-> = {
-	'00': { hex: '00', percent: '0%' },
-	'05': { hex: '08', percent: '3%' },
-	'10': { hex: '0f', percent: '6%' },
-	'20': { hex: '1f', percent: '12%' },
-	'30': { hex: '36', percent: '21%' },
-	'40': { hex: '52', percent: '32%' },
-	'50': { hex: '73', percent: '45%' },
-	'60': { hex: 'a6', percent: '65%' },
-	'70': { hex: 'cc', percent: '80%' },
-	'80': { hex: 'e3', percent: '89%' },
-	'90': { hex: 'f5', percent: '96%' },
-	'95': { hex: 'fa', percent: '98%' },
-	'100': { hex: 'ff', percent: '100%' }
+export const OVERLAY_ALPHAS: Readonly<Record<NumericScaleVariant, string>> = {
+	'00': '00',
+	'05': '08',
+	'10': '0f',
+	'20': '1f',
+	'30': '36',
+	'40': '52',
+	'50': '73',
+	'60': 'a6',
+	'70': 'cc',
+	'80': 'e3',
+	'90': 'f5',
+	'95': 'fa',
+	'100': 'ff'
 };
 
-export type ShadowAlphaVariant = ArrayElement<typeof shadow_alpha_variants>;
 export const shadow_alpha_variants = alpha_variants;
 
 /**
@@ -402,7 +377,6 @@ export const SHADOW_ALPHAS: Readonly<
 export type ColorScheme = ArrayElement<typeof color_scheme_variants>;
 export const color_scheme_variants = ['light', 'dark'] as const;
 
-export type OutlineWidthVariant = ArrayElement<typeof outline_width_variants>;
 export const outline_width_variants = ['focus', 'active'] as const;
 
 export type DurationVariant = ArrayElement<typeof duration_variants>;
