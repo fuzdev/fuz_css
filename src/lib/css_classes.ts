@@ -42,12 +42,6 @@ export class CssClasses {
 	/** Aggregated elements */
 	#all_elements: Set<string> = new Set();
 
-	/** Explicit elements (from `@fuz-elements`) by file id */
-	#explicit_elements_by_id: Map<string, Set<string>> = new Map();
-
-	/** Aggregated explicit elements */
-	#explicit_elements: Set<string> | null = null;
-
 	/** Explicit variables (from `@fuz-variables`) by file id */
 	#explicit_variables_by_id: Map<string, Set<string>> = new Map();
 
@@ -86,11 +80,6 @@ export class CssClasses {
 		} else {
 			this.#elements_by_id.delete(id);
 		}
-		if (data.explicit_elements) {
-			this.#explicit_elements_by_id.set(id, data.explicit_elements);
-		} else {
-			this.#explicit_elements_by_id.delete(id);
-		}
 		if (data.explicit_variables) {
 			this.#explicit_variables_by_id.set(id, data.explicit_variables);
 		} else {
@@ -104,7 +93,6 @@ export class CssClasses {
 		this.#explicit_by_id.delete(id);
 		this.#diagnostics_by_id.delete(id);
 		this.#elements_by_id.delete(id);
-		this.#explicit_elements_by_id.delete(id);
 		this.#explicit_variables_by_id.delete(id);
 	}
 
@@ -126,7 +114,6 @@ export class CssClasses {
 			copy(this.#explicit_by_id, result.#explicit_by_id, id);
 			copy(this.#diagnostics_by_id, result.#diagnostics_by_id, id);
 			copy(this.#elements_by_id, result.#elements_by_id, id);
-			copy(this.#explicit_elements_by_id, result.#explicit_elements_by_id, id);
 			copy(this.#explicit_variables_by_id, result.#explicit_variables_by_id, id);
 		}
 		return result;
@@ -148,7 +135,6 @@ export class CssClasses {
 		all_classes_with_locations: Map<string, Array<SourceLocation>>;
 		explicit_classes: Set<string> | null;
 		all_elements: Set<string>;
-		explicit_elements: Set<string> | null;
 		explicit_variables: Set<string> | null;
 	} {
 		this.#ensure_fresh();
@@ -157,7 +143,6 @@ export class CssClasses {
 			all_classes_with_locations: this.#all_with_locations,
 			explicit_classes: this.#explicit,
 			all_elements: this.#all_elements,
-			explicit_elements: this.#explicit_elements,
 			explicit_variables: this.#explicit_variables
 		};
 	}
@@ -184,7 +169,6 @@ export class CssClasses {
 		this.#all_with_locations.clear();
 		this.#explicit = null;
 		this.#all_elements.clear();
-		this.#explicit_elements = null;
 		this.#explicit_variables = null;
 
 		// Aggregate from all files
@@ -211,13 +195,6 @@ export class CssClasses {
 		for (const elements of this.#elements_by_id.values()) {
 			for (const element of elements) {
 				this.#all_elements.add(element);
-			}
-		}
-
-		// Aggregate explicit elements from all files
-		for (const explicit_elements of this.#explicit_elements_by_id.values()) {
-			for (const element of explicit_elements) {
-				(this.#explicit_elements ??= new Set()).add(element);
 			}
 		}
 

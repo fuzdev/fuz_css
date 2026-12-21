@@ -49,15 +49,13 @@ export interface ExtractionData {
 	/** Diagnostics from the extraction phase, or null if none */
 	diagnostics: Array<ExtractionDiagnostic> | null;
 	/**
-	 * HTML elements found in the file, or null if none.
-	 * Used for including only the `style.css` rules needed.
+	 * HTML elements found in the file, or null if none, `@fuz-elements` hints
+	 * included. Used for including only the `style.css` rules needed. A hinted
+	 * element is no different from a detected one: an element with no rule is
+	 * a no-op, since element names are the platform's and fuz_css knows only
+	 * the ones it styles.
 	 */
 	elements: Set<string> | null;
-	/**
-	 * Elements explicitly annotated via `@fuz-elements` comments, or null if none.
-	 * These should produce errors if they have no matching style rules.
-	 */
-	explicit_elements: Set<string> | null;
 	/**
 	 * Variables explicitly annotated via `@fuz-variables` comments, or null if none.
 	 * These produce errors if they can't be resolved to theme variables.
@@ -74,7 +72,6 @@ export const has_extraction_data = (data: ExtractionData): boolean =>
 		data.explicit_classes ||
 		data.diagnostics ||
 		data.elements ||
-		data.explicit_elements ||
 		data.explicit_variables
 	);
 
@@ -214,8 +211,6 @@ interface WalkState {
 	diagnostics: Array<ExtractionDiagnostic>;
 	/** HTML elements found in the file */
 	elements: Set<string>;
-	/** Elements explicitly annotated via `@fuz-elements` comments */
-	explicit_elements: Set<string>;
 	/** Variables explicitly annotated via `@fuz-variables` comments */
 	explicit_variables: Set<string>;
 }
@@ -233,7 +228,6 @@ const create_walk_state = (file: string, source_index: SourceIndex | null): Walk
 	source_index,
 	diagnostics: [],
 	elements: new Set(),
-	explicit_elements: new Set(),
 	explicit_variables: new Set()
 });
 
@@ -246,7 +240,6 @@ const finalize_extraction_result = (state: WalkState): ExtractionResult => ({
 	tracked_vars: state.tracked_vars.size > 0 ? state.tracked_vars : null,
 	diagnostics: state.diagnostics.length > 0 ? state.diagnostics : null,
 	elements: state.elements.size > 0 ? state.elements : null,
-	explicit_elements: state.explicit_elements.size > 0 ? state.explicit_elements : null,
 	explicit_variables: state.explicit_variables.size > 0 ? state.explicit_variables : null
 });
 
@@ -260,7 +253,6 @@ const empty_extraction_result = (diagnostics: Array<ExtractionDiagnostic>): Extr
 	tracked_vars: null,
 	diagnostics: diagnostics.length > 0 ? diagnostics : null,
 	elements: null,
-	explicit_elements: null,
 	explicit_variables: null
 });
 
@@ -391,7 +383,6 @@ const process_fuz_comment = (content: string, location: SourceLocation, state: W
 	if (element_list) {
 		for (const el of element_list) {
 			state.elements.add(el);
-			state.explicit_elements.add(el);
 		}
 		return;
 	}

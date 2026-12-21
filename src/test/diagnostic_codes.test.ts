@@ -70,7 +70,6 @@ const css = (overrides: Partial<GenerateCssOptions>): Array<Emitted> =>
 			all_classes_with_locations: new Map(),
 			explicit_classes: null,
 			all_elements: new Set(),
-			explicit_elements: null,
 			explicit_variables: null,
 			extraction_diagnostics: [],
 			detected_css_variables: new Set(),
@@ -161,9 +160,6 @@ const cases: Record<DiagnosticCode, () => Array<Emitted>> = {
 		classes('x', {}, [
 			{ pattern: /^x$/, interpret: () => ({ declaration: 'color: red;' }) as never }
 		]),
-	element_unstyled: () =>
-		resolution('', [], { detected_elements: new Set(['blink']), warn_unmatched_elements: true }),
-	element_unknown: () => resolution('', [], { explicit_elements: new Set(['blink']) }),
 	variable_unknown: () => resolution('', [], { explicit_variables: new Set(['nope']) }),
 	variable_misspelled: () =>
 		resolution('', [{ name: 'color_primary', base: 'blue' }], {
@@ -227,8 +223,6 @@ const subjects: Record<DiagnosticCode, string | null> = {
 	class_interpreter: 'x',
 	class_interpreter_threw: 'x',
 	class_interpreter_invalid: 'x',
-	element_unstyled: 'blink',
-	element_unknown: 'blink',
 	variable_unknown: 'nope',
 	variable_misspelled: 'color_primry',
 	variable_excluded_referenced: 'brand',

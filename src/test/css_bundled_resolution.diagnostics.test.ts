@@ -128,96 +128,6 @@ describe('resolve_css diagnostics', () => {
 		});
 	});
 
-	describe('unmatched elements', () => {
-		test('no warning by default', () => {
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				`button { color: red; }`,
-				[]
-			);
-
-			const result = resolve_css({
-				style_rule_index,
-				variable_graph,
-				detected_elements: new Set(['button', 'custom-element', 'my-widget']),
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set()
-			});
-
-			assert.strictEqual(result.diagnostics.length, 0);
-		});
-
-		test('warns when warn_unmatched_elements enabled', () => {
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				`button { color: red; }`,
-				[]
-			);
-
-			const result = resolve_css({
-				style_rule_index,
-				variable_graph,
-				detected_elements: new Set(['button', 'custom-element']),
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set(),
-				warn_unmatched_elements: true
-			});
-
-			assert.strictEqual(result.diagnostics.length, 1);
-			assert.strictEqual(result.diagnostics[0]!.level, 'warning');
-			assert.include(result.diagnostics[0]!.message, 'custom-element');
-			assert.strictEqual(result.diagnostics[0]!.code, 'element_unstyled');
-			assert.strictEqual(result.diagnostics[0]!.identifier, 'custom-element');
-			assert.include(result.diagnostics[0]!.message, 'No style rules found');
-		});
-
-		test('warns for multiple unmatched', () => {
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				`button { color: red; }`,
-				[]
-			);
-
-			const result = resolve_css({
-				style_rule_index,
-				variable_graph,
-				detected_elements: new Set(['button', 'my-custom', 'another-custom', 'third-one']),
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set(),
-				warn_unmatched_elements: true
-			});
-
-			assert.strictEqual(result.diagnostics.length, 3);
-			const messages = result.diagnostics.map((d) => d.message);
-			assert.isTrue(messages.some((m) => m.includes('my-custom')));
-			assert.isTrue(messages.some((m) => m.includes('another-custom')));
-			assert.isTrue(messages.some((m) => m.includes('third-one')));
-		});
-
-		test('no warning when all have rules', () => {
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				`
-					button { color: red; }
-					input { border: 1px solid; }
-					a { text-decoration: none; }
-				`,
-				[]
-			);
-
-			const result = resolve_css({
-				style_rule_index,
-				variable_graph,
-				detected_elements: new Set(['button', 'input', 'a']),
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set(),
-				warn_unmatched_elements: true
-			});
-
-			assert.strictEqual(result.diagnostics.length, 0);
-		});
-	});
-
 	describe('explicit variables (@fuz-variables)', () => {
 		test('emits error for explicit variable not in theme', () => {
 			const { style_rule_index, variable_graph } = create_test_fixtures(``, [
@@ -361,121 +271,110 @@ describe('resolve_css diagnostics', () => {
 		});
 	});
 
-	describe('explicit elements (@fuz-elements)', () => {
-		test('emits error for explicit element with no rules', () => {
+	describe('an element no rule targets', () => {
+		test('is a no-op, detected or listed', () => {
 			const { style_rule_index, variable_graph } = create_test_fixtures(
 				`button { color: red; }`,
 				[]
 			);
 
 			const result = resolve_css({
+				...empty_detection(),
 				style_rule_index,
 				variable_graph,
-				detected_elements: new Set(['button', 'dialog']),
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set(),
-				explicit_elements: new Set(['dialog'])
+				detected_elements: new Set(['button', 'dialog', 'buton']),
+				additional_elements: ['dilog', 'my-widget']
 			});
 
-			assert.strictEqual(result.diagnostics.length, 1);
-			assert.strictEqual(result.diagnostics[0]!.level, 'error');
-			assert.include(result.diagnostics[0]!.message, '@fuz-elements');
-			assert.strictEqual(result.diagnostics[0]!.code, 'element_unknown');
-			assert.strictEqual(result.diagnostics[0]!.identifier, 'dialog');
-			assert.include(result.diagnostics[0]!.message, 'dialog');
-			assert.include(result.diagnostics[0]!.message, 'No style rules found');
+			assert.deepEqual(result.diagnostics, []);
+			assert.deepEqual([...result.included_elements].sort(), [
+				'buton',
+				'button',
+				'dialog',
+				'dilog',
+				'my-widget'
+			]);
+		});
+	});
+
+	describe('listed variables (additional_variables)', () => {
+		const fixtures = () =>
+			create_test_fixtures(``, [
+				{ name: 'palette_a_50', base: 'blue' },
+				{ name: 'shade_40', base: 'gray' }
+			]);
+
+		test('a near miss errors with the near name', () => {
+			const result = resolve_css({
+				...empty_detection(),
+				...fixtures(),
+				additional_variables: ['shade_4O']
+			});
+
+			assert.deepEqual(result.diagnostics, [
+				{
+					phase: 'generation',
+					code: 'variable_unknown',
+					level: 'error',
+					message:
+						'additional_variables: No theme variable found for "shade_4O" - did you mean "shade_40"?',
+					suggestion: 'Check spelling. Similar variable: shade_40',
+					identifier: 'shade_4O',
+					locations: null
+				}
+			]);
 		});
 
-		test('no error when explicit element has rules', () => {
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				`
-					button { color: red; }
-					dialog { padding: 1rem; }
-				`,
-				[]
-			);
-
+		test('a far miss errors, naming the option to remove it from', () => {
 			const result = resolve_css({
-				style_rule_index,
-				variable_graph,
-				detected_elements: new Set(['button', 'dialog']),
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set(),
-				explicit_elements: new Set(['dialog'])
+				...empty_detection(),
+				...fixtures(),
+				additional_variables: ['my_brand']
 			});
 
-			assert.strictEqual(result.diagnostics.length, 0);
+			assert.deepEqual(result.diagnostics, [
+				{
+					phase: 'generation',
+					code: 'variable_unknown',
+					level: 'error',
+					message: 'additional_variables: No theme variable found for "my_brand"',
+					suggestion: 'Variable does not exist in the theme. Remove it from additional_variables.',
+					identifier: 'my_brand',
+					locations: null
+				}
+			]);
 		});
 
-		test('suggests similar element for typo', () => {
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				`
-					button { color: red; }
-					dialog { padding: 1rem; }
-				`,
-				[]
-			);
-
+		test('a known or excluded name raises nothing', () => {
 			const result = resolve_css({
-				style_rule_index,
-				variable_graph,
-				detected_elements: new Set(['button', 'dilog']), // typo
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set(),
-				explicit_elements: new Set(['dilog']) // typo
+				...empty_detection(),
+				...fixtures(),
+				additional_variables: ['palette_a_50', 'gone'],
+				exclude_variables: ['gone']
 			});
 
-			assert.strictEqual(result.diagnostics.length, 1);
-			assert.strictEqual(result.diagnostics[0]!.level, 'error');
-			assert.include(result.diagnostics[0]!.message, 'dilog');
-			assert.include(result.diagnostics[0]!.message, 'did you mean');
-			assert.include(result.diagnostics[0]!.message, 'dialog');
+			assert.deepEqual(result.diagnostics, []);
+			assert.isTrue(result.resolved_variables.has('palette_a_50'));
 		});
 
-		test('errors for multiple explicit elements without rules', () => {
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				`button { color: red; }`,
-				[]
-			);
-
+		test('a name both hinted and listed is reported once', () => {
 			const result = resolve_css({
-				style_rule_index,
-				variable_graph,
-				detected_elements: new Set(['button', 'dialog', 'details', 'summary']),
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set(),
-				explicit_elements: new Set(['dialog', 'details', 'summary'])
+				...empty_detection(),
+				...fixtures(),
+				detected_css_variables: new Set(['shade_4O']),
+				explicit_variables: new Set(['shade_4O']),
+				additional_variables: ['shade_4O']
 			});
 
-			assert.strictEqual(result.diagnostics.length, 3);
-			assert.isTrue(result.diagnostics.every((d) => d.level === 'error'));
-		});
-
-		test('exclude_elements suppresses explicit_elements error', () => {
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				`button { color: red; }`,
-				[]
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.message]),
+				[
+					[
+						'variable_unknown',
+						'@fuz-variables: No theme variable found for "shade_4O" - did you mean "shade_40"?'
+					]
+				]
 			);
-
-			const result = resolve_css({
-				style_rule_index,
-				variable_graph,
-				detected_elements: new Set(['button', 'dialog', 'details']),
-				detected_classes: new Set(),
-				detected_css_variables: new Set(),
-				utility_variables_used: new Set(),
-				explicit_elements: new Set(['dialog', 'details']),
-				exclude_elements: ['dialog']
-			});
-
-			// Only 'details' errors - 'dialog' is suppressed by exclude_elements
-			assert.strictEqual(result.diagnostics.length, 1);
-			assert.strictEqual(result.diagnostics[0]!.level, 'error');
-			assert.include(result.diagnostics[0]!.message, 'details');
 		});
 	});
 

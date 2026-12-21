@@ -34,69 +34,6 @@ import { color_scheme_variants } from './variable_data.ts';
 import { render_variable_registrations } from './variable_registration.ts';
 
 /**
- * Threshold for string similarity to suggest typo corrections.
- *
- * Uses 0.6 (lower than `variable_graph.ts`'s 0.85) because element names are
- * shorter and more diverse (e.g., "div", "span", "button"). A lower threshold
- * catches more potential typos while still avoiding false positives for
- * completely unrelated names.
- */
-const TYPO_SIMILARITY_THRESHOLD = 0.6;
-
-/**
- * Calculates string similarity using Dice coefficient on bigrams.
- *
- * Uses Dice coefficient (rather than Levenshtein in `variable_graph.ts`) because:
- * - Element names are short (often 3-6 chars) where single-char differences
- *   have outsized impact on Levenshtein distance
- * - Bigram matching is more forgiving of transpositions ("buton" vs "button")
- * - Faster for the typically small element name sets
- *
- * See `variable_graph.ts` for the Levenshtein-based approach used for variables.
- */
-const build_bigrams = (str: string): Set<string> => {
-	const bigrams: Set<string> = new Set();
-	for (let i = 0; i < str.length - 1; i++) {
-		bigrams.add(str.slice(i, i + 2));
-	}
-	return bigrams;
-};
-
-const string_similarity = (bigrams_a: Set<string>, len_a: number, b: string): number => {
-	if (len_a < 2 || b.length < 2) return 0;
-	let matches = 0;
-	for (let i = 0; i < b.length - 1; i++) {
-		if (bigrams_a.has(b.slice(i, i + 2))) matches++;
-	}
-	return (2 * matches) / (len_a - 1 + b.length - 1);
-};
-
-/**
- * Finds the most similar name from a set of known names.
- *
- * @param name - the name to find similar matches for
- * @param known_names - set of known valid names
- * @returns the most similar name, or null if none are similar enough
- */
-const find_similar_name = (name: string, known_names: Set<string>): string | null => {
-	if (name === '') return null;
-	const bigrams_a = build_bigrams(name);
-	let best_match: string | null = null;
-	let best_similarity = TYPO_SIMILARITY_THRESHOLD;
-
-	for (const known of known_names) {
-		if (name === known) return known; // exact match fast path
-		const similarity = string_similarity(bigrams_a, name.length, known);
-		if (similarity > best_similarity) {
-			best_similarity = similarity;
-			best_match = known;
-		}
-	}
-
-	return best_match;
-};
-
-/**
  * Result from CSS resolution.
  */
 export interface CssResolutionResult {
@@ -136,10 +73,11 @@ export interface CssResolutionOptions {
 	utility_variables_used: Set<string>;
 	/** Additional elements to always include, or 'all' to include all base styles */
 	additional_elements?: Iterable<string> | 'all';
-	/** Additional variables to always include, or 'all' to include all theme variables */
+	/**
+	 * Additional variables to always include, or 'all' to include all theme
+	 * variables. A listed name the graph lacks is an error, as for a hint.
+	 */
 	additional_variables?: Iterable<string> | 'all';
-	/** Warn when detected elements have no matching style rules (default false) */
-	warn_unmatched_elements?: boolean;
 	/**
 	 * Elements to exclude from base CSS output, even if detected. Under
 	 * `additional_elements: 'all'` a rule drops when every element it targets
@@ -151,11 +89,6 @@ export interface CssResolutionOptions {
 	 * CSS variables to exclude from theme output, even if referenced.
 	 */
 	exclude_variables?: Iterable<string>;
-	/**
-	 * Elements explicitly annotated via `@fuz-elements` comments.
-	 * These produce errors (not warnings) if they have no matching style rules.
-	 */
-	explicit_elements?: Set<string> | null;
 	/**
 	 * Variables explicitly annotated via `@fuz-variables` comments.
 	 * These produce errors (not warnings) if they don't exist in the theme.
@@ -205,10 +138,8 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		utility_variables_used,
 		additional_elements,
 		additional_variables,
-		warn_unmatched_elements = false,
 		exclude_elements: raw_exclude_elements,
 		exclude_variables: raw_exclude_variables,
-		explicit_elements,
 		explicit_variables,
 		rules = 'matched',
 		include_theme = true
@@ -283,72 +214,45 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		);
 	}
 
-	// Step 2b: Warn about elements with no matching style rules
-	if (warn_unmatched_elements) {
-		for (const element of included_elements) {
-			const rules = style_rule_index.by_element.get(element);
-			if (!rules || rules.length === 0) {
-				diagnostics.push({
-					phase: 'generation',
-					code: 'element_unstyled',
-					level: 'warning',
-					message: `No style rules found for element "${element}"`,
-					suggestion:
-						'Element will use browser defaults. Add to additional_elements if intentional.',
-					identifier: element,
-					locations: null
-				});
-			}
-		}
-	}
+	// Step 2b: An element no rule targets is a no-op, hinted or listed alike:
+	// element names are the platform's, and the index knows only the ones it
+	// styles, so it can't tell a typo from a real element left unstyled
 
-	// Step 2c: Error for explicit elements (@fuz-elements) with no matching rules
-	if (explicit_elements) {
-		const known_elements = new Set(style_rule_index.by_element.keys());
-		for (const element of explicit_elements) {
-			if (exclude_elements?.has(element)) continue;
-			const rules = style_rule_index.by_element.get(element);
-			if (!rules || rules.length === 0) {
-				const similar = find_similar_name(element, known_elements);
-				diagnostics.push({
-					phase: 'generation',
-					code: 'element_unknown',
-					level: 'error',
-					message: `@fuz-elements: No style rules found for element "${element}"${
-						similar ? ` - did you mean "${similar}"?` : ''
-					}`,
-					suggestion: similar
-						? `Check spelling. Similar element: ${similar}`
-						: 'Element has no fuz_css styles. Remove from @fuz-elements or add custom styles.',
-					identifier: element,
-					locations: null
-				});
-			}
+	// Step 2c: Error for a hinted (@fuz-variables) or listed
+	// (additional_variables) variable the theme doesn't define - the theme's
+	// names are fuz_css's own, so an unknown one is a typo
+	const unknown_variables: Set<string> = new Set();
+	const all_var_names = get_all_variable_names(variable_graph);
+	const check_variables = (names: Iterable<string>, source: string, remedy: string): void => {
+		for (const variable of names) {
+			if (exclude_variables?.has(variable) || all_var_names.has(variable)) continue;
+			if (unknown_variables.has(variable)) continue;
+			unknown_variables.add(variable);
+			const similar = find_similar_variable(variable_graph, variable);
+			diagnostics.push({
+				phase: 'generation',
+				code: 'variable_unknown',
+				level: 'error',
+				message: `${source}: No theme variable found for "${variable}"${
+					similar ? ` - did you mean "${similar}"?` : ''
+				}`,
+				suggestion: similar
+					? `Check spelling. Similar variable: ${similar}`
+					: `Variable does not exist in the theme. ${remedy}`,
+				identifier: variable,
+				locations: null
+			});
 		}
-	}
-
-	// Step 2d: Error for explicit variables (@fuz-variables) with no matching theme variable
+	};
 	if (explicit_variables) {
-		const all_var_names = get_all_variable_names(variable_graph);
-		for (const variable of explicit_variables) {
-			if (exclude_variables?.has(variable)) continue;
-			if (!all_var_names.has(variable)) {
-				const similar = find_similar_variable(variable_graph, variable);
-				diagnostics.push({
-					phase: 'generation',
-					code: 'variable_unknown',
-					level: 'error',
-					message: `@fuz-variables: No theme variable found for "${variable}"${
-						similar ? ` - did you mean "${similar}"?` : ''
-					}`,
-					suggestion: similar
-						? `Check spelling. Similar variable: ${similar}`
-						: 'Variable does not exist in the theme. Remove from @fuz-variables.',
-					identifier: variable,
-					locations: null
-				});
-			}
-		}
+		check_variables(explicit_variables, '@fuz-variables', 'Remove from @fuz-variables.');
+	}
+	if (additional_variables && additional_variables !== 'all') {
+		check_variables(
+			additional_variables,
+			'additional_variables',
+			'Remove it from additional_variables.'
+		);
 	}
 
 	// Step 3: Collect all variables from multiple sources
@@ -403,9 +307,8 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	);
 	const resolved_variables = resolution.variables;
 	if (exclude_variables && include_theme) {
-		const known_var_names = get_all_variable_names(variable_graph);
 		for (const v of exclude_variables) {
-			if (!known_var_names.has(v)) continue;
+			if (!all_var_names.has(v)) continue;
 			const referenced = referenced_variables.has(v);
 			if (!referenced && !resolution.excluded.has(v)) continue;
 			diagnostics.push({
@@ -438,6 +341,8 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	// Add typo warnings for missing variables that look like misspelled theme variables
 	// User-defined variables (not similar to any theme variable) are silently ignored
 	for (const name of resolution.missing) {
+		// a hinted or listed name was already reported as unknown
+		if (unknown_variables.has(name)) continue;
 		const similar = find_similar_variable(variable_graph, name);
 		if (similar) {
 			diagnostics.push({

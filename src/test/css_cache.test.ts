@@ -49,7 +49,6 @@ const make_cached = (overrides: Partial<CachedExtraction> = {}): CachedExtractio
 	explicit_classes: null,
 	diagnostics: null,
 	elements: null,
-	explicit_elements: null,
 	explicit_variables: null,
 	...overrides
 });
@@ -63,7 +62,6 @@ interface SaveAndLoadOptions {
 	explicit_classes?: Set<string> | null;
 	diagnostics?: Array<ExtractionDiagnostic> | null;
 	elements?: Set<string> | null;
-	explicit_elements?: Set<string> | null;
 	explicit_variables?: Set<string> | null;
 	content_hash?: string;
 }
@@ -78,7 +76,6 @@ const save_and_load = async (
 		explicit_classes = null,
 		diagnostics = null,
 		elements = null,
-		explicit_elements = null,
 		explicit_variables = null,
 		content_hash = 'test-hash'
 	} = options;
@@ -92,7 +89,6 @@ const save_and_load = async (
 			explicit_classes,
 			diagnostics,
 			elements,
-			explicit_elements,
 			explicit_variables
 		}
 	});

@@ -240,8 +240,10 @@ const color = get_dynamic_color();`}
 const el = document.createElement('dialog');`}
 		/>
 		<aside>
-			Like <code>@fuz-classes</code>, explicit declarations via <code>@fuz-elements</code> produce
-			<strong>errors</strong> if they can't be resolved, helping catch typos early.
+			Unlike the other hints, <code>@fuz-elements</code> never errors: it includes the base styles
+			that exist for each element, and an element no rule targets is a no-op. fuz_css checks names
+			in the namespaces it owns, classes and variables, while element names are the platform's, and
+			it knows only the ones it styles.
 		</aside>
 
 		<h4>CSS variable detection</h4>
@@ -270,9 +272,9 @@ const el = document.createElement('dialog');`}
 {/each}`}
 		/>
 		<aside>
-			Like <code>@fuz-classes</code> and <code>@fuz-elements</code>, explicit declarations via
-			<code>@fuz-variables</code> produce <strong>errors</strong> if they can't be resolved, helping
-			catch typos early.
+			Like <code>@fuz-classes</code>, explicit declarations via <code>@fuz-variables</code> and the
+			<code>additional_variables</code> option produce <strong>errors</strong> if they can't be
+			resolved, helping catch typos early.
 		</aside>
 
 		<h4>5. Build-time limitations</h4>

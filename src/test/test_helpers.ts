@@ -35,7 +35,6 @@ export const EMPTY_EXTRACTION: ExtractionData = {
 	explicit_classes: null,
 	diagnostics: null,
 	elements: null,
-	explicit_elements: null,
 	explicit_variables: null
 };
 

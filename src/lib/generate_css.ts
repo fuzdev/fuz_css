@@ -133,11 +133,12 @@ export interface GenerateCssOptions {
 	all_classes_with_locations: Map<string, Array<SourceLocation> | null>;
 	/** Classes from `@fuz-classes`; unresolved ones error. */
 	explicit_classes: Set<string> | null;
-	/** All detected HTML element names. */
+	/**
+	 * All detected HTML element names, `@fuz-elements` hints included - an
+	 * element no rule targets is a no-op, hinted or not.
+	 */
 	all_elements: Set<string>;
-	/** Elements from `@fuz-elements`; unresolved ones error. */
-	explicit_elements: Set<string> | null;
-	/** Variables from `@fuz-variables`; unresolved ones error. */
+	/** Variables from `@fuz-variables`; ones the theme lacks error. */
 	explicit_variables: Set<string> | null;
 	/** Diagnostics accumulated during extraction. */
 	extraction_diagnostics: Array<Diagnostic>;
@@ -185,6 +186,7 @@ export interface GenerateCssOptions {
 	 */
 	additional_classes?: Iterable<string>;
 	additional_elements?: Iterable<string> | 'all';
+	/** Variables to include; a listed one the theme lacks errors. */
 	additional_variables?: Iterable<string> | 'all';
 	/** Classes to leave out, detected, explicit, or additional alike. */
 	exclude_classes?: Iterable<string>;
@@ -260,15 +262,14 @@ export interface GenerateCssResult {
 /**
  * Runs the full CSS-generation pipeline: utility classes via
  * `generate_classes_css`, then - when `resources` are available - the
- * resolution through `resolve_css`, which checks the element and variable
- * hints in every mode, and the base styles and theme variables that ship via
+ * resolution through `resolve_css`, which checks the variable hints in every
+ * mode, and the base styles and theme variables that ship via
  * `render_bundled_css`. Returns the combined CSS and every diagnostic
  * produced along the way.
  */
 export const generate_css = (options: GenerateCssOptions): GenerateCssResult => {
 	const {
 		all_elements,
-		explicit_elements,
 		explicit_variables,
 		extraction_diagnostics,
 		detected_css_variables,
@@ -341,7 +342,6 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 			additional_variables,
 			exclude_elements,
 			exclude_variables: exclude_variables ?? undefined,
-			explicit_elements,
 			explicit_variables,
 			rules: base_rules,
 			include_theme

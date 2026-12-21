@@ -175,25 +175,6 @@ export const assert_explicit_classes = (
 };
 
 /**
- * Assert explicit elements present.
- */
-export const assert_explicit_elements = (
-	result: ExtractionResult,
-	expected: Array<string>
-): void => {
-	assert.isNotNull(result.explicit_elements, 'Expected explicit_elements to be present');
-	const actual = [...result.explicit_elements].sort();
-	assert.deepEqual(actual, [...expected].sort());
-};
-
-/**
- * Assert no explicit elements.
- */
-export const assert_no_explicit_elements = (result: ExtractionResult): void => {
-	assert.isNull(result.explicit_elements);
-};
-
-/**
  * Assert explicit variables present.
  */
 export const assert_explicit_variables = (

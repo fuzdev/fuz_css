@@ -1,8 +1,9 @@
 /**
  * Tests for @fuz-elements comment extraction.
  *
- * Tests the extraction of explicit elements from comments,
- * similar to how @fuz-classes works for dynamic class names.
+ * Tests the extraction of hinted elements from comments, which join the
+ * detected elements, similar to how @fuz-classes works for dynamic class
+ * names.
  */
 
 import { test, describe, beforeAll, assert } from 'vitest';
@@ -10,8 +11,6 @@ import { test, describe, beforeAll, assert } from 'vitest';
 import { extract_from_svelte, extract_from_ts } from '#lib/css_class_extractor.ts';
 import {
 	assert_elements,
-	assert_explicit_elements,
-	assert_no_explicit_elements,
 	assert_explicit_variables,
 	assert_no_explicit_variables,
 	assert_diagnostic,
@@ -29,8 +28,6 @@ describe('@fuz-elements comment extraction', () => {
 <!-- @fuz-elements dialog details summary -->
 <div>content</div>
 `);
-		assert_explicit_elements(result, ['dialog', 'details', 'summary']);
-		// Elements should also be in the main elements set
 		assert_elements(result, ['dialog', 'details', 'summary', 'div']);
 	});
 
@@ -41,7 +38,7 @@ describe('@fuz-elements comment extraction', () => {
 const el = document.createElement('dialog');
 `)
 		);
-		assert_explicit_elements(result, ['dialog', 'article']);
+		assert_elements(result, ['dialog', 'article']);
 	});
 
 	test('extracts elements from multi-line script comment', () => {
@@ -51,7 +48,7 @@ const el = document.createElement('dialog');
 const x = 1;
 `)
 		);
-		assert_explicit_elements(result, ['nav', 'header', 'footer']);
+		assert_elements(result, ['nav', 'header', 'footer']);
 	});
 
 	test('combines @fuz-elements with regular element extraction', () => {
@@ -60,7 +57,6 @@ const x = 1;
 <button>Click</button>
 <span>Text</span>
 `);
-		assert_explicit_elements(result, ['dialog']);
 		assert_elements(result, ['dialog', 'button', 'span']);
 	});
 
@@ -70,7 +66,7 @@ const x = 1;
 <!-- @fuz-elements details summary -->
 <div></div>
 `);
-		assert_explicit_elements(result, ['dialog', 'details', 'summary']);
+		assert_elements(result, ['dialog', 'details', 'summary']);
 	});
 
 	test('emits warning for colon variant', () => {
@@ -78,13 +74,13 @@ const x = 1;
 <!-- @fuz-elements: dialog -->
 <div></div>
 `);
-		assert_explicit_elements(result, ['dialog']);
+		assert_elements(result, ['dialog']);
 		assert_diagnostic(result, 'warning', 'colon is unnecessary');
 	});
 
-	test('no explicit elements when none declared', () => {
+	test('only the detected elements when none are hinted', () => {
 		const result = extract_from_svelte(`<div></div>`);
-		assert_no_explicit_elements(result);
+		assert.deepEqual(result.elements, new Set(['div']));
 	});
 });
 
@@ -97,7 +93,7 @@ const el = document.createElement('dialog');
 `,
 			'test.ts'
 		);
-		assert_explicit_elements(result, ['dialog', 'details']);
+		assert_elements(result, ['dialog', 'details']);
 	});
 
 	test('extracts elements from block comment', () => {
@@ -108,7 +104,7 @@ export const x = 1;
 `,
 			'test.ts'
 		);
-		assert_explicit_elements(result, ['nav', 'footer']);
+		assert_elements(result, ['nav', 'footer']);
 	});
 });
 
@@ -124,7 +120,6 @@ describe('@fuz-elements in JSX', () => {
 // @fuz-elements dialog details
 const App = () => <div>Hello</div>;
 `);
-		assert_explicit_elements(result, ['dialog', 'details']);
 		assert_elements(result, ['dialog', 'details', 'div']);
 	});
 });
@@ -238,7 +233,7 @@ describe('combined @fuz-* comments', () => {
 <div class="foo"></div>
 `);
 		assert.deepEqual(result.explicit_classes, new Set(['box', 'row']));
-		assert_explicit_elements(result, ['dialog']);
+		assert_elements(result, ['dialog']);
 	});
 
 	test('handles both in script comments', () => {
@@ -250,7 +245,7 @@ const x = 1;
 `)
 		);
 		assert.deepEqual(result.explicit_classes, new Set(['dynamic_class']));
-		assert_explicit_elements(result, ['dialog']);
+		assert_elements(result, ['dialog']);
 	});
 
 	test('extracts classes, elements, and variables together', () => {
@@ -261,7 +256,7 @@ const x = 1;
 <div class="foo"></div>
 `);
 		assert.deepEqual(result.explicit_classes, new Set(['box', 'row']));
-		assert_explicit_elements(result, ['dialog']);
+		assert_elements(result, ['dialog']);
 		assert_explicit_variables(result, ['shade_40', 'shade_50']);
 	});
 });

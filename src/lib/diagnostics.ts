@@ -31,7 +31,7 @@ export interface SourceLocation {
  * What went wrong, one code per kind of diagnostic - the stable key to match
  * on, where the message is prose that may change. Codes are snake_case and
  * lead with the family of their subject (`file_`, `hint_`, `class_`,
- * `element_`, `variable_`, `base_css_`, `theme_`).
+ * `variable_`, `base_css_`, `theme_`).
  *
  * Extraction:
  * - `file_parse_failed` - a source file failed to parse, so nothing was extracted from it
@@ -62,13 +62,14 @@ export interface SourceLocation {
  * - `class_interpreter_threw` - an interpreter that threw, which fails its class and no other
  * - `class_interpreter_invalid` - an interpreter that returned something other than a result or null
  *
- * Elements:
- * - `element_unstyled` - an included element no base style rule targets
- * - `element_unknown` - a hinted element (`@fuz-elements`) no base style rule targets
+ * An element has no code: fuz_css checks names in the namespaces it owns,
+ * classes and variables, while element names are the platform's, and it
+ * knows only the ones it styles, so a hinted or listed element with no rule
+ * is a no-op.
  *
  * Variables:
- * - `variable_unknown` - a hinted variable (`@fuz-variables`) that names no theme variable
- * - `variable_misspelled` - a `var()` reference to an undefined name close to a theme variable's
+ * - `variable_unknown` - a hinted (`@fuz-variables`) or listed (`additional_variables`) variable that names no theme variable
+ * - `variable_misspelled` - a `var()` reference to an undefined name close to a theme variable's, unless already reported as `variable_unknown`
  * - `variable_excluded_referenced` - an excluded variable that shipped styles or variables still reference
  * - `variable_cycle` - a cycle among theme variables' references to each other
  * - `variable_value_uncontained` - a theme or configured variable left out because its value or name could escape its declaration
@@ -109,8 +110,6 @@ export type DiagnosticCode =
 	| 'class_interpreter'
 	| 'class_interpreter_threw'
 	| 'class_interpreter_invalid'
-	| 'element_unstyled'
-	| 'element_unknown'
 	| 'variable_unknown'
 	| 'variable_misspelled'
 	| 'variable_excluded_referenced'
@@ -147,10 +146,10 @@ export interface ExtractionDiagnostic extends BaseDiagnostic {
 export interface GenerationDiagnostic extends BaseDiagnostic {
 	phase: 'generation';
 	/**
-	 * The subject - a class, element, variable, or theme name. A variable is
-	 * named bare, without `--` (as `exclude_variables` takes it), and a
-	 * diagnostic about the base stylesheet names its construct (`@layer foo`)
-	 * or `base_css`.
+	 * The subject - a class, variable, or theme name. A variable is named
+	 * bare, without `--` (as `exclude_variables` takes it), and a diagnostic
+	 * about the base stylesheet names its construct (`@layer foo`) or
+	 * `base_css`.
 	 */
 	identifier: string;
 	/** Source locations where this class was used, or null if from `additional_classes` */

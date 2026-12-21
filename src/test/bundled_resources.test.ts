@@ -61,7 +61,6 @@ const generate = async (options: GenerateOptions = {}): Promise<GenerateCssResul
 		all_classes_with_locations: new Map(classes.map((c) => [c, null])),
 		explicit_classes: null,
 		all_elements: new Set(elements),
-		explicit_elements: null,
 		explicit_variables: null,
 		extraction_diagnostics: [],
 		detected_css_variables: new Set(),

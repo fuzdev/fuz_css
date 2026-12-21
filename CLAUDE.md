@@ -182,16 +182,19 @@ hints to include them explicitly:
 - `// @fuz-elements button input` - Elements to include base styles for
 - `// @fuz-variables shade_40 text_50` - CSS variables to include in theme
 
-Each produces an **error** if the item can't be resolved, in every mode:
-hints are checked against the stylesheet and variable set in effect (the
-default ones for a layer imported or off), and the mode decides only what
-ships. A hinted class resolves to a class definition or interpreter or to
-the base rules that name it (`selected`, `palette_a`), which the hint ships
-when base styles do. An implicitly detected class that resolves to nothing is
-skipped silently, unless it's shaped like a literal or a modified class
-(`hover:bg-blue-500`), which warns, since it may belong to another CSS
-framework. A literal whose value could end its declaration warns (an error
-when hinted or listed), and one the interpreter finds broken always errors.
+A class or variable hint produces an **error** if the item can't be
+resolved, in every mode: hints are checked against the stylesheet and
+variable set in effect (the default ones for a layer imported or off), and
+the mode decides only what ships. An element hint includes the base styles
+that exist for the element and never errors, since element names are the
+platform's and fuz_css knows only the ones it styles. A hinted class
+resolves to a class definition or interpreter or to the base rules that name
+it (`selected`, `palette_a`), which the hint ships when base styles do. An
+implicitly detected class that resolves to nothing is skipped silently,
+unless it's shaped like a literal or a modified class (`hover:bg-blue-500`),
+which warns, since it may belong to another CSS framework. A literal whose
+value could end its declaration warns (an error when hinted or listed), and
+one the interpreter finds broken always errors.
 
 **CSS variables** are detected by a regex scan of `var(--name` in source
 files (catching props like `size="var(--icon_size_xs)"`), and in CSS files,

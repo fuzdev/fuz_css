@@ -63,7 +63,6 @@ const plant_entry = async (): Promise<string> => {
 		explicit_classes: null,
 		diagnostics: null,
 		elements: null,
-		explicit_elements: null,
 		explicit_variables: null
 	};
 	const content = JSON.stringify(entry);

@@ -39,10 +39,14 @@
  * utility classes and the source read, while `imported: 'base'` means the
  * default ones are present.
  *
- * Comment hints and `additional_classes` are checked the same way in every
- * mode, against the stylesheet and variable set in effect: the configured
- * ones when a layer is bundled, the defaults otherwise. A typo errors in
- * every mode, and a valid hint never does; the mode decides only what ships.
+ * Class and variable hints and `additional_classes` are checked the same
+ * way in every mode, against the stylesheet and variable set in effect: the
+ * configured ones when a layer is bundled, the defaults otherwise. A typo
+ * errors in every mode, and a valid name never does; the mode decides only
+ * what ships. `additional_variables` is checked the same way where it is
+ * allowed, with a bundled theme. Element names are never checked:
+ * they are the platform's, and fuz_css knows only the ones it styles, so an
+ * element hint or `additional_elements` entry with no rule is a no-op.
  *
  * ## Contradictions
  *
@@ -452,6 +456,7 @@ export interface CssOutputOptions {
 	 * Additional HTML elements to always include base styles for.
 	 * Use `'all'` to include all base styles regardless of detection.
 	 * Useful for elements generated at runtime via `document.createElement()`.
+	 * An element no rule targets is a no-op, as with an `@fuz-elements` hint.
 	 * With `imported: 'base'` it steers which theme variables ship for the
 	 * imported rules; with no base styles in effect (`base_css: null`, or
 	 * `imported: 'all'`), or with `imported: 'base'` and `variables: null`,
@@ -461,7 +466,9 @@ export interface CssOutputOptions {
 	/**
 	 * Additional CSS variables to always include in theme output.
 	 * Use `'all'` to include all theme variables regardless of detection.
-	 * Useful for variables referenced dynamically. With no theme output
+	 * Useful for variables referenced dynamically. A name the theme lacks is
+	 * the error `variable_unknown`, as with an `@fuz-variables` hint, so the
+	 * app's own variables go in `variables` first. With no theme output
 	 * (`variables: null`, or an imported theme) it fails generator creation.
 	 */
 	additional_variables?: Iterable<string> | 'all';

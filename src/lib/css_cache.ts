@@ -190,10 +190,13 @@ export interface CachedExtraction {
 	explicit_classes: Array<string> | null;
 	/** Extraction diagnostics, or null if none */
 	diagnostics: Array<ExtractionDiagnostic> | null;
-	/** HTML elements found in the file, or null if none */
+	/**
+	 * HTML elements found in the file, `@fuz-elements` hints included, or
+	 * null if none. An entry an older shape wrote may also carry an
+	 * `explicit_elements` field, which reading ignores: its names are in
+	 * `elements` too.
+	 */
 	elements: Array<string> | null;
-	/** Elements from `@fuz-elements` comments, or null if none */
-	explicit_elements: Array<string> | null;
 	/** Variables from `@fuz-variables` comments, or null if none */
 	explicit_variables: Array<string> | null;
 }
@@ -307,10 +310,6 @@ export const save_cached_extraction = async (
 		extraction.diagnostics && extraction.diagnostics.length > 0 ? extraction.diagnostics : null;
 	const elements_array =
 		extraction.elements && extraction.elements.size > 0 ? Array.from(extraction.elements) : null;
-	const explicit_elements_array =
-		extraction.explicit_elements && extraction.explicit_elements.size > 0
-			? Array.from(extraction.explicit_elements)
-			: null;
 	const explicit_variables_array =
 		extraction.explicit_variables && extraction.explicit_variables.size > 0
 			? Array.from(extraction.explicit_variables)
@@ -324,7 +323,6 @@ export const save_cached_extraction = async (
 		explicit_classes: explicit_array,
 		diagnostics: diagnostics_array,
 		elements: elements_array,
-		explicit_elements: explicit_elements_array,
 		explicit_variables: explicit_variables_array
 	};
 
@@ -354,6 +352,5 @@ export const from_cached_extraction = (cached: CachedExtraction): ExtractionData
 	explicit_classes: cached.explicit_classes ? new Set(cached.explicit_classes) : null,
 	diagnostics: cached.diagnostics,
 	elements: cached.elements ? new Set(cached.elements) : null,
-	explicit_elements: cached.explicit_elements ? new Set(cached.explicit_elements) : null,
 	explicit_variables: cached.explicit_variables ? new Set(cached.explicit_variables) : null
 });

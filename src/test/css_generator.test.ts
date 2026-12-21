@@ -84,7 +84,7 @@ describe('hints follow one rule in every mode', () => {
 		["imported: 'theme'", { imported: 'theme' }],
 		["imported: 'all'", { imported: 'all' }]
 	];
-	const HINT_CODES = ['element_unknown', 'class_unresolved', 'variable_unknown'];
+	const HINT_CODES = ['class_unresolved', 'variable_unknown'];
 	const hint_errors = (errors: Array<string>): Array<string> =>
 		errors.filter((e) => HINT_CODES.some((code) => e.includes(`[${code}]`)));
 
@@ -112,6 +112,21 @@ describe('hints follow one rule in every mode', () => {
 			assert_css_not_contains(css, '.selected', '.palette_a', '.palette_b');
 		}
 	});
+
+	test.each([['the bundled default', {}], ...MODES] as Array<[string, CssGeneratorBaseOptions]>)(
+		'an element hint with no rule, misspelled or real, raises nothing under %s',
+		async (label, options) => {
+			const { errors } = await render_source(
+				'<!-- @fuz-elements buton em my-widget -->\n<div></div>',
+				options
+			);
+
+			assert.deepEqual(
+				errors.map((e) => /\[(\w+)\]/.exec(e)?.[1]),
+				label === 'variables: null' ? ['base_css_variables_undefined'] : []
+			);
+		}
+	);
 
 	test.each(MODES)(
 		'a misspelled class or variable hint errors under %s',

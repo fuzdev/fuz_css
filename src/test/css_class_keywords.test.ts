@@ -191,7 +191,6 @@ describe('keyword classes in generated output', () => {
 			all_classes_with_locations: new Map(),
 			explicit_classes: null,
 			all_elements: new Set(),
-			explicit_elements: null,
 			explicit_variables: null,
 			extraction_diagnostics: [],
 			detected_css_variables: new Set(),

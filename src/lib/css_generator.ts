@@ -256,7 +256,6 @@ export const create_css_generator = (
 			all_classes_with_locations,
 			explicit_classes,
 			all_elements,
-			explicit_elements,
 			explicit_variables
 		} = css_classes.get_all();
 		const { css, diagnostics } = generate_css({
@@ -264,7 +263,6 @@ export const create_css_generator = (
 			all_classes_with_locations,
 			explicit_classes,
 			all_elements,
-			explicit_elements,
 			explicit_variables,
 			extraction_diagnostics: css_classes.get_diagnostics(),
 			detected_css_variables,
