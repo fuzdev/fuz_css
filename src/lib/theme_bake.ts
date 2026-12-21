@@ -2,7 +2,8 @@
  * The theme bake: a build-time theme compiled over the configured variable
  * set and overlaid onto it, so the bundled stylesheet carries the theme's
  * values without any JS. The compile's lint issues and failed gates surface
- * as generation diagnostics.
+ * as generation diagnostics. A build that configures `variables` with no
+ * theme is gated the same way, through `gate_configured_variables`.
  *
  * @internal
  *
@@ -12,6 +13,7 @@
 import { overlay_style_variable, type ResolvedTheme } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import { compile_theme } from './theme_compile.ts';
+import type { ThemeGateReport } from './theme_gates.ts';
 import { lint_theme } from './theme_lint.ts';
 import { contain_variable } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
@@ -46,10 +48,11 @@ const to_list = (items: Array<string>): string =>
  * `theme_gate_failed` lists the report's `failures`, worst first and only
  * the stanced scheme's for a stanced theme, which renders its one appearance
  * in both, and `theme_gate_unchecked` the inputs the gates couldn't
- * evaluate. The lint runs over the contained theme, so a
- * slot reported as uncontained isn't reported again: each issue is a
- * `theme_lint` diagnostic at the issue's level, so an unknown variable fails
- * a build that throws on errors.
+ * evaluate. The lint runs over the contained theme and knows the configured
+ * set's names, so a slot reported as uncontained isn't reported again and a
+ * theme may set a variable of the build's own: each issue is a `theme_lint`
+ * diagnostic at the issue's level, so an unknown variable fails a build that
+ * throws on errors.
  *
  * @param theme - the configured `theme` option
  * @param variables - the configured variable set the theme overlays
@@ -67,7 +70,7 @@ export const bake_theme = (
 	const wire = listed ? contain_theme(theme, diagnostics) : { ...theme, variables: [] };
 	const compiled = compile_theme(wire, { variables });
 	const { scheme_mirror, gates } = compiled;
-	const lint = listed ? compiled.lint : lint_theme(theme);
+	const lint = listed ? compiled.lint : lint_theme(theme, { variables });
 	if (diagnostics) {
 		for (const issue of lint) {
 			diagnostics.push({
@@ -80,44 +83,96 @@ export const bake_theme = (
 				locations: null
 			});
 		}
-		const warn = (
-			code: 'theme_gate_failed' | 'theme_gate_unchecked',
-			message: string,
-			suggestion: string
-		): void => {
-			diagnostics.push({
-				phase: 'generation',
-				code,
-				level: 'warning',
-				message,
-				suggestion,
-				identifier: wire.name,
-				locations: null
-			});
-		};
-		if (gates.failures.length) {
-			warn(
-				'theme_gate_failed',
-				`Baked theme "${wire.name}" fails accessibility gates: ${to_list(
-					gates.failures.map(
-						(e) =>
-							`${e.gate} ${e.scheme} ${e.subject} (${round_gate_value(e.value)} against ${e.threshold})`
-					)
-				)}`,
-				'Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.'
-			);
-		}
-		if (gates.unchecked.length) {
-			warn(
-				'theme_gate_unchecked',
-				`Baked theme "${wire.name}" has gate inputs the checker can't evaluate: ${to_list(
-					gates.unchecked.map((u) => `${u.variable}: ${u.value} (${u.reason})`)
-				)}`,
-				'Author those values as numbers, var() references, hex colors, or oklch() literals so the gates can read them.'
-			);
-		}
+		report_gates(gates, diagnostics, {
+			identifier: wire.name,
+			subject: `Baked theme "${wire.name}"`,
+			verb: { failed: 'fails', unchecked: 'has' },
+			failed_suggestion:
+				'Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.'
+		});
 	}
 	return { theme: wire, ...(scheme_mirror && { scheme_mirror }) };
+};
+
+/**
+ * Gates a configured variable set that has no theme to bake, as the bake
+ * gates a theme over it: `compile_theme` of an empty theme over the set, so
+ * the gates measure each variable that differs from its default or adds one.
+ * A retune through a `variables` callback renders as the same retune through
+ * `theme` does, so it is gated the same way, as warnings with the subject
+ * `variables`; it isn't linted, since a theme is the place a retune is
+ * checked by name. A set that only adds variables no gate reads reports
+ * nothing.
+ *
+ * @param variables - the configured variable set
+ * @param diagnostics - collects the gate warnings
+ */
+export const gate_configured_variables = (
+	variables: Array<StyleVariable>,
+	diagnostics: Array<GenerationDiagnostic>
+): void => {
+	const { gates } = compile_theme({ name: 'variables', variables: [] }, { variables });
+	report_gates(gates, diagnostics, {
+		identifier: 'variables',
+		subject: 'Configured variables',
+		verb: { failed: 'fail', unchecked: 'have' },
+		failed_suggestion:
+			'Run compile_theme with these variables and read the gates it returns, then retune them, or keep the failures if the build gives them up knowingly.'
+	});
+};
+
+interface GateReportSubject {
+	identifier: string;
+	/** What the message names, leading it. */
+	subject: string;
+	/** The verbs agreeing with `subject`. */
+	verb: { failed: string; unchecked: string };
+	failed_suggestion: string;
+}
+
+// a gate report as warnings: the failures worst first, and the inputs the
+// gates couldn't evaluate
+const report_gates = (
+	gates: ThemeGateReport,
+	diagnostics: Array<GenerationDiagnostic>,
+	subject: GateReportSubject
+): void => {
+	const warn = (
+		code: 'theme_gate_failed' | 'theme_gate_unchecked',
+		message: string,
+		suggestion: string
+	): void => {
+		diagnostics.push({
+			phase: 'generation',
+			code,
+			level: 'warning',
+			message,
+			suggestion,
+			identifier: subject.identifier,
+			locations: null
+		});
+	};
+	if (gates.failures.length) {
+		warn(
+			'theme_gate_failed',
+			`${subject.subject} ${subject.verb.failed} accessibility gates: ${to_list(
+				gates.failures.map(
+					(e) =>
+						`${e.gate} ${e.scheme} ${e.subject} (${round_gate_value(e.value)} against ${e.threshold})`
+				)
+			)}`,
+			subject.failed_suggestion
+		);
+	}
+	if (gates.unchecked.length) {
+		warn(
+			'theme_gate_unchecked',
+			`${subject.subject} ${subject.verb.unchecked} gate inputs the checker can't evaluate: ${to_list(
+				gates.unchecked.map((u) => `${u.variable}: ${u.value} (${u.reason})`)
+			)}`,
+			'Author those values as numbers, var() references, hex colors, or oklch() literals so the gates can read them.'
+		);
+	}
 };
 
 const round_gate_value = (value: number): string => String(Math.round(value * 1000) / 1000);

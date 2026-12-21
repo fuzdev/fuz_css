@@ -11,6 +11,8 @@ import { create_css_generator } from '#lib/css_generator.ts';
 import { extract_from_svelte } from '#lib/css_class_extractor.ts';
 import type { CssGeneratorBaseOptions } from '#lib/css_plugin_options.ts';
 import type { CssClassInterpreter } from '#lib/css_class_definitions.ts';
+import type { StyleVariable } from '#lib/variable.ts';
+import { CssGenerationError } from '#lib/diagnostics.ts';
 import { assert_css_contains, assert_css_not_contains } from './test_helpers.ts';
 
 /** Renders one Svelte source through a generator, collecting logged diagnostics. */
@@ -768,6 +770,104 @@ describe('a baked theme', () => {
 			generator.render({ css_classes: generator.create_css_classes(), detected_css_variables: [] });
 		}
 		assert.strictEqual(warnings.filter((w) => w.includes('fails accessibility gates')).length, 1);
+	});
+});
+
+describe('the bake against the configured variables', () => {
+	// a ground dark enough to fail text contrast, in the light scheme
+	const retune_ground = (defaults: Array<StyleVariable>): Array<StyleVariable> =>
+		defaults.map((v) => (v.name === 'shade_lightness_00' ? { ...v, base: '0.3', dark: '0.2' } : v));
+
+	const diagnostics_of = async (options: CssGeneratorBaseOptions) => {
+		const { errors, warnings } = await render_source('<div></div>', options);
+		return { errors, warnings };
+	};
+
+	test('a theme may set a variable the build configures', async () => {
+		const { errors } = await diagnostics_of({
+			variables: [{ name: 'my_brand', base: '#f60' }],
+			theme: { name: 'brand', variables: [{ name: 'my_brand', base: '#f80' }] },
+			on_error: 'throw'
+		});
+		assert.deepEqual(errors, []);
+	});
+
+	test("a theme's misspelled variable names the near one", async () => {
+		const { errors } = await diagnostics_of({
+			theme: { name: 't', variables: [{ name: 'shade_lightnes_00', base: '0.9' }] }
+		});
+		assert.lengthOf(errors, 1);
+		assert.include(
+			errors[0],
+			'Baked theme "t": unknown variable "shade_lightnes_00" - did you mean "shade_lightness_00"?'
+		);
+	});
+
+	test('a variables callback with no theme is gated', async () => {
+		let thrown: unknown = null;
+		const generator = create_css_generator(
+			{ variables: retune_ground, on_warning: 'throw' },
+			{ error: () => {}, warn: () => {} }
+		);
+		await generator.ensure_ready();
+		try {
+			generator.render({ css_classes: generator.create_css_classes(), detected_css_variables: [] });
+		} catch (error) {
+			thrown = error;
+		}
+		assert(thrown instanceof CssGenerationError, 'expected the gate warnings to throw');
+		const diagnostics = thrown.diagnostics;
+		const failed = diagnostics.find((d) => d.code === 'theme_gate_failed');
+		assert(failed?.phase === 'generation', 'expected a theme_gate_failed warning');
+		assert.strictEqual(failed.identifier, 'variables');
+		assert.strictEqual(failed.level, 'warning');
+		assert.match(failed.message, /^Configured variables fail accessibility gates: contrast light /);
+		assert.strictEqual(
+			failed.suggestion,
+			'Run compile_theme with these variables and read the gates it returns, then retune them, or keep the failures if the build gives them up knowingly.'
+		);
+		// a retune through variables isn't linted
+		assert.isUndefined(diagnostics.find((d) => d.code === 'theme_lint'));
+	});
+
+	test("a variables callback's unreadable gate input is reported as unchecked", async () => {
+		const { warnings } = await diagnostics_of({
+			variables: (defaults) =>
+				defaults.map((v) =>
+					v.name === 'text_color' ? { ...v, base: 'color-mix(in oklch, black, white)' } : v
+				)
+		});
+		const unchecked = warnings.filter((w) => w.includes('[theme_gate_unchecked]'));
+		assert.lengthOf(unchecked, 1);
+		assert.include(
+			unchecked[0],
+			"[theme_gate_unchecked] variables: Configured variables have gate inputs the checker can't evaluate: text_color: "
+		);
+	});
+
+	test("an array of the app's own variables no role points at reports nothing", async () => {
+		const { errors, warnings } = await diagnostics_of({
+			variables: [{ name: 'my_brand', base: '#000' }]
+		});
+		assert.deepEqual(errors, []);
+		assert.deepEqual(warnings, []);
+	});
+
+	test('a build with a theme reports the theme gates alone', async () => {
+		const { warnings } = await diagnostics_of({
+			variables: retune_ground,
+			theme: { name: 'plain', variables: [] }
+		});
+		const gate_warnings = warnings.filter((w) => w.includes('[theme_gate_failed]'));
+		assert.lengthOf(gate_warnings, 1);
+		assert.include(
+			gate_warnings[0],
+			'[theme_gate_failed] plain: Baked theme "plain" fails accessibility gates: '
+		);
+		assert.include(
+			gate_warnings[0],
+			'Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.'
+		);
 	});
 });
 

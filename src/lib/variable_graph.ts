@@ -12,15 +12,13 @@
  * @module
  */
 
-import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
-
 import { default_variables } from './variables.ts';
 import { COLOR_SCHEME_SECTIONS, render_color_scheme_rules, type ResolvedTheme } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
-import { extract_css_variables } from './css_variable_utils.ts';
+import { extract_css_variables, find_similar_variable_name } from './css_variable_utils.ts';
 import { contain_variable } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
-import { apply_theme_variables, bake_theme } from './theme_bake.ts';
+import { apply_theme_variables, bake_theme, gate_configured_variables } from './theme_bake.ts';
 import { dedupe_style_variables } from './theme_compile.ts';
 
 import type { VariablesOption } from './css_plugin_options.ts';
@@ -50,8 +48,8 @@ export interface VariableDependencyGraph {
 	variables: Map<string, StyleVariableInfo>;
 	/**
 	 * The `variable_value_uncontained` errors for the slots left out of the
-	 * graph, and a baked theme's gate warnings, which `resolve_css`
-	 * forwards with every resolution.
+	 * graph, and the gate warnings of a baked theme or a configured set with
+	 * none, which `resolve_css` forwards with every resolution.
 	 */
 	diagnostics: Array<GenerationDiagnostic>;
 	/**
@@ -318,30 +316,6 @@ export const get_all_variable_names = (graph: VariableDependencyGraph): Set<stri
 };
 
 /**
- * Computes normalized string similarity (0-1, where 1 = identical).
- *
- * Uses Levenshtein distance because variable names are long and follow
- * consistent naming patterns (e.g., "palette_a_50", "border_radius_md"), where
- * it detects single-character insertions and deletions well.
- */
-const string_similarity = (a: string, b: string): number => {
-	const max_len = Math.max(a.length, b.length);
-	if (max_len === 0) return 1;
-	return 1 - levenshtein_distance(a, b) / max_len;
-};
-
-/**
- * Minimum similarity threshold to consider a variable name a likely typo.
- *
- * Set to 0.85, a high bar, because:
- * - Variable names are longer, so small edit distances are more significant
- * - Many variables share prefixes (palette_a_10, palette_a_20, etc.) so a lower
- *   threshold would suggest unrelated variables
- * - User-defined variables shouldn't trigger false "did you mean?" suggestions
- */
-const TYPO_SIMILARITY_THRESHOLD = 0.85;
-
-/**
  * Finds the most similar variable in the graph to the given name.
  * Returns null if no variable exceeds the similarity threshold.
  *
@@ -352,20 +326,7 @@ const TYPO_SIMILARITY_THRESHOLD = 0.85;
 export const find_similar_variable = (
 	graph: VariableDependencyGraph,
 	name: string
-): string | null => {
-	let best_match: string | null = null;
-	let best_similarity = TYPO_SIMILARITY_THRESHOLD;
-
-	for (const known of graph.variables.keys()) {
-		const similarity = string_similarity(name, known);
-		if (similarity > best_similarity) {
-			best_similarity = similarity;
-			best_match = known;
-		}
-	}
-
-	return best_match;
-};
+): string | null => find_similar_variable_name(name, graph.variables.keys());
 
 // the names fuz_css's defaults define, which an array of the app's own may not reuse
 const default_variable_names: ReadonlySet<string> = new Set(default_variables.map((v) => v.name));
@@ -423,19 +384,24 @@ export const resolve_variables_option = (
  *
  * @param variables - the configured variable set
  * @param theme - an optional theme to bake onto the variables
+ * @param gate_variables - whether to gate `variables` when there's no theme
+ *   (`gate_configured_variables`), for a set the app configured
  * @returns `VariableDependencyGraph` built from the variables, carrying the baked theme
  */
 export const build_baked_variable_graph = (
 	variables: Array<StyleVariable>,
-	theme?: Theme | null
+	theme?: Theme | null,
+	gate_variables = false
 ): VariableDependencyGraph => {
 	const theme_diagnostics: Array<GenerationDiagnostic> = [];
 	const baked = theme ? bake_theme(theme, variables, theme_diagnostics) : null;
+	if (!theme && gate_variables) gate_configured_variables(variables, theme_diagnostics);
 	const graph = build_variable_graph(apply_theme_variables(variables, baked));
 	graph.theme = baked;
 	// the theme's own uncontained slots never reach the graph, so the bake
-	// reports them - once, when the configured variables carry the same one
-	if (baked) {
+	// reports them - once, when the configured variables carry the same one -
+	// with its gates, or the configured set's own
+	if (theme_diagnostics.length) {
 		const reported = new Set(graph.diagnostics.map((d) => d.message));
 		for (const d of theme_diagnostics) {
 			if (reported.has(d.message)) continue;

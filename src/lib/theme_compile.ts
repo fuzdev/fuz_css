@@ -48,8 +48,9 @@ export interface CompileThemeOptions {
 	 * knob, role, or color stop, and a variable of the build's own that a role
 	 * points at. Only what a gate reads reaches the report, so a folded
 	 * variable no gate reads changes nothing, and one the gates read but can't
-	 * evaluate lands in `unchecked`. The lint runs on the theme as authored,
-	 * and the theme comes back unfolded. A partial set mirrors only what it
+	 * evaluate lands in `unchecked`. The lint knows the set's names, so a
+	 * theme may set a variable of the build's own, and the theme comes back
+	 * unfolded. A partial set mirrors only what it
 	 * contains, and the gates still measure the default for anything it leaves
 	 * out. A name the set repeats counts as its last entry, the one that
 	 * renders.
@@ -75,7 +76,7 @@ export const compile_theme = (theme: Theme, options: CompileThemeOptions = {}): 
 		theme,
 		scheme_mirror: stance ? compute_scheme_mirror(stance, variables) : undefined,
 		gates: gate_theme(measured),
-		lint: lint_theme(theme)
+		lint: lint_theme(theme, { variables })
 	};
 };
 

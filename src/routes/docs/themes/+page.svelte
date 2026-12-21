@@ -276,11 +276,12 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 		<TomeSectionHeader text="Validating and compiling themes" />
 		<p>
 			<code>lint_theme(theme)</code> in <ModuleLink module_path="theme_lint.ts" /> is the structural
-			lint. Unknown variable names are errors, and everything else it flags is an advisory warning:
-			type and range mismatches on the knob-tier variables, a dark slot under a single-scheme
-			stance, and intent bindings that put the accent beside a status hue or drop a palette slot's
-			chroma character. It returns an array of issues, each carrying a <code>code</code> that names
-			the check behind it - empty means the theme is structurally sound.
+			lint. Unknown variable names are errors, naming the nearest known name when one is close, and
+			everything else it flags is an advisory warning: type and range mismatches on the knob-tier
+			variables, a dark slot under a single-scheme stance, and intent bindings that put the accent
+			beside a status hue or drop a palette slot's chroma character. It returns an array of issues,
+			each carrying a <code>code</code> that names the check behind it - empty means the theme is
+			structurally sound.
 		</p>
 		<p>
 			<code>gate_theme(theme)</code> in <ModuleLink module_path="theme_gates.ts" /> runs the gamut,
@@ -333,8 +334,12 @@ test('my theme clears the accessibility gates', () => {
 			<code>{'{theme, scheme_mirror, lint, gates}'}</code>, which renders as
 			<code>render_theme_style(compiled)</code>. Pass a build's configured set,
 			<code>compile_theme(theme, {'{variables}'})</code>, to measure what a build with those
-			<code>variables</code> bakes. A build that bakes a theme reports its gate failures as warnings
-			and its <code>lint_theme</code> issues as errors and warnings.
+			<code>variables</code> bakes and lint the theme knowing their names, so a theme may set a
+			variable of the build's own; <code>lint_theme(theme, {'{variables}'})</code> takes them too. A
+			build that bakes a theme reports its gate failures as warnings and its <code>lint_theme</code>
+			issues as errors and warnings. A build that configures <code>variables</code> with no theme is
+			gated all the same, reporting warnings with the subject <code>variables</code>, since a retune
+			through a <code>variables</code> callback renders like the same retune in a theme.
 		</p>
 		<p>
 			fuz_css gates its own themes with these functions in its test suite, every theme alone and

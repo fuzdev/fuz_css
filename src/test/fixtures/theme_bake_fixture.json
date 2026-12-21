@@ -14,7 +14,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"base\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.363 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.388 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.393 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.393 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.417 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.417 against 4.5); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); and 87 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "base",
 					"locations": null
 				}
@@ -36,7 +36,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"guestbook\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.368 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.383 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.395 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.395 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.41 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.41 against 4.5); contrast dark palette_g_60 on ink_10 over ink_10 (4.45 against 4.5); contrast dark palette_c_60 on ink_10 over ink_10 (4.494 against 4.5); and 84 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "guestbook",
 					"locations": null
 				}
@@ -58,7 +58,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"high contrast\" fails accessibility gates: contrast light palette_j_60 on shade_10 (5.83 against 6); contrast light palette_i_60 on shade_10 (5.866 against 6); contrast light info_60 on shade_10 (5.866 against 6); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); gamut dark palette_j_60 (0.893 against 0.0001); gamut light palette_j_40 (0.806 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); and 84 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "high contrast",
 					"locations": null
 				}
@@ -88,7 +88,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"marquee\" fails accessibility gates: gamut dark palette_i_50 (0.659 against 0.0001); gamut dark palette_j_50 (0.505 against 0.0001); gamut dark palette_i_40 (0.449 against 0.0001); gamut dark palette_j_40 (0.344 against 0.0001); gamut dark palette_i_60 (0.287 against 0.0001); gamut dark palette_i_30 (0.281 against 0.0001); gamut dark palette_j_30 (0.215 against 0.0001); gamut dark palette_i_20 (0.153 against 0.0001); and 28 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "marquee",
 					"locations": null
 				}
@@ -102,7 +102,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"marquee\" fails accessibility gates: gamut dark palette_i_60 (0.911 against 0.0001); gamut dark palette_j_60 (0.698 against 0.0001); gamut dark palette_i_50 (0.659 against 0.0001); gamut dark palette_j_50 (0.505 against 0.0001); gamut dark palette_i_40 (0.449 against 0.0001); gamut dark palette_j_40 (0.344 against 0.0001); gamut dark palette_i_30 (0.281 against 0.0001); gamut dark palette_j_30 (0.215 against 0.0001); and 34 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "marquee",
 					"locations": null
 				}
@@ -136,7 +136,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"pebble\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.364 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.382 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.393 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.393 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.412 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.412 against 4.5); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); and 87 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "pebble",
 					"locations": null
 				}
@@ -158,7 +158,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"phosphor\" fails accessibility gates: contrast dark palette_g_60 on ink_10 over ink_10 (4.451 against 4.5); contrast dark palette_c_60 on ink_10 over ink_10 (4.494 against 4.5); contrast dark negative_60 on ink_10 over ink_10 (4.494 against 4.5); gamut dark palette_i_60 (1.129 against 0.0001); gamut dark palette_j_60 (0.911 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); gamut dark palette_j_50 (0.646 against 0.0001); gamut dark palette_i_40 (0.546 against 0.0001); and 39 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "phosphor",
 					"locations": null
 				}
@@ -180,7 +180,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"signage\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.36 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.379 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.389 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.389 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.409 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.409 against 4.5); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); and 87 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "signage",
 					"locations": null
 				}
@@ -202,7 +202,7 @@
 					"code": "theme_gate_failed",
 					"level": "warning",
 					"message": "Baked theme \"zine\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.351 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.373 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.381 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.381 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.404 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.404 against 4.5); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); and 87 more",
-					"suggestion": "Run compile_theme on the theme and read its gates, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or keep the failures if the theme gives them up knowingly.",
 					"identifier": "zine",
 					"locations": null
 				}

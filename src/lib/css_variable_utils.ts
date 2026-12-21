@@ -3,12 +3,15 @@
  *
  * Provides shared helper functions for extracting CSS custom property references
  * from CSS strings, for the base-style index, the variable graph, generated
- * classes, and the Vite plugin's source scans.
+ * classes, and the Vite plugin's source scans, plus the similarity metric
+ * behind a misspelled variable's suggested name.
  *
  * @internal
  *
  * @module
  */
+
+import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
 
 /**
  * Pattern for matching CSS variable references: `var(--name)` or `var(--name, fallback)`.
@@ -152,4 +155,55 @@ export const strip_css_comments = (css: string): string => {
 		i++;
 	}
 	return result + css.slice(kept_from);
+};
+
+/**
+ * Computes normalized string similarity (0-1, where 1 = identical).
+ *
+ * Uses Levenshtein distance because variable names are long and follow
+ * consistent naming patterns (e.g., "palette_a_50", "border_radius_md"), where
+ * it detects single-character insertions and deletions well.
+ */
+const string_similarity = (a: string, b: string): number => {
+	const max_len = Math.max(a.length, b.length);
+	if (max_len === 0) return 1;
+	return 1 - levenshtein_distance(a, b) / max_len;
+};
+
+/**
+ * Minimum similarity threshold to consider a variable name a likely typo.
+ *
+ * Set to 0.85, a high bar, because:
+ * - Variable names are long, so small edit distances are more significant
+ * - Many variables share prefixes (palette_a_10, palette_a_20, etc.) so a lower
+ *   threshold would suggest unrelated variables
+ * - User-defined variables shouldn't trigger false "did you mean?" suggestions
+ */
+const TYPO_SIMILARITY_THRESHOLD = 0.85;
+
+/**
+ * Finds the name most similar to `name` among `names`, for a "did you mean"
+ * suggestion on a misspelled variable. A leaf, so the variable graph and the
+ * theme lint share one metric without importing each other.
+ *
+ * @param name - the misspelled name
+ * @param names - the known names
+ * @returns the most similar name, or null if none is similar enough
+ */
+export const find_similar_variable_name = (
+	name: string,
+	names: Iterable<string>
+): string | null => {
+	let best_match: string | null = null;
+	let best_similarity = TYPO_SIMILARITY_THRESHOLD;
+
+	for (const known of names) {
+		const similarity = string_similarity(name, known);
+		if (similarity > best_similarity) {
+			best_similarity = similarity;
+			best_match = known;
+		}
+	}
+
+	return best_match;
 };

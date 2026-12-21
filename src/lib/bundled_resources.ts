@@ -50,6 +50,11 @@ export interface CreateBundledResourcesOptions {
 	 * the mirror `bake_theme` (`theme_bake.ts`) derives for it.
 	 */
 	theme?: Theme | null;
+	/**
+	 * Whether the app configured `variables` (an array or a callback), so a
+	 * build with no `theme` still gates them (`gate_configured_variables`).
+	 */
+	gate_variables?: boolean;
 	/** Filesystem deps for loading the default `style.css`. */
 	deps: FsDeps;
 }
@@ -64,7 +69,7 @@ export interface CreateBundledResourcesOptions {
 export const create_bundled_resources = async (
 	options: CreateBundledResourcesOptions
 ): Promise<BundledCssResources> => {
-	const { base_css, variables = default_variables, theme, deps } = options;
+	const { base_css, variables = default_variables, theme, gate_variables, deps } = options;
 
 	let style_rule_index: StyleRuleIndex;
 	if (typeof base_css === 'string') {
@@ -88,6 +93,6 @@ export const create_bundled_resources = async (
 
 	return {
 		style_rule_index,
-		variable_graph: build_baked_variable_graph(variables, theme)
+		variable_graph: build_baked_variable_graph(variables, theme, gate_variables)
 	};
 };

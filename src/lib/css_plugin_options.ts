@@ -336,6 +336,13 @@ export interface CssOutputOptions {
 	 * doesn't return an array fails generator creation. A name repeated in
 	 * either form keeps its last entry.
 	 *
+	 * A configured set is gated as a theme is, with no `theme` too: a
+	 * callback's retunes render like the same retunes in a theme, so the
+	 * accessibility gates measure them and report `theme_gate_failed` and
+	 * `theme_gate_unchecked` warnings with the subject `variables`. They
+	 * aren't linted, since a retune belongs in `theme`, where the lint checks
+	 * it by name.
+	 *
 	 * The resolved set is the whole theme: only variables in it are emitted,
 	 * and only the ones the output references. Base styles that reference a
 	 * variable the fuz_css defaults define but this set lacks - with `null`,
@@ -425,9 +432,10 @@ export interface CssOutputOptions {
 	 *   worst first, and a stanced theme lists only its stanced scheme's. A
 	 *   theme can fail a gate knowingly: marquee bakes with a gamut warning,
 	 *   since it leaves sRGB on purpose
-	 * - the lint: `lint_theme` runs over the theme, each issue a
-	 *   `theme_lint` diagnostic at its own level - an unknown variable is an
-	 *   error, the knob range and type checks are warnings
+	 * - the lint: `lint_theme` runs over the theme, knowing the configured
+	 *   `variables`' names, each issue a `theme_lint` diagnostic at its own
+	 *   level - an unknown variable is an error naming the nearest known one,
+	 *   the knob range and type checks are warnings
 	 *
 	 * The baked values become the output's defaults, so a runtime theme can't
 	 * revert to the pre-bake appearance by being empty - the base theme

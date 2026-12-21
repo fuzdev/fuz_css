@@ -9,7 +9,7 @@
 
 import * as s from '@fuzdev/fuz_schema/schema.ts';
 
-import { INTERNAL_VARIABLE_NAME_MATCHER, Theme } from './variable.ts';
+import { INTERNAL_VARIABLE_NAME_MATCHER, Theme, type StyleVariable } from './variable.ts';
 import { to_theme_stance } from './theme.ts';
 import { default_variables } from './variables.ts';
 import { theme_knob_by_name, theme_knob_hook_names, type ThemeKnob } from './knobs.ts';
@@ -21,6 +21,7 @@ import {
 	color_scheme_variants
 } from './variable_data.ts';
 import { CSS_NUMBER_PATTERN } from './ramps.ts';
+import { find_similar_variable_name } from './css_variable_utils.ts';
 import {
 	NUMERIC_EPSILON,
 	PALETTE_LETTER_MATCHER,
@@ -93,6 +94,18 @@ export const known_theme_variable_names: ReadonlySet<string> = new Set([
 const internal_variable_names: ReadonlySet<string> = new Set(
 	default_variables.flatMap((v) => (INTERNAL_VARIABLE_NAME_MATCHER.test(v.name) ? v.name : []))
 );
+
+// the names a theme may set over a configured set: the shipped ones plus the
+// set's own, internal intermediates left out
+const to_known_names = (variables: Array<StyleVariable> | undefined): ReadonlySet<string> => {
+	if (!variables) return known_theme_variable_names;
+	const known = new Set(known_theme_variable_names);
+	for (const v of variables) {
+		const name: unknown = v?.name;
+		if (typeof name === 'string' && !INTERNAL_VARIABLE_NAME_MATCHER.test(name)) known.add(name);
+	}
+	return known;
+};
 
 //
 // lint_theme - the structural lint.
@@ -266,6 +279,19 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue =>
 };
 
 /**
+ * Options for `lint_theme`.
+ */
+export interface LintThemeOptions {
+	/**
+	 * The variable set the theme overlays, when it isn't the defaults - a
+	 * build's configured `variables`. Its names a theme may set join the
+	 * shipped ones, so a theme setting a variable of the build's own isn't
+	 * an unknown name; the internal intermediates stay out.
+	 */
+	variables?: Array<StyleVariable>;
+}
+
+/**
  * Lints a theme's structure: the `Theme` schema (errors), a known name per
  * variable (errors, with a warning instead for a contextual hook from
  * `style_hooks.ts`, which a theme shouldn't set), and advisory type/range
@@ -281,11 +307,19 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue =>
  * A shape failure returns on its own: the knob lint reads values the schema
  * hasn't vouched for, so it runs only over a theme that parsed. Takes
  * `unknown` so untrusted input (a theme restored from storage, a pasted
- * object) needs no cast to be checked.
+ * object) needs no cast to be checked. An unknown name's message suggests
+ * the nearest known one, when one is close.
+ *
+ * @param theme - the theme to lint, untrusted
+ * @param options - the variable set the theme overlays, when it isn't the defaults
  */
-export const lint_theme = (theme: unknown): Array<ThemeLintIssue> => {
+export const lint_theme = (
+	theme: unknown,
+	options: LintThemeOptions = {}
+): Array<ThemeLintIssue> => {
 	const parsed = s.parse(Theme, theme);
 	if (!parsed.ok) return parsed.issues.map((issue) => to_shape_issue(theme, issue));
+	const known = to_known_names(options.variables);
 	const issues: Array<ThemeLintIssue> = [];
 	const stance = to_theme_stance(parsed.value.scheme);
 	for (const valid of parsed.value.variables) {
@@ -302,13 +336,20 @@ export const lint_theme = (theme: unknown): Array<ThemeLintIssue> => {
 			});
 			continue;
 		}
-		if (!known_theme_variable_names.has(valid.name)) {
+		if (!known.has(valid.name)) {
+			// an internal intermediate's public spelling gets the pointer to the
+			// knobs, not a near name, which would be another internal one's
+			let detail: string;
+			if (internal_variable_names.has(`_${valid.name}`)) {
+				detail = ` - the ramp intermediates are internal (--_${valid.name}), so a theme steers the ramps through their knobs and color stops instead`;
+			} else {
+				const similar = find_similar_variable_name(valid.name, known);
+				detail = similar ? ` - did you mean "${similar}"?` : '';
+			}
 			issues.push({
 				level: 'error',
 				code: 'variable_unknown',
-				message: internal_variable_names.has(`_${valid.name}`)
-					? `unknown variable "${valid.name}" - the ramp intermediates are internal (--_${valid.name}), so a theme steers the ramps through their knobs and color stops instead`
-					: `unknown variable "${valid.name}"`,
+				message: `unknown variable "${valid.name}"${detail}`,
 				variable: valid.name
 			});
 			continue;

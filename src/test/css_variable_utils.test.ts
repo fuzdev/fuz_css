@@ -4,6 +4,7 @@ import {
 	extract_css_variables,
 	extract_declared_css_variables,
 	extract_required_css_variables,
+	find_similar_variable_name,
 	strip_css_comments
 } from '#lib/css_variable_utils.ts';
 
@@ -206,4 +207,24 @@ describe('strip_css_comments', () => {
 		const css = 'a { margin: calc(1px / 2); }';
 		assert.strictEqual(strip_css_comments(css), css);
 	});
+});
+
+describe('find_similar_variable_name', () => {
+	const NAMES = ['shade_lightness_00', 'hue_accent', 'text_color', 'brand_piedra', 'palette_a_50'];
+
+	test.each([
+		['shade_lightnes_00', 'shade_lightness_00'],
+		['hue_acent', 'hue_accent'],
+		['text_colour', 'text_color'],
+		['brand_pedra', 'brand_piedra']
+	])('suggests a near name for %s', (name, expected) => {
+		assert.strictEqual(find_similar_variable_name(name, NAMES), expected);
+	});
+
+	test.each([['hue_q'], ['not_a_variable'], ['palette_b_60']])(
+		'suggests nothing for a far name %s',
+		(name) => {
+			assert.isNull(find_similar_variable_name(name, NAMES));
+		}
+	);
 });

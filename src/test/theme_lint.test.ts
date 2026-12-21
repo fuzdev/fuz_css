@@ -5,6 +5,7 @@ import {
 	lint_theme,
 	known_theme_variable_names,
 	ACCENT_STATUS_HUE_SEPARATION,
+	type LintThemeOptions,
 	type ThemeLintCode
 } from '#lib/theme_lint.ts';
 import { resolve_theme_stance } from '#lib/theme_stance.ts';
@@ -64,6 +65,44 @@ describe('lint_theme', () => {
 					i.level === 'error' && i.code === 'variable_unknown' && i.variable === 'not_a_real_var'
 			)
 		);
+	});
+
+	test("an unknown variable's message names the nearest known one", () => {
+		const message = (name: string, options?: LintThemeOptions): string | undefined =>
+			lint_theme({ name: 't', variables: [{ name, base: '1' }] }, options).find(
+				(i) => i.code === 'variable_unknown'
+			)?.message;
+
+		assert.strictEqual(
+			message('shade_lightnes_00'),
+			'unknown variable "shade_lightnes_00" - did you mean "shade_lightness_00"?'
+		);
+		assert.strictEqual(message('not_a_variable'), 'unknown variable "not_a_variable"');
+		// a configured name is suggested too
+		assert.strictEqual(
+			message('brand_pedra', { variables: [{ name: 'brand_piedra', base: '#333' }] }),
+			'unknown variable "brand_pedra" - did you mean "brand_piedra"?'
+		);
+		// an internal intermediate's public spelling gets the pointer to the knobs alone
+		assert.strictEqual(
+			message('palette_lightness_30'),
+			'unknown variable "palette_lightness_30" - the ramp intermediates are internal (--_palette_lightness_30), so a theme steers the ramps through their knobs and color stops instead'
+		);
+	});
+
+	test("a configured set's names are known, its internal ones aside", () => {
+		const theme = { name: 't', variables: [{ name: 'brand_piedra', base: '#333' }] };
+		const unknown = (options?: LintThemeOptions) =>
+			lint_theme(theme, options)
+				.filter((i) => i.code === 'variable_unknown')
+				.map((i) => i.variable);
+
+		assert.deepEqual(unknown(), ['brand_piedra']);
+		assert.deepEqual(unknown({ variables: [{ name: 'brand_piedra', base: '#444' }] }), []);
+		// an internal configured name doesn't make its public spelling settable
+		assert.deepEqual(unknown({ variables: [{ name: '_brand_piedra', base: '#444' }] }), [
+			'brand_piedra'
+		]);
 	});
 
 	test('a malformed StyleVariable is an error', () => {

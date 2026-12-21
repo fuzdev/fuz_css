@@ -81,8 +81,8 @@ export interface SourceLocation {
  *
  * Themes:
  * - `theme_lint` - a `lint_theme` issue in the baked theme, at the issue's level
- * - `theme_gate_failed` - the baked theme fails accessibility gates
- * - `theme_gate_unchecked` - the baked theme has gate inputs the checker can't evaluate
+ * - `theme_gate_failed` - the baked theme, or a build's configured variables with no theme, fails accessibility gates
+ * - `theme_gate_unchecked` - the baked theme, or a build's configured variables with no theme, has gate inputs the checker can't evaluate
  */
 export type DiagnosticCode =
 	| 'file_parse_failed'
@@ -146,10 +146,10 @@ export interface ExtractionDiagnostic extends BaseDiagnostic {
 export interface GenerationDiagnostic extends BaseDiagnostic {
 	phase: 'generation';
 	/**
-	 * The subject - a class, variable, or theme name. A variable is named
-	 * bare, without `--` (as `exclude_variables` takes it), and a diagnostic
-	 * about the base stylesheet names its construct (`@layer foo`) or
-	 * `base_css`.
+	 * The subject - a class, variable, or theme name, or `variables` for a
+	 * configured set's gates. A variable is named bare, without `--` (as
+	 * `exclude_variables` takes it), and a diagnostic about the base
+	 * stylesheet names its construct (`@layer foo`) or `base_css`.
 	 */
 	identifier: string;
 	/** Source locations where this class was used, or null if from `additional_classes` */

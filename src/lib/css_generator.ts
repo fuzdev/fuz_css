@@ -238,6 +238,8 @@ export const create_css_generator = (
 					variables:
 						include_theme && configured_variables ? configured_variables : default_variables,
 					theme: include_theme ? theme : null,
+					// a set the app configured is gated even with no theme to bake
+					gate_variables: include_theme && variables != null,
 					deps
 				})
 			]);
