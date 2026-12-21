@@ -55,9 +55,7 @@ import {
 	PALETTE_CHROMA_KNOBS,
 	PALETTE_CHROMA_MULTIPLIERS,
 	PALETTE_HUES,
-	PALETTE_LIGHTNESS_KNOBS,
-	SHADE_LIGHTNESS_KNOBS,
-	TEXT_LIGHTNESS_KNOBS,
+	LIGHTNESS_KNOBS,
 	render_border_color_stop_css,
 	render_border_color_css,
 	render_chroma_shape_css,
@@ -86,7 +84,6 @@ import {
 	to_lightness_bound_name,
 	to_surface_luminance_name,
 	to_palette_chroma_name,
-	type LightnessRampKnobs,
 	type RampFamily
 } from './ramps.ts';
 
@@ -138,42 +135,42 @@ const contrast_intermediate_variables = (family: RampFamily): Array<StyleVariabl
 
 // a lightness ramp's endpoint/curve knobs, its contrast intermediates, then
 // its derived stops
-const lightness_ramp_variables = (
-	family: RampFamily,
-	knobs: Record<ColorScheme, LightnessRampKnobs>
-): Array<StyleVariable> => [
-	{
-		name: `${family}_lightness_00`,
-		base: String(knobs.light.lightness_00),
-		dark: String(knobs.dark.lightness_00)
-	},
-	{
-		name: `${family}_lightness_100`,
-		base: String(knobs.light.lightness_100),
-		dark: String(knobs.dark.lightness_100)
-	},
-	{
-		name: `${family}_lightness_curve`,
-		base: String(knobs.light.curve),
-		dark: String(knobs.dark.curve)
-	},
-	...contrast_intermediate_variables(family),
-	...(family === 'shade'
-		? derived_lightness_stops.map((stop) => ({
-				name: to_lightness_stop_name(family, stop),
-				base: render_lightness_stop_css(family, stop)
-			}))
-		: [
-				scheme_variable(to_lightness_bound_name(family), (scheme) =>
-					render_lightness_bound_css(family, scheme)
-				),
-				...derived_lightness_stops.map((stop) =>
-					scheme_variable(to_lightness_stop_name(family, stop), (scheme) =>
-						render_floored_lightness_stop_css(family, stop, scheme)
+const lightness_ramp_variables = (family: RampFamily): Array<StyleVariable> => {
+	const knobs = LIGHTNESS_KNOBS[family];
+	return [
+		{
+			name: `${family}_lightness_00`,
+			base: String(knobs.light.lightness_00),
+			dark: String(knobs.dark.lightness_00)
+		},
+		{
+			name: `${family}_lightness_100`,
+			base: String(knobs.light.lightness_100),
+			dark: String(knobs.dark.lightness_100)
+		},
+		{
+			name: `${family}_lightness_curve`,
+			base: String(knobs.light.curve),
+			dark: String(knobs.dark.curve)
+		},
+		...contrast_intermediate_variables(family),
+		...(family === 'shade'
+			? derived_lightness_stops.map((stop) => ({
+					name: to_lightness_stop_name(family, stop),
+					base: render_lightness_stop_css(family, stop)
+				}))
+			: [
+					scheme_variable(to_lightness_bound_name(family), (scheme) =>
+						render_lightness_bound_css(family, scheme)
+					),
+					...derived_lightness_stops.map((stop) =>
+						scheme_variable(to_lightness_stop_name(family, stop), (scheme) =>
+							render_floored_lightness_stop_css(family, stop, scheme)
+						)
 					)
-				)
-			])
-];
+				])
+	];
+};
 
 // the full stop scale for one hue slot - a palette letter's stops take the
 // `palette_` prefix (`palette_a_50`), an intent's are bare (`accent_50`)
@@ -414,7 +411,7 @@ export const default_variables: Array<StyleVariable> = [
 	then the derived intermediate stops
 
 	*/
-	...lightness_ramp_variables('palette', PALETTE_LIGHTNESS_KNOBS),
+	...lightness_ramp_variables('palette'),
 
 	/*
 
@@ -469,7 +466,7 @@ export const default_variables: Array<StyleVariable> = [
 	// Untinted adaptive extremes
 	{ name: 'shade_min', base: '#fff', dark: '#000' },
 	{ name: 'shade_max', base: '#000', dark: '#fff' },
-	...lightness_ramp_variables('shade', SHADE_LIGHTNESS_KNOBS),
+	...lightness_ramp_variables('shade'),
 	// the ground tint the near-ground stops read: `shade_chroma_00` held to
 	// sRGB at the ground's lightness (see `shade_ground_chroma`)
 	{ name: SHADE_GROUND_CHROMA_NAME, base: render_shade_ground_chroma_css() },
@@ -533,7 +530,7 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'text_max', base: '#000', dark: '#fff' },
 
 	{ name: 'text_color', base: 'var(--text_80)' },
-	...lightness_ramp_variables('text', TEXT_LIGHTNESS_KNOBS),
+	...lightness_ramp_variables('text'),
 	...neutral_scale_variables('text'),
 	{ name: 'text_disabled', base: 'var(--text_40)' },
 

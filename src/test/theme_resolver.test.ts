@@ -9,11 +9,10 @@ import type { ColorScheme } from '#lib/variable_data.ts';
 import {
 	PALETTE_HUES,
 	PALETTE_CHROMA_MULTIPLIERS,
-	SHADE_LIGHTNESS_KNOBS,
+	LIGHTNESS_KNOBS,
 	PALETTE_CHROMA_KNOBS,
 	NEUTRAL_CHROMA,
 	BORDER_CHROMA_MULTIPLIER,
-	PALETTE_LIGHTNESS_KNOBS,
 	ramp_lightness,
 	ramp_chroma,
 	ramp_chroma_shape,
@@ -146,7 +145,7 @@ describe('create_theme_resolver', () => {
 		// the mirror still resolves through: light reads the dark default
 		assert.strictEqual(
 			resolver.resolve('shade_lightness_00', 'light'),
-			SHADE_LIGHTNESS_KNOBS.dark.lightness_00
+			LIGHTNESS_KNOBS.shade.dark.lightness_00
 		);
 	});
 
@@ -170,7 +169,7 @@ describe('scheme stance', () => {
 		const theme: Theme = { name: 't', variables: [], scheme: 'dark' };
 		assert.strictEqual(
 			resolve_theme_knob(theme, 'shade_lightness_00', 'light'),
-			SHADE_LIGHTNESS_KNOBS.dark.lightness_00
+			LIGHTNESS_KNOBS.shade.dark.lightness_00
 		);
 		assert.strictEqual(
 			resolve_theme_knob(theme, 'palette_chroma_max', 'light'),
@@ -227,7 +226,7 @@ describe('ramp intermediates', () => {
 		const defaults = create_theme_resolver({ name: 't', variables: [] });
 		assert.closeTo(
 			defaults.resolve('_palette_lightness_30', 'light')!,
-			ramp_lightness(PALETTE_LIGHTNESS_KNOBS.light, '30'),
+			ramp_lightness(LIGHTNESS_KNOBS.palette.light, '30'),
 			1e-12
 		);
 		assert.closeTo(
@@ -235,7 +234,7 @@ describe('ramp intermediates', () => {
 			ramp_chroma(
 				'40',
 				PALETTE_CHROMA_KNOBS.light,
-				ramp_lightness(PALETTE_LIGHTNESS_KNOBS.light, '40')
+				ramp_lightness(LIGHTNESS_KNOBS.palette.light, '40')
 			),
 			1e-12
 		);

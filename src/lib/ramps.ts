@@ -103,40 +103,33 @@ export const PALETTE_CHROMA_MULTIPLIERS: Readonly<Record<PaletteVariant, number>
 	j: 1
 };
 
-/** Fitted lightness knobs for the palette (`palette_X_NN`) ramps. */
-export const PALETTE_LIGHTNESS_KNOBS: Readonly<Record<ColorScheme, Readonly<LightnessRampKnobs>>> =
-	{
-		light: { lightness_00: 0.985, lightness_100: 0.116, curve: 1.15 },
-		dark: { lightness_00: 0.147, lightness_100: 0.971, curve: 0.76 }
-	};
-
 /**
- * Lightness knobs for the shade (surface) ramps. The endpoints are fitted;
- * the curves sit above the fit, holding the near-ground stops - the
- * surfaces raised off the page - close to the ground in both schemes.
+ * Lightness knobs per ramp family, each with a slot per scheme: the endpoints
+ * (`--palette_lightness_00`, `--palette_lightness_100`) and the curve between
+ * them (`--palette_lightness_curve`), and the shade and text twins.
  */
-export const SHADE_LIGHTNESS_KNOBS: Readonly<Record<ColorScheme, Readonly<LightnessRampKnobs>>> = {
-	light: { lightness_00: 0.97, lightness_100: 0.171, curve: 1.25 },
-	dark: { lightness_00: 0.171, lightness_100: 0.97, curve: 1.2 }
-};
-
-/**
- * Lightness knobs for the text ramps. The endpoints are fitted; the curves
- * put stop 50, the muted text stop, at AA on a single raised surface without
- * leaning on its contrast floor (`CONTRAST_FLOORS`).
- */
-export const TEXT_LIGHTNESS_KNOBS: Readonly<Record<ColorScheme, Readonly<LightnessRampKnobs>>> = {
-	light: { lightness_00: 0.97, lightness_100: 0.146, curve: 0.83 },
-	dark: { lightness_00: 0.146, lightness_100: 0.97, curve: 0.78 }
-};
-
-/** The lightness ramp knobs by family, for lookups keyed on a `RampFamily`. */
 export const LIGHTNESS_KNOBS: Readonly<
 	Record<RampFamily, Readonly<Record<ColorScheme, Readonly<LightnessRampKnobs>>>>
 > = {
-	palette: PALETTE_LIGHTNESS_KNOBS,
-	shade: SHADE_LIGHTNESS_KNOBS,
-	text: TEXT_LIGHTNESS_KNOBS
+	// the palette (`palette_X_NN`) ramps, fitted
+	palette: {
+		light: { lightness_00: 0.985, lightness_100: 0.116, curve: 1.15 },
+		dark: { lightness_00: 0.147, lightness_100: 0.971, curve: 0.76 }
+	},
+	// the shade (surface) ramps: the endpoints are fitted; the curves sit above
+	// the fit, holding the near-ground stops - the surfaces raised off the
+	// page - close to the ground in both schemes
+	shade: {
+		light: { lightness_00: 0.97, lightness_100: 0.171, curve: 1.25 },
+		dark: { lightness_00: 0.171, lightness_100: 0.97, curve: 1.2 }
+	},
+	// the text ramps: the endpoints are fitted; the curves put stop 50, the
+	// muted text stop, at AA on a single raised surface without leaning on its
+	// contrast floor (`CONTRAST_FLOORS`)
+	text: {
+		light: { lightness_00: 0.97, lightness_100: 0.146, curve: 0.83 },
+		dark: { lightness_00: 0.146, lightness_100: 0.97, curve: 0.78 }
+	}
 };
 
 /**
@@ -454,7 +447,7 @@ export const HUE_LUMINANCE: Readonly<{ min: number; max: number }> = { min: 0.93
  * How far a tint moves a surface's luminance, as a share of it per unit of
  * chroma over lightness, at the worst hue - the slope `HUE_LUMINANCE` follows.
  */
-export const SURFACE_TINT_LUMINANCE = 0.39;
+const SURFACE_TINT_LUMINANCE = 0.39;
 
 // the `ink_10` overlay's alpha, read from the table the gates composite the overlay with
 const SURFACE_WASH_ALPHA = Number.parseInt(OVERLAY_ALPHAS['10'].hex, 16) / 255;
@@ -480,7 +473,7 @@ export const SURFACE_WASH: Readonly<
  * (`SURFACE_WASH`) is `base + slope * lightness ** 3` there, up to `end`. Only
  * dark grounds reach it.
  */
-export const SRGB_LINEAR_SEGMENT: Readonly<{ base: number; slope: number; end: number }> = {
+const SRGB_LINEAR_SEGMENT: Readonly<{ base: number; slope: number; end: number }> = {
 	base: 0.0521,
 	slope: 12.246,
 	end: 0.0901
@@ -651,12 +644,11 @@ export type ShadowTint = 'bright' | 'dim';
  * renders on `--hue_neutral`, so a retinted neutral recolors shadows with
  * the surfaces.
  */
-export const SHADOW_TINTS: Readonly<
-	Record<ShadowTint, Readonly<{ lightness: number; chroma: number }>>
-> = {
-	bright: { lightness: 0.955, chroma: 0.003 },
-	dim: { lightness: 0.863, chroma: 0.009 }
-};
+const SHADOW_TINTS: Readonly<Record<ShadowTint, Readonly<{ lightness: number; chroma: number }>>> =
+	{
+		bright: { lightness: 0.955, chroma: 0.003 },
+		dim: { lightness: 0.863, chroma: 0.009 }
+	};
 
 /** Renders a `SHADOW_TINTS` entry as `oklch()` on the neutral hue. */
 export const render_shadow_tint_css = (tint: ShadowTint): string => {
@@ -758,7 +750,7 @@ export const BORDER_CONTRAST_REST_SHARE = 0.25;
  * with margin to spare, and a control on the first raised surface
  * (`shade_10`) clears it too, in both schemes.
  */
-export const BORDER_CONTRAST_GAIN = (1 - BORDER_CONTRAST_REST_SHARE) / HIGH_CONTRAST;
+const BORDER_CONTRAST_GAIN = (1 - BORDER_CONTRAST_REST_SHARE) / HIGH_CONTRAST;
 
 /**
  * The share of the `reach` stop in the default control border at an
@@ -878,7 +870,7 @@ const default_floored_lightness = (
 	stop: NumericScaleVariant,
 	scheme: ColorScheme
 ): number => {
-	const shade = contrast_lightness_knobs('shade', SHADE_LIGHTNESS_KNOBS[scheme], CONTRAST, scheme);
+	const shade = contrast_lightness_knobs('shade', LIGHTNESS_KNOBS.shade[scheme], CONTRAST, scheme);
 	const chroma_00 = shade_ground_chroma(SHADE_CHROMA_00, shade.lightness_00);
 	const inputs: SurfaceInputs = {
 		lightness_00: shade.lightness_00,
@@ -929,7 +921,7 @@ export const palette_stop_oklch = (
  * Computes the default OKLCH color of a shade stop (`--shade_NN`).
  */
 export const shade_stop_oklch = (stop: NumericScaleVariant, scheme: ColorScheme): Oklch => {
-	const knobs = contrast_lightness_knobs('shade', SHADE_LIGHTNESS_KNOBS[scheme], CONTRAST, scheme);
+	const knobs = contrast_lightness_knobs('shade', LIGHTNESS_KNOBS.shade[scheme], CONTRAST, scheme);
 	return neutral_color_oklch(
 		ramp_lightness(knobs, stop),
 		NEUTRAL_CHROMA[scheme],

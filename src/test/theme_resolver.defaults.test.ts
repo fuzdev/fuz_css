@@ -18,8 +18,7 @@ import {
 	CONTRAST_CURVE_BEND,
 	CONTRAST_GROUND_END,
 	HIGH_CONTRAST,
-	SHADE_LIGHTNESS_KNOBS,
-	TEXT_LIGHTNESS_KNOBS,
+	LIGHTNESS_KNOBS,
 	ramp_lightness,
 	floored_ramp_lightness,
 	to_lightness_stop_name
@@ -124,8 +123,8 @@ describe('create_theme_resolver defaults', () => {
 			variables: [{ name: 'contrast', base: String(c) }]
 		});
 		for (const scheme of color_scheme_variants) {
-			const shade = SHADE_LIGHTNESS_KNOBS[scheme];
-			const text = TEXT_LIGHTNESS_KNOBS[scheme];
+			const shade = LIGHTNESS_KNOBS.shade[scheme];
+			const text = LIGHTNESS_KNOBS.text[scheme];
 			const end = CONTRAST_GROUND_END[scheme];
 			const ground = shade.lightness_00 + (end - shade.lightness_00) * c;
 			const shade_curve = shade.curve * (1 - CONTRAST_CURVE_BEND.shade * c);
@@ -175,7 +174,7 @@ describe('create_theme_resolver defaults', () => {
 		// the curves still bend
 		assert.closeTo(
 			resolver.resolve('_shade_lightness_curve', 'dark')!,
-			SHADE_LIGHTNESS_KNOBS.dark.curve * (1 - CONTRAST_CURVE_BEND.shade * 0.5),
+			LIGHTNESS_KNOBS.shade.dark.curve * (1 - CONTRAST_CURVE_BEND.shade * 0.5),
 			1e-12
 		);
 	});
@@ -187,7 +186,7 @@ describe('create_theme_resolver defaults', () => {
 			...marquee_theme,
 			variables: [...marquee_theme.variables, { name: 'contrast', base: String(HIGH_CONTRAST) }]
 		});
-		const own = SHADE_LIGHTNESS_KNOBS.dark.lightness_00;
+		const own = LIGHTNESS_KNOBS.shade.dark.lightness_00;
 		assert.strictEqual(own, 0.171);
 		for (const scheme of color_scheme_variants) {
 			assert.strictEqual(high.resolve('_contrast_ground_end', scheme), CONTRAST_GROUND_END.dark);
