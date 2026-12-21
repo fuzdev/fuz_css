@@ -16,22 +16,49 @@
  * Configuration options that accept both `undefined` and `null` follow this pattern:
  *
  * - **`undefined`** - Use framework defaults. The feature is enabled with standard behavior.
- * - **`null`** - Explicitly omit the set: no base styles or theme output for
- *   that layer, and no static classes or interpreters for the class options.
+ * - **`null`** - Explicitly omit the set: no base styles or theme for that
+ *   layer anywhere, and no static classes or interpreters for the class
+ *   options.
  *
  * This applies to `BaseCssOption`, `VariablesOption`,
  * `ClassDefinitionsOption`, and `ClassInterpretersOption`.
  *
- * Setting both to `null` enables "utility-only mode" where you manage
- * your own theme and base styles via direct imports (`@fuzdev/fuz_css/style.css`
- * and `theme.css`, which include all content).
+ * ## Imported stylesheets
  *
- * The two are checked against each other: base styles that reference a theme
- * variable nothing defines raise the `base_css_variables_undefined` error,
- * whether `variables` is `null` or a callback's set missing some of the
- * defaults. To
- * bundle every variable instead, keep `variables` and set
- * `additional_variables: 'all'`.
+ * `imported` says the app loads fuz_css's own `style.css`, `theme.css`, or
+ * both itself, so the generator ships no output for that layer while still
+ * knowing it is there: `imported: 'base'` keeps pulling the theme variables
+ * the default rules for detected elements and classes read, and
+ * `imported: 'theme'` takes every default variable as defined. `imported:
+ * 'all'` is utility-only mode, where the generator ships utility classes
+ * alone over the two imported stylesheets (`@fuzdev/fuz_css/style.css` and
+ * `theme.css`, which include all content).
+ *
+ * `null` and `imported` differ in what the generator assumes: `base_css:
+ * null` means no base styles at all, so the theme ships only what the
+ * utility classes and the source read, while `imported: 'base'` means the
+ * default ones are present.
+ *
+ * Comment hints and `additional_classes` are checked the same way in every
+ * mode, against the stylesheet and variable set in effect: the configured
+ * ones when a layer is bundled, the defaults otherwise. A typo errors in
+ * every mode, and a valid hint never does; the mode decides only what ships.
+ *
+ * ## Contradictions
+ *
+ * An option that a combination leaves without effect fails generator
+ * creation, naming the two and why: an option for a layer `imported` names
+ * (`base_css: null` and `variables: null` included), `theme` or
+ * `additional_variables` with no theme output, `exclude_variables` with
+ * neither a theme nor bundled base styles to apply to, and
+ * `additional_elements` or `exclude_elements` with no base styles in effect
+ * or nothing for them to steer.
+ *
+ * The bundled layers are checked against each other: base styles that
+ * reference a theme variable nothing defines raise the
+ * `base_css_variables_undefined` error, whether `variables` is `null` or a
+ * callback's set missing some of the defaults. To bundle every variable
+ * instead, keep `variables` and set `additional_variables: 'all'`.
  *
  * ## One merge rule
  *
@@ -192,7 +219,8 @@ export interface CssClassOptions {
  *
  * Supports four forms:
  * - `undefined` - Use default `style.css` (framework defaults)
- * - `null` - Disable base styles entirely (explicit opt-out)
+ * - `null` - No base styles at all (for a stylesheet the app imports, use
+ *   `imported: 'base'`)
  * - `string` - CSS appended to the defaults
  * - `(default_css) => string` - Callback returning the whole stylesheet,
  *   which receives the default CSS; `() => my_css` replaces it
@@ -203,11 +231,19 @@ export interface CssClassOptions {
 export type BaseCssOption = string | ((default_css: string) => string) | null | undefined;
 
 /**
+ * Type for the imported option: which of fuz_css's own stylesheets the app
+ * loads itself, `style.css` (`'base'`), `theme.css` (`'theme'`), or both
+ * (`'all'`).
+ */
+export type ImportedOption = 'base' | 'theme' | 'all';
+
+/**
  * Type for the variables option used by the generator.
  *
  * Supports four forms:
  * - `undefined` - Use default variables (framework defaults)
- * - `null` - Disable theme generation entirely (explicit opt-out)
+ * - `null` - No theme output (for a stylesheet the app imports, use
+ *   `imported: 'theme'`)
  * - `Array<StyleVariable>` - The app's own variables, added to the defaults
  * - `(defaults) => Array<StyleVariable>` - Callback returning the whole set,
  *   which receives a copy of the defaults
@@ -228,7 +264,12 @@ export interface CssOutputOptions {
 	/**
 	 * Base styles (element defaults) configuration.
 	 * - `undefined` (default): Use default style.css
-	 * - `null`: Disable base styles entirely
+	 * - `null`: No base styles at all, so the theme ships only what the
+	 *   utility classes and the source read. With a theme in effect, bundled
+	 *   or imported, the default stylesheet's root-level OS preference
+	 *   mappings still ship, so the theme follows `prefers-reduced-motion` and
+	 *   `prefers-contrast`; the forced-colors restatements of element rules
+	 *   go with the base styles
 	 * - `string`: CSS appended to the defaults
 	 * - `(default_css) => string`: Callback returning the whole stylesheet
 	 *
@@ -280,7 +321,7 @@ export interface CssOutputOptions {
 	/**
 	 * Theme variables configuration.
 	 * - `undefined` (default): Use default variables from fuz_css
-	 * - `null`: Disable theme entirely
+	 * - `null`: No theme output
 	 * - `Array<StyleVariable>`: The app's own variables, added to the defaults
 	 * - `(defaults) => Array<StyleVariable>`: Callback returning the whole set
 	 *
@@ -303,10 +344,10 @@ export interface CssOutputOptions {
 	 * Custom property names of your own are never checked.
 	 *
 	 * To fix the error, define the variables here (keep the defaults a
-	 * callback receives unless you replace what they style), or set
-	 * `base_css: null` too for utility-only mode. To pair bundled base styles
-	 * with a theme stylesheet imported separately, tell the generator the
-	 * default set is defined elsewhere through `exclude_variables`.
+	 * callback receives unless you replace what they style), or list the
+	 * ones something else defines in `exclude_variables`. To pair bundled base
+	 * styles with fuz_css's `theme.css` imported separately, set
+	 * `imported: 'theme'` instead of `variables`.
 	 *
 	 * @example
 	 * ```ts
@@ -317,13 +358,39 @@ export interface CssOutputOptions {
 	 * variables: (defaults) => defaults.map(v =>
 	 *     v.name === 'hue_a' ? { ...v, base: '30' } : v
 	 * )
-	 *
-	 * // Bundled base styles over a separately imported `theme.css`
-	 * variables: null,
-	 * exclude_variables: default_variables.map((v) => v.name)
 	 * ```
 	 */
 	variables?: VariablesOption;
+	/**
+	 * Which of fuz_css's own stylesheets the app imports itself, so the
+	 * generator ships no output for that layer:
+	 * - `'base'`: `style.css` - the theme still carries the variables the
+	 *   default rules for detected elements and classes read, and
+	 *   `additional_elements` and `exclude_elements` still steer which
+	 * - `'theme'`: `theme.css` - the bundled base styles take every default
+	 *   variable as defined; with `base_css: null`, the default stylesheet's
+	 *   root-level OS preference mappings still ship, since `theme.css` reads
+	 *   the inputs they set and has none of its own
+	 * - `'all'`: both, for utility-only mode
+	 *
+	 * An imported layer's own option (`base_css` for `'base'`, and
+	 * `variables`, `theme`, `additional_variables`, and `exclude_variables`
+	 * for `'theme'`) fails generator creation, `base_css: null` and
+	 * `variables: null` included, as does `additional_elements` or
+	 * `exclude_elements` with `'all'`, or with `'base'` and `variables: null`.
+	 *
+	 * @example
+	 * ```ts
+	 * // vite.config.ts - utility-only mode
+	 * vite_plugin_fuz_css({ imported: 'all' });
+	 *
+	 * // the entry file
+	 * import '@fuzdev/fuz_css/style.css';
+	 * import '@fuzdev/fuz_css/theme.css';
+	 * import 'virtual:fuz.css';
+	 * ```
+	 */
+	imported?: ImportedOption;
 	/**
 	 * A theme to bake into the generated CSS, overlaid onto `variables`
 	 * last-wins by name. This is how a project picks a theme statically: no JS
@@ -375,20 +442,27 @@ export interface CssOutputOptions {
 	 * Classes to always include in the output, regardless of detection.
 	 * Useful for dynamically generated class names that can't be statically extracted.
 	 * A class no class definition resolves is an error, as with a
-	 * `@fuz-classes` hint, unless base styles are bundled and a base style rule
-	 * targets it (like `selected` or `palette_a`).
+	 * `@fuz-classes` hint, unless a rule in the base stylesheet in effect
+	 * targets it (like `selected` or `palette_a`) - the bundled one, or the
+	 * default one when base styles are imported or off, where it ships
+	 * nothing.
 	 */
 	additional_classes?: Iterable<string>;
 	/**
 	 * Additional HTML elements to always include base styles for.
 	 * Use `'all'` to include all base styles regardless of detection.
 	 * Useful for elements generated at runtime via `document.createElement()`.
+	 * With `imported: 'base'` it steers which theme variables ship for the
+	 * imported rules; with no base styles in effect (`base_css: null`, or
+	 * `imported: 'all'`), or with `imported: 'base'` and `variables: null`,
+	 * where it has nothing to steer, it fails generator creation.
 	 */
 	additional_elements?: Iterable<string> | 'all';
 	/**
 	 * Additional CSS variables to always include in theme output.
 	 * Use `'all'` to include all theme variables regardless of detection.
-	 * Useful for variables referenced dynamically.
+	 * Useful for variables referenced dynamically. With no theme output
+	 * (`variables: null`, or an imported theme) it fails generator creation.
 	 */
 	additional_variables?: Iterable<string> | 'all';
 	/**
@@ -400,7 +474,10 @@ export interface CssOutputOptions {
 	 * Elements to exclude from base CSS output, even if detected.
 	 * Useful for filtering out elements you don't want styles for. It
 	 * applies under `additional_elements: 'all'` too: a rule drops when every
-	 * element it targets is excluded and it targets no class.
+	 * element it targets is excluded and it targets no class. With no
+	 * base styles in effect (`base_css: null`, or `imported: 'all'`), or with
+	 * `imported: 'base'` and `variables: null`, where it has nothing to steer,
+	 * it fails generator creation.
 	 */
 	exclude_elements?: Iterable<string>;
 	/**
@@ -410,12 +487,15 @@ export interface CssOutputOptions {
 	 * out the dependencies only it pulls in, excluding one the output
 	 * references or a shipped variable depends on is a warning when the theme
 	 * has it, and a name listed here is skipped by the
-	 * `base_css_variables_undefined` check.
+	 * `base_css_variables_undefined` check, so with `variables: null` it names
+	 * the variables something else defines for the bundled base styles. With an
+	 * imported theme, or with neither a bundled theme nor bundled base styles,
+	 * it fails generator creation.
 	 *
 	 * @example
 	 * ```ts
-	 * // every default variable is defined by a stylesheet imported separately
-	 * exclude_variables: default_variables.map((v) => v.name)
+	 * // a default variable an app stylesheet defines instead
+	 * exclude_variables: ['font_family_sans']
 	 * ```
 	 */
 	exclude_variables?: Iterable<string>;

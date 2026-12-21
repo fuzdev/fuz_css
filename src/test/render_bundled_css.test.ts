@@ -92,10 +92,9 @@ describe('render_bundled_css', () => {
 				bundled,
 				'@layer fuz.preferences {\n@media (prefers-contrast: more) {\n:root { --x: 1; }\n}\n}'
 			);
-			// the mappings set only theme variables, so they ship whenever either
-			// the theme or the base styles that consume them do
+			// the mappings are the base stylesheet's own rules, so they ship with it
 			const no_base = render_bundled_css(result, '', { include_base: false });
-			assert.include(no_base, 'fuz.preferences {');
+			assert.notInclude(no_base, 'fuz.preferences {');
 			const neither = render_bundled_css(result, '', {
 				include_base: false,
 				include_theme: false

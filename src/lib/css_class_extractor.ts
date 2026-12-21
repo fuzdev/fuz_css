@@ -43,7 +43,7 @@ export interface ExtractionData {
 	/**
 	 * Classes explicitly annotated via `@fuz-classes` comments, or null if none.
 	 * These produce errors if they can't be resolved during generation - by a
-	 * class definition or, when base styles are bundled, a base style rule.
+	 * class definition or a rule in the base stylesheet in effect.
 	 */
 	explicit_classes: Set<string> | null;
 	/** Diagnostics from the extraction phase, or null if none */

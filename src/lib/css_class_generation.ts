@@ -171,10 +171,10 @@ export interface GenerateClassesCssOptions {
 	 */
 	explicit_classes?: Set<string> | null;
 	/**
-	 * Whether the bundled base styles target a class, so an explicit class
-	 * with no utility definition still resolves - its base rules ship instead.
-	 * Null when no base styles are bundled (utility-only mode or
-	 * `base_css: null`), where such a class errors.
+	 * Whether the base styles in effect target a class, so an explicit class
+	 * with no utility definition still resolves - its base rules ship
+	 * instead, when base styles ship at all. Null when no stylesheet is known,
+	 * where such a class errors.
 	 */
 	is_base_style_class?: ((class_name: string) => boolean) | null;
 }
@@ -255,7 +255,7 @@ export const generate_classes_css = (
 
 		if (!resolved.ok) {
 			// an explicit class nothing resolves is an error, unless an attempt
-			// already reported why or the bundled base styles target it
+			// already reported why or the base styles in effect target it
 			if (is_explicit && !resolved.diagnostics.length && !is_base_style_class?.(class_name)) {
 				diagnostics.push({
 					phase: 'generation',
@@ -263,9 +263,7 @@ export const generate_classes_css = (
 					level: 'error',
 					message: 'No matching class definition found',
 					identifier: class_name,
-					suggestion: is_base_style_class
-						? 'Check spelling or add a custom class definition'
-						: 'Check spelling or add a custom class definition - a class only base styles define (like `selected`) resolves only when base styles are bundled (base_css not null)',
+					suggestion: 'Check spelling or add a custom class definition',
 					locations
 				});
 			}

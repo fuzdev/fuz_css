@@ -203,7 +203,8 @@ const color = get_dynamic_color();`}
 			<code>additional_classes</code> produce errors if they can't be resolved. This helps catch
 			typos like <code>@fuz-classes color_a_55</code> instead of <code>color_a_50</code>. A class
 			that only the base styles define, like <code>selected</code> or <code>palette_a</code>,
-			resolves when base styles are bundled, and the hint ships the base rules that target it.
+			resolves in every mode, and the hint ships the base rules that target it when base styles
+			ship.
 		</aside>
 		<p>
 			Alternatively, use the
@@ -451,16 +452,14 @@ vite_plugin_fuz_css({
 			<code>html</code>, <code>body</code>, or <code>*</code>), or a custom property of your own.
 		</p>
 		<p>
-			Define the missing variables, or for bundled base styles over a theme stylesheet you import
-			separately, declare the default set defined elsewhere:
+			Define the missing variables, list the ones something else defines in
+			<code>exclude_variables</code>, or for bundled base styles over fuz_css's
+			<code>theme.css</code> imported separately, say so:
 		</p>
 		<Code
 			lang="ts"
-			content={`import {default_variables} from '@fuzdev/fuz_css/variables.ts';
-
-vite_plugin_fuz_css({
-	variables: null,
-	exclude_variables: default_variables.map((v) => v.name),
+			content={`vite_plugin_fuz_css({
+	imported: 'theme',
 });`}
 		/>
 

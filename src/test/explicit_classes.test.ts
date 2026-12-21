@@ -159,7 +159,7 @@ describe('explicit_classes diagnostics', () => {
 		assert.notInclude(result.diagnostics[0]!.suggestion, 'base styles');
 	});
 
-	test('without bundled base styles the suggestion names them', () => {
+	test('with no stylesheet known, a base-style class errors with the one suggestion', () => {
 		const result = generate_classes_css({
 			class_names: ['selected'],
 			class_definitions: {},
@@ -169,6 +169,9 @@ describe('explicit_classes diagnostics', () => {
 		});
 
 		assert.lengthOf(result.diagnostics, 1);
-		assert.include(result.diagnostics[0]!.suggestion, 'base styles are bundled');
+		assert.strictEqual(
+			result.diagnostics[0]!.suggestion,
+			'Check spelling or add a custom class definition'
+		);
 	});
 });

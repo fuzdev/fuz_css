@@ -182,10 +182,12 @@ hints to include them explicitly:
 - `// @fuz-elements button input` - Elements to include base styles for
 - `// @fuz-variables shade_40 text_50` - CSS variables to include in theme
 
-Each produces an **error** if the item can't be resolved. A hinted class
-resolves to a class definition or interpreter or, when base styles are
-bundled, to the base rules that name it (`selected`, `palette_a`), which the
-hint then ships. An implicitly detected class that resolves to nothing is
+Each produces an **error** if the item can't be resolved, in every mode:
+hints are checked against the stylesheet and variable set in effect (the
+default ones for a layer imported or off), and the mode decides only what
+ships. A hinted class resolves to a class definition or interpreter or to
+the base rules that name it (`selected`, `palette_a`), which the hint ships
+when base styles do. An implicitly detected class that resolves to nothing is
 skipped silently, unless it's shaped like a literal or a modified class
 (`hover:bg-blue-500`), which warns, since it may belong to another CSS
 framework. A literal whose value could end its declaration warns (an error
@@ -328,9 +330,11 @@ declare module 'virtual:fuz.css';
 
 ### Utility-only mode
 
-For projects managing their own theme/base styles, set `base_css: null` and
-`variables: null` in the plugin options, then import package CSS separately
-(`@fuzdev/fuz_css/style.css` and `theme.css` include everything).
+For projects that import fuz_css's stylesheets themselves, set
+`imported: 'all'` in the plugin options, then import package CSS separately
+(`@fuzdev/fuz_css/style.css` and `theme.css` include everything);
+`imported: 'base'` or `'theme'` imports one and bundles the other. `null`
+for `base_css` or `variables` means none of that layer, not an import.
 
 ### Customization
 
@@ -340,7 +344,9 @@ with a default set, `base_css`, `variables`, `class_definitions`, and
 `class_interpreters`, which share one merge rule: a value adds to the
 defaults (an appended stylesheet, the app's own variables, a record merged
 over the definitions, interpreters run ahead of the literal one), a callback
-derives the whole set from a copy, and `null` omits it. Every diagnostic carries a
+derives the whole set from a copy, and `null` omits it. An option a
+combination leaves without effect (one for an `imported` layer, `theme`
+with no theme output) throws at creation. Every diagnostic carries a
 `code` from the closed `DiagnosticCode` union (`diagnostics.ts`), dispatched
 by `on_error`/`on_warning`. `src/lib/css_plugin_options.ts` has the full set
 and their contracts.

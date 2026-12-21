@@ -17,7 +17,7 @@ import { css_class_definitions } from '#lib/css_class_definitions.ts';
 import { css_class_interpreters } from '#lib/css_class_interpreters.ts';
 import { default_fs_deps } from '#lib/deps_defaults.ts';
 import { load_default_style_css } from '#lib/style_rule_parser.ts';
-import type { BaseCssOption, VariablesOption } from '#lib/css_plugin_options.ts';
+import type { BaseCssOption, ImportedOption, VariablesOption } from '#lib/css_plugin_options.ts';
 import { default_variables } from '#lib/variables.ts';
 import { resolve_variables_option } from '#lib/variable_graph.ts';
 
@@ -38,6 +38,7 @@ interface GenerateOptions {
 	classes?: Array<string>;
 	additional_elements?: 'all';
 	exclude_variables?: Array<string>;
+	imported?: ImportedOption;
 }
 
 /** Runs the generators' shared path: options → resources → `generate_css`. */
@@ -48,11 +49,12 @@ const generate = async (options: GenerateOptions = {}): Promise<GenerateCssResul
 		elements = [],
 		classes = [],
 		additional_elements,
-		exclude_variables
+		exclude_variables,
+		imported
 	} = options;
 	const configured = resolve_variables_option(variables);
-	const include_base = base_css !== null;
-	const include_theme = configured !== null;
+	const include_base = base_css !== null && imported !== 'base' && imported !== 'all';
+	const include_theme = configured !== null && imported !== 'theme' && imported !== 'all';
 	const all_classes = new Set(classes);
 	return generate_css({
 		all_classes,
@@ -68,12 +70,14 @@ const generate = async (options: GenerateOptions = {}): Promise<GenerateCssResul
 		css_properties: null,
 		include_base,
 		include_theme,
-		resources:
-			include_base || include_theme
-				? await create_resources({ base_css, variables: configured ?? [] })
-				: null,
+		// as the generator loads them: a layer that doesn't ship is the default's
+		resources: await create_resources({
+			base_css: include_base ? base_css : undefined,
+			variables: include_theme && configured ? configured : default_variables
+		}),
 		additional_elements,
-		exclude_variables
+		exclude_variables,
+		imported
 	});
 };
 
@@ -272,7 +276,7 @@ describe('create_bundled_resources', () => {
 		});
 
 		test.each([
-			['variables: null', null, 'theme output is disabled (variables: null): --'],
+			['variables: null', null, 'theme output is off (variables: null): --'],
 			['variables: () => []', () => [], 'the configured variables do not define: --'],
 			[
 				'variables filtered of a default',
@@ -292,10 +296,9 @@ describe('create_bundled_resources', () => {
 			}
 		);
 
-		test('excluding the default set pairs base styles with a separately imported theme', async () => {
+		test('an imported theme pairs bundled base styles with theme.css', async () => {
 			const result = await generate({
-				variables: null,
-				exclude_variables: default_variables.map((v) => v.name),
+				imported: 'theme',
 				additional_elements: 'all',
 				classes: ['p_md']
 			});

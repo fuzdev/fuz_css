@@ -182,16 +182,15 @@ declare module 'virtual:fuz.css';`}
 	<TomeSection>
 		<TomeSectionHeader text="Utility-only mode" />
 		<p>
-			The <code>virtual:fuz.css</code> import alone is all most projects need. Projects managing
-			their own theme or base styles can turn the generated ones off and import the full
-			stylesheets, so neither layer ships twice:
+			The <code>virtual:fuz.css</code> import alone is all most projects need. Projects that import
+			fuz_css's full stylesheets themselves say so with <code>imported</code>, so neither layer
+			ships twice and hints are still checked against them:
 		</p>
 		<Code
 			lang="ts"
 			content={`// vite.config.ts
 vite_plugin_fuz_css({
-	base_css: null,
-	variables: null,
+	imported: 'all',
 }),
 
 // entry file - full package CSS, only used utilities
@@ -268,16 +267,21 @@ import 'virtual:fuz.css';`}
 				an array of directories
 			</li>
 			<li>
-				<code>base_css</code> - customize or disable base styles; set to <code>null</code> for
-				utility-only mode, or provide a string to append to the defaults or a callback that receives
-				them and returns the whole stylesheet (see
+				<code>base_css</code> - customize or omit base styles; set to <code>null</code> for none, or
+				provide a string to append to the defaults or a callback that receives them and returns the
+				whole stylesheet (see
 				<TomeLink slug="classes" hash="What-gets-included">what gets included</TomeLink>)
 			</li>
 			<li>
-				<code>variables</code> - customize or disable theme variables; set to <code>null</code> for
-				utility-only mode, or provide an array of your own variables to add to the defaults or a
-				callback that receives them and returns the whole set (retune a default in a
-				<code>theme</code>)
+				<code>variables</code> - customize or omit theme variables; set to <code>null</code> for
+				none, or provide an array of your own variables to add to the defaults or a callback that
+				receives them and returns the whole set (retune a default in a <code>theme</code>)
+			</li>
+			<li>
+				<code>imported</code> - <code>'base'</code>, <code>'theme'</code>, or <code>'all'</code>
+				when the app imports fuz_css's own <code>style.css</code>, <code>theme.css</code>, or both
+				itself, so that layer doesn't ship; <code>'all'</code> is utility-only mode. Its layer's own
+				options fail creation alongside it
 			</li>
 			<li>
 				<code>theme</code> - a <TomeLink slug="themes" hash="Applying-a-theme">theme</TomeLink> to
@@ -290,6 +294,13 @@ import 'virtual:fuz.css';`}
 			<li>
 				<code>additional_variables</code> - variables to always include in theme output, or
 				<code>'all'</code> to include all theme variables
+			</li>
+			<li>
+				<code>exclude_elements</code> - elements to leave out of the base styles even when detected
+			</li>
+			<li>
+				<code>exclude_variables</code> - variables to leave out of theme output even when
+				referenced, which also declares them defined elsewhere for the base styles
 			</li>
 		</ul>
 	</TomeSection>

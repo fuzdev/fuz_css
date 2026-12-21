@@ -161,6 +161,26 @@ export interface CssResolutionOptions {
 	 * These produce errors (not warnings) if they don't exist in the theme.
 	 */
 	explicit_variables?: Set<string> | null;
+	/**
+	 * Which of the stylesheet's rules count, shipping and pulling their
+	 * variables:
+	 * - `'matched'`: the ones the detected usage matches, and the ones that
+	 *   always ship
+	 * - `'preferences'`: only the always-ship rules of the `fuz.preferences`
+	 *   layer - the root-level OS preference mappings, which set theme
+	 *   inputs - for a theme in effect, bundled or imported, with no base
+	 *   styles in effect (`base_css: null`), so the theme still follows the OS
+	 * - `'none'`: no rule, with neither base styles nor a theme in effect
+	 * @default 'matched'
+	 */
+	rules?: 'matched' | 'preferences' | 'none';
+	/**
+	 * Whether the theme output ships, so an excluded variable that shipped
+	 * styles reference dangles; `false` with theme output off, where excluding
+	 * a variable names one something else defines.
+	 * @default true
+	 */
+	include_theme?: boolean;
 }
 
 /**
@@ -189,7 +209,9 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		exclude_elements: raw_exclude_elements,
 		exclude_variables: raw_exclude_variables,
 		explicit_elements,
-		explicit_variables
+		explicit_variables,
+		rules = 'matched',
+		include_theme = true
 	} = options;
 
 	// the stylesheet's own parse diagnostics (constructs it contains that
@@ -226,7 +248,15 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 
 	// Step 2: Get matching rules from style.css
 	let included_rule_indices: Set<number>;
-	if (include_all_base_css) {
+	if (rules === 'none') {
+		included_rule_indices = new Set();
+	} else if (rules === 'preferences') {
+		included_rule_indices = new Set();
+		for (let i = 0; i < style_rule_index.rules.length; i++) {
+			const rule = style_rule_index.rules[i]!;
+			if (rule.is_core && rule.layer === 'fuz.preferences') included_rule_indices.add(i);
+		}
+	} else if (include_all_base_css) {
 		// every rule, but for the ones in the output only for an excluded
 		// element - the test a detected element set gets, with every element
 		// but the excluded ones and every class detected: a rule stays while it
@@ -372,7 +402,7 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		exclude_variables ?? undefined
 	);
 	const resolved_variables = resolution.variables;
-	if (exclude_variables) {
+	if (exclude_variables && include_theme) {
 		const known_var_names = get_all_variable_names(variable_graph);
 		for (const v of exclude_variables) {
 			if (!known_var_names.has(v)) continue;
@@ -464,6 +494,12 @@ export interface GenerateBundledCssOptions {
 	/** Include base styles section. @default true */
 	include_base?: boolean;
 	/**
+	 * Include the resolved `fuz.preferences` rules - with base styles, or the
+	 * root-level ones `resolve_css` keeps for a theme in effect with none.
+	 * @default include_base
+	 */
+	include_preferences?: boolean;
+	/**
 	 * A baked theme's own overlay (its variables + stance mirror +
 	 * `color-scheme` pin), rendered unlayered - emitted into the
 	 * `FUZ_BAKED_THEME_LAYER` sublayer so it outranks the `fuz.preferences` OS
@@ -485,7 +521,12 @@ export const render_bundled_css = (
 	utility_css: string,
 	options: GenerateBundledCssOptions = {}
 ): string => {
-	const { include_theme = true, include_base = true, theme_overlay_css = null } = options;
+	const {
+		include_theme = true,
+		include_base = true,
+		include_preferences = include_base,
+		theme_overlay_css = null
+	} = options;
 
 	const parts: Array<string> = [];
 
@@ -507,8 +548,11 @@ export const render_bundled_css = (
 		parts.push(`@layer fuz.base {\n${result.base_css}\n}`);
 	}
 
-	// OS user-preference mappings, above the defaults and below themes
-	if ((include_theme || include_base) && result.preferences_css) {
+	// OS user-preference mappings, above the defaults and below themes: the
+	// base stylesheet's own rules, so they ship with it - an imported
+	// `style.css` carries its own - or the root-level ones alone with a
+	// theme in effect and no base styles
+	if (include_preferences && result.preferences_css) {
 		parts.push('/* User-Preference Mappings */');
 		parts.push(`@layer fuz.preferences {\n${result.preferences_css}\n}`);
 	}

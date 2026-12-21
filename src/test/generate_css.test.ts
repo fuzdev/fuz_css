@@ -237,48 +237,6 @@ describe('generate_css', () => {
 			assert.deepEqual([...detected], ['space_lg']);
 		});
 
-		test.each([['x'], [42], [{}], [{ theme: null }], [[]], [() => {}]])(
-			'a junk theme %j discarded by variables: null warns once, not thrown on',
-			(theme) => {
-				const result = generate_css(
-					make_options({
-						theme: theme as unknown as GenerateCssOptions['theme'],
-						include_theme: false
-					})
-				);
-				assert.deepEqual(
-					result.diagnostics
-						.filter((d) => d.code === 'theme_discarded')
-						.map((d) => [d.level, d.phase === 'generation' && d.identifier]),
-					[['warning', 'theme']]
-				);
-			}
-		);
-
-		test('a configured theme discarded by variables: null warns', () => {
-			const result = generate_css(
-				make_options({ theme: { name: 't', variables: [] }, include_theme: false })
-			);
-			const warning = result.diagnostics.find(
-				(d) => d.level === 'warning' && d.code === 'theme_discarded'
-			);
-			assert(warning?.phase === 'generation', 'expected a theme_discarded warning');
-			assert.strictEqual(warning.identifier, 't');
-			// no warning when the theme can actually render
-			const { style_rule_index, variable_graph } = create_test_fixtures(
-				'button { color: red; }',
-				VARIABLES
-			);
-			const ok_result = generate_css(
-				make_options({
-					theme: { name: 't', variables: [] },
-					include_theme: true,
-					resources: { style_rule_index, variable_graph }
-				})
-			);
-			assert.isUndefined(ok_result.diagnostics.find((d) => d.code === 'theme_discarded'));
-		});
-
 		test('preference rules survive tree-shaking into the fuz.preferences layer', () => {
 			// no detected elements or classes at all - the media block still ships
 			// because its inner :root rule is core
@@ -342,7 +300,7 @@ describe('generate_css', () => {
 			assert.strictEqual(diagnostic.identifier, 'calout');
 		});
 
-		test('errors when base output is off, even with resources loaded for the theme', () => {
+		test('resolves against the stylesheet in effect when base output is off, shipping nothing', () => {
 			const result = generate_css(
 				make_options({
 					all_classes: new Set(['callout']),
@@ -353,14 +311,10 @@ describe('generate_css', () => {
 			);
 
 			assert_css_not_contains(result.css, 'callout');
-			assert.lengthOf(result.diagnostics, 1);
-			const diagnostic = result.diagnostics[0]!;
-			assert.strictEqual(diagnostic.code, 'class_unresolved');
-			assert('identifier' in diagnostic);
-			assert.strictEqual(diagnostic.identifier, 'callout');
+			assert.deepEqual(result.diagnostics, []);
 		});
 
-		test('errors in utility-only mode', () => {
+		test('errors before the resources load', () => {
 			const result = generate_css(
 				make_options({
 					all_classes: new Set(['callout']),
@@ -622,7 +576,12 @@ describe('generate_css', () => {
 				assert.strictEqual(error.level, 'error');
 				assert.isTrue(error.message.endsWith(`: ${expected.join(', ')}`), error.message);
 				// names the cause: disabled theme output, or a set that lacks them
-				assert.include(error.message, include_theme ? 'do not define' : 'variables: null');
+				assert.include(
+					error.message,
+					include_theme
+						? 'Base styles reference theme variables that the configured variables do not define: '
+						: 'Base styles reference theme variables, but theme output is off (variables: null): '
+				);
 				// the base rule still ships
 				assert_css_contains(result.css, 'button');
 			}
@@ -683,12 +642,15 @@ describe('generate_css', () => {
 			};
 
 			// a set that lacks them: define them, or exclude the ones defined elsewhere
-			assert.include(suggestion(true), 'Define them in variables');
-			assert.include(suggestion(true), 'exclude_variables');
-			// theme output off: bundle the theme, go utility-only, or exclude the default set
-			assert.include(suggestion(false), "additional_variables: 'all'");
-			assert.include(suggestion(false), 'base_css: null');
-			assert.include(suggestion(false), 'exclude_variables: default_variables.map((v) => v.name)');
+			assert.strictEqual(
+				suggestion(true),
+				'Define them in variables - a callback that replaces the defaults must keep these. For ones something else defines, list them in exclude_variables.'
+			);
+			// theme output off: import the theme, or bundle it
+			assert.strictEqual(
+				suggestion(false),
+				"Set imported: 'theme' if the app imports theme.css itself, or remove variables: null to bundle the theme."
+			);
 		});
 	});
 });

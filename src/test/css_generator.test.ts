@@ -71,22 +71,302 @@ describe('create_css_generator', () => {
 			assert.include(errors[0], 'palete_a');
 			assert.include(errors[0], 'No matching class definition found');
 		});
+	});
+});
 
-		test('utility-only mode still errors, naming the base styles', async () => {
-			const { errors } = await render_source(SOURCE, { base_css: null, variables: null });
+describe('hints follow one rule in every mode', () => {
+	// every mode a layer can be in, the bundled default aside
+	const MODES: Array<[label: string, options: CssGeneratorBaseOptions]> = [
+		['base_css: null', { base_css: null }],
+		['variables: null', { variables: null }],
+		['both null', { base_css: null, variables: null }],
+		["imported: 'base'", { imported: 'base' }],
+		["imported: 'theme'", { imported: 'theme' }],
+		["imported: 'all'", { imported: 'all' }]
+	];
+	const HINT_CODES = ['element_unknown', 'class_unresolved', 'variable_unknown'];
+	const hint_errors = (errors: Array<string>): Array<string> =>
+		errors.filter((e) => HINT_CODES.some((code) => e.includes(`[${code}]`)));
 
-			assert.lengthOf(errors, 2);
-			for (const error of errors) {
-				assert.include(error, 'No matching class definition found');
-				assert.include(error, 'base_css');
+	test.each(MODES)('valid hints raise nothing under %s', async (label, options) => {
+		const { css, errors } = await render_source(
+			'<!-- @fuz-elements a -->\n<!-- @fuz-classes selected palette_a -->\n<!-- @fuz-variables shade_00 -->\n<div></div>',
+			{ ...options, additional_classes: ['palette_b'] }
+		);
+
+		// variables: null over the bundled base leaves its rules' variables
+		// undefined, which is the one error that mode raises
+		const expected = label === 'variables: null' ? ['base_css_variables_undefined'] : [];
+		assert.deepEqual(
+			errors.map((e) => /\[(\w+)\]/.exec(e)?.[1]),
+			expected
+		);
+		// the base-style classes resolve, and ship only with bundled base styles
+		if (
+			options.base_css === undefined &&
+			options.imported !== 'base' &&
+			options.imported !== 'all'
+		) {
+			assert_css_contains(css, 'button:not(.unstyled).selected');
+		} else {
+			assert_css_not_contains(css, '.selected', '.palette_a', '.palette_b');
+		}
+	});
+
+	test.each(MODES)(
+		'a misspelled class or variable hint errors under %s',
+		async (_label, options) => {
+			const { errors } = await render_source(
+				'<!-- @fuz-classes selectd -->\n<!-- @fuz-variables shade_0O -->\n<div></div>',
+				{ ...options, additional_classes: ['palete_b'] }
+			);
+
+			const reported = hint_errors(errors);
+			assert.lengthOf(reported, 3);
+			for (const name of ['selectd', 'palete_b', 'shade_0O']) {
+				assert.isTrue(
+					reported.some((e) => e.includes(` ${name}: `)),
+					`expected an error for ${name}`
+				);
 			}
+		}
+	);
+});
+
+describe('the imported option', () => {
+	const SOURCE = '<button>b</button>';
+
+	test("'base' ships no base styles, and the theme the default rules read", async () => {
+		const bundled = await render_source(SOURCE, { on_error: 'throw' });
+		const imported = await render_source(SOURCE, { imported: 'base', on_error: 'throw' });
+
+		assert.include(bundled.css, '/* Base Styles */');
+		assert.notInclude(imported.css, '/* Base Styles */');
+		// the button rules' variables still ship
+		assert_css_contains(imported.css, '--control_radius:', '--border_radius_sm:');
+	});
+
+	test("'base' still takes additional_elements and exclude_elements", async () => {
+		const added = await render_source('<div></div>', {
+			imported: 'base',
+			additional_elements: ['button'],
+			on_error: 'throw'
+		});
+		const excluded = await render_source(SOURCE, {
+			imported: 'base',
+			exclude_elements: ['button'],
+			on_error: 'throw'
 		});
 
-		test('theme-only output still errors, since no base styles ship', async () => {
-			const { errors } = await render_source(SOURCE, { base_css: null });
+		assert.include(added.css, '--control_radius:');
+		assert.notInclude(excluded.css, '--control_radius:');
+	});
 
-			assert.lengthOf(errors, 2);
+	test('base_css: null ships no variables for the default rules', async () => {
+		const { css, errors } = await render_source(SOURCE, { base_css: null, on_error: 'throw' });
+
+		assert.deepEqual(errors, []);
+		assert.notInclude(css, '/* Base Styles */');
+		assert.notInclude(css, '--control_radius:');
+	});
+
+	test("'theme' ships no theme, and takes every default variable as defined", async () => {
+		const { css, errors } = await render_source(SOURCE, { imported: 'theme', on_error: 'throw' });
+
+		assert.deepEqual(errors, []);
+		assert.include(css, '/* Base Styles */');
+		assert.notInclude(css, '/* Theme Variables */');
+	});
+
+	test.each([
+		['an unknown string', 'none', "'none'"],
+		['a miscased string', 'Base', "'Base'"],
+		['a boolean', true, 'boolean'],
+		['null', null, 'null']
+	])('a value that is %s fails creation', (_label, imported, printed) => {
+		assert.throws(
+			() =>
+				create_css_generator({ imported: imported as never }, { error: () => {}, warn: () => {} }),
+			`The imported option must be 'base', 'theme', or 'all', got ${printed}`
+		);
+	});
+
+	test("'all' ships the utility classes alone", async () => {
+		const { css, errors } = await render_source('<button class="p_md">b</button>', {
+			imported: 'all',
+			on_error: 'throw'
 		});
+
+		assert.deepEqual(errors, []);
+		assert.include(css, '.p_md');
+		assert.notInclude(css, '/* Base Styles */');
+		assert.notInclude(css, '/* Theme Variables */');
+	});
+});
+
+describe('the OS preference mappings', () => {
+	// with a button and a link detected: the root-level mappings set theme
+	// inputs, and the forced-colors ones restate element rules
+	const SOURCE = '<button>b</button><a href="/">a</a>';
+	const ROOT_MAPPINGS = [
+		'@media (prefers-reduced-motion)',
+		'--duration_1: initial !important',
+		'@media (prefers-contrast: more)',
+		'--_contrast_preference: 0.5'
+	];
+	const FORCED_COLORS = ['@media (forced-colors: active)', 'outline-color: CanvasText'];
+
+	test('bundled base styles ship them all', async () => {
+		const { css } = await render_source(SOURCE, { on_error: 'throw' });
+
+		assert_css_contains(css, '@layer fuz.preferences', ...ROOT_MAPPINGS, ...FORCED_COLORS);
+	});
+
+	test("imported: 'base' ships none, since the imported style.css carries them", async () => {
+		const { css } = await render_source(SOURCE, { imported: 'base', on_error: 'throw' });
+
+		assert_css_not_contains(css, '@layer fuz.preferences', ...ROOT_MAPPINGS, ...FORCED_COLORS);
+	});
+
+	test('base_css: null with a bundled theme ships the root-level ones alone', async () => {
+		const { css, errors } = await render_source(SOURCE.replace('<a', '<a class="shade_50"'), {
+			base_css: null,
+			on_error: 'throw'
+		});
+
+		assert.deepEqual(errors, []);
+		assert_css_contains(css, '@layer fuz.preferences', ...ROOT_MAPPINGS);
+		assert_css_not_contains(css, ...FORCED_COLORS);
+		// the theme a class pulls reads the contrast input the mapping sets
+		assert.include(css, 'var(--_contrast_preference)');
+	});
+
+	test("base_css: null with imported: 'theme' ships the root-level ones beside the utilities alone", async () => {
+		const { css, errors } = await render_source('<button class="display:flex">b</button>', {
+			base_css: null,
+			imported: 'theme',
+			on_error: 'throw'
+		});
+
+		assert.deepEqual(errors, []);
+		// the imported theme.css reads the contrast input and sets none of these
+		assert.deepEqual(
+			[...css.matchAll(/^\/\* (.+) \*\/$/gm)].map((m) => m[1]),
+			['User-Preference Mappings', 'Utility Classes']
+		);
+		assert.deepEqual(
+			[...css.matchAll(/@media \(([^)]+)\)/g)].map((m) => m[1]),
+			['prefers-reduced-motion', 'prefers-contrast: more']
+		);
+		assert_css_contains(css, ...ROOT_MAPPINGS, '--link_decoration: underline', '.display\\:flex');
+		assert_css_not_contains(css, ...FORCED_COLORS, '@property', '.dark', '--shade_');
+	});
+
+	test('base_css: null with variables: null ships none', async () => {
+		const { css, errors } = await render_source('<button class="display:flex">b</button>', {
+			base_css: null,
+			variables: null,
+			on_error: 'throw'
+		});
+
+		assert.deepEqual(errors, []);
+		assert.deepEqual(
+			[...css.matchAll(/^\/\* (.+) \*\/$/gm)].map((m) => m[1]),
+			['Utility Classes']
+		);
+		assert_css_not_contains(css, '@layer fuz.preferences', ...ROOT_MAPPINGS);
+	});
+
+	test("imported: 'all' ships none", async () => {
+		const { css } = await render_source(SOURCE, { imported: 'all', on_error: 'throw' });
+
+		assert_css_not_contains(css, '@layer fuz.preferences', ...ROOT_MAPPINGS, ...FORCED_COLORS);
+	});
+});
+
+describe('contradictory options fail creation', () => {
+	const create = (options: CssGeneratorBaseOptions) =>
+		create_css_generator(options, { error: () => {}, warn: () => {} });
+	const THEME = { name: 't', variables: [] };
+
+	const cases: Array<[options: CssGeneratorBaseOptions, message: string]> = [
+		[
+			{ imported: 'base', base_css: null },
+			"base_css has no effect with imported: 'base' - the app imports style.css itself"
+		],
+		[
+			{ imported: 'all', base_css: '.x {}' },
+			"base_css has no effect with imported: 'all' - the app imports style.css itself"
+		],
+		[
+			{ imported: 'theme', variables: null },
+			"variables has no effect with imported: 'theme' - the app imports theme.css itself"
+		],
+		[
+			{ imported: 'all', variables: [] },
+			"variables has no effect with imported: 'all' - the app imports theme.css itself"
+		],
+		[
+			{ imported: 'theme', theme: THEME },
+			"theme has no effect with imported: 'theme' - the app imports theme.css itself, so no theme ships"
+		],
+		[
+			{ variables: null, theme: THEME },
+			'theme has no effect with variables: null - theme output is off'
+		],
+		[
+			{ variables: null, additional_variables: ['shade_00'] },
+			'additional_variables has no effect with variables: null - theme output is off'
+		],
+		[
+			{ imported: 'all', additional_variables: 'all' },
+			"additional_variables has no effect with imported: 'all' - the app imports theme.css itself, so no theme ships"
+		],
+		[
+			{ imported: 'theme', exclude_variables: ['shade_00'] },
+			"exclude_variables has no effect with imported: 'theme' - the app imports theme.css itself, so no theme ships"
+		],
+		[
+			{ base_css: null, variables: null, exclude_variables: ['shade_00'] },
+			'exclude_variables has no effect with base_css: null and variables: null - no theme or bundled base styles ship'
+		],
+		[
+			{ imported: 'base', variables: null, exclude_variables: ['shade_00'] },
+			"exclude_variables has no effect with imported: 'base' and variables: null - no theme or bundled base styles ship"
+		],
+		[
+			{ base_css: null, additional_elements: ['button'] },
+			'additional_elements has no effect with base_css: null - no base styles are in effect'
+		],
+		[
+			{ base_css: null, exclude_elements: ['button'] },
+			'exclude_elements has no effect with base_css: null - no base styles are in effect'
+		],
+		[
+			{ imported: 'all', additional_elements: 'all' },
+			"additional_elements has no effect with imported: 'all' - the app imports both stylesheets, so nothing ships"
+		],
+		[
+			{ imported: 'base', variables: null, exclude_elements: ['p'] },
+			"exclude_elements has no effect with imported: 'base' and variables: null - neither base styles nor a theme ship"
+		]
+	];
+
+	test.each(cases)('%j', (options, message) => {
+		assert.throws(() => create(options), message);
+	});
+
+	test('the combinations that keep their meaning create', () => {
+		for (const options of [
+			{ variables: null, exclude_variables: ['shade_00'] },
+			{ imported: 'base', additional_elements: ['button'], exclude_elements: ['p'] },
+			{ imported: 'base', theme: THEME, additional_variables: ['shade_00'] },
+			{ imported: 'theme', additional_elements: 'all' },
+			{ base_css: null, theme: THEME, exclude_variables: ['shade_00'] },
+			{ theme: null, variables: null }
+		] satisfies Array<CssGeneratorBaseOptions>) {
+			create(options);
+		}
 	});
 });
 
@@ -148,21 +428,21 @@ describe('the tone classes', () => {
 		}
 	});
 
-	test('an intent hint resolves in bundled mode and errors in utility-only mode', async () => {
+	test('an intent hint resolves in every mode, shipping its rules in bundled mode', async () => {
 		const SOURCE = '<!-- @fuz-classes intent_info -->\n<div></div>';
 		const bundled = await render_source(SOURCE, { on_error: 'throw' });
 		assert.deepEqual(bundled.errors, []);
 		assert_css_contains(bundled.css, '--tone_60: var(--info_60)');
 
-		const utility_only = await render_source(SOURCE, { base_css: null, variables: null });
-		assert.lengthOf(utility_only.errors, 1);
-		assert.include(utility_only.errors[0], 'base_css');
+		const utility_only = await render_source(SOURCE, { imported: 'all', on_error: 'throw' });
+		assert.deepEqual(utility_only.errors, []);
+		assert_css_not_contains(utility_only.css, '--tone_60');
 	});
 });
 
 describe('class options over the defaults', () => {
 	// utility-only, so the output is the utility classes alone
-	const UTILITY_ONLY = { base_css: null, variables: null } as const;
+	const UTILITY_ONLY = { imported: 'all' } as const;
 	const SOURCE = '<div class="my_gap p_md p_lg display:flex grid-cols-3"></div>';
 	const MY_GAP = { declaration: 'gap: 3px;' };
 
@@ -426,6 +706,20 @@ describe('include and exclude options', () => {
 		});
 		assert.deepEqual(rendered, [expected, expected]);
 	});
+
+	test('with variables: null, an excluded variable is defined elsewhere, not dangling', async () => {
+		// the button rules read these, which the app's own theme defines
+		const { errors, warnings } = await render_source('<button>b</button>', {
+			variables: null,
+			exclude_variables: ['border_color', 'control_radius']
+		});
+
+		assert.notInclude(errors.join('\n'), '--border_color');
+		assert.deepEqual(
+			warnings.filter((w) => w.includes('[variable_excluded_referenced]')),
+			[]
+		);
+	});
 });
 
 describe('a baked theme', () => {
@@ -474,10 +768,7 @@ describe('the on_error default', () => {
 		vi.resetModules();
 		const { create_css_generator: create } = await import('#lib/css_generator.ts');
 		const errors: Array<string> = [];
-		const generator = create(
-			{ base_css: null, variables: null },
-			{ error: (m) => errors.push(m), warn: () => {} }
-		);
+		const generator = create({ imported: 'all' }, { error: (m) => errors.push(m), warn: () => {} });
 		await generator.ensure_ready();
 		const css_classes = generator.create_css_classes();
 		css_classes.add(

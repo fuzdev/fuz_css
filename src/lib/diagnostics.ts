@@ -38,7 +38,7 @@ export interface SourceLocation {
  * - `hint_colon` - an `@fuz-*:` comment hint carries an unnecessary colon
  *
  * Classes:
- * - `class_unresolved` - a hinted or listed class that nothing defines, interprets, or (when base styles are bundled) targets
+ * - `class_unresolved` - a hinted or listed class that nothing defines, interprets, or the base styles in effect target
  * - `class_literal_syntax` - a CSS literal without its `property:value` form
  * - `class_property_unknown` - a CSS literal naming a property that doesn't exist
  * - `class_value_uncontained` - a CSS literal value that could end its declaration or rule
@@ -79,7 +79,6 @@ export interface SourceLocation {
  * - `base_css_unsupported_at_rule` - an `@import` or `@namespace` in `base_css`
  *
  * Themes:
- * - `theme_discarded` - a configured `theme` with theme output disabled
  * - `theme_lint` - a `lint_theme` issue in the baked theme, at the issue's level
  * - `theme_gate_failed` - the baked theme fails accessibility gates
  * - `theme_gate_unchecked` - the baked theme has gate inputs the checker can't evaluate
@@ -120,7 +119,6 @@ export type DiagnosticCode =
 	| 'base_css_variables_undefined'
 	| 'base_css_layer'
 	| 'base_css_unsupported_at_rule'
-	| 'theme_discarded'
 	| 'theme_lint'
 	| 'theme_gate_failed'
 	| 'theme_gate_unchecked';

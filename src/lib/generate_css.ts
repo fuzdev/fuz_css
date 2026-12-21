@@ -14,7 +14,8 @@ import type { Diagnostic, GenerationDiagnostic, SourceLocation } from './diagnos
 import { generate_classes_css } from './css_class_generation.ts';
 import type { CssClassDefinition, CssClassInterpreter } from './css_class_definitions.ts';
 import { FUZ_LAYER_ORDER_STATEMENT, render_theme_style, type ResolvedTheme } from './theme.ts';
-import type { StyleVariable, Theme } from './variable.ts';
+import type { StyleVariable } from './variable.ts';
+import type { ImportedOption } from './css_plugin_options.ts';
 import { resolve_css, render_bundled_css } from './css_bundled_resolution.ts';
 import type { BundledCssResources } from './bundled_resources.ts';
 import { extract_required_css_variables } from './css_variable_utils.ts';
@@ -26,14 +27,6 @@ import { default_variables } from './variables.ts';
  * which is theirs to define.
  */
 const default_variable_names: ReadonlySet<string> = new Set(default_variables.map((v) => v.name));
-
-// the configured theme's name, or 'theme' when junk data has none - the
-// option is untyped at runtime, so this stays total over any value
-const to_theme_label = (theme: unknown): string => {
-	const name: unknown =
-		theme !== null && typeof theme === 'object' && 'name' in theme ? theme.name : undefined;
-	return typeof name === 'string' ? name : 'theme';
-};
 
 /**
  * Checks the emitted base styles for references to theme variables that
@@ -96,12 +89,10 @@ const check_base_css_variables_undefined = (
 		level: 'error',
 		message: include_theme
 			? `Base styles reference theme variables that the configured variables do not define: ${list}`
-			: `Base styles reference theme variables, but theme output is disabled (variables: null): ${
-					list
-				}`,
+			: `Base styles reference theme variables, but theme output is off (variables: null): ${list}`,
 		suggestion: include_theme
-			? 'Define them in variables - a callback can adjust the defaults instead of replacing them. For ones something else defines - another stylesheet, or base_css under a qualified selector like :root.dark - list them in exclude_variables.'
-			: "Keep variables and set additional_variables: 'all' to bundle the full theme, or set base_css: null too for utility-only mode. To pair these base styles with a separately imported theme stylesheet, set exclude_variables: default_variables.map((v) => v.name).",
+			? 'Define them in variables - a callback that replaces the defaults must keep these. For ones something else defines, list them in exclude_variables.'
+			: "Set imported: 'theme' if the app imports theme.css itself, or remove variables: null to bundle the theme.",
 		identifier: 'base_css',
 		locations: null
 	};
@@ -121,6 +112,14 @@ const render_theme_overlay = (baked: ResolvedTheme, resolved_variables: Set<stri
 		{ layer: null }
 	);
 };
+
+// utility classes alone, still layered, so the separately imported package
+// style.css/theme.css slot beneath the generated classes and consumers'
+// unlayered styles beat everything, same as bundled mode
+const render_utility_only_css = (utility_css: string): string =>
+	utility_css
+		? `${FUZ_LAYER_ORDER_STATEMENT}\n\n/* Utility Classes */\n${utility_css.trimEnd()}`
+		: '';
 
 /**
  * Inputs to `generate_css`. The first group mirrors the shape returned by
@@ -154,19 +153,30 @@ export interface GenerateCssOptions {
 	/** Valid CSS properties for literal validation, or null to skip. */
 	css_properties: Set<string> | null;
 
+	/** Whether base styles ship, from the bundled stylesheet in `resources`. */
 	include_base: boolean;
+	/**
+	 * Whether theme variables ship, from the variable graph in `resources`,
+	 * which carries a baked theme with its derived mirror; that baked theme
+	 * re-renders into the `fuz.theme` cascade layer (above the
+	 * `fuz.preferences` OS mappings, with a stance's `color-scheme` pin),
+	 * matching how the same theme behaves at runtime.
+	 */
 	include_theme: boolean;
 	/**
-	 * The configured `theme` option, if any, carried so the footgun guard can
-	 * flag a theme silently discarded by `variables: null`. The theme itself
-	 * was already baked into `resources`' variable graph, which carries it with
-	 * its derived mirror, and that baked theme is what re-renders
-	 * into the `fuz.theme` cascade layer (above the `fuz.preferences` OS
-	 * mappings, with a stance's `color-scheme` pin), matching how the same
-	 * theme behaves at runtime.
+	 * The stylesheets the app imports itself (the `imported` option). An
+	 * imported base's rules for the detected elements and classes still pull
+	 * theme variables, and with an imported theme the bundled base styles
+	 * take every default variable as defined.
 	 */
-	theme?: Theme | null;
-	/** Bundled resources, or null for utility-only mode. */
+	imported?: ImportedOption | null;
+	/**
+	 * The stylesheet and variable graph in effect: what renders for a layer
+	 * that ships, and what hints are checked against for one that doesn't -
+	 * the defaults, for a layer imported or off. `null` before they load,
+	 * which renders utility classes alone and checks no element or variable
+	 * hints.
+	 */
 	resources: BundledCssResources | null;
 
 	/**
@@ -249,10 +259,11 @@ export interface GenerateCssResult {
 
 /**
  * Runs the full CSS-generation pipeline: utility classes via
- * `generate_classes_css`, then - when base or theme output is enabled and
- * bundled `resources` are available - base styles and theme variables via
- * `resolve_css` + `render_bundled_css`. Returns the combined CSS and every
- * diagnostic produced along the way.
+ * `generate_classes_css`, then - when `resources` are available - the
+ * resolution through `resolve_css`, which checks the element and variable
+ * hints in every mode, and the base styles and theme variables that ship via
+ * `render_bundled_css`. Returns the combined CSS and every diagnostic
+ * produced along the way.
  */
 export const generate_css = (options: GenerateCssOptions): GenerateCssResult => {
 	const {
@@ -266,7 +277,7 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 		css_properties,
 		include_base,
 		include_theme,
-		theme = null,
+		imported = null,
 		resources,
 		additional_elements,
 		additional_variables,
@@ -286,33 +297,27 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 		css_properties,
 		class_locations: all_classes_with_locations,
 		explicit_classes,
-		// an explicit class the bundled base styles target resolves to their rules
-		is_base_style_class:
-			include_base && resources
-				? (class_name) => resources.style_rule_index.by_class.has(class_name)
-				: null
+		// an explicit class the base styles in effect target resolves to their
+		// rules, which ship only when the base styles do
+		is_base_style_class: resources
+			? (class_name) => resources.style_rule_index.by_class.has(class_name)
+			: null
 	});
 
 	const diagnostics: Array<Diagnostic> = [...extraction_diagnostics, ...utility_result.diagnostics];
 
-	// Footgun guard: a configured `theme` with theme output disabled
-	// (`variables: null`) is silently discarded - the theme flows into the
-	// variable graph but the graph never renders.
-	if (theme != null && !include_theme) {
-		diagnostics.push({
-			phase: 'generation',
-			code: 'theme_discarded',
-			level: 'warning',
-			message:
-				'A theme is configured but theme variables are disabled (variables: null); the theme will not be emitted',
-			suggestion: 'Remove the theme option, or enable variables so the theme can render.',
-			identifier: to_theme_label(theme),
-			locations: null
-		});
-	}
+	// base_css: null leaves no rules to ship or to read variables for, but
+	// the root-level OS preference mappings, which set the inputs of a theme
+	// in effect, bundled or imported - `theme.css` has none of its own
+	const base_rules =
+		include_base || imported === 'base' || imported === 'all'
+			? 'matched'
+			: include_theme || imported === 'theme'
+				? 'preferences'
+				: 'none';
 
 	let css: string;
-	if ((include_base || include_theme) && resources) {
+	if (resources) {
 		// a source reference counts only when the theme defines the name, while
 		// `@fuz-variables` are all kept so resolve_css checks them for typos
 		const detected: Set<string> = new Set();
@@ -337,13 +342,16 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 			exclude_elements,
 			exclude_variables: exclude_variables ?? undefined,
 			explicit_elements,
-			explicit_variables
+			explicit_variables,
+			rules: base_rules,
+			include_theme
 		});
 
 		diagnostics.push(...resolution.diagnostics);
 
-		// the base styles that ship must find their theme variables defined
-		if (include_base) {
+		// the base styles that ship must find their theme variables defined,
+		// which an imported theme does for every default one
+		if (include_base && imported !== 'theme') {
 			const undefined_variables = check_base_css_variables_undefined(
 				resources,
 				resolution.included_rule_indices,
@@ -353,25 +361,27 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 			if (undefined_variables) diagnostics.push(undefined_variables);
 		}
 
-		css = render_bundled_css(resolution, utility_result.css, {
-			include_theme,
-			include_base,
-			// the theme's own overlay re-renders into the baked sublayer of
-			// fuz.theme so it outranks the fuz.preferences OS mappings and pins
-			// color-scheme for a stance, like the runtime path renders the same
-			// theme, while a runtime theme still wins over it
-			theme_overlay_css:
-				include_theme && resources.variable_graph.theme
-					? render_theme_overlay(resources.variable_graph.theme, resolution.resolved_variables)
-					: null
-		});
+		css =
+			include_base || include_theme || base_rules === 'preferences'
+				? render_bundled_css(resolution, utility_result.css, {
+						include_theme,
+						include_base,
+						include_preferences: include_base || base_rules === 'preferences',
+						// the theme's own overlay re-renders into the baked sublayer of
+						// fuz.theme so it outranks the fuz.preferences OS mappings and pins
+						// color-scheme for a stance, like the runtime path renders the same
+						// theme, while a runtime theme still wins over it
+						theme_overlay_css:
+							include_theme && resources.variable_graph.theme
+								? render_theme_overlay(
+										resources.variable_graph.theme,
+										resolution.resolved_variables
+									)
+								: null
+					})
+				: render_utility_only_css(utility_result.css);
 	} else {
-		// utility-only mode - still layered, so the separately imported package
-		// style.css/theme.css slot beneath the generated classes and consumers'
-		// unlayered styles beat everything, same as bundled mode
-		css = utility_result.css
-			? `${FUZ_LAYER_ORDER_STATEMENT}\n\n/* Utility Classes */\n${utility_result.css.trimEnd()}`
-			: '';
+		css = render_utility_only_css(utility_result.css);
 	}
 
 	return { css, diagnostics };

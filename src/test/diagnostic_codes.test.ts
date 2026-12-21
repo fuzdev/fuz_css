@@ -195,7 +195,6 @@ const cases: Record<DiagnosticCode, () => Array<Emitted>> = {
 	base_css_layer: () =>
 		to_emitted(parse_style_css('@layer mine { a { color: red; } }').diagnostics),
 	base_css_unsupported_at_rule: () => to_emitted(parse_style_css('@import "x.css";').diagnostics),
-	theme_discarded: () => css({ theme: { name: 't', variables: [] } }),
 	theme_lint: () => bake({ name: 't', variables: [{ name: 'nope', base: '1' }] }),
 	theme_gate_failed: () => bake(marquee_theme),
 	theme_gate_unchecked: () => bake({ name: 't', variables: [{ name: 'hue_j', base: 'var(--x)' }] })
@@ -238,7 +237,6 @@ const subjects: Record<DiagnosticCode, string | null> = {
 	base_css_variables_undefined: 'base_css',
 	base_css_layer: '@layer mine',
 	base_css_unsupported_at_rule: '@import "x.css"',
-	theme_discarded: 't',
 	theme_lint: 't',
 	theme_gate_failed: 'marquee',
 	theme_gate_unchecked: 't'

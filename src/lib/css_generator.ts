@@ -21,7 +21,8 @@ import { is_ci } from './ci.ts';
 import { default_fs_deps } from './deps_defaults.ts';
 import { CssClasses } from './css_classes.ts';
 import { create_diagnostic_dispatcher, type DiagnosticSink } from './diagnostics.ts';
-import type { CssGeneratorBaseOptions } from './css_plugin_options.ts';
+import type { CssGeneratorBaseOptions, ImportedOption } from './css_plugin_options.ts';
+import { default_variables } from './variables.ts';
 
 /**
  * What one render reads: the classes extracted so far and the `var()` names
@@ -44,8 +45,9 @@ export interface CssGenerator {
 	create_css_classes: () => CssClasses;
 	/**
 	 * Loads what a render needs - the CSS properties literal classes are
-	 * validated against, and the bundled resources unless both base styles
-	 * and theme variables are off. Loads once; safe to call any number of
+	 * validated against, and the stylesheet and variable set in effect, which
+	 * render from or, for a layer that doesn't ship, check hints against.
+	 * Loads once; safe to call any number of
 	 * times, and a failed load is retried on the next call.
 	 */
 	ensure_ready: () => Promise<void>;
@@ -67,11 +69,114 @@ const to_option_set = (
 	return new Set(option);
 };
 
+// a creation error for an option the combination leaves without effect
+const refuse_option = (option: string, other: string, why: string): never => {
+	throw new Error(`${option} has no effect with ${other} - ${why}`);
+};
+
+const IMPORTED_VALUES: ReadonlySet<unknown> = new Set(['base', 'theme', 'all']);
+
+/**
+ * Throws for an `imported` value it doesn't name, then for an option that
+ * another one leaves without effect, so a configuration that can't mean what
+ * it says fails before anything renders. Checked in order, so the first
+ * contradiction is the one named.
+ */
+const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
+	const { imported, base_css, variables, theme } = options;
+	if (imported !== undefined && !IMPORTED_VALUES.has(imported)) {
+		const unknown_value: unknown = imported;
+		throw new Error(
+			`The imported option must be 'base', 'theme', or 'all', got ${
+				typeof unknown_value === 'string'
+					? `'${unknown_value}'`
+					: unknown_value === null
+						? 'null'
+						: typeof unknown_value
+			}`
+		);
+	}
+	const base_imported = imported === 'base' || imported === 'all';
+	const theme_imported = imported === 'theme' || imported === 'all';
+	const imported_label = `imported: '${imported}'`;
+
+	if (base_imported && base_css !== undefined) {
+		refuse_option('base_css', imported_label, 'the app imports style.css itself');
+	}
+	if (theme_imported && variables !== undefined) {
+		refuse_option('variables', imported_label, 'the app imports theme.css itself');
+	}
+
+	// options that act on the bundled theme
+	const no_theme = (option: string): void => {
+		if (theme_imported) {
+			refuse_option(option, imported_label, 'the app imports theme.css itself, so no theme ships');
+		}
+		if (variables === null) {
+			refuse_option(option, 'variables: null', 'theme output is off');
+		}
+	};
+	if (theme != null) no_theme('theme');
+	if (options.additional_variables !== undefined) no_theme('additional_variables');
+
+	// excluding a variable names it defined elsewhere, for the bundled theme
+	// or the bundled base styles' check
+	if (options.exclude_variables !== undefined) {
+		if (theme_imported) {
+			refuse_option(
+				'exclude_variables',
+				imported_label,
+				'the app imports theme.css itself, so no theme ships'
+			);
+		}
+		if (variables === null && (base_imported || base_css === null)) {
+			refuse_option(
+				'exclude_variables',
+				`${base_imported ? imported_label : 'base_css: null'} and variables: null`,
+				'no theme or bundled base styles ship'
+			);
+		}
+	}
+
+	// elements steer the base rules that ship, or the variables imported ones read
+	for (const option of ['additional_elements', 'exclude_elements'] as const) {
+		if (options[option] === undefined) continue;
+		if (base_css === null) {
+			refuse_option(option, 'base_css: null', 'no base styles are in effect');
+		}
+		if (imported === 'all') {
+			refuse_option(option, imported_label, 'the app imports both stylesheets, so nothing ships');
+		}
+		if (imported === 'base' && variables === null) {
+			refuse_option(
+				option,
+				`${imported_label} and variables: null`,
+				'neither base styles nor a theme ship'
+			);
+		}
+	}
+};
+
+/** Where a layer's stylesheet comes from: the bundle, the app's own import, or nowhere. */
+type LayerSource = 'bundled' | 'imported' | 'none';
+
+const to_layer_sources = (
+	imported: ImportedOption | undefined,
+	base_css_omitted: boolean,
+	variables_omitted: boolean
+): { base: LayerSource; theme: LayerSource } => ({
+	base:
+		imported === 'base' || imported === 'all' ? 'imported' : base_css_omitted ? 'none' : 'bundled',
+	theme:
+		imported === 'theme' || imported === 'all' ? 'imported' : variables_omitted ? 'none' : 'bundled'
+});
+
 /**
  * Creates the core a generator renders through.
  *
  * @param options - the generator's options
  * @param sink - where logged diagnostics go
+ * @throws Error - for options a combination leaves without effect (see `css_plugin_options.ts`), a refused `variables` or `class_definitions` entry, or a callback returning the wrong shape
  */
 export const create_css_generator = (
 	options: CssGeneratorBaseOptions,
@@ -87,12 +192,15 @@ export const create_css_generator = (
 		base_css,
 		variables,
 		theme,
+		imported,
 		additional_elements,
 		additional_variables,
 		exclude_elements,
 		exclude_variables,
 		deps = default_fs_deps
 	} = options;
+
+	assert_options_consistent(options);
 
 	// resolved up front, so a refused entry or a callback returning the wrong
 	// shape fails at creation - the base_css callback needs the default
@@ -101,8 +209,9 @@ export const create_css_generator = (
 	const class_interpreters = resolve_class_interpreters(class_interpreters_option);
 	const configured_variables = resolve_variables_option(variables);
 
-	const include_base = base_css !== null;
-	const include_theme = configured_variables !== null;
+	const sources = to_layer_sources(imported, base_css === null, configured_variables === null);
+	const include_base = sources.base === 'bundled';
+	const include_theme = sources.theme === 'bundled';
 
 	// collected once, so an option given as a one-shot iterable serves every render
 	const additional_class_set = additional_classes ? new Set(additional_classes) : undefined;
@@ -120,17 +229,17 @@ export const create_css_generator = (
 
 	const ensure_ready = (): Promise<void> =>
 		(ready_promise ??= (async () => {
+			// always loaded: a layer that doesn't ship is still checked against,
+			// its default stylesheet or variables in place of a bundled one
 			const [properties, loaded] = await Promise.all([
 				load_css_properties(),
-				include_base || include_theme
-					? create_bundled_resources({
-							base_css,
-							// variables: null bundles no theme, so its graph has nothing in it
-							variables: configured_variables ?? [],
-							theme,
-							deps
-						})
-					: null
+				create_bundled_resources({
+					base_css: include_base ? base_css : undefined,
+					variables:
+						include_theme && configured_variables ? configured_variables : default_variables,
+					theme: include_theme ? theme : null,
+					deps
+				})
 			]);
 			css_properties = properties;
 			resources = loaded;
@@ -164,7 +273,7 @@ export const create_css_generator = (
 			css_properties,
 			include_base,
 			include_theme,
-			theme,
+			imported,
 			resources,
 			additional_classes: additional_class_set,
 			additional_elements: additional_element_set,

@@ -1,0 +1,5 @@
+---
+'@fuzdev/fuz_css': minor
+---
+
+feat: the Vite plugin's `imported` option, typed `ImportedOption`, says the app imports fuz_css's own `style.css` (`'base'`), `theme.css` (`'theme'`), or both (`'all'`) itself (any other value fails generator creation), so the generator ships no output for that layer while still knowing it is there. With `'base'`, the theme carries the variables the default rules for detected elements and classes read, and `additional_elements` and `exclude_elements` steer which; with `'theme'`, bundled base styles take every default variable as defined. Utility-only mode is now `imported: 'all'`, where it was `base_css: null` with `variables: null`, and bundled base styles over an imported `theme.css` are `imported: 'theme'`, where they were `variables: null` with every default name in `exclude_variables`. With `variables: null`, the `base_css_variables_undefined` error reads `theme output is off (variables: null)` and suggests `imported: 'theme'` for an imported `theme.css`.

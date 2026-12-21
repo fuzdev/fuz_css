@@ -25,8 +25,9 @@ import { default_variables } from './variables.ts';
 import type { FsDeps } from './deps.ts';
 
 /**
- * Bundled CSS resources needed to emit base styles and theme variables.
- * Build via `create_bundled_resources`; pass `null` for utility-only output.
+ * The stylesheet and variable graph in effect: what base styles and theme
+ * variables render from, and what hints are checked against for a layer
+ * that doesn't ship. Build via `create_bundled_resources`.
  */
 export interface BundledCssResources {
 	style_rule_index: StyleRuleIndex;
