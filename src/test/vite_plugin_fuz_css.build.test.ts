@@ -824,7 +824,11 @@ describe('vite_plugin_fuz_css build base_css and variables diagnostics', () => {
 
 	test('a layer in base_css logs its error once and ships with the rest', async () => {
 		const result = await build_fixture({
-			plugin_options: { on_error: 'log', base_css: LAYERED_BASE_CSS, variables: [] }
+			plugin_options: {
+				on_error: 'log',
+				base_css: () => LAYERED_BASE_CSS,
+				variables: () => []
+			}
 		});
 		const css = assert_single_css(result);
 		assert.strictEqual(result.errors.length, 1);
@@ -837,14 +841,14 @@ describe('vite_plugin_fuz_css build base_css and variables diagnostics', () => {
 	test('the same error fails the build under on_error: throw', async () => {
 		const error = await build_rejection({
 			on_error: 'throw',
-			base_css: LAYERED_BASE_CSS,
-			variables: []
+			base_css: () => LAYERED_BASE_CSS,
+			variables: () => []
 		});
 		assert.include(error.message, 'base_css_layer');
 	});
 
 	test('base styles missing their theme variables log base_css_variables_undefined', async () => {
-		for (const variables of [null, []]) {
+		for (const variables of [null, () => []]) {
 			const result = await build_fixture({ plugin_options: { on_error: 'log', variables } });
 			assert.strictEqual(result.errors.length, 1);
 			assert.include(result.errors[0]!, 'base_css_variables_undefined');
@@ -860,7 +864,7 @@ describe('vite_plugin_fuz_css build base_css and variables diagnostics', () => {
 	});
 
 	test('a base_css that is not valid CSS fails the build whatever on_error says', async () => {
-		const error = await build_rejection({ on_error: 'log', base_css: 'a { color: red;' });
+		const error = await build_rejection({ on_error: 'log', base_css: () => 'a { color: red;' });
 		assert.include(error.message, 'base_css is not valid CSS');
 	});
 

@@ -38,8 +38,8 @@ const to_theme_label = (theme: unknown): string => {
 /**
  * Checks the emitted base styles for references to theme variables that
  * nothing defines - directly, or through the value of a variable the
- * configured `variables` do define. Covers `variables: null`, an empty array,
- * and a set missing some of the defaults alike.
+ * configured `variables` do define. Covers `variables: null` and a set
+ * missing some of the defaults alike.
  *
  * Only a reference with no fallback counts, since `var(--x, fallback)` can't
  * resolve to nothing. A name counts as defined when the configured set has

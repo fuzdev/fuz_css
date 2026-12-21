@@ -15,6 +15,7 @@ import { generate_css } from './generate_css.ts';
 import { create_bundled_resources, type BundledCssResources } from './bundled_resources.ts';
 import { resolve_class_definitions } from './css_class_definitions.ts';
 import { resolve_class_interpreters } from './css_class_interpreters.ts';
+import { resolve_variables_option } from './variable_graph.ts';
 import { load_css_properties } from './css_literal.ts';
 import { is_ci } from './ci.ts';
 import { default_fs_deps } from './deps_defaults.ts';
@@ -93,12 +94,15 @@ export const create_css_generator = (
 		deps = default_fs_deps
 	} = options;
 
-	const include_base = base_css !== null;
-	const include_theme = variables !== null;
-
-	// resolved up front, so a callback returning the wrong shape fails at creation
+	// resolved up front, so a refused entry or a callback returning the wrong
+	// shape fails at creation - the base_css callback needs the default
+	// stylesheet's text, so it runs when the resources load
 	const class_definitions = resolve_class_definitions(class_definitions_option);
 	const class_interpreters = resolve_class_interpreters(class_interpreters_option);
+	const configured_variables = resolve_variables_option(variables);
+
+	const include_base = base_css !== null;
+	const include_theme = configured_variables !== null;
 
 	// collected once, so an option given as a one-shot iterable serves every render
 	const additional_class_set = additional_classes ? new Set(additional_classes) : undefined;
@@ -119,7 +123,13 @@ export const create_css_generator = (
 			const [properties, loaded] = await Promise.all([
 				load_css_properties(),
 				include_base || include_theme
-					? create_bundled_resources({ base_css, variables, theme, deps })
+					? create_bundled_resources({
+							base_css,
+							// variables: null bundles no theme, so its graph has nothing in it
+							variables: configured_variables ?? [],
+							theme,
+							deps
+						})
 					: null
 			]);
 			css_properties = properties;

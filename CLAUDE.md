@@ -335,10 +335,12 @@ For projects managing their own theme/base styles, set `base_css: null` and
 ### Customization
 
 The options reached for most: `additional_classes`/`_elements`/`_variables`
-(the last two take `'all'`), their `exclude_*` twins, `theme`, and
-`base_css`, `variables`, and `class_interpreters` (each a replacement or a
-callback over the defaults), and `class_definitions` (a record merged over
-the defaults, or a callback over them). Every diagnostic carries a
+(the last two take `'all'`), their `exclude_*` twins, `theme`, and the four
+with a default set, `base_css`, `variables`, `class_definitions`, and
+`class_interpreters`, which share one merge rule: a value adds to the
+defaults (an appended stylesheet, the app's own variables, a record merged
+over the definitions, interpreters run ahead of the literal one), a callback
+derives the whole set from a copy, and `null` omits it. Every diagnostic carries a
 `code` from the closed `DiagnosticCode` union (`diagnostics.ts`), dispatched
 by `on_error`/`on_warning`. `src/lib/css_plugin_options.ts` has the full set
 and their contracts.

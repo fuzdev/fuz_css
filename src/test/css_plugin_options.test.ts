@@ -73,6 +73,11 @@ describe('shared options interface', () => {
 			class_interpreters: (defaults) => defaults
 		};
 
+		const no_class_opts: CssClassOptions = {
+			class_definitions: null, // no static classes
+			class_interpreters: null // no interpreters
+		};
+
 		const output: CssOutputOptions = {
 			base_css: null, // disabled
 			variables: null // disabled
@@ -89,12 +94,13 @@ describe('shared options interface', () => {
 
 		assert.isDefined(extraction);
 		assert.isDefined(class_opts);
+		assert.isDefined(no_class_opts);
 		assert.isDefined(output);
 		assert.isDefined(diagnostics);
 		assert.isDefined(cache);
 	});
 
-	test('base_css accepts string | null | undefined', () => {
+	test('base_css accepts string | callback | null | undefined', () => {
 		// Test undefined (default behavior)
 		const default_opts: CssOutputOptions = {};
 		assert.isUndefined(default_opts.base_css);
@@ -105,11 +111,17 @@ describe('shared options interface', () => {
 		};
 		assert.isNull(disabled_opts.base_css);
 
-		// Test string (custom CSS)
+		// Test string (appended to the defaults)
 		const custom_opts: CssOutputOptions = {
 			base_css: 'button { color: red; }'
 		};
 		assert.strictEqual(typeof custom_opts.base_css, 'string');
+
+		// Test callback (the whole stylesheet)
+		const callback_opts: CssOutputOptions = {
+			base_css: () => 'button { color: red; }'
+		};
+		assert.strictEqual(typeof callback_opts.base_css, 'function');
 	});
 
 	test('variables accepts StyleVariable[] | null | undefined | callback', () => {
@@ -123,13 +135,13 @@ describe('shared options interface', () => {
 		};
 		assert.isNull(disabled_opts.variables);
 
-		// Test array (custom variables)
+		// Test array (the app's own variables, added to the defaults)
 		const custom_opts: CssOutputOptions = {
 			variables: [{ name: 'my_var', base: 'blue', dark: 'lightblue' }]
 		};
 		assert.isTrue(Array.isArray(custom_opts.variables));
 
-		// Test callback (modify defaults)
+		// Test callback (the whole set)
 		const callback_opts: CssOutputOptions = {
 			variables: (defaults) => defaults.filter((v) => v.name.startsWith('palette_'))
 		};

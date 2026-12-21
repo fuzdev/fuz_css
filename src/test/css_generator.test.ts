@@ -56,7 +56,7 @@ describe('create_css_generator', () => {
 
 		test('a class from a custom base_css resolves', async () => {
 			const { css, errors } = await render_source('<!-- @fuz-classes callout -->\n<div></div>', {
-				base_css: '.callout { border-left: 4px solid; }',
+				base_css: () => '.callout { border-left: 4px solid; }',
 				variables: null
 			});
 
@@ -237,6 +237,17 @@ describe('class options over the defaults', () => {
 			}
 		});
 
+		test('null is no static classes', async () => {
+			const { css } = await render_source(SOURCE, {
+				...UTILITY_ONLY,
+				class_definitions: null
+			});
+
+			assert.notInclude(css, '.p_md');
+			assert.notInclude(css, '.my_gap');
+			assert_css_contains(css, '.display\\:flex', 'display: flex;');
+		});
+
 		test('an entry with a pattern fails creation, from a record or a callback', () => {
 			const entry = { grid_cols: grid_cols_interpreter } as never;
 			for (const class_definitions of [entry, () => entry]) {
@@ -256,14 +267,41 @@ describe('class options over the defaults', () => {
 			assert.notInclude(css, 'grid-template-columns');
 		});
 
-		test('an array replaces the defaults', async () => {
+		test('an array runs ahead of the defaults', async () => {
 			const { css } = await render_source(SOURCE, {
 				...UTILITY_ONLY,
 				class_interpreters: [grid_cols_interpreter]
 			});
 
 			assert.include(css, 'grid-template-columns: repeat(3, 1fr);');
+			assert_css_contains(css, '.display\\:flex', 'display: flex;');
+		});
+
+		test('an array interpreter sees a colon-shaped class before the CSS-literal one', async () => {
+			const span_interpreter: CssClassInterpreter = {
+				pattern: /^span:(\d+)$/,
+				interpret: (matched) => ({
+					ok: true,
+					definition: { declaration: `grid-column: span ${matched[1]};` }
+				})
+			};
+			const { css, errors } = await render_source('<div class="span:2"></div>', {
+				...UTILITY_ONLY,
+				class_interpreters: [span_interpreter]
+			});
+
+			assert.deepEqual(errors, []);
+			assert.include(css, 'grid-column: span 2;');
+		});
+
+		test('null is no interpreters, so no literal classes', async () => {
+			const { css } = await render_source(SOURCE, {
+				...UTILITY_ONLY,
+				class_interpreters: null
+			});
+
 			assert.notInclude(css, 'display: flex');
+			assert.include(css, '.p_md');
 		});
 
 		test('a callback receives the defaults and returns the interpreters to use', async () => {
@@ -296,6 +334,52 @@ describe('class options over the defaults', () => {
 				);
 			}
 		});
+	});
+});
+
+describe('variables over the defaults', () => {
+	const create = (options: CssGeneratorBaseOptions) =>
+		create_css_generator(options, { error: () => {}, warn: () => {} });
+
+	test("an array adds the app's own variables", async () => {
+		const { css, errors } = await render_source('<button>b</button>', {
+			variables: [{ name: 'my_brand', base: '#f60' }],
+			additional_variables: ['my_brand'],
+			on_error: 'throw'
+		});
+		assert.deepEqual(errors, []);
+		assert.include(css, '--my_brand: #f60;');
+		// the defaults stay, so the base styles find theirs
+		assert.include(css, '--shade_00:');
+	});
+
+	test("an array entry with a default's name fails creation", () => {
+		assert.throws(
+			() => create({ variables: [{ name: 'shade_00', base: '#fff' }] }),
+			'variables entry "shade_00" is a fuz_css variable: set it in theme, or pass a callback to redefine it'
+		);
+	});
+
+	test('a callback returning something other than an array fails creation', () => {
+		for (const result of [null, {}, 'nope']) {
+			assert.throws(
+				() => create({ variables: () => result as never }),
+				/The variables callback must return an array of variables, got /
+			);
+		}
+	});
+
+	test('a callback mutating its argument leaves the defaults intact', async () => {
+		create({
+			variables: (defaults) => {
+				defaults.length = 0;
+				return defaults;
+			}
+		});
+		const { css, errors } = await render_source('<button>b</button>', { on_error: 'throw' });
+
+		assert.deepEqual(errors, []);
+		assert.include(css, '--shade_00:');
 	});
 });
 

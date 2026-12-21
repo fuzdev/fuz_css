@@ -370,19 +370,27 @@ export const find_similar_variable = (
 	return best_match;
 };
 
+// the names fuz_css's defaults define, which an array of the app's own may not reuse
+const default_variable_names: ReadonlySet<string> = new Set(default_variables.map((v) => v.name));
+
 /**
- * Resolves a variables option to a concrete array of style variables, with
- * each name once. A repeated name keeps its last entry, at its first
- * position, since the last entry is the one that renders: deduplicating here,
- * before the stance mirror and the gates read the set, keeps them measuring
- * what renders.
+ * Resolves the `variables` option to the configured set, with each name
+ * once. An array adds the app's own variables to the defaults and refuses a
+ * default's name, which a `theme` retunes, or a callback redefines; a
+ * callback receives a copy of the defaults and returns the whole set. A
+ * repeated name keeps its last entry, at its first position, since the last
+ * entry is the one that renders: deduplicating here, before the stance mirror
+ * and the gates read the set, keeps them measuring what renders.
  *
- * @param variables - the variables option (undefined, null, array, or callback)
- * @returns resolved array of style variables, or empty array if null
- * @throws Error - if a callback returns something other than an array
+ * @param variables - the `variables` option
+ * @returns the configured set, or `null` for `variables: null`, which has no theme output
+ * @throws Error - if the option is neither an array, a callback, nor null, an array entry names a default variable, or a callback returns something other than an array
  */
-const resolve_variables_option = (variables: VariablesOption): Array<StyleVariable> => {
-	if (variables === null) return [];
+export const resolve_variables_option = (
+	variables: VariablesOption
+): Array<StyleVariable> | null => {
+	if (variables === null) return null;
+	if (variables === undefined) return default_variables;
 	if (typeof variables === 'function') {
 		// a copy, so a callback that edits its argument leaves the defaults intact
 		const result: unknown = variables([...default_variables]);
@@ -395,26 +403,38 @@ const resolve_variables_option = (variables: VariablesOption): Array<StyleVariab
 		}
 		return dedupe_style_variables(result);
 	}
-	return variables ? dedupe_style_variables(variables) : default_variables;
+	if (!Array.isArray(variables)) {
+		throw new Error(
+			`The variables option must be an array, a callback, or null, got ${typeof variables}`
+		);
+	}
+	for (const v of variables) {
+		const name: unknown = v?.name;
+		if (typeof name === 'string' && default_variable_names.has(name)) {
+			throw new Error(
+				`variables entry "${name}" is a fuz_css variable: set it in theme, or pass a callback to redefine it`
+			);
+		}
+	}
+	return [...default_variables, ...dedupe_style_variables(variables)];
 };
 
 /**
- * Builds a variable dependency graph from a variables option, with a
- * build-time theme baked in through `bake_theme`.
- * Handles all option forms: undefined (defaults), null (disabled), array, or callback.
+ * Builds a variable dependency graph from the configured variable set (see
+ * `resolve_variables_option`), with a build-time theme baked in through
+ * `bake_theme`.
  *
- * @param variables - the variables option from generator config
- * @param theme - an optional theme to bake onto the resolved variables
- * @returns `VariableDependencyGraph` built from the resolved variables, carrying the baked theme
+ * @param variables - the configured variable set
+ * @param theme - an optional theme to bake onto the variables
+ * @returns `VariableDependencyGraph` built from the variables, carrying the baked theme
  */
-export const build_variable_graph_from_options = (
-	variables: VariablesOption,
+export const build_baked_variable_graph = (
+	variables: Array<StyleVariable>,
 	theme?: Theme | null
 ): VariableDependencyGraph => {
-	const configured = resolve_variables_option(variables);
 	const theme_diagnostics: Array<GenerationDiagnostic> = [];
-	const baked = theme ? bake_theme(theme, configured, theme_diagnostics) : null;
-	const graph = build_variable_graph(apply_theme_variables(configured, baked));
+	const baked = theme ? bake_theme(theme, variables, theme_diagnostics) : null;
+	const graph = build_variable_graph(apply_theme_variables(variables, baked));
 	graph.theme = baked;
 	// the theme's own uncontained slots never reach the graph, so the bake
 	// reports them - once, when the configured variables carry the same one

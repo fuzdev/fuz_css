@@ -456,9 +456,9 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 /**
  * Resolves the `class_definitions` option against the built-in definitions.
  * A record merges over the defaults, taking precedence over a default with
- * the same name, and a callback receives a copy of the defaults and returns
- * the whole set. An entry with a `pattern` is refused, since an interpreter
- * in the registry would never run.
+ * the same name, a callback receives a copy of the defaults and returns
+ * the whole set, and `null` is no definitions. An entry with a `pattern` is
+ * refused, since an interpreter in the registry would never run.
  *
  * @param option - the `class_definitions` option
  * @returns the class definitions to generate with
@@ -482,6 +482,7 @@ export const resolve_class_definitions = (
 		assert_no_interpreter_entries(definitions);
 		return definitions;
 	}
+	if (option === null) return {};
 	if (!option) return css_class_definitions;
 	assert_no_interpreter_entries(option);
 	return { ...css_class_definitions, ...option };

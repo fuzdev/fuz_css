@@ -1,7 +1,7 @@
 import { test, assert, describe } from 'vitest';
 
 import { apply_theme_variables, bake_theme } from '#lib/theme_bake.ts';
-import { build_variable_graph_from_options } from '#lib/variable_graph.ts';
+import { build_baked_variable_graph } from '#lib/variable_graph.ts';
 import type { StyleVariable, Theme } from '#lib/variable.ts';
 import type { GenerationDiagnostic } from '#lib/diagnostics.ts';
 import { scheme_adaptive_variables } from '#lib/scheme_adaptive_variables.ts';
@@ -154,13 +154,13 @@ describe('apply_theme_variables', () => {
 		assert.isUndefined(result.find((v) => v.name === '_hue_a'));
 	});
 
-	test('build_variable_graph_from_options bakes the theme into the graph', () => {
+	test('build_baked_variable_graph bakes the theme into the graph', () => {
 		const theme: Theme = { name: 't', variables: [{ name: 'hue_a', base: '30' }] };
-		const graph = build_variable_graph_from_options(defaults, theme);
+		const graph = build_baked_variable_graph(defaults, theme);
 		assert.strictEqual(graph.variables.get('hue_a')!.base_value, '30');
 		assert.strictEqual(graph.theme?.theme, theme);
 		// a different theme produces a different graph
-		const other = build_variable_graph_from_options(defaults, {
+		const other = build_baked_variable_graph(defaults, {
 			name: 't2',
 			variables: [{ name: 'hue_a', base: '40' }]
 		});
@@ -202,7 +202,7 @@ describe('bake_theme', () => {
 			{ name: adaptive.name, base: '0.11' }
 		);
 		// the graph carries the custom value under the stance, in both schemes
-		const graph = build_variable_graph_from_options(configured, {
+		const graph = build_baked_variable_graph(configured, {
 			name: 't',
 			scheme: 'dark',
 			variables: []

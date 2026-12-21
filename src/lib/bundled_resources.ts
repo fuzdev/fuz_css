@@ -18,12 +18,10 @@ import {
 	create_style_rule_index,
 	load_default_style_css
 } from './style_rule_parser.ts';
-import {
-	type VariableDependencyGraph,
-	build_variable_graph_from_options
-} from './variable_graph.ts';
-import type { BaseCssOption, VariablesOption } from './css_plugin_options.ts';
-import type { Theme } from './variable.ts';
+import { type VariableDependencyGraph, build_baked_variable_graph } from './variable_graph.ts';
+import type { BaseCssOption } from './css_plugin_options.ts';
+import type { StyleVariable, Theme } from './variable.ts';
+import { default_variables } from './variables.ts';
 import type { FsDeps } from './deps.ts';
 
 /**
@@ -36,10 +34,16 @@ export interface BundledCssResources {
 }
 
 export interface CreateBundledResourcesOptions {
-	/** Base CSS source: custom string, callback over the default, or default. */
+	/**
+	 * The `base_css` option: a string appended to the default stylesheet, a
+	 * callback over it, or the default (`undefined` or `null`).
+	 */
 	base_css: BaseCssOption;
-	/** Theme variables source. */
-	variables: VariablesOption;
+	/**
+	 * The configured variable set, resolved from the `variables` option
+	 * (`resolve_variables_option`), or the defaults when omitted.
+	 */
+	variables?: Array<StyleVariable>;
 	/**
 	 * Optional theme baked into the variables, overlaid last-wins by name with
 	 * the mirror `bake_theme` (`theme_bake.ts`) derives for it.
@@ -52,19 +56,19 @@ export interface CreateBundledResourcesOptions {
 /**
  * Builds the bundled CSS resources from generator options. The style-rule
  * index is always built, even when only theme output is enabled - from the
- * default `style.css` unless `base_css` supplies a stylesheet.
+ * default `style.css`, with what `base_css` adds or as its callback returns it.
  *
- * @throws if `base_css` supplies something that isn't parseable CSS, including a callback that returns a non-string
+ * @throws Error - if `base_css` supplies something that isn't parseable CSS, including a callback that returns a non-string
  */
 export const create_bundled_resources = async (
 	options: CreateBundledResourcesOptions
 ): Promise<BundledCssResources> => {
-	const { base_css, variables, theme, deps } = options;
+	const { base_css, variables = default_variables, theme, deps } = options;
 
 	let style_rule_index: StyleRuleIndex;
 	if (typeof base_css === 'string') {
-		// custom CSS string (replacement)
-		style_rule_index = create_style_rule_index(base_css);
+		// an addition after the default stylesheet, reported at its own lines
+		style_rule_index = create_style_rule_index(base_css, await load_default_style_css(deps));
 	} else if (typeof base_css === 'function') {
 		// callback to modify the default CSS
 		const result: unknown = base_css(await load_default_style_css(deps));
@@ -83,6 +87,6 @@ export const create_bundled_resources = async (
 
 	return {
 		style_rule_index,
-		variable_graph: build_variable_graph_from_options(variables, theme)
+		variable_graph: build_baked_variable_graph(variables, theme)
 	};
 };

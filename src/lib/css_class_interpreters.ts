@@ -64,8 +64,10 @@ export const css_class_interpreters: Array<CssClassInterpreter> = [css_literal_i
 
 /**
  * Resolves the `class_interpreters` option against the builtin interpreters.
- * An array replaces them, and a callback receives a copy of them and returns
- * the interpreters to use.
+ * An array is prepended to them, so its interpreters see a class before the
+ * CSS-literal one, whose failure for a colon-shaped name would stop the
+ * search; a callback receives a copy of them and returns the interpreters to
+ * use, and `null` is no interpreters, so no literal classes.
  *
  * @param option - the `class_interpreters` option
  * @returns the interpreters to generate with
@@ -85,5 +87,6 @@ export const resolve_class_interpreters = (
 		}
 		return result as Array<CssClassInterpreter>;
 	}
-	return option ?? css_class_interpreters;
+	if (option === null) return [];
+	return option ? [...option, ...css_class_interpreters] : css_class_interpreters;
 };

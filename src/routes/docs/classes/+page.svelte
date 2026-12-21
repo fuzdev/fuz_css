@@ -393,17 +393,18 @@ vite_plugin_fuz_css({
 });`}
 		/>
 		<p>
-			The <DeclarationLink name="CssGeneratorBaseOptions">base_css</DeclarationLink> option replaces
-			the reset stylesheet with a string, or transforms it with a callback that receives the default
-			CSS. Either form takes any CSS the parser accepts and is tree-shaken by the rules above. All
-			of it lands in <code>fuz.base</code>, a callback's additions included, so it sits below themes
-			and utilities; put overrides that must win in your own stylesheet.
+			The <DeclarationLink name="CssGeneratorBaseOptions">base_css</DeclarationLink> option appends
+			a string to the reset stylesheet, or transforms it with a callback that receives the default
+			CSS and returns the whole stylesheet, so <code>() =&gt; my_css</code> replaces it. Either form
+			takes any CSS the parser accepts and is tree-shaken by the rules above. All of it lands in
+			<code>fuz.base</code>, so it sits below themes and utilities; put overrides that must win in
+			your own stylesheet.
 		</p>
 		<Code
 			lang="ts"
 			content={`vite_plugin_fuz_css({
 	// tree-shaken with the rest: ships when a \`.prose\` class is used
-	base_css: (css) => css + '\\n.prose { max-width: 65ch; }',
+	base_css: '.prose { max-width: 65ch; }',
 });`}
 		/>
 		<p>
@@ -411,8 +412,9 @@ vite_plugin_fuz_css({
 			<code>base_css</code> is an error (<code>base_css_layer</code>), as are <code>@import</code>
 			and <code>@namespace</code>, which are invalid inside a layer
 			(<code>base_css_unsupported_at_rule</code>). An error never removes CSS: the rule ships as
-			written, and the error names it and its line. Only a top-level <code>@charset</code> is left
-			out, since an encoding marker means nothing in a string.
+			written, and the error names it and its line, counted in an appended string from its own first
+			line. Only a top-level <code>@charset</code> is left out, since an encoding marker means
+			nothing in a string.
 		</p>
 
 		<h4>Variables</h4>
@@ -438,14 +440,15 @@ vite_plugin_fuz_css({
 			imports; bundled mode trims it to what you use.
 		</p>
 		<p>
-			The <DeclarationLink name="CssGeneratorBaseOptions">variables</DeclarationLink> option is the
-			whole set to draw from. If a kept base-style rule references a variable the defaults define
-			but your set lacks (with <code>null</code>, an empty array, or a partial set), generation
-			reports the error <code>base_css_variables_undefined</code>, since a <code>var(--name)</code>
-			with no fallback would resolve to nothing. It never fires for a reference with a fallback, a
-			name the base styles declare themselves (in the same rule, or in a top-level rule whose
-			selector is exactly <code>:root</code>, <code>:host</code>, <code>html</code>,
-			<code>body</code>, or <code>*</code>), or a custom property of your own.
+			The <DeclarationLink name="CssGeneratorBaseOptions">variables</DeclarationLink> option
+			resolves to the whole set to draw from: an array adds variables of your own to the defaults,
+			and a callback returns the set. If a kept base-style rule references a variable the defaults
+			define but your set lacks (with <code>null</code>, or a callback that leaves some out),
+			generation reports the error <code>base_css_variables_undefined</code>, since a
+			<code>var(--name)</code> with no fallback would resolve to nothing. It never fires for a
+			reference with a fallback, a name the base styles declare themselves (in the same rule, or in
+			a top-level rule whose selector is exactly <code>:root</code>, <code>:host</code>,
+			<code>html</code>, <code>body</code>, or <code>*</code>), or a custom property of your own.
 		</p>
 		<p>
 			Define the missing variables, or for bundled base styles over a theme stylesheet you import
@@ -1621,11 +1624,11 @@ const grid_cols_interpreter: CssClassInterpreter = {
 			as composites with a helper function - fuz_css uses this strategy internally to create its
 			token classes in <ModuleLink module_path="css_class_definitions.ts" />.
 		</p>
-		<p>Register with the Vite plugin:</p>
+		<p>Register with the Vite plugin, which runs an array of interpreters ahead of the defaults:</p>
 		<Code
 			lang="ts"
 			content={`vite_plugin_fuz_css({
-  class_interpreters: (defaults) => [grid_cols_interpreter, ...defaults],
+  class_interpreters: [grid_cols_interpreter],
 })`}
 		/>
 		<p>
@@ -1637,9 +1640,10 @@ const grid_cols_interpreter: CssClassInterpreter = {
 			its class with an error, and the rest of the CSS still renders.
 		</p>
 		<aside>
-			An array of interpreters replaces the defaults entirely, so keep the defaults the callback
-			receives (or include <code>...css_class_interpreters</code>) to preserve CSS-literal support.
-			This area is experimental and the API may change.
+			Your interpreters run ahead of the CSS-literal one, whose failure for a colon-shaped name
+			stops the search. A callback receives the defaults and returns the interpreters to use, so
+			<code>() =&gt; [grid_cols_interpreter]</code> drops CSS-literal support, as <code>null</code>
+			drops every interpreter. This area is experimental and the API may change.
 		</aside>
 	</TomeSection>
 

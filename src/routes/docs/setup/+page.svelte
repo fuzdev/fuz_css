@@ -230,13 +230,14 @@ import 'virtual:fuz.css';`}
 				new classes or override existing ones (see
 				<TomeLink slug="classes" hash="Composite-classes">composite classes</TomeLink>). A callback
 				receives the defaults and returns the whole set, so <code>() =&gt; my_definitions</code>
-				uses only your own
+				uses only your own, and <code>null</code> is none
 			</li>
 			<li>
 				<code>class_interpreters</code> -
 				<TomeLink slug="classes" hash="Custom-interpreters">custom interpreters</TomeLink> for
-				dynamic class generation; an array replaces the default interpreters, and a callback
-				receives them and returns the ones to use (most users don't need this)
+				dynamic class generation; an array runs ahead of the default interpreters, a callback
+				receives them and returns the ones to use, and <code>null</code> is none, so no literal
+				classes (most users don't need this)
 			</li>
 			<li>
 				<code>filter_file</code> - custom filter for which files to process. Receives
@@ -268,12 +269,15 @@ import 'virtual:fuz.css';`}
 			</li>
 			<li>
 				<code>base_css</code> - customize or disable base styles; set to <code>null</code> for
-				utility-only mode, or provide a string to replace the defaults or a callback to modify them
-				(see <TomeLink slug="classes" hash="What-gets-included">what gets included</TomeLink>)
+				utility-only mode, or provide a string to append to the defaults or a callback that receives
+				them and returns the whole stylesheet (see
+				<TomeLink slug="classes" hash="What-gets-included">what gets included</TomeLink>)
 			</li>
 			<li>
 				<code>variables</code> - customize or disable theme variables; set to <code>null</code> for
-				utility-only mode, or provide an array to replace the defaults or a callback to modify them
+				utility-only mode, or provide an array of your own variables to add to the defaults or a
+				callback that receives them and returns the whole set (retune a default in a
+				<code>theme</code>)
 			</li>
 			<li>
 				<code>theme</code> - a <TomeLink slug="themes" hash="Applying-a-theme">theme</TomeLink> to

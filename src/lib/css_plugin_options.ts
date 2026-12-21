@@ -16,9 +16,11 @@
  * Configuration options that accept both `undefined` and `null` follow this pattern:
  *
  * - **`undefined`** - Use framework defaults. The feature is enabled with standard behavior.
- * - **`null`** - Explicitly disable the feature. No output is generated for that layer.
+ * - **`null`** - Explicitly omit the set: no base styles or theme output for
+ *   that layer, and no static classes or interpreters for the class options.
  *
- * This applies to `BaseCssOption` and `VariablesOption`.
+ * This applies to `BaseCssOption`, `VariablesOption`,
+ * `ClassDefinitionsOption`, and `ClassInterpretersOption`.
  *
  * Setting both to `null` enables "utility-only mode" where you manage
  * your own theme and base styles via direct imports (`@fuzdev/fuz_css/style.css`
@@ -26,18 +28,27 @@
  *
  * The two are checked against each other: base styles that reference a theme
  * variable nothing defines raise the `base_css_variables_undefined` error,
- * whether `variables` is `null`, empty, or missing some of the defaults. To
+ * whether `variables` is `null` or a callback's set missing some of the
+ * defaults. To
  * bundle every variable instead, keep `variables` and set
  * `additional_variables: 'all'`.
  *
- * ## Callbacks over defaults
+ * ## One merge rule
  *
  * Every option with a built-in default set - `base_css`, `variables`,
- * `class_definitions`, and `class_interpreters` - also takes a callback that
- * receives the defaults and returns the set to use, so a project can extend,
- * filter, or replace them without importing the defaults itself. The copy
- * is shallow, so mutate the returned set rather than a default's definition
- * object, which the registry shares.
+ * `class_definitions`, and `class_interpreters` - follows one rule: a value
+ * adds to the defaults, a callback derives the whole set from a copy of
+ * them, and `null` omits the set. So a project extends the defaults by
+ * passing its own additions, and filters or replaces them with a callback
+ * (`() => mine` replaces them outright), without importing the defaults
+ * itself. The copy is shallow, so mutate the returned set rather than a
+ * default's definition object, which the registry shares.
+ *
+ * What a value adds to differs by option: `base_css` appends its string to
+ * the default stylesheet, `variables` adds the app's own variables (a
+ * default's name is refused, since a retune belongs in `theme`),
+ * `class_definitions` merges its record over the defaults, and
+ * `class_interpreters` puts its interpreters ahead of the defaults.
  *
  * @module
  */
@@ -91,32 +102,36 @@ export interface CssExtractionOptions {
 /**
  * Type for the class_definitions option used by the generator.
  *
- * Supports three forms:
+ * Supports four forms:
  * - `undefined` - Use the default token and composite classes
  * - `Record` - Definitions merged over the defaults (a definition with a
  *   default's name replaces it)
  * - `(defaults) => Record` - Callback returning the whole set, which receives
  *   a copy of the defaults; `() => my_definitions` uses only your own
+ * - `null` - No static class definitions
  */
 export type ClassDefinitionsOption =
 	| Record<string, CssClassDefinition | undefined>
 	| ((
 			defaults: Record<string, CssClassDefinition | undefined>
 	  ) => Record<string, CssClassDefinition | undefined>)
+	| null
 	| undefined;
 
 /**
  * Type for the class_interpreters option used by the generator.
  *
- * Supports three forms:
+ * Supports four forms:
  * - `undefined` - Use the default interpreters (the CSS-literal interpreter)
- * - `Array<CssClassInterpreter>` - Interpreters replacing the defaults
+ * - `Array<CssClassInterpreter>` - Interpreters run ahead of the defaults
  * - `(defaults) => Array<CssClassInterpreter>` - Callback returning
  *   the interpreters to use, which receives a copy of the defaults
+ * - `null` - No interpreters, so no literal classes
  */
 export type ClassInterpretersOption =
 	| Array<CssClassInterpreter>
 	| ((defaults: Array<CssClassInterpreter>) => Array<CssClassInterpreter>)
+	| null
 	| undefined;
 
 /**
@@ -126,8 +141,9 @@ export type ClassInterpretersOption =
 export interface CssClassOptions {
 	/**
 	 * Class definitions, merged over the default token and composite classes
-	 * as a record, or a callback over the defaults returning the whole set.
-	 * A record's definition takes precedence over a default with the same name.
+	 * as a record, or a callback over the defaults returning the whole set;
+	 * `null` is no static classes. A record's definition takes precedence
+	 * over a default with the same name.
 	 *
 	 * Registry order breaks ties between single-purpose classes of equal
 	 * rank, and for composites it is their order, so where a definition
@@ -150,16 +166,22 @@ export interface CssClassOptions {
 	 */
 	class_definitions?: ClassDefinitionsOption;
 	/**
-	 * Interpreters for dynamic class generation, replacing the builtin
-	 * interpreters as an array, or a callback over them. The builtins are the
-	 * CSS-literal interpreter, so keep them to keep literal classes.
+	 * Interpreters for dynamic class generation. An array runs ahead of the
+	 * builtin interpreters, a callback over them returns the interpreters to
+	 * use, and `null` is none. The builtins are the CSS-literal interpreter,
+	 * whose failure for a colon-shaped name stops the search, so an
+	 * interpreter placed after it never sees one; keep the builtins to keep
+	 * literal classes.
 	 *
 	 * A callback that doesn't return an array fails generator creation.
 	 *
 	 * @example
 	 * ```ts
 	 * // run a custom interpreter before the CSS-literal one
-	 * class_interpreters: (defaults) => [grid_cols_interpreter, ...defaults]
+	 * class_interpreters: [grid_cols_interpreter]
+	 *
+	 * // only your own, with no literal classes
+	 * class_interpreters: () => [grid_cols_interpreter]
 	 * ```
 	 */
 	class_interpreters?: ClassInterpretersOption;
@@ -171,8 +193,9 @@ export interface CssClassOptions {
  * Supports four forms:
  * - `undefined` - Use default `style.css` (framework defaults)
  * - `null` - Disable base styles entirely (explicit opt-out)
- * - `string` - Custom CSS to replace defaults
- * - `(default_css) => string` - Callback to modify default CSS
+ * - `string` - CSS appended to the defaults
+ * - `(default_css) => string` - Callback returning the whole stylesheet,
+ *   which receives the default CSS; `() => my_css` replaces it
  *
  * See module documentation for the `undefined` vs `null` convention, and
  * `CssOutputOptions.base_css` for what the generator does with the stylesheet.
@@ -185,8 +208,9 @@ export type BaseCssOption = string | ((default_css: string) => string) | null | 
  * Supports four forms:
  * - `undefined` - Use default variables (framework defaults)
  * - `null` - Disable theme generation entirely (explicit opt-out)
- * - `Array<StyleVariable>` - Custom variables array (replaces defaults)
- * - `(defaults) => Array<StyleVariable>` - Callback to modify defaults
+ * - `Array<StyleVariable>` - The app's own variables, added to the defaults
+ * - `(defaults) => Array<StyleVariable>` - Callback returning the whole set,
+ *   which receives a copy of the defaults
  *
  * See module documentation for the `undefined` vs `null` convention.
  */
@@ -205,8 +229,8 @@ export interface CssOutputOptions {
 	 * Base styles (element defaults) configuration.
 	 * - `undefined` (default): Use default style.css
 	 * - `null`: Disable base styles entirely
-	 * - `string`: Custom CSS to replace defaults
-	 * - `(default_css) => string`: Callback to modify default CSS
+	 * - `string`: CSS appended to the defaults
+	 * - `(default_css) => string`: Callback returning the whole stylesheet
 	 *
 	 * The stylesheet is any CSS the parser accepts (`parseCss` from
 	 * `svelte/compiler`), which the generator places in the `fuz.base` cascade
@@ -234,18 +258,22 @@ export interface CssOutputOptions {
 	 *
 	 * An error never removes CSS: the construct ships as written (a layer
 	 * becomes a sublayer of `fuz.base`, and browsers ignore the other two),
-	 * and the error names it and its line. The one construct left out is a
+	 * and the error names it and its line, counted in an appended string from
+	 * its own first line. The one construct left out is a
 	 * top-level `@charset`, which means nothing in a string. A stylesheet the
 	 * parser rejects, or a callback that doesn't return a string, fails
 	 * generation with an error naming `base_css`.
 	 *
 	 * @example
 	 * ```ts
-	 * // Append custom reset
-	 * base_css: (css) => css + '\n\n* { box-sizing: border-box; }'
+	 * // Append custom styles
+	 * base_css: '.prose { max-width: 65ch; }'
 	 *
 	 * // Prepend custom styles
 	 * base_css: (css) => '.my-reset { margin: 0; }\n\n' + css
+	 *
+	 * // Replace the default stylesheet
+	 * base_css: () => my_reset_css
 	 * ```
 	 */
 	base_css?: BaseCssOption;
@@ -253,13 +281,20 @@ export interface CssOutputOptions {
 	 * Theme variables configuration.
 	 * - `undefined` (default): Use default variables from fuz_css
 	 * - `null`: Disable theme entirely
-	 * - `Array<StyleVariable>`: Custom variable definitions (replaces defaults)
-	 * - `(defaults) => Array<StyleVariable>`: Callback to modify default variables
+	 * - `Array<StyleVariable>`: The app's own variables, added to the defaults
+	 * - `(defaults) => Array<StyleVariable>`: Callback returning the whole set
 	 *
-	 * The set is the whole theme: only variables in it are emitted, and only
-	 * the ones the output references. Base styles that reference a variable
-	 * the fuz_css defaults define but this set lacks - with `null`, an empty
-	 * array, or an array or callback result missing some - raise the error
+	 * An array is for variables of the app's own: an entry with a default's
+	 * name fails generator creation, since a retune of a fuz_css variable
+	 * belongs in `theme`, which lints and gates it. A callback receives a
+	 * copy of the defaults and may redefine or drop any of them; one that
+	 * doesn't return an array fails generator creation. A name repeated in
+	 * either form keeps its last entry.
+	 *
+	 * The resolved set is the whole theme: only variables in it are emitted,
+	 * and only the ones the output references. Base styles that reference a
+	 * variable the fuz_css defaults define but this set lacks - with `null`,
+	 * or a callback result missing some - raise the error
 	 * `base_css_variables_undefined`, because a `var()` with no fallback would
 	 * resolve to nothing. A reference with a fallback (`var(--x, 1px)`) is
 	 * never an error, nor is a name the base styles declare themselves: in the
@@ -275,16 +310,13 @@ export interface CssOutputOptions {
 	 *
 	 * @example
 	 * ```ts
-	 * // Override specific variables
+	 * // Add variables of your own
+	 * variables: [{ name: 'my_brand', base: '#ff6600', dark: '#ff8833' }]
+	 *
+	 * // Redefine a default (a theme is the place for a retune)
 	 * variables: (defaults) => defaults.map(v =>
 	 *     v.name === 'hue_a' ? { ...v, base: '30' } : v
 	 * )
-	 *
-	 * // Add custom variables
-	 * variables: (defaults) => [
-	 *     ...defaults,
-	 *     { name: 'my_brand', base: '#ff6600', dark: '#ff8833' }
-	 * ]
 	 *
 	 * // Bundled base styles over a separately imported `theme.css`
 	 * variables: null,

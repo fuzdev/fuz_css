@@ -19,6 +19,7 @@ import { default_fs_deps } from '#lib/deps_defaults.ts';
 import { load_default_style_css } from '#lib/style_rule_parser.ts';
 import type { BaseCssOption, VariablesOption } from '#lib/css_plugin_options.ts';
 import { default_variables } from '#lib/variables.ts';
+import { resolve_variables_option } from '#lib/variable_graph.ts';
 
 const create_resources = (
 	options: Partial<CreateBundledResourcesOptions> = {}
@@ -49,8 +50,9 @@ const generate = async (options: GenerateOptions = {}): Promise<GenerateCssResul
 		additional_elements,
 		exclude_variables
 	} = options;
+	const configured = resolve_variables_option(variables);
 	const include_base = base_css !== null;
-	const include_theme = variables !== null;
+	const include_theme = configured !== null;
 	const all_classes = new Set(classes);
 	return generate_css({
 		all_classes,
@@ -67,7 +69,9 @@ const generate = async (options: GenerateOptions = {}): Promise<GenerateCssResul
 		include_base,
 		include_theme,
 		resources:
-			include_base || include_theme ? await create_resources({ base_css, variables }) : null,
+			include_base || include_theme
+				? await create_resources({ base_css, variables: configured ?? [] })
+				: null,
 		additional_elements,
 		exclude_variables
 	});
@@ -130,23 +134,45 @@ describe('create_bundled_resources', () => {
 
 			const from_default = await generate(usage);
 			const from_callback = await generate({ ...usage, base_css: (css) => css });
-			const from_string = await generate({ ...usage, base_css: default_css });
+			const from_replacement = await generate({ ...usage, base_css: () => default_css });
+			const from_empty_string = await generate({ ...usage, base_css: '' });
 
 			assert.deepEqual(from_default.diagnostics, []);
 			assert.isAbove(from_default.css.length, 0);
-			assert.strictEqual(from_callback.css, from_default.css);
-			assert.strictEqual(from_string.css, from_default.css);
-			assert.deepEqual(from_callback.diagnostics, []);
-			assert.deepEqual(from_string.diagnostics, []);
+			for (const result of [from_callback, from_replacement, from_empty_string]) {
+				assert.strictEqual(result.css, from_default.css);
+				assert.deepEqual(result.diagnostics, []);
+			}
 		});
 	});
 
 	describe('base_css forms', () => {
-		test('a string replaces the default stylesheet', async () => {
+		test('a string is appended to the default stylesheet', async () => {
+			const defaults = await create_resources();
 			const { style_rule_index } = await create_resources({ base_css: 'button { color: red; }' });
 			assert.deepEqual(
 				style_rule_index.rules.map((r) => r.css),
+				[...defaults.style_rule_index.rules.map((r) => r.css), 'button { color: red; }']
+			);
+		});
+
+		test('a callback returning its own stylesheet replaces the default one', async () => {
+			const { style_rule_index } = await create_resources({
+				base_css: () => 'button { color: red; }'
+			});
+			assert.deepEqual(
+				style_rule_index.rules.map((r) => r.css),
 				['button { color: red; }']
+			);
+		});
+
+		test("an appended string's diagnostics count its own lines", async () => {
+			const { style_rule_index } = await create_resources({
+				base_css: 'a { color: red; }\n\n@layer mine {\n\tb { color: blue; }\n}'
+			});
+			assert.deepEqual(
+				style_rule_index.diagnostics.map((d) => [d.code, d.message.match(/at line \d+/)?.[0]]),
+				[['base_css_layer', 'at line 3']]
 			);
 		});
 
@@ -197,6 +223,11 @@ describe('create_bundled_resources', () => {
 			assert(error.cause instanceof Error);
 		});
 
+		test("an appended string's parse error names its own line", async () => {
+			const error = await assert_rejects('a { color: red; }\nbutton { color: red;');
+			assert.match(error.message, /^base_css is not valid CSS: .+ \(line 2, column \d+\)$/);
+		});
+
 		test('a callback returning invalid CSS is reported the same way', async () => {
 			const error = await assert_rejects((css) => css + '\nbutton {');
 			assert.match(error.message, /^base_css is not valid CSS: /);
@@ -216,8 +247,8 @@ describe('create_bundled_resources', () => {
 		});
 
 		test('an empty or comment-only stylesheet is valid', async () => {
-			for (const base_css of ['', '/* nothing yet */']) {
-				const { style_rule_index } = await create_resources({ base_css });
+			for (const css of ['', '/* nothing yet */']) {
+				const { style_rule_index } = await create_resources({ base_css: () => css });
 				assert.deepEqual(style_rule_index.rules, []);
 				assert.deepEqual(style_rule_index.diagnostics, []);
 			}
@@ -227,8 +258,8 @@ describe('create_bundled_resources', () => {
 	describe('diagnostics through the generators path', () => {
 		test('layer and unsupported at-rule errors reach generate_css', async () => {
 			const result = await generate({
-				base_css: '@layer reset, components;\n@import "x.css";\nbutton { color: red; }',
-				variables: [],
+				base_css: () => '@layer reset, components;\n@import "x.css";\nbutton { color: red; }',
+				variables: () => [],
 				elements: ['button']
 			});
 
@@ -242,7 +273,7 @@ describe('create_bundled_resources', () => {
 
 		test.each([
 			['variables: null', null, 'theme output is disabled (variables: null): --'],
-			['variables: []', [], 'the configured variables do not define: --'],
+			['variables: () => []', () => [], 'the configured variables do not define: --'],
 			[
 				'variables filtered of a default',
 				(d) => d.filter((v) => v.name !== 'font_family'),
@@ -276,10 +307,10 @@ describe('create_bundled_resources', () => {
 		test.each([
 			['utility-only mode', { base_css: null, variables: null }],
 			['base styles off with the default variables', { base_css: null }],
-			['base styles off with no variables', { base_css: null, variables: [] }],
+			['base styles off with no variables', { base_css: null, variables: () => [] }],
 			[
 				'a variable-free base with variables: null',
-				{ base_css: 'a { color: red; }', variables: null }
+				{ base_css: () => 'a { color: red; }', variables: null }
 			]
 		] as Array<[string, GenerateOptions]>)('%s is silent', async (_name, options) => {
 			const result = await generate({ ...options, elements: ['button', 'a'], classes: ['p_md'] });

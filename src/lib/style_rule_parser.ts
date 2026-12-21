@@ -1,10 +1,11 @@
 /**
  * Base stylesheet parser for bundled CSS generation.
  *
- * Parses a base stylesheet - the fuz_css `style.css`, or whatever the
- * `base_css` generator option supplies - into a structured index that maps
- * its top-level rules to the HTML elements and classes they style, so the
- * bundled CSS generator includes only the rules a project uses.
+ * Parses a base stylesheet - the fuz_css `style.css`, with what the
+ * `base_css` generator option adds or as its callback returns it - into a
+ * structured index that maps its top-level rules to the HTML elements and
+ * classes they style, so the bundled CSS generator includes only the rules a
+ * project uses.
  *
  * The contract is pass-through with shallow tree-shaking, for any CSS the
  * parser (`parseCss` from `svelte/compiler`) accepts:
@@ -211,14 +212,16 @@ const collect_rejected_at_rules = (
  * @param container - the top-level rule `atrule` sits in, or `atrule` itself
  * @param css - the stylesheet text both were parsed from
  * @param layer - the cascade layer `container` is emitted into
+ * @param line_offset - the lines of `css` ahead of the text the line is counted in
  */
 const create_rejected_at_rule_diagnostic = (
 	atrule: AST.CSS.Atrule,
 	container: AST.CSS.Rule | AST.CSS.Atrule,
 	css: string,
-	layer: RuleLayer
+	layer: RuleLayer,
+	line_offset: number
 ): GenerationDiagnostic => {
-	const line = css.slice(0, atrule.start).split('\n').length;
+	const line = css.slice(0, atrule.start).split('\n').length - line_offset;
 	const where =
 		atrule === container
 			? `at line ${line},`
@@ -265,12 +268,14 @@ const create_rejected_at_rule_diagnostic = (
  * and is still indexed as written - an error never removes CSS.
  *
  * @param css - raw CSS string (e.g., contents of `style.css`)
+ * @param line_offset - the lines of `css` ahead of the text the diagnostics
+ *   count lines in, for a stylesheet appended to another
  * @returns `StyleRuleIndex` with rules, lookup maps, and diagnostics
  * @throws if `css` is not syntactically valid
  */
-export const parse_style_css = (css: string): StyleRuleIndex => {
+export const parse_style_css = (css: string, line_offset = 0): StyleRuleIndex => {
 	// a byte order mark would read as part of the first selector
-	if (css.charCodeAt(0) === 0xfeff) return parse_style_css(css.slice(1));
+	if (css.charCodeAt(0) === 0xfeff) return parse_style_css(css.slice(1), line_offset);
 
 	const ast = parseCss(css);
 	const rules: Array<StyleRule> = [];
@@ -334,7 +339,9 @@ export const parse_style_css = (css: string): StyleRuleIndex => {
 			const rejected: Array<AST.CSS.Atrule> = [];
 			collect_rejected_at_rules(child, rejected);
 			for (const atrule of rejected) {
-				diagnostics.push(create_rejected_at_rule_diagnostic(atrule, child, css, layer));
+				diagnostics.push(
+					create_rejected_at_rule_diagnostic(atrule, child, css, layer, line_offset)
+				);
 			}
 
 			index_rule(
@@ -676,24 +683,40 @@ export const load_style_rule_index = async (deps: FsDeps): Promise<StyleRuleInde
  * Creates a `StyleRuleIndex` from the stylesheet a `base_css` option
  * supplies, reporting a value that can't be parsed as a `base_css` problem.
  *
+ * An addition is parsed appended to the stylesheet it follows, so it ships
+ * after it as one sheet, and its errors and diagnostics count lines from the
+ * addition's own first line.
+ *
  * @param css - the `base_css` string, or the string its callback returned
+ * @param appended_to - the stylesheet `css` is appended to, the default one for a `base_css` string
  * @returns `StyleRuleIndex`
- * @throws if `css` is not syntactically valid CSS, with the parser's error as the `cause`
+ * @throws Error - if the stylesheet is not syntactically valid CSS, with the parser's error as the `cause`
  */
-export const create_style_rule_index = (css: string): StyleRuleIndex => {
+export const create_style_rule_index = (css: string, appended_to?: string): StyleRuleIndex => {
+	// a byte order mark mid-sheet would read as part of the addition's first selector
+	const addition = appended_to === undefined ? css : css.replace(/^\uFEFF/u, '');
+	const line_offset = appended_to === undefined ? 0 : appended_to.split('\n').length;
 	try {
-		return parse_style_css(css);
+		return parse_style_css(
+			appended_to === undefined ? addition : `${appended_to}\n${addition}`,
+			line_offset
+		);
 	} catch (cause) {
-		throw new Error(`base_css is not valid CSS: ${format_css_parse_error(cause)}`, { cause });
+		throw new Error(`base_css is not valid CSS: ${format_css_parse_error(cause, line_offset)}`, {
+			cause
+		});
 	}
 };
 
-/** Renders a CSS parser error as its first message line plus its position, when it has one. */
-const format_css_parse_error = (error: unknown): string => {
+/**
+ * Renders a CSS parser error as its first message line plus its position,
+ * when it has one, with `line_offset` lines taken off the line.
+ */
+const format_css_parse_error = (error: unknown, line_offset: number): string => {
 	const message = (error instanceof Error ? error.message : String(error)).split('\n', 1)[0]!;
 	const start = (error as { start?: { line?: unknown; column?: unknown } } | null)?.start;
 	return typeof start?.line === 'number' && typeof start.column === 'number'
-		? `${message} (line ${start.line}, column ${start.column})`
+		? `${message} (line ${start.line - line_offset}, column ${start.column})`
 		: message;
 };
 

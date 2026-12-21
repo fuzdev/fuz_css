@@ -2,7 +2,8 @@ import { test, assert, describe } from 'vitest';
 
 import {
 	build_variable_graph,
-	build_variable_graph_from_options,
+	build_baked_variable_graph,
+	resolve_variables_option,
 	resolve_variables_transitive,
 	render_theme_css,
 	render_scheme_section_css,
@@ -119,7 +120,7 @@ describe('build_variable_graph containment', () => {
 	});
 
 	test('a baked theme value that escapes never reaches the theme CSS', () => {
-		const graph = build_variable_graph_from_options(undefined, {
+		const graph = build_baked_variable_graph(default_variables, {
 			name: 't',
 			variables: [{ name: 'text_color', base: 'red} body{background:lime' }]
 		});
@@ -129,7 +130,7 @@ describe('build_variable_graph containment', () => {
 	});
 
 	test('a baked theme slot that escapes leaves the default in place', () => {
-		const graph = build_variable_graph_from_options(undefined, {
+		const graph = build_baked_variable_graph(default_variables, {
 			name: 't',
 			variables: [{ name: 'text_color', base: 'red;' }]
 		});
@@ -157,7 +158,7 @@ describe('build_variable_graph containment', () => {
 		// untyped data, like a theme loaded from JSON
 		const nameless = { base: '1' } as unknown as StyleVariable;
 		const theme: Theme = { name: 'j', variables: [nameless, { name: 'hue_a', base: '20' }] };
-		const graph = build_variable_graph_from_options(undefined, theme);
+		const graph = build_baked_variable_graph(default_variables, theme);
 		assert.deepEqual(
 			uncontained(graph).map((d) => d.identifier),
 			['']
@@ -175,7 +176,7 @@ describe('build_variable_graph containment', () => {
 
 	test('an escaping value both the variables and the theme carry is reported once', () => {
 		const bad: StyleVariable = { name: 'text_color', base: 'red;' };
-		const graph = build_variable_graph_from_options((d) => [...d, bad], {
+		const graph = build_baked_variable_graph([...default_variables, bad], {
 			name: 't',
 			variables: [bad]
 		});
@@ -183,7 +184,7 @@ describe('build_variable_graph containment', () => {
 	});
 
 	test('the default variables are all contained', () => {
-		assert.deepEqual(build_variable_graph_from_options(undefined).diagnostics, []);
+		assert.deepEqual(build_baked_variable_graph(default_variables).diagnostics, []);
 	});
 });
 
@@ -740,9 +741,9 @@ describe('utility functions', () => {
 	});
 });
 
-describe('build_variable_graph_from_options', () => {
+describe('build_baked_variable_graph', () => {
 	test('loads actual variables', () => {
-		const graph = build_variable_graph_from_options(undefined);
+		const graph = build_baked_variable_graph(default_variables);
 
 		assert.isAbove(graph.variables.size, 100);
 
@@ -756,7 +757,7 @@ describe('build_variable_graph_from_options', () => {
 	});
 
 	test('resolves common patterns', () => {
-		const graph = build_variable_graph_from_options(undefined);
+		const graph = build_baked_variable_graph(default_variables);
 
 		const result = resolve_variables_transitive(graph, ['text_color']);
 
@@ -765,7 +766,7 @@ describe('build_variable_graph_from_options', () => {
 	});
 
 	test('resolves color chain', () => {
-		const graph = build_variable_graph_from_options(undefined);
+		const graph = build_baked_variable_graph(default_variables);
 
 		const result = resolve_variables_transitive(graph, ['palette_a_50']);
 
@@ -785,8 +786,8 @@ describe('a repeated name in the configured variables', () => {
 
 	test('renders and gates as its last entry under a stance', () => {
 		const theme: Theme = { name: 't', scheme: 'dark', variables: [] };
-		const graph = build_variable_graph_from_options(repeated, theme);
-		const lone = build_variable_graph_from_options(default_variables, theme);
+		const graph = build_baked_variable_graph(resolve_variables_option(() => repeated)!, theme);
+		const lone = build_baked_variable_graph(default_variables, theme);
 
 		// the earlier entry's dark slot isn't mirrored into the stance
 		assert.deepEqual(graph.variables.get('text_80'), lone.variables.get('text_80'));
@@ -795,21 +796,62 @@ describe('a repeated name in the configured variables', () => {
 		assert.deepEqual(graph.theme, lone.theme);
 	});
 
-	test('a callback result is deduplicated the same way', () => {
-		const graph = build_variable_graph_from_options(() => repeated, {
-			name: 't',
-			scheme: 'dark',
-			variables: []
-		});
-		assert.strictEqual(graph.variables.get('text_80')!.base_value, default_text_80.base);
-		assert.isUndefined(graph.variables.get('text_80')!.dark_value);
+	test('keeps its last entry at its first position', () => {
+		const resolved = resolve_variables_option(() => [
+			{ name: 'a', base: '1' },
+			{ name: 'b', base: '2' },
+			{ name: 'a', base: '3' }
+		]);
+		assert.deepEqual(resolved, [
+			{ name: 'a', base: '3' },
+			{ name: 'b', base: '2' }
+		]);
 	});
 });
 
-describe('the variables callback', () => {
-	test('receives a copy, so editing its argument leaves the defaults intact', () => {
+describe('resolve_variables_option', () => {
+	test('undefined is the defaults and null is none', () => {
+		assert.strictEqual(resolve_variables_option(undefined), default_variables);
+		assert.isNull(resolve_variables_option(null));
+	});
+
+	test("an array adds the app's own variables to the defaults, last entry winning", () => {
+		const resolved = resolve_variables_option([
+			{ name: 'my_brand', base: '#f60' },
+			{ name: 'my_accent', base: 'red' },
+			{ name: 'my_brand', base: '#f80' }
+		])!;
+		assert.deepEqual(resolved.slice(0, default_variables.length), default_variables);
+		assert.deepEqual(resolved.slice(default_variables.length), [
+			{ name: 'my_brand', base: '#f80' },
+			{ name: 'my_accent', base: 'red' }
+		]);
+	});
+
+	test("an array entry with a default's name throws", () => {
+		assert.throws(
+			() =>
+				resolve_variables_option([
+					{ name: 'my_brand', base: '#f60' },
+					{ name: 'hue_a', base: '30' }
+				]),
+			'variables entry "hue_a" is a fuz_css variable: set it in theme, or pass a callback to redefine it'
+		);
+	});
+
+	test('a callback may redefine or drop a default', () => {
+		const resolved = resolve_variables_option((defaults) =>
+			defaults.flatMap((v) =>
+				v.name === 'hue_a' ? [{ ...v, base: '30' }] : v.name === 'hue_b' ? [] : [v]
+			)
+		)!;
+		assert.strictEqual(resolved.find((v) => v.name === 'hue_a')!.base, '30');
+		assert.isUndefined(resolved.find((v) => v.name === 'hue_b'));
+	});
+
+	test('a callback receives a copy, so editing its argument leaves the defaults intact', () => {
 		const before = [...default_variables];
-		build_variable_graph_from_options((defaults) => {
+		resolve_variables_option((defaults) => {
 			defaults.push({ name: 'leaked_var', base: '1' });
 			defaults.shift();
 			return defaults;
@@ -822,10 +864,21 @@ describe('the variables callback', () => {
 		['an object', {}, 'object'],
 		['a string', 'nope', 'string'],
 		['undefined', undefined, 'undefined']
-	])('returning %s throws naming the callback', (_label, result, type) => {
+	])('a callback returning %s throws naming the callback', (_label, result, type) => {
 		assert.throws(
-			() => build_variable_graph_from_options((() => result) as never),
+			() => resolve_variables_option((() => result) as never),
 			`The variables callback must return an array of variables, got ${type}`
+		);
+	});
+
+	test.each([
+		['a string', 'abc', 'string'],
+		['an object', { name: 'brand', base: 'red' }, 'object'],
+		['a number', 1, 'number']
+	])('an option that is %s throws naming the shapes it takes', (_label, option, type) => {
+		assert.throws(
+			() => resolve_variables_option(option as never),
+			`The variables option must be an array, a callback, or null, got ${type}`
 		);
 	});
 });
@@ -883,7 +936,7 @@ describe('find_similar_variable', () => {
 
 describe('build-time theme against the real defaults', () => {
 	test("a theme's var() reference pulls the variable in transitively", () => {
-		const graph = build_variable_graph_from_options(undefined, {
+		const graph = build_baked_variable_graph(default_variables, {
 			name: 't',
 			variables: [{ name: 'hue_accent', base: 'var(--hue_d)' }]
 		});
