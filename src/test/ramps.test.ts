@@ -2,8 +2,14 @@ import { describe, test, assert } from 'vitest';
 
 import { oklch_max_srgb_chroma } from '@fuzdev/fuz_util/oklch.ts';
 
-import { PALETTE_CHROMA_MULTIPLIERS, gamut_chroma, shade_stop_oklch } from '#lib/ramps.ts';
 import {
+	PALETTE_CHROMA_MULTIPLIERS,
+	SURFACE_WASH,
+	gamut_chroma,
+	shade_stop_oklch
+} from '#lib/ramps.ts';
+import {
+	OVERLAY_ALPHAS,
 	color_scheme_variants,
 	numeric_scale_variants,
 	palette_variants
@@ -66,6 +72,22 @@ describe('neutral', () => {
 			for (const stop of numeric_scale_variants) {
 				const [, chroma] = shade_stop_oklch(stop, scheme);
 				assert(chroma <= 0.03, `shade_${stop} ${scheme} chroma ${chroma} too strong`);
+			}
+		}
+	});
+});
+
+describe('the surface wash', () => {
+	test('is the ink_10 overlay composited at its own alpha', () => {
+		const alpha = Number.parseInt(OVERLAY_ALPHAS['10'].hex, 16) / 255;
+		for (const scheme of color_scheme_variants) {
+			// the wash moves toward black in light and white in dark
+			const ink = scheme === 'light' ? 0 : 1;
+			const { scale, offset } = SURFACE_WASH[scheme];
+			for (const v of [0, 0.04, 0.2, 0.5, 0.9, 1]) {
+				const washed = (1 - alpha) * v + alpha * ink;
+				const u = (v + 0.055) / 1.055;
+				assert.closeTo(scale * u + offset, (washed + 0.055) / 1.055, 1e-12, `${scheme} ${v}`);
 			}
 		}
 	});

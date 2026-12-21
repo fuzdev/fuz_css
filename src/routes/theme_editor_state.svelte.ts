@@ -231,10 +231,11 @@ export class ThemeEditorState {
 	 */
 	readonly check_report: ThemeCheckReport = $derived(this.compiled.report);
 
-	/** The gate entries that fail for the draft. */
-	readonly failing_gates: Array<ThemeGateEntry> = $derived(
-		this.check_report.entries.filter((e) => !e.pass)
-	);
+	/**
+	 * The gate entries that fail for the draft, worst first, and for a stanced
+	 * draft only the scheme it renders - the report's `failures`.
+	 */
+	readonly failing_gates: Array<ThemeGateEntry> = $derived(this.check_report.failures);
 
 	/** Whether the draft lints clean and passes every gate with nothing unchecked. */
 	readonly gates_pass: boolean = $derived(

@@ -57,6 +57,19 @@ describe('gates and naming', () => {
 		assert.isTrue(editor.failing_gates.every((e) => !e.pass));
 	});
 
+	test("a stanced draft lists its stanced scheme's failures once, worst first", () => {
+		const editor = create_editor();
+		editor.load_theme(marquee_theme);
+		const { entries } = editor.check_report;
+		const dark = entries.filter((e) => !e.pass && e.scheme === 'dark');
+		assert.isAbove(dark.length, 0);
+		// both schemes resolve the same under the stance, so each failure would show twice
+		assert.isTrue(entries.some((e) => !e.pass && e.scheme === 'light'));
+		assert.sameDeepMembers(editor.failing_gates, dark);
+		assert.lengthOf(editor.failing_gates, dark.length);
+		assert.deepEqual(editor.failing_gates, editor.check_report.failures);
+	});
+
 	test('a name taken by a pickable theme or the unsaved draft collides', () => {
 		const editor = create_editor();
 		assert.isFalse(editor.name_collides);

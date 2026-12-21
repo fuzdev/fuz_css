@@ -17,6 +17,8 @@ import type { StyleVariable, Theme } from '#lib/variable.ts';
 import type { GenerationDiagnostic } from '#lib/diagnostics.ts';
 import { scheme_adaptive_variables } from '#lib/scheme_adaptive_variables.ts';
 import { compute_scheme_mirror } from '#lib/theme_stance.ts';
+import { compile_theme } from '#lib/theme_compile.ts';
+import { configure } from './theme_bake_helpers.ts';
 import { default_variables } from '#lib/variables.ts';
 import { marquee_theme } from '#lib/themes/marquee.ts';
 
@@ -1033,8 +1035,10 @@ describe('bake_theme', () => {
 		// the subject of a baked theme's diagnostics is the theme
 		assert.deepEqual([...new Set(diagnostics.map((d) => d.identifier))], ['loud']);
 		const failed = diagnostics.find((d) => d.code === 'theme_gate_failed')!;
-		assert.include(failed.message, 'Baked theme "loud"');
-		assert.include(failed.message, 'gamut');
+		// the list leads with the worst contrast failures, ahead of the many
+		// gamut ones a vivid theme clips
+		assert.match(failed.message, /^Baked theme "loud" fails accessibility gates: contrast /);
+		assert.include(failed.message, 'more');
 		const unchecked = diagnostics.find((d) => d.code === 'theme_gate_unchecked')!;
 		assert.include(unchecked.message, 'hue_j: 170deg');
 	});
@@ -1053,7 +1057,50 @@ describe('bake_theme', () => {
 		const configured = default_variables.map((v) => (v.name === retune.name ? retune : v));
 		assert.deepEqual(gate_messages(theme, default_variables), []);
 		const [message] = gate_messages(theme, configured);
-		assert.include(message, 'gamut light palette_');
+		assert.include(message, 'contrast light palette_');
+	});
+
+	test("the gates measure the configured set's roles, stops, and what a role points at", () => {
+		const theme: Theme = { name: 'plain', variables: [] };
+		assert.deepEqual(gate_messages(theme, default_variables), []);
+		const cases: Array<[overrides: Array<StyleVariable>, failure: string]> = [
+			[[{ name: 'text_color', base: 'var(--text_30)' }], 'contrast light text_color on shade_00'],
+			[[{ name: 'text_80', base: 'oklch(0.8 0 0)' }], 'contrast light text_80 on shade_00'],
+			[
+				[
+					{ name: 'border_color', base: 'var(--brand_piedra)' },
+					{ name: 'brand_piedra', base: '#fbfbfb' }
+				],
+				'contrast light border_color vs shade_00'
+			]
+		];
+		for (const [overrides, failure] of cases) {
+			const diagnostics: Array<GenerationDiagnostic> = [];
+			bake_theme(theme, configure(...overrides), diagnostics);
+			assert.deepEqual(
+				diagnostics.map((d) => d.code),
+				['theme_gate_failed'],
+				failure
+			);
+			assert.include(diagnostics[0]!.message, failure);
+		}
+	});
+
+	test("the failure list is the report's failures, in order", () => {
+		const theme: Theme = { name: 'loud', variables: [{ name: 'chroma_scale', base: '2' }] };
+		const [message] = gate_messages(theme, default_variables);
+		const { failures } = compile_theme(theme, { variables: default_variables }).report;
+		assert.isAbove(failures.length, 8);
+		const listed = failures
+			.slice(0, 8)
+			.map((e) => `${e.gate} ${e.scheme} ${e.subject} (`)
+			.map((prefix) => message!.indexOf(prefix));
+		assert.notInclude(listed, -1);
+		assert.deepEqual(
+			listed,
+			listed.toSorted((a, b) => a - b)
+		);
+		assert.match(message!, new RegExp(`; and ${failures.length - 8} more$`));
 	});
 
 	test('a retuned knob folds in re-slotted for a stance', () => {

@@ -16,7 +16,6 @@ import { compute_scheme_mirror } from './theme_stance.ts';
 import { check_theme, type ThemeCheckReport } from './theme_check.ts';
 import { validate_theme, type ThemeIssue } from './theme_validate.ts';
 import { default_variables } from './variables.ts';
-import { theme_knobs } from './knobs.ts';
 import { contain_variable } from './css_containment.ts';
 
 /**
@@ -42,13 +41,16 @@ export interface CompileThemeOptions {
 	/**
 	 * The variable set the theme overlays, when it isn't the defaults - a
 	 * build's configured `variables`. The stance mirror re-slots this set
-	 * rather than the defaults, and each knob-tier value (`theme_knobs`) it
-	 * changes from the default is folded in beneath the theme's own (re-slotted
-	 * for a stance as the mirror re-slots it), so the gates measure what
-	 * renders. A folded value the gates can't read lands in
-	 * `unchecked`. The theme comes back unfolded. A partial set mirrors only
-	 * what it contains, and the gates still measure the default for anything
-	 * it leaves out.
+	 * rather than the defaults, and each variable it changes from the default
+	 * or adds is folded in beneath the theme's own (re-slotted for a stance as
+	 * the mirror re-slots it), so the gates measure what renders: a retuned
+	 * knob, role, or color stop, and a variable of the build's own that a role
+	 * points at. Only what a gate reads reaches the report, so a folded
+	 * variable no gate reads changes nothing, and one the gates read but can't
+	 * evaluate lands in `unchecked`. The lint runs on the theme as authored,
+	 * and the theme comes back unfolded. A partial set mirrors only what it
+	 * contains, and the gates still measure the default for anything it leaves
+	 * out.
 	 */
 	variables?: Array<StyleVariable>;
 }
@@ -65,7 +67,7 @@ export interface CompileThemeOptions {
 export const compile_theme = (theme: Theme, options: CompileThemeOptions = {}): CompiledTheme => {
 	const { variables } = options;
 	const stance = to_theme_stance(theme.scheme);
-	const measured = variables ? fold_configured_knobs(theme, variables, stance) : theme;
+	const measured = variables ? fold_configured_variables(theme, variables, stance) : theme;
 	return {
 		theme,
 		scheme_mirror: stance ? compute_scheme_mirror(stance, variables) : undefined,
@@ -74,25 +76,33 @@ export const compile_theme = (theme: Theme, options: CompileThemeOptions = {}): 
 	};
 };
 
-const knob_names: ReadonlySet<string> = new Set(theme_knobs.map((k) => k.name));
-const default_knobs: ReadonlyMap<string, StyleVariable> = new Map(
-	default_variables.filter((v) => knob_names.has(v.name)).map((v) => [v.name, v])
+const defaults_by_name: ReadonlyMap<string, StyleVariable> = new Map(
+	default_variables.map((v) => [v.name, v])
 );
 
-// the theme the gates measure: the configured set's knob-tier values
-// that differ from the defaults, beneath the theme's own (re-slotted for a
-// stance as the mirror re-slots them), or the theme itself when none differ
-const fold_configured_knobs = (
+// the theme the gates measure: the configured set's variables that differ
+// from the defaults or have none, beneath the theme's own (re-slotted for a
+// stance as the mirror re-slots them), or the theme itself when none do. It
+// folds them all rather than the names the gates read, since the gates look
+// up only those, and a role's reference can reach any name. The private
+// intermediates stay out, as a theme can't set one
+const fold_configured_variables = (
 	theme: Theme,
 	variables: Array<StyleVariable>,
 	stance: ColorScheme | null
 ): Theme => {
 	const by_name: Map<string, StyleVariable> = new Map();
 	for (const v of variables) {
-		const fallback = default_knobs.get(v.name);
-		if (!fallback || (v.base === fallback.base && v.dark === fallback.dark)) continue;
-		const contained = contain_variable(v);
-		if (!contained) continue;
+		if (typeof v.name !== 'string' || v.name.startsWith('_')) continue;
+		// a repeated name renders its last entry, so an entry left out here
+		// also drops an earlier one folded under the same name
+		const fallback = defaults_by_name.get(v.name);
+		const contained =
+			fallback && v.base === fallback.base && v.dark === fallback.dark ? null : contain_variable(v);
+		if (!contained) {
+			by_name.delete(v.name);
+			continue;
+		}
 		by_name.set(
 			v.name,
 			(stance ? compute_scheme_mirror(stance, [contained])[0] : undefined) ?? contained

@@ -59,7 +59,7 @@ import { NUMERIC_EPSILON, STOPS_PATTERN, ThemeResolver, VAR_MATCHER } from './th
 /** AAA body text: `--text_color` (`text_80` by default) on `shade_00`/`05`/`10`. */
 export const GATE_BODY_TEXT = 7;
 /** Disabled text's floor: `--text_disabled` (`text_40` by default) on `shade_00`. */
-export const GATE_SUBTLE_TEXT = 3;
+export const GATE_DISABLED_TEXT = 3;
 /**
  * AA muted text: `text_50`, where the text ramp starts to read, on
  * `shade_00` and on each surface just above it, the ones `GATE_TONE_TEXT`
@@ -147,11 +147,9 @@ export const GATE_BORDER_HIGH_CONTRAST = 3;
  */
 export const GATE_BORDER_DIVIDER = 1.3;
 
-/**
- * Gamut gate: how far outside sRGB (the largest channel excess) a stop may sit and
- * still pass - float noise, not visible clipping.
- */
-export const GATE_GAMUT_TOLERANCE = 1e-4;
+// the gamut gate's tolerance: how far outside sRGB (the largest channel
+// excess) a stop may sit and still pass - float noise, not visible clipping
+const GATE_GAMUT_TOLERANCE = 1e-4;
 
 //
 // Report types.
@@ -200,8 +198,48 @@ export interface ThemeCheckReport {
 	/** Nothing was left unchecked, so `entries` covers every gate input. */
 	complete: boolean;
 	entries: Array<ThemeGateEntry>;
+	/**
+	 * The failing entries of the schemes the theme renders, worst first:
+	 * contrast, then monotonicity, then gamut, and within each gate by how far
+	 * the entry misses its threshold (for contrast, relative to the threshold),
+	 * so a short list leads with the failures a reader acts on. Under a
+	 * `scheme` stance only that scheme's entries are listed - both schemes
+	 * resolve the same there, so the other's would repeat them.
+	 */
+	failures: Array<ThemeGateEntry>;
 	unchecked: Array<ThemeUncheckedEntry>;
 }
+
+// the order `failures` lists the gates in, the ones a reader acts on first
+const GATE_FAILURE_ORDER: Record<ThemeGateId, number> = { contrast: 0, monotonicity: 1, gamut: 2 };
+
+// how far a failing entry misses its threshold, in its gate's own terms - an
+// entry measured as NaN misses by an unknown amount, so it leads its gate
+// (a NaN shortfall would compare equal to every entry and leave the rest
+// unsorted, while two unknowns compare equal and keep their order)
+const gate_shortfall = (e: ThemeGateEntry): number => {
+	const shortfall =
+		e.gate === 'contrast'
+			? (e.threshold - e.value) / e.threshold
+			: e.gate === 'monotonicity'
+				? e.threshold - e.value
+				: e.value - e.threshold;
+	return Number.isNaN(shortfall) ? Infinity : shortfall;
+};
+
+// the failing entries a stance renders, ordered for `failures`; the sort is
+// stable, so ties keep the order the gates ran in
+const to_gate_failures = (
+	entries: ReadonlyArray<ThemeGateEntry>,
+	stance: ColorScheme | null
+): Array<ThemeGateEntry> =>
+	entries
+		.filter((e) => !e.pass && (!stance || e.scheme === stance))
+		.sort(
+			(a, b) =>
+				GATE_FAILURE_ORDER[a.gate] - GATE_FAILURE_ORDER[b.gate] ||
+				gate_shortfall(b) - gate_shortfall(a)
+		);
 
 //
 // check_theme - the numeric-twin accessibility gates.
@@ -259,16 +297,28 @@ interface GateColor {
 	alpha: number;
 }
 
-// the color literal the gates evaluate: `oklch(L C H)` with plain numeric
-// components and an optional `/ alpha` (a number or a percentage)
+// the color literals the gates evaluate: `oklch(L C H)` with plain numeric
+// components and an optional `/ alpha` (a number or a percentage), and a hex
+// color of any of the four CSS lengths, the last digit or pair its alpha
 const OKLCH_LITERAL_MATCHER = new RegExp(
 	String.raw`^oklch\(\s*(${CSS_NUMBER_PATTERN})\s+(${CSS_NUMBER_PATTERN})\s+(${CSS_NUMBER_PATTERN})\s*(?:\/\s*(${CSS_NUMBER_PATTERN})(%?)\s*)?\)$`,
 	'iu'
 );
+const HEX_LITERAL_MATCHER = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/iu;
 
-// parses an authored color literal, clamping lightness, chroma, and alpha the
-// way the browser clamps a parsed `oklch()`; `null` for every other form
+// a hex color's channels and alpha in [0, 1], the short forms' digits doubled
+const parse_hex_color = (digits: string): GateColor => {
+	const pairs = digits.length <= 4 ? [...digits].map((d) => d + d) : digits.match(/../gu)!;
+	const [r, g, b, a] = pairs.map((pair) => Number.parseInt(pair, 16) / 255);
+	return { rgb: [r!, g!, b!], alpha: a ?? 1 };
+};
+
+// parses an authored color literal - an `oklch()` with its lightness, chroma,
+// and alpha clamped the way the browser clamps it, or a hex color, which
+// can't leave sRGB - or `null` for every other form
 const parse_color_literal = (value: string): GateColor | null => {
+	const hex = HEX_LITERAL_MATCHER.exec(value);
+	if (hex) return parse_hex_color(hex[1]!);
 	const m = OKLCH_LITERAL_MATCHER.exec(value);
 	if (!m) return null;
 	const alpha = m[4] === undefined ? 1 : Number(m[4]) / (m[5] ? 100 : 1);
@@ -279,7 +329,7 @@ const parse_color_literal = (value: string): GateColor | null => {
 };
 
 const REASON_COLOR_FORM =
-	'authored color is neither an oklch(L C H) numeric literal nor an exact var() reference, so the gates reading it are skipped';
+	'authored color is not an oklch(L C H) numeric literal, a hex color, or an exact var() reference, so the gates reading it are skipped';
 const REASON_COLOR_REFERENCE =
 	'authored color references a variable the gates cannot evaluate, so the gates reading it are skipped';
 const REASON_COLOR_ALPHA =
@@ -294,6 +344,7 @@ const INTENT_STOP_MATCHER = new RegExp(`^(${intent_variants.join('|')})_(${STOPS
 const NEUTRAL_STOP_MATCHER = new RegExp(`^(shade|text)_(${STOPS_PATTERN})$`, 'u');
 const BORDER_COLOR_STOP_MATCHER = new RegExp(`^border_color_(${STOPS_PATTERN})$`, 'u');
 const EXTREME_MATCHER = /^(?:shade|text)_(min|max)$/u;
+const OVERLAY_MATCHER = new RegExp(`^(ink|paper|darken|lighten)_(${STOPS_PATTERN})$`, 'u');
 
 // the control border role, whose default is the one derived role: a mix of
 // two shade stops by the effective contrast (`render_border_color_css`)
@@ -356,7 +407,7 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 	{ color: 'text_color', relation: 'on', grounds: ['00', '05', '10'], threshold: GATE_BODY_TEXT },
 	// selected-control inverse text on the neutral selected fill
 	{ color: 'text_00', relation: 'on', grounds: ['70'], threshold: GATE_SELECTED_TEXT },
-	{ color: 'text_disabled', relation: 'on', grounds: ['00'], threshold: GATE_SUBTLE_TEXT },
+	{ color: 'text_disabled', relation: 'on', grounds: ['00'], threshold: GATE_DISABLED_TEXT },
 	{
 		color: BORDER_ROLE,
 		relation: 'vs',
@@ -412,17 +463,22 @@ const NO_VISITS: ReadonlySet<string> = new Set();
 /**
  * Runs the gamut, monotonicity, and contrast gates against a theme, resolving
  * its authored CSS back to numbers through the resolution core. Report-only:
- * failures land in `entries` (with `pass: false`), inputs that can't be
+ * failures land in `entries` (with `pass: false`) and, ordered worst first
+ * for the schemes the theme renders, in `failures`; inputs that can't be
  * evaluated land in `unchecked`; `passed` says every entry passes and
  * `complete` that nothing is unchecked. Never throws.
  *
  * Every color a gate reads is looked up by its variable name, so a theme that
  * authors one directly - a stop (`palette_a_50`, `shade_00`, `text_max`,
- * `border_color_30`) or a role (`text_color`, `link_color`, `border_color`) -
- * is measured at the authored color when it is an `oklch(L C H)` numeric
- * literal or an exact `var()` reference to another color the gates evaluate,
- * and recorded in `unchecked` otherwise. An authored color a gate depends on
- * never passes unread, and one no gate reads stays out of the report.
+ * `border_color_30`), an overlay (`ink_10`), or a role (`text_color`,
+ * `link_color`, `border_color`) - is measured at the authored color when it
+ * is an `oklch(L C H)` numeric literal, a hex color, or an exact `var()`
+ * reference, and recorded in `unchecked` otherwise. A reference is followed
+ * to another color the gates evaluate, or to a variable they have no formula
+ * for that the theme authors (a build's own brand color), read the same way,
+ * so an unreadable value is recorded once, under the variable that holds it.
+ * An authored color a gate depends on never passes unread, and one no gate
+ * reads stays out of the report.
  *
  * A contrast subject names what was measured: the default stop while a role
  * is at its default (`text_80 on shade_00`), the role once the theme authors
@@ -464,7 +520,9 @@ export const check_theme = (theme: Theme): ThemeCheckReport => {
 	const authored_color = (
 		name: string,
 		scheme: ColorScheme,
-		visited: ReadonlySet<string>
+		visited: ReadonlySet<string>,
+		reason_form = REASON_COLOR_FORM,
+		reason_reference = REASON_COLOR_REFERENCE
 	): GateColor | null | undefined => {
 		const authored = resolver.authored(name, scheme);
 		if (authored === undefined) return undefined;
@@ -472,10 +530,10 @@ export const check_theme = (theme: Theme): ThemeCheckReport => {
 		const literal = parse_color_literal(value);
 		if (literal) return literal;
 		const reference = VAR_MATCHER.exec(value);
-		if (!reference) return record({ variable: name, value, reason: REASON_COLOR_FORM });
+		if (!reference) return record({ variable: name, value, reason: reason_form });
 		const color = color_of(reference[1]!, scheme, new Set(visited).add(name));
 		return color === undefined
-			? record({ variable: name, value, reason: REASON_COLOR_REFERENCE })
+			? record({ variable: name, value, reason: reason_reference })
 			: color;
 	};
 
@@ -561,9 +619,10 @@ export const check_theme = (theme: Theme): ThemeCheckReport => {
 
 	const opaque = (rgb: RgbUnit | null): GateColor | null => rgb && { rgb, alpha: 1 };
 
-	// evaluates a color variable by name - a stop, an untinted extreme, or an
-	// alias followed through to what it points at. `undefined` when the name
-	// isn't a color the gates evaluate
+	// evaluates a color variable by name - a stop, an untinted extreme, an
+	// overlay, an alias followed through to what it points at, or any other
+	// variable the theme authors, read as written. `undefined` when the name
+	// is none of those
 	const color_of = (
 		name: string,
 		scheme: ColorScheme,
@@ -626,33 +685,42 @@ export const check_theme = (theme: Theme): ThemeCheckReport => {
 			if (!rest || !reach || c === null) return null;
 			return { rgb: mix_oklab(rest.rgb, 1 - border_contrast_share(c), reach.rgb), alpha: 1 };
 		}
+		const overlay_match = OVERLAY_MATCHER.exec(name);
+		if (overlay_match) {
+			const family = overlay_match[1];
+			// the tone text gates read the ink overlays, and only a role reads a
+			// paper one, so it takes the reasons any other color does
+			const reason = family === 'paper' ? undefined : REASON_INK_AUTHORED;
+			const authored = authored_color(name, scheme, visited, reason, reason);
+			if (authored !== undefined) return authored;
+			const stop = overlay_match[2] as NumericScaleVariant;
+			if (family === 'ink' || family === 'paper') {
+				// `ink_NN` washes toward the text color, `darken_NN` in light and
+				// `lighten_NN` in dark, and `paper_NN` toward the ground, the
+				// reverse - the stance's in both, as its mirror renders
+				const light = (stance ?? scheme) === 'light';
+				const toward = light === (family === 'ink') ? 'darken' : 'lighten';
+				return color_of(`${toward}_${stop}`, scheme, new Set(visited).add(name));
+			}
+			return {
+				rgb: family === 'darken' ? [0, 0, 0] : [1, 1, 1],
+				alpha: Number.parseInt(OVERLAY_ALPHAS[stop].hex, 16) / 255
+			};
+		}
 		const alias = ALIAS_DEFAULTS.get(name);
 		if (alias !== undefined) {
 			const authored = authored_color(name, scheme, visited);
 			if (authored !== undefined) return authored;
 			return color_of(alias, scheme, new Set(visited).add(name));
 		}
-		return undefined;
+		// a variable the gates have no formula for - one a role points at, like
+		// a build's own brand color - is read as the theme authors it
+		return authored_color(name, scheme, visited);
 	};
 
-	// an `ink_NN` overlay: a wash toward the text color, `darken_NN` in light
-	// and `lighten_NN` in dark (the stance's in both), or the theme's own
-	// value for either when it's a color the gates evaluate
-	const ink_color = (stop: NumericScaleVariant, scheme: ColorScheme): GateColor | null => {
-		const toward = (stance ?? scheme) === 'light' ? 'darken' : 'lighten';
-		for (const name of [`ink_${stop}`, `${toward}_${stop}`]) {
-			const value = resolver.authored(name, scheme);
-			if (value === undefined) continue;
-			const literal = parse_color_literal(value.trim());
-			return (
-				literal ?? record({ variable: name, value: value.trim(), reason: REASON_INK_AUTHORED })
-			);
-		}
-		return {
-			rgb: toward === 'darken' ? [0, 0, 0] : [1, 1, 1],
-			alpha: Number.parseInt(OVERLAY_ALPHAS[stop].hex, 16) / 255
-		};
-	};
+	// an `ink_NN` overlay, the wash the surfaces under text are painted with
+	const ink_color = (stop: NumericScaleVariant, scheme: ColorScheme): GateColor | null =>
+		color_of(`ink_${stop}`, scheme) ?? null;
 
 	const contrast = (a: RgbUnit, b: RgbUnit): number =>
 		wcag_contrast_ratio(clamp_rgb(a), clamp_rgb(b));
@@ -790,7 +858,7 @@ export const check_theme = (theme: Theme): ThemeCheckReport => {
 			push_monotonicity(family, scheme);
 		}
 
-		// contrast: the single-color pairings - body, selected, and subtle text,
+		// contrast: the single-color pairings - body, selected, and disabled text,
 		// borders, links, and the focus ring
 		for (const gate of PAIRING_GATES) {
 			const role_authored = authored(gate.color);
@@ -939,6 +1007,7 @@ export const check_theme = (theme: Theme): ThemeCheckReport => {
 		passed: entries.every((e) => e.pass),
 		complete: unchecked.length === 0,
 		entries,
+		failures: to_gate_failures(entries, stance),
 		unchecked
 	};
 };

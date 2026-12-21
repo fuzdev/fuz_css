@@ -11,8 +11,9 @@ import {
 import {
 	check_theme,
 	type ThemeCheckReport,
+	type ThemeGateEntry,
 	GATE_BODY_TEXT,
-	GATE_SUBTLE_TEXT,
+	GATE_DISABLED_TEXT,
 	GATE_LINK,
 	GATE_UI,
 	GATE_FILL_TEXT,
@@ -504,6 +505,119 @@ describe('contrast floors', () => {
 	});
 });
 
+describe('failures', () => {
+	const gate_rank = { contrast: 0, monotonicity: 1, gamut: 2 } as const;
+	const shortfall = (e: ThemeGateEntry): number =>
+		e.gate === 'contrast'
+			? (e.threshold - e.value) / e.threshold
+			: e.gate === 'monotonicity'
+				? e.threshold - e.value
+				: e.value - e.threshold;
+
+	// fails all three gates: a flat text ramp, and a palette past sRGB
+	const failing_theme: Theme = {
+		name: 'failing',
+		variables: [
+			{ name: 'chroma_scale', base: '2' },
+			{ name: 'text_lightness_00', base: '0.5' },
+			{ name: 'text_lightness_100', base: '0.5' }
+		]
+	};
+
+	test('a dual theme lists every failing entry, contrast then monotonicity then gamut, worst first', () => {
+		const report = check_theme(failing_theme);
+		const failing = report.entries.filter((e) => !e.pass);
+		assert.sameMembers(report.failures, failing);
+		assert.lengthOf(report.failures, failing.length);
+		assert.sameMembers(
+			[...new Set(report.failures.map((e) => e.gate))],
+			['contrast', 'monotonicity', 'gamut']
+		);
+		assert.sameMembers([...new Set(report.failures.map((e) => e.scheme))], ['light', 'dark']);
+		let ties = 0;
+		for (let i = 1; i < report.failures.length; i++) {
+			const prev = report.failures[i - 1]!;
+			const next = report.failures[i]!;
+			const label = `${prev.subject} before ${next.subject}`;
+			assert.isAtMost(gate_rank[prev.gate], gate_rank[next.gate], label);
+			if (prev.gate !== next.gate) continue;
+			assert.isAtLeast(shortfall(prev), shortfall(next), label);
+			// ties keep the order the gates ran in
+			if (shortfall(prev) === shortfall(next)) {
+				ties++;
+				assert.isBelow(report.entries.indexOf(prev), report.entries.indexOf(next), label);
+			}
+		}
+		assert.isAbove(ties, 0, 'the theme exercises a tie');
+	});
+
+	test('contrast failures rank by how far they miss relative to their threshold', () => {
+		const report = check_theme(failing_theme);
+		const contrast = report.failures.filter((e) => e.gate === 'contrast');
+		const by_absolute = contrast.toSorted(
+			(a, b) => b.threshold - b.value - (a.threshold - a.value)
+		);
+		// the relative order differs from the absolute one somewhere, so this
+		// pins which of the two the list follows
+		assert.notDeepEqual(contrast, by_absolute);
+		for (let i = 1; i < contrast.length; i++) {
+			assert.isAtLeast(shortfall(contrast[i - 1]!), shortfall(contrast[i]!));
+		}
+	});
+
+	test("a stanced theme lists its stanced scheme's failures only, while entries keep both", () => {
+		const report = check_theme(marquee_theme);
+		const dark = report.entries.filter((e) => !e.pass && e.scheme === 'dark');
+		assert.isAbove(dark.length, 0);
+		assert.sameMembers(report.failures, dark);
+		assert.isTrue(report.entries.some((e) => !e.pass && e.scheme === 'light'));
+		const light: Theme = { ...failing_theme, scheme: 'light' };
+		const light_report = check_theme(light);
+		assert.isAbove(light_report.failures.length, 0);
+		assert.isTrue(light_report.failures.every((e) => e.scheme === 'light'));
+	});
+
+	test('monotonicity failures rank by how far the ramp reverses', () => {
+		const report = check_theme({
+			name: 'reversed',
+			variables: [
+				{ name: 'text_lightness_00', base: '0.6' },
+				{ name: 'text_lightness_100', base: '0.55' },
+				{ name: 'shade_lightness_00', base: '0.5' },
+				{ name: 'shade_lightness_100', base: '0.5' }
+			]
+		});
+		const values = report.failures.filter((e) => e.gate === 'monotonicity').map((e) => e.value);
+		// distinct values, so the order pins the direction of the shortfall
+		assert.isAbove(new Set(values).size, 1);
+		assert.deepEqual(
+			values,
+			values.toSorted((a, b) => a - b)
+		);
+	});
+
+	test('an entry measured as NaN ranks first in its gate, the rest worst first', () => {
+		// a zero curve leaves some stops undefined, which the gates measure as NaN
+		const report = check_theme({
+			name: 'degenerate',
+			variables: [{ name: 'palette_lightness_curve', base: '0' }]
+		});
+		assert.isTrue(report.failures.some((e) => Number.isNaN(e.value)));
+		for (const gate of ['contrast', 'monotonicity', 'gamut'] as const) {
+			const listed = report.failures.filter((e) => e.gate === gate);
+			const finite = listed.filter((e) => !Number.isNaN(e.value));
+			assert.deepEqual(listed.slice(listed.length - finite.length), finite, gate);
+			for (let i = 1; i < finite.length; i++) {
+				assert.isAtLeast(shortfall(finite[i - 1]!), shortfall(finite[i]!), gate);
+			}
+		}
+	});
+
+	test('a passing theme has none', () => {
+		assert.deepEqual(check_theme(base_theme).failures, []);
+	});
+});
+
 describe('scheme stance', () => {
 	test('a dark stance evaluates the same reality in both schemes', () => {
 		const report = check_theme({ name: 't', variables: [], scheme: 'dark' });
@@ -541,7 +655,7 @@ describe('scheme stance', () => {
 		expect_subject('text_80 on shade_05', GATE_BODY_TEXT);
 		expect_subject('text_80 on shade_10', GATE_BODY_TEXT);
 		expect_subject('text_00 on shade_70', GATE_SELECTED_TEXT);
-		expect_subject('text_40 on shade_00', GATE_SUBTLE_TEXT);
+		expect_subject('text_40 on shade_00', GATE_DISABLED_TEXT);
 		expect_subject('text_50 on shade_00', GATE_MUTED_TEXT);
 		expect_subject('border_color vs shade_00', GATE_BORDER);
 		expect_subject('border_color_30 over shade_00', GATE_BORDER_DIVIDER);

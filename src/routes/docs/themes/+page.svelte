@@ -285,25 +285,27 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 		<p>
 			<code>check_theme(theme)</code> in <ModuleLink module_path="theme_check.ts" /> runs the gamut,
 			ramp-monotonicity, and contrast gates against the theme's resolved values. It reports rather
-			than throws, returning <code>{'{passed, complete, entries, unchecked}'}</code>. The contrast
-			gates measure the pairings the default styles make on the page background and the surfaces
-			above it - body, muted, and disabled text, links, borders, fills, and colored labels,
-			including a <code>.palette_a</code> or <code>.intent_negative</code> button's label on its own
-			tinted fill at rest, hovered, and pressed. The CSS already holds muted and colored text to
-			these, so a failure there usually points at a color the theme sets directly. The gates follow
-			the role variables those styles paint through, so a theme that sets <code>border_color</code>
-			to <code>var(--text_60)</code> has its borders measured at <code>text_60</code>, in an entry
-			named <code>border_color vs shade_00</code>. The control border's floor rises with the theme's
-			contrast: deliberately soft at the default, and 3:1 against the ground once
-			<code>--contrast</code> reaches the high contrast value.
+			than throws, returning <code>{'{passed, complete, entries, failures, unchecked}'}</code>,
+			where <code>failures</code> lists the failing entries worst first, for the schemes the theme
+			renders. The contrast gates measure the pairings the default styles make on the page
+			background and the surfaces above it - body, muted, and disabled text, links, borders, fills,
+			and colored labels, including a <code>.palette_a</code> or <code>.intent_negative</code>
+			button's label on its own tinted fill at rest, hovered, and pressed. The CSS already holds
+			muted and colored text to these, so a failure there usually points at a color the theme sets
+			directly. The gates follow the role variables those styles paint through, so a theme that sets
+			<code>border_color</code> to <code>var(--text_60)</code> has its borders measured at
+			<code>text_60</code>, in an entry named <code>border_color vs shade_00</code>. The control
+			border's floor rises with the theme's contrast: deliberately soft at the default, and 3:1
+			against the ground once <code>--contrast</code> reaches the high contrast value.
 		</p>
 		<p>
 			A value a gate depends on but can't evaluate lands in <code>unchecked</code> instead of
 			passing unread: a knob that doesn't resolve to a number, or a color stop or role set to
-			anything other than an <code>oklch(L C H)</code> numeric literal or an exact
-			<code>var()</code> reference to another gated color. <code>passed</code> says every evaluated
-			entry passes and <code>complete</code> that nothing is unchecked - a theme can pass everything
-			the gates could read and still leave inputs unread. To hold a theme to the gates in a test:
+			anything other than an <code>oklch(L C H)</code> numeric literal, a hex color, or an exact
+			<code>var()</code> reference to another gated color or to a variable the theme sets that holds
+			one. <code>passed</code> says every evaluated entry passes and <code>complete</code> that
+			nothing is unchecked - a theme can pass everything the gates could read and still leave inputs
+			unread. To hold a theme to the gates in a test:
 		</p>
 		<Code
 			lang="ts"

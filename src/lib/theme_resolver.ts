@@ -31,14 +31,15 @@
  *   to 0: the gates measure the theme, and the preference only ever raises
  *   the effective contrast past it.
  * - The color variables the gates read (the palette, intent, shade, and text
- *   stops, `text_max`, and `border_color_30`) derive from those numbers
- *   unless the theme authors one directly. An authored color is measured as
- *   written when it is an `oklch(L C H)` literal with plain numeric
- *   components (an optional `/ alpha` composites where the gate measures a
- *   color over its ground) or an exact `var()` reference to another color
- *   the gates evaluate; any other form is recorded in `unchecked` and its
- *   gates are skipped. The gates look every color up by variable name, so
- *   this covers exactly the variables a gate reads and no others.
+ *   stops, `text_max`, `border_color_30`, and the `ink_NN` overlays) derive
+ *   from those numbers unless the theme authors one directly. An authored
+ *   color is measured as written when it is an `oklch(L C H)` literal with
+ *   plain numeric components or a hex color (a translucent one composites
+ *   where the gate measures a color over its ground) or an exact `var()`
+ *   reference to another color the gates evaluate or to a variable the theme
+ *   authors, read the same way; any other form is recorded in `unchecked`
+ *   and its gates are skipped. The gates look every color up by variable
+ *   name, so this covers exactly the variables a gate reads and no others.
  * - The gates measure what the default styles paint, so they follow the
  *   roles those styles paint through: `text_color`, `text_disabled`,
  *   `link_color`, `link_color_selected`, `border_color`, and `outline_color`

@@ -17,7 +17,6 @@ import {
 	COLOR_SCHEME_SECTIONS,
 	overlay_style_variable,
 	render_color_scheme_rules,
-	to_theme_stance,
 	type ResolvedTheme
 } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
@@ -411,10 +410,10 @@ const to_list = (items: Array<string>): string =>
  * overlay both see the contained theme - what renders.
  *
  * The gates report as warnings, since a theme can knowingly give up a gate:
- * `theme_gate_failed` lists the failing gate entries and
- * `theme_gate_unchecked` the inputs the gates couldn't evaluate. A stanced
- * theme renders its one appearance in both schemes, so only the stanced
- * scheme's entries are listed. The lint runs over the contained theme, so a
+ * `theme_gate_failed` lists the report's `failures`, worst first and only
+ * the stanced scheme's for a stanced theme, which renders its one appearance
+ * in both, and `theme_gate_unchecked` the inputs the gates couldn't
+ * evaluate. The lint runs over the contained theme, so a
  * slot reported as uncontained isn't reported again: each issue is a
  * `theme_lint` diagnostic at the issue's level, so an unknown variable fails
  * a build that throws on errors.
@@ -458,14 +457,11 @@ export const bake_theme = (
 				locations: null
 			});
 		};
-		// under a stance both schemes resolve the same, so the other's entries repeat
-		const stance = to_theme_stance(wire.scheme);
-		const failed = report.entries.filter((e) => !e.pass && (!stance || e.scheme === stance));
-		if (failed.length) {
+		if (report.failures.length) {
 			warn(
 				'theme_gate_failed',
 				`Baked theme "${wire.name}" fails accessibility gates: ${to_list(
-					failed.map(
+					report.failures.map(
 						(e) =>
 							`${e.gate} ${e.scheme} ${e.subject} (${round_gate_value(e.value)} against ${e.threshold})`
 					)
@@ -479,7 +475,7 @@ export const bake_theme = (
 				`Baked theme "${wire.name}" has gate inputs the checker can't evaluate: ${to_list(
 					report.unchecked.map((u) => `${u.variable}: ${u.value} (${u.reason})`)
 				)}`,
-				'Author those values as numbers, var() references, or oklch() literals so the gates can read them.'
+				'Author those values as numbers, var() references, hex colors, or oklch() literals so the gates can read them.'
 			);
 		}
 	}

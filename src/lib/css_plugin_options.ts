@@ -315,11 +315,13 @@ export interface CssOutputOptions {
 	 *   value under the stance
 	 * - the gates: `check_theme` runs over the theme and reports as warnings,
 	 *   `theme_gate_failed` and `theme_gate_unchecked`, measured against the
-	 *   shipped defaults' numeric twin with the configured `variables`'
-	 *   knob-tier values folded in where they differ from the defaults, so
-	 *   they measure what renders. A stanced theme lists only its stanced
-	 *   scheme's entries. A theme can fail a gate knowingly: marquee bakes
-	 *   with a gamut warning, since it leaves sRGB on purpose
+	 *   shipped defaults' numeric twin with the configured `variables` folded
+	 *   in beneath the theme wherever they differ from the defaults or add a
+	 *   variable, so they measure what renders - a retuned role or color stop,
+	 *   and a build's own variable a role points at, included. Failures list
+	 *   worst first, and a stanced theme lists only its stanced scheme's. A
+	 *   theme can fail a gate knowingly: marquee bakes with a gamut warning,
+	 *   since it leaves sRGB on purpose
 	 * - the lint: `validate_theme` runs over the theme, each issue a
 	 *   `theme_lint` diagnostic at its own level - an unknown variable is an
 	 *   error, the knob range and type checks are warnings

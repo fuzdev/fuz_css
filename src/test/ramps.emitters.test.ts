@@ -843,3 +843,13 @@ describe('shadow tint emitter', () => {
 		assert.strictEqual(render_shadow_tint_css('bright'), 'oklch(0.955 0.003 var(--hue_neutral))');
 	});
 });
+
+describe('surface wash emitter', () => {
+	test('prints the derived wash at the precision of the other ramp numbers', () => {
+		// the light and dark offsets beside the shared scale, rounded to six places
+		assert.include(render_nested_surface_luminance_css('light'), '* 0.941176 + 0.003067)');
+		assert.include(render_nested_surface_luminance_css('dark'), '* 0.941176 + 0.058824)');
+		assert.include(render_surface_luminance_css('light'), '* 0.941176 + 0.003067)');
+		assert.include(render_surface_luminance_css('dark'), '* 0.941176 + 0.058824)');
+	});
+});

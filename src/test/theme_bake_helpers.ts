@@ -1,7 +1,8 @@
 /**
  * Helpers the pinned compile and bake share: the fixture's generator
  * (`fixtures/theme_bake_fixture.gen.json.ts`) and its test
- * (`theme_compile.bake.test.ts`).
+ * (`theme_compile.bake.test.ts`), plus the configured variable sets the
+ * compile and bake suites build.
  *
  * @module
  */
@@ -14,10 +15,10 @@ import { bake_theme } from '#lib/variable_graph.ts';
 import type { GenerationDiagnostic } from '#lib/diagnostics.ts';
 
 /**
- * A retuned configured variable set: two knob-tier values the bake folds
- * beneath a theme (`chroma_scale`, `palette_chroma_max`) and a
- * scheme-adaptive non-knob one only the stance mirror carries
- * (`shadow_alpha_30`).
+ * A retuned configured variable set: two knobs the gates read through the
+ * bake's fold beneath a theme (`chroma_scale`, `palette_chroma_max`) and a
+ * scheme-adaptive variable no gate reads, which only the stance mirror
+ * changes (`shadow_alpha_30`).
  */
 const retuned_overrides: Array<StyleVariable> = [
 	{ name: 'chroma_scale', base: '1.3' },
@@ -32,6 +33,15 @@ const retuned_overrides: Array<StyleVariable> = [
 export const retuned_variables: Array<StyleVariable> = default_variables.map(
 	(v) => retuned_overrides.find((o) => o.name === v.name) ?? v
 );
+
+/**
+ * A configured variable set: the defaults with `overrides` replacing their
+ * namesakes, and any override the defaults lack added after them.
+ */
+export const configure = (...overrides: Array<StyleVariable>): Array<StyleVariable> => [
+	...default_variables.map((v) => overrides.find((o) => o.name === v.name) ?? v),
+	...overrides.filter((o) => !default_variables.some((v) => v.name === o.name))
+];
 
 /**
  * A BLAKE3 of `value` serialized with its `undefined` properties kept, so a

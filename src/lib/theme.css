@@ -1250,11 +1250,11 @@
 						(var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) /
 						max(0.01, var(--_shade_lightness_10))
 				),
-			pow((pow(max(0, var(--_shade_lightness_00)), 1.25) * 0.94 + 0.0031), 2.4) *
+			pow((pow(max(0, var(--_shade_lightness_00)), 1.25) * 0.941176 + 0.003067), 2.4) *
 				(1 - 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00)))
 		);
 		--_surface_luminance_nested: pow(
-			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.0031),
+			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.941176 + 0.003067),
 			2.4
 		);
 		--shade_00: oklch(
@@ -1762,14 +1762,14 @@
 								pow(max(0, var(--_shade_lightness_00)), 1.25),
 								min(0.0901, 0.0521 + 12.246 * pow(max(0, var(--_shade_lightness_00)), 3))
 							) *
-							0.94 + 0.06
+							0.941176 + 0.058824
 					),
 					2.4
 				) *
 				(1 + 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00)))
 		);
 		--_surface_luminance_nested: pow(
-			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.06),
+			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.941176 + 0.058824),
 			2.4
 		);
 		--ink_00: var(--lighten_00);
@@ -1929,14 +1929,14 @@
 									pow(max(0, var(--_shade_lightness_00)), 1.25),
 									min(0.0901, 0.0521 + 12.246 * pow(max(0, var(--_shade_lightness_00)), 3))
 								) *
-								0.94 + 0.06
+								0.941176 + 0.058824
 						),
 						2.4
 					) *
 					(1 + 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00)))
 			);
 			--_surface_luminance_nested: pow(
-				(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.06),
+				(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.941176 + 0.058824),
 				2.4
 			);
 			--ink_00: var(--lighten_00);
@@ -3418,7 +3418,7 @@
 			1 / 3
 		);
 		--_surface_luminance_nested: pow(
-			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.0031),
+			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.941176 + 0.003067),
 			2.4
 		);
 		--_surface_luminance_raised: min(
@@ -3428,7 +3428,7 @@
 						(var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) /
 						max(0.01, var(--_shade_lightness_10))
 				),
-			pow((pow(max(0, var(--_shade_lightness_00)), 1.25) * 0.94 + 0.0031), 2.4) *
+			pow((pow(max(0, var(--_shade_lightness_00)), 1.25) * 0.941176 + 0.003067), 2.4) *
 				(1 - 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00)))
 		);
 		--_text_lightness_50: min(
@@ -3574,7 +3574,7 @@
 			1 / 3
 		);
 		--_surface_luminance_nested: pow(
-			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.94 + 0.06),
+			(pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.941176 + 0.058824),
 			2.4
 		);
 		--_surface_luminance_raised: max(
@@ -3590,7 +3590,7 @@
 								pow(max(0, var(--_shade_lightness_00)), 1.25),
 								min(0.0901, 0.0521 + 12.246 * pow(max(0, var(--_shade_lightness_00)), 3))
 							) *
-							0.94 + 0.06
+							0.941176 + 0.058824
 					),
 					2.4
 				) *
@@ -3740,7 +3740,7 @@
 @property --_palette_lightness_bound {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.472778;
+	initial-value: 0.473393;
 }
 @property --_palette_lightness_05 {
 	syntax: '<number>';
@@ -3775,27 +3775,27 @@
 @property --_palette_lightness_60 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.472778;
+	initial-value: 0.473393;
 }
 @property --_palette_lightness_70 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.386213;
+	initial-value: 0.386678;
 }
 @property --_palette_lightness_80 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.297766;
+	initial-value: 0.298079;
 }
 @property --_palette_lightness_90 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.207642;
+	initial-value: 0.2078;
 }
 @property --_palette_lightness_95 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.162002;
+	initial-value: 0.162081;
 }
 @property --_chroma_shape_00 {
 	syntax: '<number>';
@@ -3900,22 +3900,22 @@
 @property --_palette_chroma_60 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.079899;
+	initial-value: 0.080003;
 }
 @property --_palette_chroma_70 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.06527;
+	initial-value: 0.065349;
 }
 @property --_palette_chroma_80 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.050323;
+	initial-value: 0.050375;
 }
 @property --_palette_chroma_90 {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.035091;
+	initial-value: 0.035118;
 }
 @property --_palette_chroma_95 {
 	syntax: '<number>';
@@ -4005,7 +4005,7 @@
 @property --_surface_luminance_nested {
 	syntax: '<number>';
 	inherits: true;
-	initial-value: 0.686514;
+	initial-value: 0.688506;
 }
 @property --_text_lightness_curve {
 	syntax: '<number>';

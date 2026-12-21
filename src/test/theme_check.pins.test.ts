@@ -102,11 +102,11 @@ describe('pinned color stops', () => {
 	});
 
 	test('a pinned text stop the gates cannot evaluate lands in unchecked', () => {
-		const report = check({ name: 'text_80', base: '#777' });
+		const report = check({ name: 'text_80', base: 'gray' });
 		assert.isFalse(report.complete);
 		assert.deepEqual(
 			report.unchecked.map((u) => [u.variable, u.value]),
-			[['text_80', '#777']]
+			[['text_80', 'gray']]
 		);
 		// its gates are skipped rather than evaluated at the derived color
 		assert.isUndefined(find_entry(report, 'contrast', 'light', 'text_80 on shade_00'));
@@ -119,7 +119,7 @@ describe('pinned color stops', () => {
 	});
 
 	test('a pin in one scheme leaves the other deriving', () => {
-		const report = check({ name: 'text_80', dark: '#777' });
+		const report = check({ name: 'text_80', dark: 'gray' });
 		assert.deepEqual(
 			report.unchecked.map((u) => u.variable),
 			['text_80']
@@ -140,7 +140,7 @@ describe('pinned color stops', () => {
 		assert.closeTo(entry.value, expected, 1e-9);
 		assert.isFalse(entry.pass);
 		// a form the gates don't read is unchecked, not assumed black
-		const hex = check({ name: 'text_max', base: '#999' });
+		const hex = check({ name: 'text_max', base: 'rgb(153 153 153)' });
 		assert.deepEqual(
 			hex.unchecked.map((u) => u.variable),
 			['text_max']
@@ -170,7 +170,7 @@ describe('pinned color stops', () => {
 			);
 		}
 		// a form the gates don't read is unchecked, and its hovered pairings skipped
-		const hex = check({ name: 'shade_max', base: '#111' });
+		const hex = check({ name: 'shade_max', base: 'rgb(17 17 17)' });
 		assert.deepEqual(
 			hex.unchecked.map((u) => u.variable),
 			['shade_max']
@@ -290,7 +290,7 @@ describe('pinned color stops', () => {
 	});
 
 	test.each([
-		['a hex color', '#777'],
+		['a color-mix()', 'color-mix(in oklab, var(--text_90) 50%, white)'],
 		['a named color', 'gray'],
 		['a percentage lightness', 'oklch(50% 0 0)'],
 		['a var() component', 'oklch(0.5 0 var(--hue_a))'],
@@ -368,10 +368,10 @@ describe('role variables', () => {
 
 	test('a role in a form the gates cannot evaluate is unchecked', () => {
 		for (const role of theme_gate_role_names) {
-			const report = check({ name: role, base: '#999' });
+			const report = check({ name: role, base: 'rgb(153 153 153)' });
 			assert.deepEqual(
 				report.unchecked.map((u) => [u.variable, u.value]),
-				[[role, '#999']],
+				[[role, 'rgb(153 153 153)']],
 				role
 			);
 			// an input the gates can't read leaves the report incomplete, not failed
@@ -421,7 +421,7 @@ describe('role variables', () => {
 		assert.isTrue(report.complete);
 	});
 
-	test('a repointed subtle text role fails where its target washes out', () => {
+	test('a repointed disabled text role fails where its target washes out', () => {
 		const report = check({ name: 'text_disabled', base: 'var(--text_20)' });
 		assert.isFalse(get_entry(report, 'contrast', 'light', 'text_disabled on shade_00').pass);
 		assert.isUndefined(find_entry(report, 'contrast', 'light', 'text_40 on shade_00'));
@@ -578,12 +578,238 @@ describe('authored ink overlays', () => {
 		);
 	});
 
+	test('an overlay authored as its own default measures what the default measures', () => {
+		const report = check({ name: 'ink_10', base: 'var(--darken_10)', dark: 'var(--lighten_10)' });
+		assert.deepEqual(report, base_report);
+	});
+
+	test('an overlay referencing another color is measured at it', () => {
+		const report = check(
+			{ name: 'ink_10', base: 'var(--brand_wash)' },
+			{ name: 'brand_wash', base: 'oklch(0 0 0 / 0.5)' }
+		);
+		assert.deepEqual(report.unchecked, []);
+		assert.deepEqual(
+			get_entry(report, 'contrast', 'light', subject),
+			get_entry(check({ name: 'ink_10', base: 'oklch(0 0 0 / 0.5)' }), 'contrast', 'light', subject)
+		);
+		// a reference the gates can't follow keeps the overlay's own reason
+		const unread = check({ name: 'ink_10', base: 'var(--brand_wash)' });
+		assert.deepEqual(
+			unread.unchecked.map((u) => [u.variable, u.reason]),
+			[
+				[
+					'ink_10',
+					'authored overlay color is not one the gates evaluate, so the tone text gates on it are skipped'
+				]
+			]
+		);
+	});
+
+	test('a role pointing at a paper overlay is measured at its wash toward the ground', () => {
+		const subject = 'border_color vs shade_00';
+		const paper = check({ name: 'border_color', base: 'var(--paper_50)' });
+		assert.deepEqual(paper.unchecked, []);
+		// `paper_NN` is `lighten_NN` in light and `darken_NN` in dark, the reverse of ink
+		for (const [scheme, toward] of [
+			['light', 'lighten_50'],
+			['dark', 'darken_50']
+		] as const) {
+			const direct = check({ name: 'border_color', base: `var(--${toward})` });
+			assert.deepEqual(
+				get_entry(paper, 'contrast', scheme, subject).value,
+				get_entry(direct, 'contrast', scheme, subject).value,
+				scheme
+			);
+		}
+		// a light stance renders its light wash in both schemes
+		const stanced = check_theme({
+			name: 't',
+			scheme: 'light',
+			variables: [{ name: 'border_color', base: 'var(--paper_50)' }]
+		});
+		const lighten = check_theme({
+			name: 't',
+			scheme: 'light',
+			variables: [{ name: 'border_color', base: 'var(--lighten_50)' }]
+		});
+		assert.strictEqual(
+			get_entry(stanced, 'contrast', 'dark', subject).value,
+			get_entry(lighten, 'contrast', 'dark', subject).value
+		);
+	});
+
+	test('an unreadable paper overlay takes the reason any other color does', () => {
+		const report = check(
+			{ name: 'border_color', base: 'var(--paper_50)' },
+			{ name: 'paper_50', base: 'color-mix(in srgb, white 45%, transparent)' }
+		);
+		assert.deepEqual(
+			report.unchecked.map((u) => [u.variable, u.reason]),
+			[
+				[
+					'paper_50',
+					'authored color is not an oklch(L C H) numeric literal, a hex color, or an exact var() reference, so the gates reading it are skipped'
+				]
+			]
+		);
+		assert.isUndefined(find_entry(report, 'contrast', 'light', 'border_color vs shade_00'));
+	});
+
 	test('any other form lands in unchecked and drops the pairing', () => {
-		const report = check({ name: 'ink_10', base: '#0001' });
+		const report = check({ name: 'ink_10', base: 'color-mix(in srgb, black 7%, transparent)' });
 		assert.isFalse(report.complete);
 		assert.isTrue(report.unchecked.some((u) => u.variable === 'ink_10'));
 		assert.isUndefined(find_entry(report, 'contrast', 'light', subject));
 		assert(find_entry(report, 'contrast', 'light', 'accent_60 on ink_05 over shade_00'));
+	});
+});
+
+describe('hex colors', () => {
+	const ground = srgb(shade_stop_oklch('00', 'light'));
+	const gray: RgbUnit = [0x77 / 255, 0x77 / 255, 0x77 / 255];
+	const slate: RgbUnit = [0xaa / 255, 0xbb / 255, 0xcc / 255];
+
+	test.each([
+		['#rgb', '#777', gray],
+		['#rgba', '#777f', gray],
+		['#rrggbb', '#777777', gray],
+		['#rrggbbaa', '#777777ff', gray],
+		['#RGB', '#ABC', slate],
+		['#RRGGBB', '#AABBCC', slate],
+		['mixed case #rrggbbaa', '#aAbBcCfF', slate]
+	])('a %s pin is the color the gates measure', (_label, value, rgb) => {
+		const report = check({ name: 'text_80', base: value });
+		assert.deepEqual(report.unchecked, []);
+		const body = get_entry(report, 'contrast', 'light', 'text_80 on shade_00');
+		assert.closeTo(body.value, wcag_contrast_ratio(rgb, ground), 1e-9);
+		// a hex can't leave sRGB
+		assert.strictEqual(get_entry(report, 'gamut', 'light', 'text_80').value, 0);
+	});
+
+	test('a translucent hex where the gates read an opaque color is unchecked for its alpha', () => {
+		for (const value of ['#7778', '#77777780']) {
+			const report = check({ name: 'text_80', base: value });
+			assert.deepEqual(
+				report.unchecked.map((u) => [u.variable, u.value, u.reason]),
+				[
+					[
+						'text_80',
+						value,
+						'authored color is translucent where the gates read an opaque color, so they are skipped'
+					]
+				],
+				value
+			);
+			assert.isUndefined(find_entry(report, 'contrast', 'light', 'text_80 on shade_00'));
+		}
+	});
+
+	test('a translucent hex where the gates composite reads at its alpha', () => {
+		const border: RgbUnit = [0xe6 / 255, 0xe6 / 255, 0xe6 / 255];
+		for (const [value, alpha] of [
+			['#e6e6e60d', 0x0d / 255],
+			['#eee1', 0x11 / 255]
+		] as const) {
+			const report = check({ name: 'border_color_30', base: value });
+			assert.deepEqual(report.unchecked, [], value);
+			const rgb = value.length === 5 ? ([0xee / 255, 0xee / 255, 0xee / 255] as RgbUnit) : border;
+			const composited = rgb.map((c, i) => alpha * c + (1 - alpha) * ground[i]!) as RgbUnit;
+			assert.closeTo(
+				get_entry(report, 'contrast', 'light', 'border_color_30 over shade_00').value,
+				wcag_contrast_ratio(composited, ground),
+				1e-9,
+				value
+			);
+		}
+	});
+
+	test('a translucent hex overlay washes the surfaces at its alpha', () => {
+		const subject = 'accent_60 on ink_10 over shade_00';
+		const hex = check({ name: 'ink_10', base: '#00000080' });
+		const literal = check({ name: 'ink_10', base: `oklch(0 0 0 / ${0x80 / 255})` });
+		assert.deepEqual(hex.unchecked, []);
+		assert.closeTo(
+			get_entry(hex, 'contrast', 'light', subject).value,
+			get_entry(literal, 'contrast', 'light', subject).value,
+			1e-9
+		);
+		assert.isFalse(get_entry(hex, 'contrast', 'light', subject).pass);
+	});
+});
+
+describe('references to variables the gates have no formula for', () => {
+	const ground = srgb(shade_stop_oklch('00', 'light'));
+	const piedra: RgbUnit = [0xc0 / 255, 0xb0 / 255, 0x90 / 255];
+
+	test('a role pointing at an authored variable is measured at its value', () => {
+		const report = check(
+			{ name: 'border_color', base: 'var(--brand_piedra)' },
+			{ name: 'brand_piedra', base: '#c0b090' }
+		);
+		assert.deepEqual(report.unchecked, []);
+		assert.isTrue(report.complete);
+		assert.closeTo(
+			get_entry(report, 'contrast', 'light', 'border_color vs shade_00').value,
+			wcag_contrast_ratio(piedra, ground),
+			1e-9
+		);
+	});
+
+	test('a chain through a role and an authored variable reaches the literal', () => {
+		const report = check(
+			{ name: 'link_color', base: 'var(--brand_link)' },
+			{ name: 'brand_link', base: 'var(--brand_piedra)' },
+			{ name: 'brand_piedra', base: '#c0b090' },
+			{ name: 'text_color', base: 'var(--link_color)' }
+		);
+		assert.deepEqual(report.unchecked, []);
+		for (const subject of ['text_color on shade_00', 'link_color on shade_00']) {
+			assert.closeTo(
+				get_entry(report, 'contrast', 'light', subject).value,
+				wcag_contrast_ratio(piedra, ground),
+				1e-9,
+				subject
+			);
+		}
+	});
+
+	test('an unreadable value is reported once, under the variable that holds it', () => {
+		const report = check(
+			{ name: 'border_color', base: 'var(--brand_piedra)' },
+			{ name: 'brand_piedra', base: 'color-mix(in oklab, var(--shade_30), tan)' }
+		);
+		assert.deepEqual(
+			report.unchecked.map((u) => [u.variable, u.value]),
+			[['brand_piedra', 'color-mix(in oklab, var(--shade_30), tan)']]
+		);
+		assert.isUndefined(find_entry(report, 'contrast', 'light', 'border_color vs shade_00'));
+	});
+
+	test('a reference to a variable nothing authors is unchecked under the role', () => {
+		const report = check({ name: 'border_color', base: 'var(--brand_piedra)' });
+		assert.deepEqual(
+			report.unchecked.map((u) => [u.variable, u.value]),
+			[['border_color', 'var(--brand_piedra)']]
+		);
+	});
+
+	test('a reference cycle is unchecked, not followed forever', () => {
+		const report = check(
+			{ name: 'border_color', base: 'var(--brand_a)' },
+			{ name: 'brand_a', base: 'var(--brand_b)' },
+			{ name: 'brand_b', base: 'var(--brand_a)' }
+		);
+		assert.deepEqual(
+			report.unchecked.map((u) => [u.variable, u.reason]),
+			[['brand_a', 'cyclic var() reference']]
+		);
+		assert.isUndefined(find_entry(report, 'contrast', 'light', 'border_color vs shade_00'));
+	});
+
+	test('an authored variable no gate reaches stays out of the report', () => {
+		const report = check({ name: 'brand_piedra', base: 'color-mix(in oklab, red, blue)' });
+		assert.deepEqual(report, base_report);
 	});
 });
 

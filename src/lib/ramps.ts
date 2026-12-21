@@ -24,6 +24,7 @@
 import { clamp_oklch, type Oklch } from '@fuzdev/fuz_util/oklch.ts';
 
 import {
+	OVERLAY_ALPHAS,
 	palette_variants,
 	type IntentVariant,
 	type PaletteVariant,
@@ -430,7 +431,8 @@ const CONTRAST_FLOOR_SLACK = 0.03;
  * A surface is the page, `code`'s `ink_05`, a panel's `ink_10`, or
  * `shade_10`. Not covered, so `check_theme` still gates them: a chroma
  * multiplier above 1, which takes a hue's luminance outside `HUE_LUMINANCE`,
- * a directly authored color stop, and a theme's own `panel_fill`.
+ * and a directly authored color stop. A theme's own `panel_fill` is outside
+ * both the floors and the gates.
  */
 export const CONTRAST_FLOORS: Readonly<Record<FlooredRampFamily, Readonly<ContrastFloor>>> = {
 	text: { stop: '50', raised: 4.5, raised_high_contrast: 7, nested: null },
@@ -452,17 +454,23 @@ export const HUE_LUMINANCE: Readonly<{ min: number; max: number }> = { min: 0.93
  */
 export const SURFACE_TINT_LUMINANCE = 0.39;
 
+// the `ink_10` overlay's alpha, read from the table the gates composite the overlay with
+const SURFACE_WASH_ALPHA = Number.parseInt(OVERLAY_ALPHAS['10'].hex, 16) / 255;
+
 /**
  * An `ink_10` wash over a gray. The wash composites the sRGB-encoded value
- * `v`, so it's linear in `u = (v + 0.055) / 1.055`, as `scale * u + offset`,
- * and for a gray `u` is `lightness ** 1.25` outside sRGB's linear segment
- * (`SRGB_LINEAR_SEGMENT`).
+ * `v` toward black in light and white in dark at the overlay's alpha `a`,
+ * `(1 - a) * v + a * ink`, so it's linear in `u = (v + 0.055) / 1.055`, as
+ * `scale * u + offset` with `scale = 1 - a` and `offset = a * (ink + 0.055) /
+ * 1.055`. Derived from the alpha `ink_10` renders with, so the floors hold
+ * on the surface the gates measure. For a gray `u` is `lightness ** 1.25`
+ * outside sRGB's linear segment (`SRGB_LINEAR_SEGMENT`).
  */
 export const SURFACE_WASH: Readonly<
 	Record<ColorScheme, Readonly<{ scale: number; offset: number }>>
 > = {
-	light: { scale: 0.94, offset: 0.0031 },
-	dark: { scale: 0.94, offset: 0.06 }
+	light: { scale: 1 - SURFACE_WASH_ALPHA, offset: (SURFACE_WASH_ALPHA * 0.055) / 1.055 },
+	dark: { scale: 1 - SURFACE_WASH_ALPHA, offset: SURFACE_WASH_ALPHA }
 };
 
 /**
@@ -1090,7 +1098,9 @@ export const render_floored_lightness_stop_css = (
 };
 
 const render_washed_css = (u: string, scheme: ColorScheme): string =>
-	`(${u} * ${SURFACE_WASH[scheme].scale} + ${SURFACE_WASH[scheme].offset})`;
+	`(${u} * ${format_ramp_number(SURFACE_WASH[scheme].scale)} + ${format_ramp_number(
+		SURFACE_WASH[scheme].offset
+	)})`;
 
 /**
  * Renders a scheme's slot of the hardest single surface's luminance
