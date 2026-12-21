@@ -10,11 +10,9 @@ import {
 	load_css_properties,
 	has_modifiers,
 	has_extracted_modifiers,
-	try_resolve_literal,
 	suggest_modifier,
 	extract_and_validate_modifiers,
 	type ParsedCssLiteral,
-	type LiteralResolutionResult,
 	type ExtractedModifiers,
 	type ModifierExtractionResult
 } from '#lib/css_literal.ts';
@@ -76,38 +74,11 @@ interface ModOkResult {
 	modifiers: ExtractedModifiers;
 	remaining: Array<string>;
 }
-interface LiteralOkResult {
-	declaration: string;
-	warnings: Array<InterpreterDiagnostic> | null;
-}
-interface LiteralErrorResult {
-	error: InterpreterDiagnostic | null;
-}
 
 // Helper to assert modifier extraction result is ok
 const assert_mod_ok = (result: ModifierExtractionResult): ModOkResult => {
 	assert.ok(result.ok, 'Expected modifier extraction to be ok');
 	return result;
-};
-
-// Helper to assert literal resolution result is ok
-const assert_literal_ok = (result: LiteralResolutionResult): LiteralOkResult => {
-	assert.ok(result.ok, 'Expected literal resolution to be ok');
-	return result;
-};
-
-// Helper to assert literal resolution result is not a literal (error with null)
-const assert_literal_not_literal = (result: LiteralResolutionResult): void => {
-	assert.ok(!result.ok, 'Expected literal resolution to fail');
-	assert.isNull((result as LiteralErrorResult).error);
-};
-
-// Helper to assert literal resolution result is error with non-null error
-const assert_literal_has_error = (result: LiteralResolutionResult): InterpreterDiagnostic => {
-	assert.ok(!result.ok, 'Expected literal resolution to fail');
-	const err = result as LiteralErrorResult;
-	assert.isNotNull(err.error);
-	return err.error;
 };
 
 describe('is_possible_css_literal', () => {
@@ -605,13 +576,6 @@ describe('literal values that could escape their declaration', () => {
 		assert.include(result.diagnostics[0]!.message, 'Uncontained CSS value');
 	});
 
-	test('a composed literal with an uncontained value is an error', () => {
-		const error = assert_literal_has_error(
-			try_resolve_literal('content:"x', css_properties, 'my_class')
-		);
-		assert.include(error.message, 'Uncontained CSS value');
-	});
-
 	test.each<[string, string]>([
 		['content:"x"', 'content: "x";'],
 		['content:";"', 'content: ";";'],
@@ -861,63 +825,6 @@ describe('has_extracted_modifiers', () => {
 		);
 		assert.isTrue(has_extracted_modifiers(modifiers));
 		assert.lengthOf(modifiers.states, 2);
-	});
-});
-
-describe('try_resolve_literal', () => {
-	test('resolves unmodified literal', () => {
-		const { declaration } = assert_literal_ok(
-			try_resolve_literal('text-align:center', css_properties, 'test')
-		);
-		assert.strictEqual(declaration, 'text-align: center;');
-	});
-
-	test('resolves literal with ~ space encoding', () => {
-		const { declaration } = assert_literal_ok(
-			try_resolve_literal('margin:0~auto', css_properties, 'test')
-		);
-		assert.strictEqual(declaration, 'margin: 0 auto;');
-	});
-
-	test('resolves custom property', () => {
-		const { declaration } = assert_literal_ok(
-			try_resolve_literal('--my-color:blue', css_properties, 'test')
-		);
-		assert.strictEqual(declaration, '--my-color: blue;');
-	});
-
-	test('returns null error for non-literal class names', () => {
-		assert_literal_not_literal(try_resolve_literal('p_lg', css_properties, 'test'));
-	});
-
-	test('returns error for modified literal', () => {
-		const error = assert_literal_has_error(
-			try_resolve_literal('hover:opacity:80%', css_properties, 'test')
-		);
-		assert.strictEqual(error.code, 'class_composes_modified');
-		assert.include(error.message, 'cannot be used in composes array');
-	});
-
-	test('returns error for invalid property with suggestion', () => {
-		const error = assert_literal_has_error(
-			try_resolve_literal('disply:flex', css_properties, 'test')
-		);
-		assert.include(error.message, 'Unknown CSS property');
-		assert.isNotNull(error.suggestion);
-		assert.include(error.suggestion, 'display');
-	});
-
-	test('modifier:token pattern returns property error (detection in resolve_composes)', () => {
-		// hover:shadow_lg parses as property:value, fails property validation
-		// The "modified class" detection happens earlier in resolve_composes
-		const error = assert_literal_has_error(
-			try_resolve_literal('hover:shadow_lg', css_properties, 'card')
-		);
-		assert.include(error.message, 'Unknown CSS property');
-	});
-
-	test('returns null error for token class without colon', () => {
-		assert_literal_not_literal(try_resolve_literal('box', css_properties, 'test'));
 	});
 });
 

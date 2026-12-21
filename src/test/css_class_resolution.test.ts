@@ -1,7 +1,13 @@
 import { test, assert, describe } from 'vitest';
 
-import { resolve_composes, resolve_class_definition } from '#lib/css_class_resolution.ts';
+import {
+	resolve_composes,
+	resolve_class_definition,
+	type CssClassResolutionContext,
+	type ResolveComposesOptions
+} from '#lib/css_class_resolution.ts';
 import type { CssClassDefinition } from '#lib/css_class_definitions.ts';
+import { css_class_interpreters } from '#lib/css_class_interpreters.ts';
 import {
 	assert_resolved_declaration,
 	assert_resolution_error,
@@ -19,23 +25,37 @@ const BASE_DEFS: Record<string, CssClassDefinition> = {
 	gap_sm: { declaration: 'gap: var(--space_sm);' }
 };
 
+const resolution_context = (
+	class_definitions: Record<string, CssClassDefinition | undefined>
+): CssClassResolutionContext => ({
+	class_definitions,
+	interpreters: css_class_interpreters,
+	css_properties: null
+});
+
+// the options a top-level resolution of `test_class`'s `composes` starts with
+const composes_options = (
+	class_definitions: Record<string, CssClassDefinition | undefined>,
+	overrides: Partial<ResolveComposesOptions> = {}
+): ResolveComposesOptions => ({
+	...resolution_context(class_definitions),
+	class_name: 'test_class',
+	resolution_stack: new Set(),
+	visited: new Set(),
+	...overrides
+});
+
 describe('resolve_composes', () => {
 	describe('simple token class references', () => {
 		test('resolves a single token class', () => {
-			const result = resolve_composes(['p_lg'], BASE_DEFS, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['p_lg'], composes_options(BASE_DEFS));
 			assert_resolved_declaration(result, 'padding: var(--space_lg);');
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.warnings, null);
 		});
 
 		test('resolves multiple token classes', () => {
-			const result = resolve_composes(
-				['p_lg', 'm_md', 'gap_sm'],
-				BASE_DEFS,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['p_lg', 'm_md', 'gap_sm'], composes_options(BASE_DEFS));
 			assert_resolved_declaration(
 				result,
 				'padding: var(--space_lg); margin: var(--space_md); gap: var(--space_sm);'
@@ -48,7 +68,7 @@ describe('resolve_composes', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				box: { declaration: 'display: flex; flex-direction: column;' }
 			};
-			const result = resolve_composes(['box'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['box'], composes_options(definitions));
 			assert_resolved_declaration(result, 'display: flex; flex-direction: column;');
 		});
 	});
@@ -59,13 +79,7 @@ describe('resolve_composes', () => {
 				...BASE_DEFS,
 				panel_base: { composes: ['p_lg', 'rounded'] }
 			};
-			const result = resolve_composes(
-				['panel_base'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['panel_base'], composes_options(definitions));
 			assert_resolved_declaration(
 				result,
 				'padding: var(--space_lg); border-radius: var(--border_radius_md);'
@@ -78,7 +92,7 @@ describe('resolve_composes', () => {
 				panel_base: { composes: ['p_lg', 'rounded'] },
 				panel: { composes: ['panel_base', 'shadow_md'] }
 			};
-			const result = resolve_composes(['panel'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['panel'], composes_options(definitions));
 			assert_resolved_declaration(
 				result,
 				'padding: var(--space_lg); border-radius: var(--border_radius_md); box-shadow: var(--shadow_md);'
@@ -92,7 +106,7 @@ describe('resolve_composes', () => {
 				...BASE_DEFS,
 				card: { composes: ['p_lg', 'rounded'], declaration: '--card-bg: var(--shade_10);' }
 			};
-			const result = resolve_composes(['card'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['card'], composes_options(definitions));
 			assert_resolved_declaration(
 				result,
 				'padding: var(--space_lg); border-radius: var(--border_radius_md); --card-bg: var(--shade_10);'
@@ -125,13 +139,7 @@ describe('resolve_composes', () => {
 
 		test.each(cycle_cases)('%s', (_name, definitions, expectedMessage) => {
 			const firstClass = Object.keys(definitions)[0]!;
-			const result = resolve_composes(
-				[firstClass],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes([firstClass], composes_options(definitions));
 
 			assert.isFalse(result.ok);
 			assert.strictEqual(result.error.level, 'error');
@@ -142,13 +150,7 @@ describe('resolve_composes', () => {
 
 	describe('unknown class in composes error', () => {
 		test('returns error for unknown class', () => {
-			const result = resolve_composes(
-				['p_lg', 'unknown_class'],
-				BASE_DEFS,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['p_lg', 'unknown_class'], composes_options(BASE_DEFS));
 
 			assert.isFalse(result.ok);
 			assert.strictEqual(result.error.level, 'error');
@@ -160,7 +162,7 @@ describe('resolve_composes', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				wrapper: { composes: ['nonexistent'] }
 			};
-			const result = resolve_composes(['wrapper'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['wrapper'], composes_options(definitions));
 
 			assert_resolution_error(result, 'Unknown class "nonexistent" in composes array');
 		});
@@ -174,13 +176,7 @@ describe('resolve_composes', () => {
 .clickable:hover { opacity: 0.8; }`
 				}
 			};
-			const result = resolve_composes(
-				['clickable'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['clickable'], composes_options(definitions));
 
 			assert.isFalse(result.ok);
 			assert.strictEqual(result.error.level, 'error');
@@ -194,7 +190,7 @@ describe('resolve_composes', () => {
 
 	describe('empty composes array', () => {
 		test('handles empty composes array', () => {
-			const result = resolve_composes([], {}, new Set(), new Set(), 'test_class');
+			const result = resolve_composes([], composes_options({}));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, '');
@@ -208,13 +204,7 @@ describe('resolve_composes', () => {
 				...BASE_DEFS,
 				flex_center: { composes: ['p_lg'] }
 			};
-			const result = resolve_composes(
-				['flex_center'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['flex_center'], composes_options(definitions));
 			assert_resolved_declaration(result, 'padding: var(--space_lg);');
 		});
 	});
@@ -228,7 +218,7 @@ describe('resolve_composes', () => {
 				c: { composes: ['d'], declaration: 'margin: 10px;' },
 				a: { composes: ['b', 'c'] }
 			};
-			const result = resolve_composes(['a'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'color: red; padding: 10px; margin: 10px;');
@@ -242,7 +232,7 @@ describe('resolve_composes', () => {
 				f: { composes: ['e'], declaration: 'color: green;' },
 				c: { composes: ['d', 'f'] }
 			};
-			const result = resolve_composes(['c'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['c'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'font-size: 16px; color: blue; color: green;');
@@ -256,7 +246,7 @@ describe('resolve_composes', () => {
 				b: { composes: ['d'], declaration: 'padding: 10px;' },
 				a: { composes: ['b', 'd'] } // d is redundant
 			};
-			const result = resolve_composes(['a'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'color: red; padding: 10px;');
@@ -274,7 +264,7 @@ describe('resolve_composes', () => {
 				b: { composes: ['d'], declaration: 'padding: 10px;' },
 				a: { composes: ['b', 'd', 'b'] } // both d and second b are redundant
 			};
-			const result = resolve_composes(['a'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'color: red; padding: 10px;');
@@ -288,7 +278,7 @@ describe('resolve_composes', () => {
 				p_lg: { declaration: 'padding: var(--space_lg);' },
 				dup: { composes: ['p_lg', 'p_lg'] }
 			};
-			const result = resolve_composes(['dup'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['dup'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'padding: var(--space_lg);');
@@ -303,7 +293,7 @@ describe('resolve_composes', () => {
 				c: { composes: ['d'], declaration: 'margin: 10px;' },
 				a: { composes: ['b', 'c', 'd'] } // explicit d is redundant
 			};
-			const result = resolve_composes(['a'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'color: red; padding: 10px; margin: 10px;');
@@ -317,13 +307,7 @@ describe('resolve_composes', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				empty_classes: { composes: [] }
 			};
-			const result = resolve_composes(
-				['empty_classes'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['empty_classes'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, '');
@@ -333,13 +317,7 @@ describe('resolve_composes', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				with_decl: { composes: [], declaration: 'color: blue;' }
 			};
-			const result = resolve_composes(
-				['with_decl'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['with_decl'], composes_options(definitions));
 			assert_resolved_declaration(result, 'color: blue;');
 		});
 	});
@@ -351,7 +329,7 @@ describe('resolve_composes', () => {
 				b: { composes: ['c'], declaration: 'padding: 10px;' },
 				a: { composes: ['b'], declaration: 'margin: 20px;' }
 			};
-			const result = resolve_composes(['a'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['a'], composes_options(definitions));
 			assert_resolved_declaration(result, 'color: red; padding: 10px; margin: 20px;');
 		});
 	});
@@ -362,13 +340,7 @@ describe('resolve_composes', () => {
 				base_padding: { declaration: 'padding: 10px;' },
 				override_padding: { composes: ['base_padding'], declaration: 'padding: 20px;' }
 			};
-			const result = resolve_composes(
-				['override_padding'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['override_padding'], composes_options(definitions));
 			assert_resolved_declaration(result, 'padding: 10px; padding: 20px;');
 		});
 	});
@@ -378,7 +350,7 @@ describe('resolve_composes', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				spaced: { declaration: '  padding: 10px;  ' }
 			};
-			const result = resolve_composes(['spaced'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['spaced'], composes_options(definitions));
 			assert_resolved_declaration(result, 'padding: 10px;');
 		});
 
@@ -387,7 +359,7 @@ describe('resolve_composes', () => {
 				a: { declaration: 'color: red;' },
 				b: { declaration: 'padding: 10px;' }
 			};
-			const result = resolve_composes(['a', 'b'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['a', 'b'], composes_options(definitions));
 			assert_resolved_declaration(result, 'color: red; padding: 10px;');
 		});
 
@@ -395,13 +367,7 @@ describe('resolve_composes', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				whitespace_only: { declaration: '   ' }
 			};
-			const result = resolve_composes(
-				['whitespace_only'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['whitespace_only'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, '');
@@ -418,10 +384,7 @@ describe('resolve_composes', () => {
 			// Simulate being called mid-resolution where 'outer' is already in stack
 			const result = resolve_composes(
 				['inner', 'outer'],
-				definitions,
-				new Set(['outer']),
-				new Set(),
-				'test_class'
+				composes_options(definitions, { resolution_stack: new Set(['outer']) })
 			);
 
 			assert.isFalse(result.ok);
@@ -437,7 +400,7 @@ describe('resolve_composes', () => {
 				wrapper: { composes: ['clickable'] },
 				outer: { composes: ['wrapper'] }
 			};
-			const result = resolve_composes(['outer'], definitions, new Set(), new Set(), 'test_class');
+			const result = resolve_composes(['outer'], composes_options(definitions));
 
 			assert_resolution_error(
 				result,
@@ -451,13 +414,7 @@ describe('resolve_composes', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				empty_decl: { declaration: '' }
 			};
-			const result = resolve_composes(
-				['empty_decl'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['empty_decl'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, '');
@@ -472,13 +429,7 @@ describe('resolve_composes', () => {
 				empty: { declaration: '' },
 				filled: { declaration: 'color: red;' }
 			};
-			const result = resolve_composes(
-				['empty', 'filled'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
-			);
+			const result = resolve_composes(['empty', 'filled'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'color: red;');
@@ -495,10 +446,7 @@ describe('resolve_composes', () => {
 			};
 			const result = resolve_composes(
 				['empty1', 'filled', 'empty2'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
+				composes_options(definitions)
 			);
 
 			assert.isTrue(result.ok);
@@ -517,10 +465,7 @@ describe('resolve_composes', () => {
 			};
 			const result = resolve_composes(
 				['valid', 'ruleset_class', 'valid'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test_class'
+				composes_options(definitions)
 			);
 
 			assert.isFalse(result.ok);
@@ -542,7 +487,10 @@ describe('resolve_composes', () => {
 				l2: { composes: ['l3'] },
 				l1: { composes: ['l2'] }
 			};
-			const result = resolve_composes(['l1'], definitions, new Set(), new Set(), 'test');
+			const result = resolve_composes(
+				['l1'],
+				composes_options(definitions, { class_name: 'test' })
+			);
 			assert_resolved_declaration(result, 'color: red;');
 		});
 
@@ -552,7 +500,7 @@ describe('resolve_composes', () => {
 				a: { composes: ['c'] }
 				// 'b' is missing
 			};
-			const result = resolve_composes(['a'], definitions, new Set(), new Set(), 'test');
+			const result = resolve_composes(['a'], composes_options(definitions, { class_name: 'test' }));
 			assert_resolution_error(result, 'Unknown class "b"');
 		});
 
@@ -566,7 +514,7 @@ describe('resolve_composes', () => {
 				c: { composes: ['d'], declaration: 'margin: 10px;' },
 				a: { composes: ['b', 'c'] }
 			};
-			const result = resolve_composes(['a'], definitions, new Set(), new Set(), 'test');
+			const result = resolve_composes(['a'], composes_options(definitions, { class_name: 'test' }));
 
 			assert.isTrue(result.ok);
 			// f, e, d should appear once despite diamond
@@ -584,7 +532,10 @@ describe('resolve_composes', () => {
 				branch4: { composes: ['base'], declaration: 'padding: 4px;' },
 				top: { composes: ['branch1', 'branch2', 'branch3', 'branch4'] }
 			};
-			const result = resolve_composes(['top'], definitions, new Set(), new Set(), 'test');
+			const result = resolve_composes(
+				['top'],
+				composes_options(definitions, { class_name: 'test' })
+			);
 
 			assert.isTrue(result.ok);
 			// base should only appear once
@@ -600,7 +551,7 @@ describe('resolve_class_definition', () => {
 	describe('declaration-only definitions', () => {
 		test('returns declaration directly', () => {
 			const def: CssClassDefinition = { declaration: 'color: red;' };
-			const result = resolve_class_definition(def, 'test', {});
+			const result = resolve_class_definition(def, 'test', resolution_context({}));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'color: red;');
@@ -609,13 +560,13 @@ describe('resolve_class_definition', () => {
 
 		test('trims declaration whitespace', () => {
 			const def: CssClassDefinition = { declaration: '  color: red;  ' };
-			const result = resolve_class_definition(def, 'test', {});
+			const result = resolve_class_definition(def, 'test', resolution_context({}));
 			assert_resolved_declaration(result, 'color: red;');
 		});
 
 		test('warns about empty declaration', () => {
 			const def: CssClassDefinition = { declaration: '' };
-			const result = resolve_class_definition(def, 'test', {});
+			const result = resolve_class_definition(def, 'test', resolution_context({}));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, '');
@@ -630,7 +581,7 @@ describe('resolve_class_definition', () => {
 				p_lg: { declaration: 'padding: var(--space_lg);' }
 			};
 			const def: CssClassDefinition = { composes: ['p_lg'] };
-			const result = resolve_class_definition(def, 'test', definitions);
+			const result = resolve_class_definition(def, 'test', resolution_context(definitions));
 			assert_resolved_declaration(result, 'padding: var(--space_lg);');
 		});
 	});
@@ -644,7 +595,7 @@ describe('resolve_class_definition', () => {
 				composes: ['p_lg'],
 				declaration: 'margin: 10px;'
 			};
-			const result = resolve_class_definition(def, 'test', definitions);
+			const result = resolve_class_definition(def, 'test', resolution_context(definitions));
 			assert_resolved_declaration(result, 'padding: var(--space_lg); margin: 10px;');
 		});
 
@@ -656,7 +607,7 @@ describe('resolve_class_definition', () => {
 				composes: ['p_lg'],
 				declaration: '  margin: 10px;  '
 			};
-			const result = resolve_class_definition(def, 'test', definitions);
+			const result = resolve_class_definition(def, 'test', resolution_context(definitions));
 			assert_resolved_declaration(result, 'padding: var(--space_lg); margin: 10px;');
 		});
 
@@ -668,7 +619,7 @@ describe('resolve_class_definition', () => {
 				composes: ['p_lg'],
 				declaration: ''
 			};
-			const result = resolve_class_definition(def, 'test', definitions);
+			const result = resolve_class_definition(def, 'test', resolution_context(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'padding: var(--space_lg);');
@@ -680,7 +631,7 @@ describe('resolve_class_definition', () => {
 	describe('ruleset definitions', () => {
 		test('returns empty declaration for ruleset', () => {
 			const def: CssClassDefinition = { ruleset: '.test { color: red; }' };
-			const result = resolve_class_definition(def, 'test', {});
+			const result = resolve_class_definition(def, 'test', resolution_context({}));
 			assert_resolved_declaration(result, '');
 		});
 	});
@@ -691,7 +642,7 @@ describe('resolve_class_definition', () => {
 				self_ref: { composes: ['self_ref'] }
 			};
 			const def: CssClassDefinition = { composes: ['self_ref'] };
-			const result = resolve_class_definition(def, 'self_ref', definitions);
+			const result = resolve_class_definition(def, 'self_ref', resolution_context(definitions));
 
 			assert_resolution_error(result, 'Circular reference');
 		});
@@ -700,7 +651,7 @@ describe('resolve_class_definition', () => {
 	describe('error propagation', () => {
 		test('propagates unknown class error', () => {
 			const def: CssClassDefinition = { composes: ['nonexistent'] };
-			const result = resolve_class_definition(def, 'test', {});
+			const result = resolve_class_definition(def, 'test', resolution_context({}));
 
 			assert_resolution_error(result, 'Unknown class "nonexistent" in composes array');
 		});

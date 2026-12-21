@@ -1,25 +1,257 @@
 /**
- * CSS class resolution utilities for composing class definitions.
+ * CSS class resolution: a class name to the definition it renders, and a
+ * definition's `composes` to the declarations it combines.
  *
- * Provides the `resolve_composes` helper to recursively resolve class names
- * to their combined CSS declarations.
+ * `resolve_class_name` reads a name as `[modifier:]*base` and resolves the
+ * base through the registry, then the interpreters. `resolve_composes` resolves
+ * each `composes` entry the same way, so an entry can name anything a class
+ * in markup can, except a modified class or a ruleset.
  *
  * @internal
  *
  * @module
  */
 
-import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
+import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 
 import type { InterpreterDiagnostic } from './diagnostics.ts';
-import type { CssClassDefinition } from './css_class_definitions.ts';
+import type {
+	CssClassDefinition,
+	CssClassInterpreter,
+	CssClassInterpreterContext,
+	CssClassInterpretResult
+} from './css_class_definitions.ts';
+import { get_modifier } from './modifiers.ts';
 import {
-	try_resolve_literal,
 	extract_segments,
 	extract_and_validate_modifiers,
 	has_extracted_modifiers,
-	suggest_modifier
+	type ExtractedModifiers
 } from './css_literal.ts';
+
+// the pseudo-element modifiers whose names are also CSS properties, for
+// backing off when no property set is loaded
+const PSEUDO_ELEMENT_PROPERTY_NAMES: ReadonlySet<string> = new Set(['cue', 'marker']);
+
+const NO_MODIFIERS: ExtractedModifiers = {
+	media: null,
+	ancestor: null,
+	states: [],
+	pseudo_element: null
+};
+
+const FAILED = Symbol('failed');
+
+// with `g`, `match` returns every match and no capture groups, and with `y`,
+// matching starts at the pattern's `lastIndex`, left over from the previous
+// class, so a pattern carrying either matches through a copy without them
+const unflagged_patterns: WeakMap<RegExp, RegExp> = new WeakMap();
+const to_match_pattern = (pattern: RegExp): RegExp => {
+	if (!pattern.global && !pattern.sticky) return pattern;
+	let unflagged = unflagged_patterns.get(pattern);
+	if (!unflagged) {
+		unflagged = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ''));
+		unflagged_patterns.set(pattern, unflagged);
+	}
+	return unflagged;
+};
+
+/**
+ * A class name resolved to its definition and the modifiers stripped from
+ * it, or the diagnostics of why it didn't resolve.
+ */
+export type ResolveClassNameResult =
+	| {
+			ok: true;
+			definition: CssClassDefinition;
+			base_class_name: string;
+			modifiers: ExtractedModifiers;
+			from_interpreter: boolean;
+			diagnostics: Array<InterpreterDiagnostic>;
+	  }
+	| {
+			ok: false;
+			diagnostics: Array<InterpreterDiagnostic>;
+			/** Whether the class failed the modifier grammar (misordered modifiers). */
+			malformed: boolean;
+	  };
+
+/**
+ * What a class name resolves against: the registry, the interpreters, and the
+ * property set the CSS-literal interpreter validates with.
+ */
+export interface CssClassResolutionContext {
+	class_definitions: Record<string, CssClassDefinition | undefined>;
+	interpreters: Array<CssClassInterpreter>;
+	/** Valid CSS properties for literal validation, or null to skip validation. */
+	css_properties: Set<string> | null;
+}
+
+/**
+ * Resolves a class name by the grammar `[modifier:]*base`, where the base is
+ * a static definition or what an interpreter returns for it. Leading segments
+ * are taken as modifiers greedily, backing off one at a time when the base
+ * doesn't resolve, so a base that starts with a modifier's name - the
+ * `marker` property in `marker:none` or `before:marker:none` - still
+ * resolves. Modifiers in the wrong order fail outright, and so does an
+ * interpreter's failure (a `{ok: false}` result, a throw, or an invalid
+ * result), with no other reading of the name tried, so a class nothing claims
+ * comes back with no diagnostics. Markup classes and `composes` entries
+ * resolve alike.
+ */
+export const resolve_class_name = (
+	class_name: string,
+	ctx: CssClassResolutionContext
+): ResolveClassNameResult => {
+	const static_definition = ctx.class_definitions[class_name];
+	if (static_definition) {
+		return {
+			ok: true,
+			definition: static_definition,
+			base_class_name: class_name,
+			modifiers: NO_MODIFIERS,
+			from_interpreter: false,
+			diagnostics: []
+		};
+	}
+
+	const segments = extract_segments(class_name);
+	let modifier_count = 0;
+	while (modifier_count < segments.length - 1 && get_modifier(segments[modifier_count]!)) {
+		modifier_count++;
+	}
+
+	let grammar_error: InterpreterDiagnostic | null = null;
+	for (let k = modifier_count; k >= 0; k--) {
+		const attempt_diagnostics: Array<InterpreterDiagnostic> = [];
+		let modifiers = NO_MODIFIERS;
+		if (k > 0) {
+			const extracted = extract_and_validate_modifiers(segments.slice(0, k), class_name);
+			if (!extracted.ok) {
+				// a pseudo-element's name can also be a property's (`marker` in
+				// `before:marker:none`), so back off once to read it as the base;
+				// otherwise the modifiers are in the wrong order, and backing off
+				// would only reread a modifier as part of the base
+				const segment = segments[k - 1]!;
+				if (
+					grammar_error ||
+					get_modifier(segment)?.type !== 'pseudo-element' ||
+					!(ctx.css_properties ?? PSEUDO_ELEMENT_PROPERTY_NAMES).has(segment)
+				) {
+					return { ok: false, diagnostics: [grammar_error ?? extracted.error], malformed: true };
+				}
+				grammar_error = extracted.error;
+				continue;
+			}
+			modifiers = extracted.modifiers;
+		}
+		const base_class_name = k > 0 ? segments.slice(k).join(':') : class_name;
+		const base = resolve_base_class(base_class_name, ctx, attempt_diagnostics);
+		if (base === FAILED) {
+			// after backing off a pseudo-element's name, the name is misordered
+			// whichever reading fails, so the grammar error stands for it
+			return grammar_error
+				? { ok: false, diagnostics: [grammar_error], malformed: true }
+				: { ok: false, diagnostics: attempt_diagnostics, malformed: false };
+		}
+		if (base) {
+			return {
+				ok: true,
+				definition: base.definition,
+				base_class_name,
+				modifiers,
+				from_interpreter: base.from_interpreter,
+				diagnostics: attempt_diagnostics
+			};
+		}
+	}
+	if (grammar_error) return { ok: false, diagnostics: [grammar_error], malformed: true };
+	return { ok: false, diagnostics: [], malformed: false };
+};
+
+// a base class name's static definition, the first interpreter's result for
+// it, `FAILED` after reporting an interpreter that failed it, or null when
+// nothing claims it. Only the warnings of the interpreter whose result is
+// used reach `diagnostics`
+const resolve_base_class = (
+	base_class_name: string,
+	ctx: CssClassResolutionContext,
+	diagnostics: Array<InterpreterDiagnostic>
+): { definition: CssClassDefinition; from_interpreter: boolean } | typeof FAILED | null => {
+	const static_definition = ctx.class_definitions[base_class_name];
+	if (static_definition) return { definition: static_definition, from_interpreter: false };
+	for (const interpreter of ctx.interpreters) {
+		const matched = base_class_name.match(to_match_pattern(interpreter.pattern));
+		if (!matched) continue;
+		const warnings: Array<InterpreterDiagnostic> = [];
+		const interpreter_ctx: CssClassInterpreterContext = {
+			warn: (message, suggestion = null, code = 'class_interpreter') => {
+				warnings.push({ code, level: 'warning', identifier: base_class_name, message, suggestion });
+			},
+			class_definitions: ctx.class_definitions,
+			css_properties: ctx.css_properties
+		};
+		let result: unknown;
+		try {
+			result = interpreter.interpret(matched, interpreter_ctx);
+		} catch (e) {
+			// one class's broken interpreter shouldn't take down the whole render
+			diagnostics.push({
+				code: 'class_interpreter_threw',
+				level: 'error',
+				identifier: base_class_name,
+				message: `Interpreter ${String(interpreter.pattern)} threw: ${to_error_message(e)}`,
+				suggestion: null
+			});
+			return FAILED;
+		}
+		if (result === null) continue;
+		if (!is_interpret_result(result)) {
+			// plain JS can return anything, and an unrecognized result dropped
+			// silently would read as a class nothing claims. An async
+			// interpreter's rejection is handled here, since unhandled it would
+			// end the process rather than fail the class
+			if (is_thenable(result)) result.then(undefined, () => undefined);
+			diagnostics.push({
+				code: 'class_interpreter_invalid',
+				level: 'error',
+				identifier: base_class_name,
+				message: `Interpreter ${String(interpreter.pattern)} returned an invalid result`,
+				suggestion: 'Return {ok: true, definition}, {ok: false, message}, or null'
+			});
+			return FAILED;
+		}
+		diagnostics.push(...warnings);
+		if (!result.ok) {
+			diagnostics.push({
+				code: result.code ?? 'class_interpreter',
+				level: 'error',
+				identifier: base_class_name,
+				message: result.message,
+				suggestion: result.suggestion ?? null
+			});
+			return FAILED;
+		}
+		return { definition: result.definition, from_interpreter: true };
+	}
+	return null;
+};
+
+const is_thenable = (value: unknown): value is PromiseLike<unknown> =>
+	typeof value === 'object' &&
+	value !== null &&
+	'then' in value &&
+	typeof value.then === 'function';
+
+const is_interpret_result = (value: unknown): value is CssClassInterpretResult => {
+	if (typeof value !== 'object' || value === null || !('ok' in value)) return false;
+	if (value.ok === true) {
+		return (
+			'definition' in value && typeof value.definition === 'object' && value.definition !== null
+		);
+	}
+	return value.ok === false && 'message' in value && typeof value.message === 'string';
+};
 
 /**
  * Result from resolving a `composes` array to combined declarations.
@@ -27,6 +259,14 @@ import {
 export type ResolveComposesResult =
 	| { ok: true; declaration: string; warnings: Array<InterpreterDiagnostic> | null }
 	| { ok: false; error: InterpreterDiagnostic };
+
+/**
+ * How deep `composes` may nest, counting the class being resolved's own
+ * `composes` as the first level. An interpreter can return a definition
+ * composing a class it interprets too (`y-1` composing `y-2`), a chain no
+ * cycle check ends.
+ */
+export const COMPOSES_DEPTH_MAX = 16;
 
 /**
  * Resolves a class definition's declaration, handling `composes` composition.
@@ -37,28 +277,24 @@ export type ResolveComposesResult =
  *
  * @param def - the class definition to resolve
  * @param class_name - the name of the class being resolved (for error messages)
- * @param definitions - record of all known class definitions
- * @param css_properties - set of valid CSS properties for literal validation, or null to skip
+ * @param ctx - what `composes` entries resolve against
  * @returns combined declaration or an error
  */
 export const resolve_class_definition = (
 	def: CssClassDefinition,
 	class_name: string,
-	definitions: Record<string, CssClassDefinition | undefined>,
-	css_properties: Set<string> | null = null
+	ctx: CssClassResolutionContext
 ): ResolveComposesResult => {
 	let warnings: Array<InterpreterDiagnostic> | null = null;
 
 	// Handle composes-based definitions
 	if ('composes' in def && def.composes) {
-		const result = resolve_composes(
-			def.composes,
-			definitions,
-			new Set([class_name]),
-			new Set(),
+		const result = resolve_composes(def.composes, {
+			...ctx,
 			class_name,
-			css_properties
-		);
+			resolution_stack: new Set([class_name]),
+			visited: new Set()
+		});
 		if (!result.ok) return result;
 
 		// Combine resolved declarations with explicit declaration (if present)
@@ -107,34 +343,43 @@ export const resolve_class_definition = (
 };
 
 /**
+ * Options for `resolve_composes`: what entries resolve against, and the
+ * recursion's state.
+ */
+export interface ResolveComposesOptions extends CssClassResolutionContext {
+	/** The class being defined, named in diagnostics. */
+	class_name: string;
+	/** The classes currently being resolved, for cycle detection and the depth limit. */
+	resolution_stack: Set<string>;
+	/** Every class already resolved, for deduplication. */
+	visited: Set<string>;
+}
+
+/**
  * Resolves an array of class names to their combined CSS declarations.
  *
- * Recursively resolves nested `composes` arrays and combines all declarations.
- * Validates that referenced classes exist and are resolvable (not rulesets).
- * Supports unmodified CSS literals (e.g., `text-align:center`) in the composes array.
+ * Each entry resolves like a class in markup (`resolve_class_name`), so it
+ * can name a static definition or a class an interpreter matches, CSS
+ * literals included when the CSS-literal interpreter is configured. An entry
+ * that resolves with modifiers or to a `ruleset` is an error, since neither
+ * merges into one declaration block, and so is one nothing resolves.
+ * Nested `composes` resolve recursively, up to `COMPOSES_DEPTH_MAX` levels.
  *
  * Deduplication behavior:
  * - Diamond dependencies (class reached via different composition branches) are silently skipped
  * - Redundant listings (class already included by an earlier sibling in this array) emit a warning
  *
  * @param class_names - array of class names to resolve
- * @param definitions - record of all known class definitions
- * @param resolution_stack - set of class names currently being resolved (for cycle detection)
- * @param visited - set of all class names already resolved (for deduplication)
- * @param original_class_name - the class name being defined (for error messages)
- * @param css_properties - set of valid CSS properties for literal validation, or null to skip
+ * @param options - what entries resolve against, and the recursion's state
  * @returns combined declarations or an error
- * @mutates `resolution_stack` - temporarily adds/removes names during recursion
- * @mutates `visited` - adds resolved class names for deduplication
+ * @mutates `options.resolution_stack` - temporarily adds/removes names during recursion
+ * @mutates `options.visited` - adds resolved class names for deduplication
  */
 export const resolve_composes = (
 	class_names: Array<string>,
-	definitions: Record<string, CssClassDefinition | undefined>,
-	resolution_stack: Set<string>,
-	visited: Set<string>,
-	original_class_name: string,
-	css_properties: Set<string> | null = null
+	options: ResolveComposesOptions
 ): ResolveComposesResult => {
+	const { class_name: original_class_name, resolution_stack, visited } = options;
 	const declarations: Array<string> = [];
 	let warnings: Array<InterpreterDiagnostic> | null = null;
 
@@ -173,107 +418,41 @@ export const resolve_composes = (
 			continue;
 		}
 
-		const def = definitions[name];
-		if (!def) {
-			// Check if this looks like a modified class (hover:box, md:p_lg)
-			const segments = extract_segments(name);
-			if (segments.length >= 2) {
-				const mod_result = extract_and_validate_modifiers(segments, name);
-				if (
-					mod_result.ok &&
-					mod_result.remaining.length === 1 &&
-					has_extracted_modifiers(mod_result.modifiers)
-				) {
-					const base_name = mod_result.remaining[0]!;
-					const base_def = definitions[base_name];
-					if (base_def) {
-						// Modified existing class - can't compose
-						return {
-							ok: false,
-							error: {
-								code: 'class_composes_modified',
-								level: 'error',
-								identifier: original_class_name,
-								message: `Modified class "${name}" cannot be used in composes array`,
-								suggestion: 'Apply modified classes directly in markup, not in composes arrays'
-							}
-						};
-					} else {
-						// Looks like modifier:unknown - report the unknown base
-						return {
-							ok: false,
-							error: {
-								code: 'class_composes_unknown',
-								level: 'error',
-								identifier: original_class_name,
-								message: `Unknown class "${base_name}" in composes array`,
-								suggestion: `Check that "${base_name}" is defined in class_definitions`
-							}
-						};
-					}
-				}
-			}
-
-			// Try parsing as CSS literal
-			const literal_result = try_resolve_literal(name, css_properties, original_class_name);
-			if (literal_result.ok) {
-				visited.add(name);
-				declarations.push(literal_result.declaration);
-				if (literal_result.warnings) {
-					warnings ??= [];
-					warnings.push(...literal_result.warnings);
-				}
-				continue;
-			}
-			// If literal parsing returned an error, check for modifier typo pattern
-			if (literal_result.error) {
-				// Check for typo'd modifier where last segment is a known class
-				// Handles: hovr:box, md:hovr:box, etc.
-				const prop_match = /Unknown CSS property "([^"]+)"/.exec(literal_result.error.message);
-				if (prop_match) {
-					const failed_prop = prop_match[1]!;
-					const suggested = suggest_modifier(failed_prop);
-					// Only suggest if it's a close typo (edit distance 1)
-					if (suggested && levenshtein_distance(failed_prop, suggested) === 1) {
-						// Check if the last segment is a known class
-						const last_colon = name.lastIndexOf(':');
-						const potential_class = name.slice(last_colon + 1);
-						if (definitions[potential_class]) {
-							// Reconstruct the corrected class name
-							const corrected =
-								name.slice(0, name.lastIndexOf(failed_prop)) + suggested + ':' + potential_class;
-							return {
-								ok: false,
-								error: {
-									code: 'class_modifier_unknown',
-									level: 'error',
-									identifier: original_class_name,
-									message: `Unknown modifier "${failed_prop}" with class "${potential_class}"`,
-									suggestion: `Did you mean "${
-										corrected
-									}"? Note: modified classes cannot be used in composes`
-								}
-							};
+		const resolved = resolve_class_name(name, options);
+		if (!resolved.ok) {
+			// a failure carries its error; a class nothing claims carries none
+			const error = resolved.diagnostics.find((d) => d.level === 'error');
+			return {
+				ok: false,
+				error: error
+					? { ...error, identifier: original_class_name }
+					: {
+							code: 'class_composes_unknown',
+							level: 'error',
+							identifier: original_class_name,
+							message: `Unknown class "${name}" in composes array`,
+							suggestion: `Check that "${name}" is defined in class_definitions or matched by a class interpreter`
 						}
-					}
-				}
-				return { ok: false, error: literal_result.error };
-			}
-			// Not a literal - fall through to original "unknown class" error
+			};
+		}
+
+		if (has_extracted_modifiers(resolved.modifiers)) {
 			return {
 				ok: false,
 				error: {
-					code: 'class_composes_unknown',
+					code: 'class_composes_modified',
 					level: 'error',
 					identifier: original_class_name,
-					message: `Unknown class "${name}" in composes array`,
-					suggestion: `Check that "${name}" is defined in class_definitions`
+					message: `Modified class "${name}" cannot be used in composes array`,
+					suggestion: 'Apply modified classes directly in markup, not in composes arrays'
 				}
 			};
 		}
 
+		const def = resolved.definition;
+
 		// Ruleset not allowed in composes
-		if ('ruleset' in def && def.ruleset) {
+		if (def.ruleset) {
 			return {
 				ok: false,
 				error: {
@@ -286,20 +465,33 @@ export const resolve_composes = (
 			};
 		}
 
+		if (resolved.diagnostics.length) {
+			warnings ??= [];
+			warnings.push(...resolved.diagnostics);
+		}
+
 		// Mark as visited before processing (for deduplication)
 		visited.add(name);
 
 		// Recursive resolution for nested composes
-		if ('composes' in def && def.composes) {
+		if (def.composes?.length) {
+			if (resolution_stack.size >= COMPOSES_DEPTH_MAX) {
+				return {
+					ok: false,
+					error: {
+						code: 'class_composes_depth',
+						level: 'error',
+						identifier: original_class_name,
+						message: `Composes nesting exceeds ${COMPOSES_DEPTH_MAX} levels: ${[
+							...resolution_stack,
+							name
+						].join(' → ')}`,
+						suggestion: "Flatten the composes chain, or end an interpreter's chain of classes"
+					}
+				};
+			}
 			resolution_stack.add(name);
-			const nested = resolve_composes(
-				def.composes,
-				definitions,
-				resolution_stack,
-				visited,
-				original_class_name,
-				css_properties
-			);
+			const nested = resolve_composes(def.composes, options);
 			resolution_stack.delete(name);
 			if (!nested.ok) return nested; // Propagate error
 			if (nested.declaration) {

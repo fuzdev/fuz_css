@@ -898,11 +898,11 @@ vite_plugin_fuz_css({
 			<p>
 				All four of these produce the same CSS output for <code>.centered</code>, with the ruleset
 				form additionally demonstrating child selectors (<code>&gt; * + *</code>) which can't be
-				expressed with the other forms. A <code>composes</code> or <code>ruleset</code> definition
-				is a composite, rendered in the composites sublayer beneath token and literal classes. A
-				<code>declaration</code> alone is single-purpose and orders with the token classes, even
-				when it sets several properties, unless it sets <code>composite: true</code>, as form 1
-				does.
+				expressed with the other forms. A <code>ruleset</code> definition, or one with a non-empty
+				<code>composes</code>, is a composite, rendered in the composites sublayer beneath token and
+				literal classes. A <code>declaration</code> alone is single-purpose and orders with the
+				token classes, even when it sets several properties, unless it sets
+				<code>composite: true</code>, as form 1 does.
 			</p>
 			<Code
 				lang="ts"
@@ -911,7 +911,7 @@ vite_plugin_fuz_css({
 export const custom_composites: Record<string, CssClassDefinition> = {
 	// 1. \`declaration\` only - custom CSS properties
 	centered: {
-		composite: true, // without \`composes\`, a declaration is single-purpose by default
+		composite: true, // a lone declaration is single-purpose by default
 		declaration: \`
 			display: flex;
 			flex-direction: column;
@@ -973,14 +973,18 @@ export const custom_composites: Record<string, CssClassDefinition> = {
 			<p>
 				Composites can compose other composites, enabling layered abstractions. Resolution is
 				depth-first: nested composes are fully resolved before the parent's <code>declaration</code>
-				is appended. Circular references are detected and produce an error.
+				is appended. Circular references are detected and produce an error, and so does nesting past
+				the depth limit, which ends a chain no cycle check catches, like an interpreter whose
+				<code>y-1</code> composes <code>y-2</code>, which composes <code>y-3</code>, and on.
 			</p>
 
 			<h4>What <code>composes</code> can reference</h4>
 			<p>
-				The <code>composes</code> property resolves referenced classes and combines their
-				declarations. When both <code>composes</code> and <code>declaration</code> are present, the
-				explicit declaration comes last (winning in the cascade for duplicate properties).
+				The <code>composes</code> property resolves referenced classes as markup does, through the
+				class definitions and then the <a href="#Custom-interpreters">interpreters</a>, and combines
+				their declarations. When both <code>composes</code> and <code>declaration</code> are
+				present, the explicit declaration comes last (winning in the cascade for duplicate
+				properties).
 			</p>
 			<ul>
 				<li>
@@ -995,18 +999,20 @@ export const custom_composites: Record<string, CssClassDefinition> = {
 				</li>
 				<li>
 					unmodified CSS literals (<code>text-align:center</code>, <code>margin:0~auto</code>,
-					<code>--my-var:value</code>) - parsed and included as declarations
+					<code>--my-var:value</code>) - parsed and included as declarations, through the
+					CSS-literal interpreter, which the default interpreters include
 				</li>
+				<li>classes a custom interpreter matches - its definition is included like a static one</li>
 			</ul>
 			<p>
-				<strong>Not allowed:</strong> Composites with <code>ruleset</code> cannot be referenced in
-				<code>composes</code> because they define their own selectors. Modified classes (like
-				<code>hover:opacity:80%</code> or <code>md:p_lg</code>) cannot be used in
-				<code>composes</code> arrays because they require wrapper selectors (apply them directly in
-				markup instead). The <code>composes</code> property merges declarations into a single rule,
-				but multi-selector patterns like <code>.clickable:hover {'{ ... }'}</code> cannot be
-				inlined. These limitations may be revisited in the future; feedback is welcome in the
-				<a href="https://github.com/fuzdev/fuz_css/discussions">discussions</a>.
+				<strong>Not allowed:</strong> Classes with a <code>ruleset</code>, static or interpreted,
+				cannot be referenced in <code>composes</code> because they define their own selectors.
+				Modified classes (like <code>hover:opacity:80%</code> or <code>md:p_lg</code>) cannot be
+				used in <code>composes</code> arrays because they require wrapper selectors (apply them
+				directly in markup instead). The <code>composes</code> property merges declarations into a
+				single rule, but multi-selector patterns like <code>.clickable:hover {'{ ... }'}</code>
+				cannot be inlined. These limitations may be revisited in the future; feedback is welcome in
+				the <a href="https://github.com/fuzdev/fuz_css/discussions">discussions</a>.
 			</p>
 			<aside>
 				<p>
@@ -1018,7 +1024,6 @@ export const custom_composites: Record<string, CssClassDefinition> = {
 					<li>
 						property typos like <code>disply:flex</code> suggest <code>display</code>
 					</li>
-					<li>modifier typos like <code>hovr:box</code> suggest <code>hover:box</code></li>
 					<li>
 						ruleset classes in <code>composes</code> produce:
 						<code>Cannot reference ruleset class "clickable" in composes array</code>

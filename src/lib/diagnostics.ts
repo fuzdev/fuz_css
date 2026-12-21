@@ -54,6 +54,7 @@ export interface SourceLocation {
  * - `class_ruleset_single` - a single-selector `ruleset` that could be a `declaration`
  * - `class_composes_unknown` - a `composes` entry naming no class
  * - `class_composes_cycle` - `composes` entries that reach back to the class being resolved
+ * - `class_composes_depth` - `composes` nested past the depth limit, as an interpreter's chain of classes can
  * - `class_composes_redundant` - a `composes` entry another entry already includes
  * - `class_composes_modified` - a modified class in `composes`
  * - `class_composes_ruleset` - a `composes` entry naming a ruleset class
@@ -102,6 +103,7 @@ export type DiagnosticCode =
 	| 'class_ruleset_single'
 	| 'class_composes_unknown'
 	| 'class_composes_cycle'
+	| 'class_composes_depth'
 	| 'class_composes_redundant'
 	| 'class_composes_modified'
 	| 'class_composes_ruleset'

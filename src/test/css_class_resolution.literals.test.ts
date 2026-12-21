@@ -1,17 +1,35 @@
 import { test, assert, describe } from 'vitest';
 
-import { resolve_composes } from '#lib/css_class_resolution.ts';
+import { resolve_composes, type ResolveComposesOptions } from '#lib/css_class_resolution.ts';
 import type { CssClassDefinition } from '#lib/css_class_definitions.ts';
+import { css_class_interpreters } from '#lib/css_class_interpreters.ts';
+import { generate_classes_css } from '#lib/css_class_generation.ts';
 import { assert_resolved_declaration, assert_resolution_error } from './test_helpers.ts';
 
 /**
  * Tests for CSS literal class handling in resolve_composes.
  *
  * CSS literals (e.g., "display:flex", "margin:0~auto") can be used in composes arrays
- * for simple unmodified property:value pairs. Modified literals are rejected.
+ * for simple unmodified property:value pairs, through the CSS-literal interpreter.
+ * Modified literals are rejected.
  */
 describe('resolve_composes with CSS literals', () => {
 	const css_properties = new Set(['text-align', 'display', 'margin', 'padding', 'opacity']);
+
+	// the options a top-level resolution of `test`'s `composes` starts with,
+	// with the CSS-literal interpreter configured
+	const composes_options = (
+		class_definitions: Record<string, CssClassDefinition | undefined>,
+		overrides: Partial<ResolveComposesOptions> = {}
+	): ResolveComposesOptions => ({
+		class_definitions,
+		interpreters: css_class_interpreters,
+		css_properties,
+		class_name: 'test',
+		resolution_stack: new Set(),
+		visited: new Set(),
+		...overrides
+	});
 
 	describe('unmodified literal resolution', () => {
 		// Table-driven test cases: [composes, expectedDeclaration, description]
@@ -27,7 +45,7 @@ describe('resolve_composes with CSS literals', () => {
 		];
 
 		test.each(success_cases)('resolves %j → "%s" (%s)', (composes, expectedDeclaration) => {
-			const result = resolve_composes(composes, {}, new Set(), new Set(), 'test', css_properties);
+			const result = resolve_composes(composes, composes_options({}));
 			assert.ok(result.ok);
 			assert.strictEqual(result.declaration, expectedDeclaration);
 		});
@@ -38,14 +56,7 @@ describe('resolve_composes with CSS literals', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				p_lg: { declaration: 'padding: var(--space_lg);' }
 			};
-			const result = resolve_composes(
-				['p_lg', 'text-align:center'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test',
-				css_properties
-			);
+			const result = resolve_composes(['p_lg', 'text-align:center'], composes_options(definitions));
 
 			assert_resolved_declaration(result, 'padding: var(--space_lg); text-align: center;');
 		});
@@ -55,14 +66,7 @@ describe('resolve_composes with CSS literals', () => {
 				base: { composes: ['text-align:center'] },
 				card: { composes: ['base'], declaration: 'padding: 1rem;' }
 			};
-			const result = resolve_composes(
-				['card'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test',
-				css_properties
-			);
+			const result = resolve_composes(['card'], composes_options(definitions));
 
 			assert.ok(result.ok);
 			assert.include(result.declaration, 'text-align: center;');
@@ -72,14 +76,7 @@ describe('resolve_composes with CSS literals', () => {
 
 	describe('modified literal errors', () => {
 		test('modified literal (hover:opacity:80%) errors', () => {
-			const result = resolve_composes(
-				['hover:opacity:80%'],
-				{},
-				new Set(),
-				new Set(),
-				'test',
-				css_properties
-			);
+			const result = resolve_composes(['hover:opacity:80%'], composes_options({}));
 
 			assert_resolution_error(result, 'cannot be used in composes array');
 		});
@@ -90,11 +87,7 @@ describe('resolve_composes with CSS literals', () => {
 			};
 			const result = resolve_composes(
 				['hover:box'],
-				definitions,
-				new Set(),
-				new Set(),
-				'card',
-				css_properties
+				composes_options(definitions, { class_name: 'card' })
 			);
 
 			assert.ok(!result.ok);
@@ -108,11 +101,7 @@ describe('resolve_composes with CSS literals', () => {
 			};
 			const result = resolve_composes(
 				['md:p_lg'],
-				definitions,
-				new Set(),
-				new Set(),
-				'responsive_card',
-				css_properties
+				composes_options(definitions, { class_name: 'responsive_card' })
 			);
 
 			assert.ok(!result.ok);
@@ -121,89 +110,53 @@ describe('resolve_composes with CSS literals', () => {
 		});
 	});
 
-	describe('modifier typo detection', () => {
-		test('modifier with unknown base reports unknown class', () => {
-			const definitions: Record<string, CssClassDefinition> = {
-				box: { declaration: 'display: flex;' }
-			};
-			const result = resolve_composes(
-				['hover:bx'], // bx doesn't exist (typo for box?)
-				definitions,
-				new Set(),
-				new Set(),
-				'card',
-				css_properties
-			);
+	describe('an entry fails as the same class in markup does', () => {
+		const definitions: Record<string, CssClassDefinition> = {
+			box: { declaration: 'display: flex;' },
+			p_lg: { declaration: 'padding: var(--space_lg);' }
+		};
 
+		test.each([
+			['hover:bx', 'class_property_unknown', 'Unknown CSS property "hover"'],
+			['hovr:box', 'class_property_unknown', 'Unknown CSS property "hovr"'],
+			['md:hovr:box', 'class_property_unknown', 'Unknown CSS property "hovr"'],
+			['xyz:box', 'class_property_unknown', 'Unknown CSS property "xyz"'],
+			['hover:md:p_lg', 'class_modifier_order', 'Media modifier must come before state modifiers']
+		])('%s', (name, code, message) => {
+			const result = resolve_composes(
+				[name],
+				composes_options(definitions, { class_name: 'card' })
+			);
 			assert.ok(!result.ok);
-			assert.include(result.error.message, 'Unknown class "bx"');
-			assert.include(result.error.suggestion, 'bx');
-		});
+			assert.strictEqual(result.error.code, code);
+			assert.strictEqual(result.error.message, message);
+			assert.strictEqual(result.error.identifier, 'card');
 
-		test('modifier typo with known class suggests correction', () => {
-			const definitions: Record<string, CssClassDefinition> = {
-				box: { declaration: 'display: flex;' }
-			};
-			const result = resolve_composes(
-				['hovr:box'], // typo: hovr → hover
-				definitions,
-				new Set(),
-				new Set(),
-				'card',
-				css_properties
+			const markup = generate_classes_css({
+				class_names: [name],
+				class_definitions: definitions,
+				interpreters: css_class_interpreters,
+				css_properties,
+				explicit_classes: new Set([name])
+			});
+			assert.deepEqual(
+				markup.diagnostics.map((d) => [d.code, d.message]),
+				[[code, message]]
 			);
-
-			assert.ok(!result.ok);
-			assert.include(result.error.message, 'Unknown modifier "hovr"');
-			assert.include(result.error.suggestion, 'hover:box');
-			assert.include(result.error.suggestion, 'cannot be used in composes');
 		});
+	});
 
-		test('modifier typo in middle of chain suggests correction', () => {
-			const definitions: Record<string, CssClassDefinition> = {
-				box: { declaration: 'display: flex;' }
-			};
-			const result = resolve_composes(
-				['md:hovr:box'], // typo in middle: md:hovr:box → md:hover:box
-				definitions,
-				new Set(),
-				new Set(),
-				'card',
-				css_properties
-			);
-
-			assert.ok(!result.ok);
-			assert.include(result.error.message, 'Unknown modifier "hovr"');
-			assert.include(result.error.suggestion, 'md:hover:box');
-		});
-
-		test('non-typo unknown prefix falls back to property error', () => {
-			const definitions: Record<string, CssClassDefinition> = {
-				box: { declaration: 'display: flex;' }
-			};
-			const result = resolve_composes(
-				['xyz:box'], // not a modifier typo
-				definitions,
-				new Set(),
-				new Set(),
-				'card',
-				css_properties
-			);
-
-			assert_resolution_error(result, 'Unknown CSS property "xyz"');
-		});
+	test('a literal with an uncontained value is an error', () => {
+		const result = resolve_composes(['content:"x'], composes_options({}, { css_properties: null }));
+		assert.ok(!result.ok);
+		assert.strictEqual(result.error.code, 'class_value_uncontained');
+		assert.strictEqual(result.error.level, 'error');
+		assert.include(result.error.message, 'Uncontained CSS value');
 	});
 
 	describe('unknown class errors', () => {
 		test('unknown class (not literal, not defined) errors', () => {
-			const result = resolve_composes(
-				['unknown_class'],
-				{},
-				new Set(),
-				new Set(),
-				'test',
-				css_properties
-			);
+			const result = resolve_composes(['unknown_class'], composes_options({}));
 
 			assert_resolution_error(result, 'Unknown class');
 		});
@@ -211,11 +164,7 @@ describe('resolve_composes with CSS literals', () => {
 		test('invalid CSS property with suggestion', () => {
 			const result = resolve_composes(
 				['disply:flex'],
-				{},
-				new Set(),
-				new Set(),
-				'card',
-				css_properties
+				composes_options({}, { class_name: 'card' })
 			);
 
 			assert.ok(!result.ok);
@@ -228,11 +177,7 @@ describe('resolve_composes with CSS literals', () => {
 		test('deduplicates literal classes with warning', () => {
 			const result = resolve_composes(
 				['text-align:center', 'text-align:center'],
-				{},
-				new Set(),
-				new Set(),
-				'test',
-				css_properties
+				composes_options({})
 			);
 
 			assert.ok(result.ok);
@@ -248,14 +193,7 @@ describe('resolve_composes with CSS literals', () => {
 				c: { composes: ['text-align:center'], declaration: 'margin: 10px;' },
 				a: { composes: ['b', 'c'] }
 			};
-			const result = resolve_composes(
-				['a'],
-				definitions,
-				new Set(),
-				new Set(),
-				'test',
-				css_properties
-			);
+			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.ok(result.ok);
 			assert.strictEqual(result.declaration, 'text-align: center; padding: 10px; margin: 10px;');

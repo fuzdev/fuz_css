@@ -115,6 +115,16 @@ const cases: Record<DiagnosticCode, () => Array<Emitted>> = {
 	class_ruleset_single: () => classes('r', { r: { ruleset: '.r { color: red; }' } }),
 	class_composes_unknown: () => classes('a', { a: { composes: ['nope'] } }),
 	class_composes_cycle: () => classes('a', { a: { composes: ['b'] }, b: { composes: ['a'] } }),
+	class_composes_depth: () =>
+		classes('a', {}, [
+			{
+				pattern: /^a$|^y-(\d+)$/,
+				interpret: (matched) => ({
+					ok: true,
+					definition: { composes: [`y-${Number(matched[1] ?? 0) + 1}`] }
+				})
+			}
+		]),
 	class_composes_redundant: () =>
 		classes('a', {
 			a: { composes: ['b', 'c'] },
@@ -211,6 +221,7 @@ const subjects: Record<DiagnosticCode, string | null> = {
 	class_ruleset_single: 'r',
 	class_composes_unknown: 'a',
 	class_composes_cycle: 'a',
+	class_composes_depth: 'a',
 	class_composes_redundant: 'a',
 	class_composes_modified: 'a',
 	class_composes_ruleset: 'a',
