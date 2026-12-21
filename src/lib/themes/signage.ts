@@ -18,7 +18,7 @@ import type { Theme } from '../variable.ts';
 export const signage_theme: Theme = {
 	name: 'signage',
 	summary:
-		"Legible for public sites, older readers, and kiosks: larger body text, bold headings at normal tracking, roomy controls, underlined links, and a focus ring you can't miss - the transit sign.",
+		"For public sites, older readers, and kiosks: larger body text, bold headings at normal tracking, roomy controls, underlined links, and a focus ring you can't miss - the transit sign.",
 	variables: [
 		// enamel white and board black: barely any cast
 		{ name: 'hue_neutral', base: 'var(--hue_a)' },

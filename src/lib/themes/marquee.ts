@@ -17,7 +17,7 @@ import type { Theme } from '../variable.ts';
 export const marquee_theme: Theme = {
 	name: 'marquee',
 	summary:
-		'Vivid for events and nightlife: a magenta accent on purple-cast surfaces, colored glows, rounded corners, color pushed past the gamut - the marquee lit for opening night. Dark only.',
+		'For events and nightlife: a magenta accent on purple-cast surfaces, colored glows, rounded corners, color pushed past the gamut - the marquee lit for opening night. Dark only.',
 	scheme: 'dark',
 	variables: [
 		// night cast: the neutral binds to the purple slot

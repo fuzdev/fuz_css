@@ -153,11 +153,11 @@ export type ThemeScheme = s.Infer<typeof ThemeScheme>;
 export const Theme = s.object({
 	name: s.pipe(s.string, s.message(s.min_length(1), 'must be non-empty')),
 	/**
-	 * Who or what the theme is for and what it looks like, in a sentence or
+	 * Who or what the theme is for, then what it looks like, in a sentence or
 	 * two for a theme picker to show beside the name. Never rendered into CSS.
 	 */
 	summary: meta(s.optional(s.string), {
-		description: 'who or what the theme is for and what it looks like, for theme pickers'
+		description: 'who or what the theme is for, then what it looks like, for theme pickers'
 	}),
 	variables: s.array(StyleVariable),
 	/**

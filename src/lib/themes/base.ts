@@ -6,6 +6,6 @@ import type { Theme } from '../variable.ts';
 export const base_theme: Theme = {
 	name: 'base',
 	summary:
-		'The defaults: a blue accent, warm-tinted grays on an untinted page, serif headings over sans text, every knob at its starting value.',
+		'For most sites, and for starting your own theme: a blue accent, warm-tinted grays on an untinted page, serif headings over sans text - the defaults.',
 	variables: [] // inherits base
 };

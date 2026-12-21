@@ -17,7 +17,7 @@ import type { Theme } from '../variable.ts';
 export const zine_theme: Theme = {
 	name: 'zine',
 	summary:
-		'Stark print for sites that want no decoration: black on white, thick borders, square corners, heavy headings, underlined links - the photocopied zine.',
+		'For sites that want no decoration: black on white, thick borders, square corners, heavy headings, underlined links - the photocopied zine.',
 	variables: [
 		// toner has no cast - the neutral drops its tint entirely
 		{ name: 'neutral_chroma', base: '0' },

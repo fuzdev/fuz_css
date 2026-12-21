@@ -20,7 +20,7 @@ import { render_shadow_css } from '../shadow_css.ts';
 export const phosphor_theme: Theme = {
 	name: 'phosphor',
 	summary:
-		'A terminal look for developer tools: monospace, packed tight, sharp-cornered, with controls that glow green on a tube-gray ground - the phosphor CRT. Dark only.',
+		'For developer tools: monospace, packed tight, sharp-cornered, with controls that glow green on a tube-gray ground - the phosphor CRT. Dark only.',
 	scheme: 'dark',
 	variables: [
 		// green-phosphor surfaces and text
