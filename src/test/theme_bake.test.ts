@@ -48,6 +48,27 @@ describe('bake_theme lint', () => {
 		]);
 	});
 
+	test('a ramp end with a base alone is a theme_lint warning a waiver accepts', () => {
+		const bake = (theme_waivers: Array<string>): Array<GenerationDiagnostic> => {
+			const diagnostics: Array<GenerationDiagnostic> = [];
+			bake_theme(
+				{ name: 'j', variables: [{ name: 'shade_lightness_00', base: '0.95' }] },
+				default_variables,
+				diagnostics,
+				theme_waivers
+			);
+			return diagnostics;
+		};
+		const reported = bake([]).filter((d) => d.code === 'theme_lint');
+		assert.lengthOf(reported, 1);
+		assert.strictEqual(reported[0]!.level, 'warning');
+		assert.include(reported[0]!.message, '"shade_lightness_00" has only a base value');
+		assert.include(reported[0]!.suggestion!, "'endpoint_base_only'");
+		const waived = bake(['endpoint_base_only']);
+		assert.deepEqual(lint(waived), []);
+		assert.isFalse(waived.some((d) => d.code === 'theme_waiver_unused'));
+	});
+
 	test('the lint reads the contained theme, so an uncontained slot is reported once', () => {
 		const diagnostics: Array<GenerationDiagnostic> = [];
 		bake_theme(

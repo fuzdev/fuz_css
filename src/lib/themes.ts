@@ -13,27 +13,15 @@ import { high_contrast_theme } from './themes/high_contrast.ts';
 export const DEFAULT_THEME: Theme = base_theme;
 
 /**
- * The curated theme registry that theme pickers enumerate.
+ * The curated theme registry that theme pickers enumerate: the plain working
+ * themes, the ones a picker can offer in any app whatever it's for.
  *
- * Registry themes are semantic-tier by policy: they move intent bindings
- * (which palette letter a meaning points at) and levers (chroma scale,
- * curves, form knobs) but never the palette hues themselves, so the letters
- * stay a stable vocabulary across every registered theme.
- *
- * Themes live one module per theme under `themes/` and every module ships as
- * an importable export - registry membership, not file location, is what
- * separates registered themes from shipped exemplars. The registry holds the
- * plain working themes: the base and `themes/ledger.ts` (compact, cool, for
- * tools used all day).
- *
- * The exemplars deliberately stay out of this list. Each takes one channel
- * to carry the structure and quiets the rest, and is named for the artifact
- * that already looks that way: `themes/zine.ts` (line and weight),
- * `themes/pebble.ts` (depth and softness), `themes/parchment.ts` (type and
- * ruling), `themes/phosphor.ts` (packing, dark-only), `themes/guestbook.ts`
- * (controls as beveled objects), `themes/marquee.ts` (color, dark-only and
- * the one palette-tier exemplar), and `themes/signage.ts` (scale and weight,
- * for legibility).
+ * A registry theme sets no palette knob (`is_palette_knob`), so the letters
+ * stay a stable vocabulary across all of them. That is required but isn't what
+ * puts a theme here: most of the shipped themes outside the registry set none
+ * either, and stay out because each is a strong look for a particular kind of
+ * app. Those are `exemplar_themes` in `exemplar_themes.ts`. Every theme has its
+ * own module under `themes/`, which says what it's for.
  */
 export const default_themes: Array<Theme> = [DEFAULT_THEME, ledger_theme];
 

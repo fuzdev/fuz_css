@@ -137,10 +137,11 @@
 		</p>
 		<p>
 			The contrast picker above composes the high contrast modifier over the picked theme, as
-			<code>compose_themes(theme, contrast_modifiers.high)</code> does in code, so every theme gets
-			a high contrast variant for free. It sets <code>--contrast</code> to 0.5, replacing the
-			theme's own value, which raises neutral text to 7:1 and colored text to 6:1, and it underlines
-			links, all but the current page's.
+			<code>compose_themes(theme, high_contrast_theme)</code> does in code with the modifier from
+			<ModuleLink module_path="themes/high_contrast.ts" />, so every theme gets a high contrast
+			variant for free. It sets <code>--contrast</code> to 0.5, replacing the theme's own value,
+			which raises neutral text to 7:1 and colored text to 6:1, and it underlines links, all but the
+			current page's.
 		</p>
 		<p>
 			A reader whose OS asks for more contrast (<MdnLink path="Web/CSS/@media/prefers-contrast" />)
@@ -151,7 +152,7 @@
 			A role a theme pins to a literal color, like <code>border_color</code> at
 			<code>#b5b5b5</code>, doesn't follow <code>--contrast</code>, so it can fall under the high
 			contrast floors. A build gates the theme as authored and won't say so. To check it, gate the
-			composition too: <code>compile_theme(compose_themes(theme, contrast_modifiers.high))</code>.
+			composition too: <code>compile_theme(compose_themes(theme, high_contrast_theme))</code>.
 		</p>
 	</TomeSection>
 	<TomeSection>
@@ -220,8 +221,10 @@
 		<TomeSectionHeader text="Applying a theme" />
 		<p>
 			A theme applies at build time or at runtime, and most projects want build time. Every theme on
-			this page ships as its own module under <code>themes/</code>, and
-			<ModuleLink module_path="themes.ts" /> holds the registry and the contrast modifier.
+			this page ships as its own module under <code>themes/</code>.
+			<ModuleLink module_path="themes.ts" /> holds <code>default_themes</code>, the plain ones a
+			picker can offer in any app, and <ModuleLink module_path="exemplar_themes.ts" /> holds the
+			rest.
 		</p>
 		<p>
 			Pass a theme to the <TomeLink slug="setup">Vite plugin</TomeLink> and its values bake into the
@@ -272,6 +275,92 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 		</p>
 	</TomeSection>
 	<TomeSection>
+		<TomeSectionHeader text="A brand theme" />
+		<p>
+			A brand is a <code>theme</code> plus your own <code>variables</code>. The theme turns
+			fuz_css's knobs, and <code>variables</code> declares the brand's own colors for the theme and
+			your CSS to reference:
+		</p>
+		<Code
+			lang="ts"
+			content={`// vite.config.ts
+import {vite_plugin_fuz_css} from '@fuzdev/fuz_css/vite_plugin_fuz_css.ts';
+import type {Theme} from '@fuzdev/fuz_css/variable.ts';
+
+const harbor_theme: Theme = {
+	name: 'harbor',
+	variables: [
+		{name: 'hue_accent', base: 'var(--hue_j)'},
+		{name: 'hue_neutral', base: 'var(--hue_a)'},
+		{name: 'shade_lightness_00', base: '0.955', dark: '0.19'},
+		{name: 'shade_chroma_00', base: '0.008'},
+		{name: 'border_color', base: 'var(--harbor_line)'},
+		{name: 'font_family_serif', base: "'Harbor Serif', Georgia, serif"},
+		{name: 'heading_font_weight', base: '600'}
+	]
+};
+
+export default defineConfig({
+	plugins: [
+		vite_plugin_fuz_css({
+			theme: harbor_theme,
+			variables: [
+				{name: 'harbor_line', base: '#adbccb', dark: '#46586a'},
+				{name: 'harbor_brass', base: '#b08d3c'}
+			]
+		})
+	]
+});`}
+		/>
+		<ul>
+			<li>
+				<strong>Accent</strong>: set <code>hue_accent</code> to the palette letter nearest the brand
+				color, or to a hue angle. Links, focus, and selection follow it.
+			</li>
+			<li>
+				<strong>Status hues</strong>: <code>b</code> is positive, <code>c</code> negative,
+				<code>h</code> caution, and <code>i</code> info. An accent on one of them makes links read
+				as that status, and the lint warns. Move the status to another letter, as
+				<code>hue_positive</code> at <code>var(--hue_j)</code> does under a green accent. Parchment
+				moves negative and caution off its red one.
+			</li>
+			<li>
+				<strong>Ground</strong>: tint the page through the neutral knobs rather than a hex, so the
+				surfaces, text, and borders derived from it follow. <code>hue_neutral</code> is their hue,
+				<code>neutral_chroma</code> how much of it the surfaces and text carry, and
+				<code>shade_lightness_00</code> and <code>shade_chroma_00</code> are the page itself.
+			</li>
+			<li>
+				<strong>Dark</strong>: a <code>base</code> value applies in both schemes, so give the
+				ground's lightness both slots. The lint warns when it has only one, and names the default's
+				dark value to copy. A role given only a base color keeps it in dark too. The gates catch
+				that where they measure the role, like <code>text_color</code>, and nothing does for one
+				like <code>input_fill</code>.
+			</li>
+			<li>
+				<strong>Fonts</strong>: <code>@font-face</code> stays in your CSS, and the theme points
+				<code>font_family_serif</code> (headings by default) and <code>font_family_sans</code> (body
+				text) at the faces. <code>heading_font_weight</code> gives every heading one weight.
+			</li>
+			<li>
+				<strong>Brand colors</strong>: a role that points at one, like <code>border_color</code>
+				above, is measured by the <a href="#Checking-a-theme">gates</a>, and no longer follows
+				<a href="#Contrast"><code>--contrast</code></a>. A brand hairline often sits below the
+				border floor, which the build reports as a warning. Retune it, or accept it with
+				<code>theme_waivers</code>.
+			</li>
+		</ul>
+		<p>
+			A runtime theme from <code>ThemeRoot</code> sets its own variables over the baked ones and
+			leaves the rest. So the base theme, which sets none, renders as your brand, and any other
+			theme renders as a blend of the two.
+		</p>
+		<p>
+			Set fuz_css's variables in the theme rather than in your own <code>:root</code> CSS. An
+			unlayered rule there outranks the theme, and neither the lint nor the gates see it.
+		</p>
+	</TomeSection>
+	<TomeSection>
 		<TomeSectionHeader text="Theme editor" />
 		<p>
 			Drag a knob and the whole page rethemes live. Extreme values can make the page hard to read,
@@ -282,39 +371,47 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 		<ThemeEditor {editor} />
 	</TomeSection>
 	<TomeSection>
-		<TomeSectionHeader text="Validating and compiling themes" />
+		<TomeSectionHeader text="Checking a theme" />
 		<p>
-			<code>lint_theme(theme)</code> in <ModuleLink module_path="theme_lint.ts" /> is the structural
-			lint. Unknown variable names are errors, naming the nearest known name when one is close, and
-			everything else it flags is an advisory warning: type and range mismatches on the knob-tier
-			variables, a dark slot under a single-scheme stance, and an accent hue too close to a status
-			hue. It returns an array of issues, each carrying a <code>code</code> that names the check
-			behind it - empty means the theme is structurally sound.
+			A build checks the theme it bakes and reports what it finds as warnings, and as errors for a
+			broken theme. The editor above runs the same checks on every edit, and two functions run them
+			in code.
 		</p>
 		<p>
-			<code>gate_theme(theme)</code> in <ModuleLink module_path="theme_gates.ts" /> runs the gamut,
-			ramp-monotonicity, and contrast gates against the theme's resolved values. It reports rather
-			than throws, returning <code>{'{passed, complete, entries, failures, unchecked}'}</code>,
-			where <code>failures</code> lists the failing entries worst first, for the schemes the theme
-			renders. The contrast gates measure the pairings the default styles make on the page
-			background and the surfaces above it - body, muted, and disabled text, links, borders, fills,
-			and colored labels, including a <code>.palette_a</code> or <code>.intent_negative</code>
-			button's label on its own tinted fill at rest, hovered, and pressed. The CSS already holds
-			muted and colored text to these, so a failure there usually points at a color the theme sets
-			directly. The gates follow the role variables those styles paint through, so a theme that sets
-			<code>border_color</code> to <code>var(--text_60)</code> has its borders measured at
-			<code>text_60</code>, in an entry named <code>border_color vs shade_00</code>. The control
-			border's floor rises with the theme's contrast: deliberately soft at the default, and 3:1
-			against the ground once <code>--contrast</code> reaches the high contrast value.
+			<code>lint_theme(theme)</code> in <ModuleLink module_path="theme_lint.ts" /> reads the values
+			as written. An unknown variable name or a malformed theme is an error. The rest are warnings:
+			a knob value of the wrong type or outside its safe range, an end of a lightness ramp with no
+			dark value, a dark value in a single-scheme theme, an accent too close to a status hue, and a
+			contextual <TomeLink slug="variables" hash="Hooks">hook</TomeLink>, which belongs on an
+			element.
 		</p>
 		<p>
-			A value a gate depends on but can't evaluate lands in <code>unchecked</code> instead of
-			passing unread: a knob that doesn't resolve to a number, or a color stop or role set to
-			anything other than an <code>oklch(L C H)</code> numeric literal, a hex color, or an exact
-			<code>var()</code> reference to another gated color or to a variable the theme sets that holds
-			one. <code>passed</code> says every evaluated entry passes and <code>complete</code> that
-			nothing is unchecked - a theme can pass everything the gates could read and still leave inputs
-			unread. To hold a theme to the gates in a test:
+			<code>gate_theme(theme)</code> in <ModuleLink module_path="theme_gates.ts" /> measures the
+			colors those values render:
+		</p>
+		<ul>
+			<li>
+				<strong>Contrast</strong>: text, links, borders, fills, and colored labels against the page
+				and the surfaces above it. The CSS already holds muted and colored text to these, so a
+				failure usually points at a color the theme sets directly. A role is measured at whatever
+				the theme points it to, and a failure names it, as in <code>border_color vs shade_00</code>.
+			</li>
+			<li>
+				<strong>Gamut</strong>: colors past sRGB, which clip. At the default chroma, moving hues or
+				palette lightness never does it. Raising <code>chroma_scale</code> above 1 can, and so can
+				<TomeLink slug="colors" hash="Color-knobs">tinting the neutral strongly</TomeLink>. A theme
+				built on one hue often has room, so raise <code>chroma_scale</code> until this gate objects.
+			</li>
+			<li>
+				<strong>Monotonicity</strong>: a lightness ramp that doesn't move steadily from one end to
+				the other.
+			</li>
+		</ul>
+		<p>
+			A value the gates need but can't evaluate lands in <code>unchecked</code> instead of passing
+			unread. Write a hue, lightness, chroma, curve, or contrast knob as a plain number, and a color
+			as hex or an <code>oklch(L C H)</code> literal. An exact <code>var()</code> reference to a
+			value of the same kind works for either. To hold a theme to the gates in a test:
 		</p>
 		<Code
 			lang="ts"
@@ -325,30 +422,15 @@ import {my_theme} from './my_theme.ts';
 test('my theme clears the accessibility gates', () => {
 	const report = gate_theme(my_theme);
 	assert.isTrue(report.passed);
-	assert.isTrue(report.complete);
+	assert.isTrue(report.complete); // nothing unchecked
 });`}
 		/>
 		<p>
-			Moving hues or palette lightness - monochrome, rotated, or dark-only themes - keeps the
-			palette in gamut on its own, because each stop's chroma is clamped in CSS at the stop's own
-			lightness to what every hue holds there. Chroma pushed past that on purpose
-			(<code>chroma_scale</code> above 1) clips, as do shade and text stops with a strong neutral
-			tint (<code>neutral_chroma</code> from about 0.08 at the default ramps, and sooner with more
-			contrast), and the report says so. A theme built on one hue often has room above it, so it can
-			raise <code>chroma_scale</code> until the gamut gate objects.
-		</p>
-		<p>
-			<code>compile_theme(theme)</code> in <ModuleLink module_path="theme_compile.ts" /> runs the
-			lint and the gates together and computes a single-scheme theme's stance mirror, returning
-			<code>{'{theme, scheme_mirror, lint, gates}'}</code>, which renders as
-			<code>render_theme_style(compiled)</code>. Pass a build's configured set,
-			<code>compile_theme(theme, {'{variables}'})</code>, to measure what a build with those
-			<code>variables</code> bakes and lint the theme knowing their names, so a theme may set a
-			variable of the build's own; <code>lint_theme(theme, {'{variables}'})</code> takes them too. A
-			build that bakes a theme reports its gate failures as warnings and its <code>lint_theme</code>
-			issues as errors and warnings. A build that configures <code>variables</code> with no theme is
-			gated all the same, reporting warnings with the subject <code>variables</code>, since a retune
-			through a <code>variables</code> callback renders like the same retune in a theme.
+			For a theme that references variables of your own,
+			<code>compile_theme(theme, {'{variables}'})</code> in
+			<ModuleLink module_path="theme_compile.ts" /> runs the lint and the gates over the set your
+			build configures, as the build does. A build with <code>variables</code> and no theme is gated
+			too.
 		</p>
 		<p>
 			To accept a gate failure or a lint warning knowingly, list it in the plugin's
@@ -361,12 +443,6 @@ test('my theme clears the accessibility gates', () => {
 			content={`theme: brand_theme,
 theme_waivers: ['contrast light border_color vs shade_00', 'accent_on_status_hue']`}
 		/>
-		<p>
-			fuz_css gates its own themes with these functions in its test suite, every theme alone and
-			composed with high contrast, and declares what an exemplar knowingly gives up, like marquee's
-			clipped gamut, as exact exceptions. The editor above runs the same lint and gates live on
-			every edit.
-		</p>
 	</TomeSection>
 </TomeContent>
 

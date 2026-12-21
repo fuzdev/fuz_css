@@ -290,7 +290,7 @@ import 'virtual:fuz.css';`}
 			<li>
 				<code>theme_waivers</code> - the gate failures and lint warnings, of the theme or of
 				<code>variables</code> gated without one, that the build
-				<TomeLink slug="themes" hash="Validating-and-compiling-themes">accepts</TomeLink>
+				<TomeLink slug="themes" hash="Checking-a-theme">accepts</TomeLink>
 			</li>
 			<li>
 				<code>additional_elements</code> - elements to always include styles for (for

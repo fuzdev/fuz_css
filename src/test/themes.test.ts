@@ -2,6 +2,7 @@ import { test, assert, describe } from 'vitest';
 import * as s from '@fuzdev/fuz_schema/schema.ts';
 
 import { default_themes, DEFAULT_THEME, contrast_modifiers } from '#lib/themes.ts';
+import { exemplar_themes } from '#lib/exemplar_themes.ts';
 import { StyleVariable, type Theme } from '#lib/variable.ts';
 import { lint_theme } from '#lib/theme_lint.ts';
 import { is_palette_knob } from '#lib/knobs.ts';
@@ -12,11 +13,6 @@ import { gate_theme } from '#lib/theme_gates.ts';
 import { to_lightness_stop_name } from '#lib/ramps.ts';
 import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 import { shipped_themes, shipped_base_themes } from './theme_test_helpers.ts';
-
-const registry_names = new Set(default_themes.map((t) => t.name));
-
-/** Shipped exemplar themes: outside the registry and not contrast modifiers. */
-const exemplar_themes = shipped_base_themes.filter((t) => !registry_names.has(t.name));
 
 describe('default_themes', () => {
 	test('all shipped themes have valid names', () => {
@@ -81,22 +77,16 @@ describe('default_themes', () => {
 });
 
 describe('shipped themes', () => {
-	test('the glob discovers the registry and the known exemplars', () => {
-		const names = shipped_themes.map((t) => t.name);
-		for (const registered of default_themes) {
-			assert.include(names, registered.name);
-		}
-		for (const exemplar of [
-			'zine',
-			'pebble',
-			'parchment',
-			'phosphor',
-			'guestbook',
-			'marquee',
-			'signage'
-		]) {
-			assert.include(names, exemplar);
-		}
+	test('the registry and the exemplars are every theme module but the modifiers', () => {
+		// the glob finds each module, so one left off both lists shows here
+		const by_name = (a: Theme, b: Theme): number => a.name.localeCompare(b.name);
+		const listed = [...default_themes, ...exemplar_themes].sort(by_name);
+		const shipped = shipped_base_themes.toSorted(by_name);
+		assert.deepEqual(
+			listed.map((t) => t.name),
+			shipped.map((t) => t.name)
+		);
+		for (const [i, theme] of listed.entries()) assert.strictEqual(theme, shipped[i]);
 	});
 
 	test('every pickable theme carries a summary for pickers', () => {

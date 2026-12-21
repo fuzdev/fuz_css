@@ -1,8 +1,8 @@
 /**
  * `lint_theme`, the structural lint for themes: the `Theme` schema, known
  * variable names, and advisory type/range warnings for the knob-tier
- * variables, plus the accent-separation lint, read through the resolution
- * core in `theme_resolver.ts`.
+ * variables, plus the ramp-endpoint and accent-separation lints, read through
+ * the resolution core in `theme_resolver.ts`.
  *
  * @module
  */
@@ -10,12 +10,13 @@
 import * as s from '@fuzdev/fuz_schema/schema.ts';
 
 import { INTERNAL_VARIABLE_NAME_MATCHER, Theme, type StyleVariable } from './variable.ts';
-import { to_theme_stance } from './theme.ts';
+import { overlay_style_variable, to_theme_stance } from './theme.ts';
+import { contain_variable } from './css_containment.ts';
 import { default_variables } from './variables.ts';
 import { theme_knob_by_name, theme_knob_hook_names, type ThemeKnob } from './knobs.ts';
 import { style_hook_by_name } from './style_hooks.ts';
 import { palette_variants, intent_variants, color_scheme_variants } from './variable_data.ts';
-import { CSS_NUMBER_PATTERN } from './ramps.ts';
+import { CSS_NUMBER_PATTERN, LIGHTNESS_KNOBS } from './ramps.ts';
 import { find_similar_variable_name } from './css_variable_utils.ts';
 import {
 	SCALED_VAR_MATCHER,
@@ -26,8 +27,9 @@ import {
 
 /**
  * A structural lint finding. `error` marks a broken theme (bad shape, unknown
- * variable); `warning` is advisory (value doesn't match the knob's kind, sits
- * outside its safe range, or is a dark slot on a single-scheme-stanced theme).
+ * variable); `warning` is advisory (a value that likely isn't what the
+ * author meant, like one outside its knob's safe range). `ThemeLintCode` lists
+ * the checks.
  */
 export interface ThemeLintIssue {
 	level: 'error' | 'warning';
@@ -58,6 +60,12 @@ export type ThemeLintCode =
 	| 'variable_hook'
 	/** Warning: a dark slot under a single-scheme stance, which splits the one appearance. */
 	| 'stance_dark_slot'
+	/**
+	 * Warning: an end of a lightness ramp (`shade_lightness_00`) with a base
+	 * value alone in a theme with both schemes. The ramps run the other way in
+	 * dark, so the one value flattens the dark ramp.
+	 */
+	| 'endpoint_base_only'
 	/** Warning: a knob value outside its safe range. */
 	| 'value_out_of_range'
 	/** Warning: a knob value of the wrong form for its kind, or a length missing its unit. */
@@ -278,7 +286,10 @@ export interface LintThemeOptions {
 	 * The variable set the theme overlays, when it isn't the defaults - a
 	 * build's configured `variables`. Its names a theme may set join the
 	 * shipped ones, so a theme setting a variable of the build's own isn't
-	 * an unknown name; the internal intermediates stay out.
+	 * an unknown name; the internal intermediates stay out. The
+	 * `endpoint_base_only` check reads the set's values too: a base that
+	 * references one resolves through it, and a dark value it gives a ramp's
+	 * end is the default the message names.
 	 */
 	variables?: Array<StyleVariable>;
 }
@@ -287,8 +298,9 @@ export interface LintThemeOptions {
  * Lints a theme's structure: the `Theme` schema (errors), a known name per
  * variable (errors, with a warning instead for a contextual hook from
  * `style_hooks.ts`, which a theme shouldn't set), and advisory type/range
- * warnings for the knob-tier variables, including a separation warning when
- * the accent hue lands within `ACCENT_STATUS_HUE_SEPARATION` of a status hue.
+ * warnings for the knob-tier variables. Two more warnings read the theme as a
+ * whole: an end of a lightness ramp set for both schemes at once, and an
+ * accent hue within `ACCENT_STATUS_HUE_SEPARATION` of a status hue.
  * The value checks are advisory and never an error. An empty array means the
  * theme is structurally valid.
  *
@@ -365,8 +377,80 @@ export const lint_theme = (
 			issues.push(...lint_knob_value(knob, valid.dark, valid.name, 'dark'));
 		}
 	}
+	issues.push(...lint_ramp_endpoints(parsed.value, options.variables));
 	issues.push(...lint_accent_separation(parsed.value));
 	return issues;
+};
+
+// both ends of each lightness ramp, the knobs whose default is at opposite
+// extremes in the two schemes
+const RAMP_ENDPOINT_NAMES: ReadonlySet<string> = new Set(
+	Object.keys(LIGHTNESS_KNOBS).flatMap((family) => [
+		`${family}_lightness_00`,
+		`${family}_lightness_100`
+	])
+);
+
+// the endpoint lint: a base slot applies in both schemes, so an end of a ramp
+// set by its base alone puts the dark ramp's end at the light one's extreme. A
+// stance renders the one appearance, so there a base alone is the way to author
+const lint_ramp_endpoints = (
+	theme: Theme,
+	variables: Array<StyleVariable> | undefined
+): Array<ThemeLintIssue> => {
+	if (to_theme_stance(theme.scheme)) return [];
+	const issues: Array<ThemeLintIssue> = [];
+	const configured = to_configured_by_name(variables);
+	const own = merge_repeated_names(theme.variables);
+	// over the configured set, so a base that references one of its variables
+	// resolves to what a build renders
+	const folded = new Map(configured);
+	for (const [name, v] of own) {
+		folded.set(name, overlay_style_variable(configured.get(name), v));
+	}
+	const resolver = new ThemeResolver({ ...theme, variables: [...folded.values()] });
+	for (const [name, v] of own) {
+		if (!RAMP_ENDPOINT_NAMES.has(name) || v.dark !== undefined) continue;
+		// a base that references a variable with a value per scheme follows it,
+		// and one that resolves to no number is skipped rather than guessed at
+		const light = resolver.resolve(name, 'light');
+		const dark = resolver.resolve(name, 'dark');
+		if (!light.ok || !dark.ok || light.value !== dark.value) continue;
+		issues.push({
+			level: 'warning',
+			code: 'endpoint_base_only',
+			message: `"${name}" has only a base value, so it applies in dark too, where this end of the ramp is at the opposite extreme - add a dark value (the default's is ${
+				configured.get(name)?.dark ?? default_variables.find((v) => v.name === name)?.dark
+			})`,
+			variable: name
+		});
+	}
+	return issues;
+};
+
+// a configured set as a build renders it: each name's last entry, with only
+// the slots a stylesheet can hold, since the set may be untyped data
+const to_configured_by_name = (
+	variables: Array<StyleVariable> | undefined
+): Map<string, StyleVariable> => {
+	const configured: Map<string, StyleVariable> = new Map();
+	for (const v of variables ?? []) {
+		if (typeof v?.name !== 'string') continue;
+		const contained = contain_variable(v);
+		if (contained) configured.set(v.name, contained);
+		else configured.delete(v.name);
+	}
+	return configured;
+};
+
+// a theme's variables by name, a repeated name merged slot by slot as it renders
+const merge_repeated_names = (variables: Array<StyleVariable>): Map<string, StyleVariable> => {
+	const merged: Map<string, StyleVariable> = new Map();
+	for (const { name, base, dark } of variables) {
+		const earlier = merged.get(name);
+		merged.set(name, { name, base: base ?? earlier?.base, dark: dark ?? earlier?.dark });
+	}
+	return merged;
 };
 
 /**

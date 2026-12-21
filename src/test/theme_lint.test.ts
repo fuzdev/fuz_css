@@ -9,7 +9,13 @@ import {
 	type ThemeLintCode
 } from '#lib/theme_lint.ts';
 import { resolve_theme_stance } from '#lib/theme_stance.ts';
-import { shipped_base_themes, create_monochrome_theme } from './theme_test_helpers.ts';
+import { compose_themes, render_theme_style } from '#lib/theme.ts';
+import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
+import {
+	shipped_base_themes,
+	shipped_themes,
+	create_monochrome_theme
+} from './theme_test_helpers.ts';
 import { PALETTE_HUES, render_chroma_stop_css } from '#lib/ramps.ts';
 import { intent_variants } from '#lib/variable_data.ts';
 import { INTERNAL_VARIABLE_NAME_MATCHER, type StyleVariable, type Theme } from '#lib/variable.ts';
@@ -535,6 +541,226 @@ describe('lint_theme', () => {
 	});
 });
 
+describe('lint_theme ramp endpoints', () => {
+	const endpoint_issues = (
+		variables: Array<StyleVariable>,
+		options?: LintThemeOptions,
+		scheme?: Theme['scheme']
+	): Array<string> =>
+		lint_theme({ name: 't', variables, ...(scheme && { scheme }) }, options)
+			.filter((i) => i.code === 'endpoint_base_only')
+			.map((i) => i.message);
+
+	const message = (name: string, dark: string): string =>
+		`"${name}" has only a base value, so it applies in dark too, where this end of the ramp is at the opposite extreme - add a dark value (the default's is ${dark})`;
+
+	const endpoints = default_variables.filter((v) =>
+		/^(?:palette|shade|text)_lightness_(?:00|100)$/u.test(v.name)
+	);
+
+	test('a base alone warns on each end of each ramp, naming the default dark value', () => {
+		assert.lengthOf(endpoints, 6);
+		for (const { name, base, dark } of endpoints) {
+			assert.ok(base);
+			assert.ok(dark);
+			assert.deepEqual(lint_theme({ name: 't', variables: [{ name, base }] }), [
+				{
+					level: 'warning',
+					code: 'endpoint_base_only',
+					message: message(name, dark),
+					variable: name
+				}
+			]);
+		}
+	});
+
+	test('the message reads as written', () => {
+		assert.deepEqual(endpoint_issues([{ name: 'shade_lightness_00', base: '0.95' }]), [
+			'"shade_lightness_00" has only a base value, so it applies in dark too, where this end of the ramp is at the opposite extreme - add a dark value (the default\'s is 0.171)'
+		]);
+	});
+
+	test('both slots, a dark slot alone, and a stance are silent', () => {
+		assert.deepEqual(
+			endpoint_issues([{ name: 'shade_lightness_00', base: '0.95', dark: '0.2' }]),
+			[]
+		);
+		assert.deepEqual(endpoint_issues([{ name: 'shade_lightness_00', dark: '0.2' }]), []);
+		for (const scheme of ['light', 'dark'] as const) {
+			assert.deepEqual(
+				endpoint_issues([{ name: 'shade_lightness_00', base: '0.5' }], {}, scheme),
+				[]
+			);
+		}
+	});
+
+	test('a curve is no endpoint', () => {
+		assert.deepEqual(endpoint_issues([{ name: 'shade_lightness_curve', base: '1' }]), []);
+	});
+
+	test('a repeated name is read slot by slot, as it renders', () => {
+		const name = 'shade_lightness_00';
+		// the earlier entry's dark value still renders, so nothing is missing
+		const repeated = [
+			{ name, base: '0.96', dark: '0.2' },
+			{ name, base: '0.95' }
+		];
+		const css = render_theme_style({ name: 't', variables: repeated });
+		assert.match(css, /:root\.dark[^{]*\{\s*--shade_lightness_00: 0\.2;/u);
+		assert.deepEqual(endpoint_issues(repeated), []);
+		assert.deepEqual(endpoint_issues(repeated.toReversed()), []);
+		// with no dark value in any entry it warns, once
+		assert.deepEqual(
+			endpoint_issues([
+				{ name, base: '0.96' },
+				{ name, base: '0.95' }
+			]),
+			[message(name, '0.171')]
+		);
+	});
+
+	test('a base that references a variable warns only when both schemes resolve alike', () => {
+		const name = 'shade_lightness_00';
+		// this end differs per scheme, so the reference does too
+		assert.deepEqual(endpoint_issues([{ name, base: 'var(--text_lightness_00)' }]), []);
+		// a reference to one value for both is the same mistake as a literal
+		assert.deepEqual(
+			endpoint_issues([
+				{ name, base: 'var(--text_lightness_00)' },
+				{ name: 'text_lightness_00', base: '0.95' }
+			]),
+			[message(name, '0.171'), message('text_lightness_00', '0.146')]
+		);
+		// one the lint can't evaluate isn't guessed at
+		assert.deepEqual(endpoint_issues([{ name, base: 'var(--brand_ground)' }]), []);
+	});
+
+	test("a reference resolves through the configured set, as a build's does", () => {
+		const name = 'shade_lightness_00';
+		const brand = [{ name, base: 'var(--brand_ground)' }];
+		const text = [{ name, base: 'var(--text_lightness_00)' }];
+		const text_dark = [...text, { name: 'text_lightness_00', dark: '0.3' }];
+		const warns = [message(name, '0.171')];
+		const cases: Array<
+			[
+				label: string,
+				theme_variables: Array<StyleVariable>,
+				variables: Array<StyleVariable>,
+				expected: Array<string>
+			]
+		> = [
+			["one value of the build's own", brand, [{ name: 'brand_ground', base: '0.95' }], warns],
+			[
+				"a value per scheme of the build's own",
+				brand,
+				[{ name: 'brand_ground', base: '0.95', dark: '0.2' }],
+				[]
+			],
+			[
+				'a default the set flattens to one value',
+				text,
+				[...default_variables, { name: 'text_lightness_00', base: '0.95' }],
+				warns
+			],
+			[
+				'a default the set splits per scheme',
+				[{ name, base: 'var(--chroma_scale)' }],
+				[...default_variables, { name: 'chroma_scale', base: '0.95', dark: '0.2' }],
+				[]
+			],
+			[
+				'a base in the theme replaces both slots of the set',
+				[...brand, { name: 'brand_ground', base: '0.9' }],
+				[{ name: 'brand_ground', base: '0.95', dark: '0.2' }],
+				warns
+			],
+			// the set's base stays beneath a dark slot alone, and here equals it
+			[
+				'a dark slot alone in the theme keeps the base of the set',
+				text_dark,
+				[{ name: 'text_lightness_00', base: '0.3' }],
+				warns
+			],
+			[
+				'a repeated name in the set counts as its last entry',
+				brand,
+				[
+					{ name: 'brand_ground', base: '0.95', dark: '0.2' },
+					{ name: 'brand_ground', base: '0.95' }
+				],
+				warns
+			]
+		];
+		for (const [label, theme_variables, variables, expected] of cases) {
+			assert.deepEqual(endpoint_issues(theme_variables, { variables }), expected, label);
+		}
+		// a referenced name the theme repeats merges slot by slot
+		assert.deepEqual(
+			endpoint_issues([
+				...text,
+				{ name: 'text_lightness_00', base: '0.9', dark: '0.2' },
+				{ name: 'text_lightness_00', base: '0.95' }
+			]),
+			[]
+		);
+		// an entry that spells out an undefined slot keeps the earlier one's value
+		assert.deepEqual(
+			endpoint_issues([
+				{ name, base: 'var(--text_lightness_00)' },
+				{ name: 'text_lightness_00', base: '0.9', dark: '0.2' },
+				{ name: 'text_lightness_00', base: '0.95', dark: undefined }
+			]),
+			[]
+		);
+	});
+
+	test('a malformed entry in the configured set is passed over', () => {
+		const name = 'shade_lightness_00';
+		const variables = [
+			null,
+			{ base: '1' },
+			{ name: 3, base: '1' },
+			{ name: 'brand_ground', base: 0.95 },
+			{ name: 'text_lightness_00', dark: null }
+		] as unknown as Array<StyleVariable>;
+		// a value a stylesheet can't hold is none, so the reference to it isn't guessed at
+		assert.deepEqual(endpoint_issues([{ name, base: 'var(--brand_ground)' }], { variables }), []);
+		assert.deepEqual(endpoint_issues([{ name, base: '0.95' }], { variables }), [
+			message(name, '0.171')
+		]);
+	});
+
+	test('a configured set changes the default the message names', () => {
+		const name = 'shade_lightness_00';
+		const theme_variables = [{ name, base: '0.95' }];
+		assert.deepEqual(
+			endpoint_issues(theme_variables, {
+				variables: [...default_variables, { name, base: '0.98', dark: '0.12' }]
+			}),
+			[message(name, '0.12')]
+		);
+		// a set that leaves the name out, or gives it no dark value a stylesheet
+		// can hold, falls back
+		for (const variables of [
+			[],
+			[{ name, base: '0.98' }],
+			[{ name, base: '0.98', dark: '' }],
+			[{ name, base: '0.98', dark: ' ' }],
+			[{ name, base: '0.98', dark: '0.1; }' }]
+		]) {
+			assert.deepEqual(endpoint_issues(theme_variables, { variables }), [message(name, '0.171')]);
+		}
+	});
+
+	test('no shipped theme trips it, alone or under high contrast', () => {
+		for (const theme of shipped_themes) {
+			for (const t of [theme, compose_themes(theme, high_contrast_theme)]) {
+				assert.deepEqual(endpoint_issues(t.variables, {}, t.scheme), [], t.name);
+			}
+		}
+	});
+});
+
 describe('lint_theme codes', () => {
 	// every code with its one level, typed so a new code must be listed
 	const code_levels: Record<ThemeLintCode, 'error' | 'warning'> = {
@@ -543,6 +769,7 @@ describe('lint_theme codes', () => {
 		variable_unknown: 'error',
 		variable_hook: 'warning',
 		stance_dark_slot: 'warning',
+		endpoint_base_only: 'warning',
 		value_out_of_range: 'warning',
 		value_invalid: 'warning',
 		accent_on_status_hue: 'warning'
@@ -610,6 +837,11 @@ describe('lint_theme codes', () => {
 				variables: [{ name: 'neutral_chroma', base: '0.02', dark: '0.03' }]
 			},
 			'stance_dark_slot'
+		],
+		[
+			'an end of a ramp with a base alone',
+			{ name: 't', variables: [{ name: 'shade_lightness_00', base: '0.95' }] },
+			'endpoint_base_only'
 		],
 		[
 			'a number out of range',

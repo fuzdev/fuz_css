@@ -389,6 +389,7 @@ registries consumers spread.
 - `theme_stance.ts` - `resolve_theme_stance`, the scheme mirror
 - `scheme_adaptive_variables.ts` - generated twin of the dual-slot defaults
 - `themes.ts` - the curated registry and `contrast_modifiers`
+- `exemplar_themes.ts` - `exemplar_themes`, the shipped themes outside the registry
 - `themes/` - one module per theme: each exemplar leads with one channel,
   quiets the rest, and is named for the artifact that already looks that
   way; the high-contrast modifier too

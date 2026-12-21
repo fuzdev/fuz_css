@@ -14,8 +14,8 @@
 	lightness curves, and scales re-derive every color and size in plain CSS, which also keeps text
 	readable on whatever ground a theme picks. Try the
 	<a href="{resolve('/docs/themes')}#Theme-editor">theme editor</a>, and
-	<a href="{resolve('/docs/themes')}#Validating-and-compiling-themes">check your own themes</a> for
-	contrast and color gamut with the same functions the shipped ones are tested with.
+	<a href="{resolve('/docs/themes')}#Checking-a-theme">check your own themes</a> for contrast and
+	color gamut with the same functions the shipped ones are tested with.
 </p>
 <p>
 	The <a href={resolve('/docs/setup')}>Vite plugin</a> generates one stylesheet with the theme

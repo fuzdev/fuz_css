@@ -86,7 +86,7 @@
 			lang="ts"
 			content={`export type Theme = {
 	name: string;
-	/** What the theme looks like, for theme pickers. */
+	/** Who or what the theme is for and what it looks like, for theme pickers. */
 	summary?: string;
 	variables: StyleVariable[];
 	/** A single-scheme theme renders one appearance in both color schemes; one with both has none. */
