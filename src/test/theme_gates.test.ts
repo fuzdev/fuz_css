@@ -28,7 +28,7 @@ import {
 } from '#lib/theme_gates.ts';
 import { lint_theme } from '#lib/theme_lint.ts';
 import { compose_themes } from '#lib/theme.ts';
-import type { Theme } from '#lib/variable.ts';
+import type { StyleVariable, Theme } from '#lib/variable.ts';
 import { contrast_modifiers } from '#lib/themes.ts';
 import { theme_knob_by_name } from '#lib/knobs.ts';
 import { base_theme } from '#lib/themes/base.ts';
@@ -43,9 +43,14 @@ import {
 } from './theme_test_helpers.ts';
 import {
 	HIGH_CONTRAST,
+	LIGHTNESS_KNOBS,
 	palette_stop_oklch,
 	shade_stop_oklch,
 	overlay_alpha,
+	BORDER_CHROMA_MULTIPLIER,
+	BORDER_COLOR_ALPHAS,
+	BORDER_COLOR_LIGHTNESS,
+	NEUTRAL_CHROMA,
 	BORDER_CONTRAST_REST_SHARE
 } from '#lib/ramps.ts';
 import { wcag_contrast_ratio } from '#lib/wcag.ts';
@@ -53,6 +58,7 @@ import {
 	palette_variants,
 	intent_variants,
 	color_scheme_variants,
+	type ColorScheme,
 	type NumericScaleVariant
 } from '#lib/variable_data.ts';
 
@@ -92,6 +98,10 @@ const assert_declared_contrast_failures = (
 		assert.isAbove(e.value, e.threshold * margin, `${name}: ${e.subject} stays marginal`);
 	}
 };
+
+// the schemes a shipped theme's report covers
+const to_reported_schemes = (theme: Theme): ReadonlyArray<ColorScheme> =>
+	theme.scheme ? [theme.scheme] : color_scheme_variants;
 
 describe('gate_theme', () => {
 	test('the base theme passes every gate with nothing unchecked', () => {
@@ -199,7 +209,7 @@ describe('gate_theme', () => {
 		const gamut_fails = report.entries.filter((e) => e.gate === 'gamut' && !e.pass);
 		assert.strictEqual(
 			gamut_fails.length,
-			72,
+			36,
 			'chroma_scale > 1 clips a recorded set of weak-hue stops'
 		);
 		// lightness holds through chroma clipping
@@ -598,18 +608,6 @@ describe('failures', () => {
 		}
 	});
 
-	test("a stanced theme lists its stanced scheme's failures only, while entries keep both", () => {
-		const report = gate_theme(marquee_theme);
-		const dark = report.entries.filter((e) => !e.pass && e.scheme === 'dark');
-		assert.isAbove(dark.length, 0);
-		assert.sameMembers(report.failures, dark);
-		assert.isTrue(report.entries.some((e) => !e.pass && e.scheme === 'light'));
-		const light: Theme = { ...failing_theme, scheme: 'light' };
-		const light_report = gate_theme(light);
-		assert.isAbove(light_report.failures.length, 0);
-		assert.isTrue(light_report.failures.every((e) => e.scheme === 'light'));
-	});
-
 	test('monotonicity failures rank by how far the ramp reverses', () => {
 		const report = gate_theme({
 			name: 'reversed',
@@ -629,42 +627,217 @@ describe('failures', () => {
 		);
 	});
 
-	test('an entry measured as NaN ranks first in its gate, the rest worst first', () => {
-		// a zero curve leaves some stops undefined, which the gates measure as NaN
-		const report = gate_theme({
-			name: 'degenerate',
-			variables: [{ name: 'palette_lightness_curve', base: '0' }]
-		});
-		assert.isTrue(report.failures.some((e) => Number.isNaN(e.value)));
-		for (const gate of ['contrast', 'monotonicity', 'gamut'] as const) {
-			const listed = report.failures.filter((e) => e.gate === gate);
-			const finite = listed.filter((e) => !Number.isNaN(e.value));
-			assert.deepEqual(listed.slice(listed.length - finite.length), finite, gate);
-			for (let i = 1; i < finite.length; i++) {
-				assert.isAtLeast(shortfall(finite[i - 1]!), shortfall(finite[i]!), gate);
-			}
-		}
-	});
-
 	test('a passing theme has none', () => {
 		assert.deepEqual(gate_theme(base_theme).failures, []);
 	});
 });
 
-describe('scheme stance', () => {
-	test('a dark stance evaluates the same reality in both schemes', () => {
-		const report = gate_theme({ name: 't', variables: [], scheme: 'dark' });
-		assert.isTrue(report.passed, JSON.stringify(report.entries.filter((e) => !e.pass)));
-		assert.isTrue(report.complete);
-		const dark_by_subject = new Map(
-			report.entries.filter((e) => e.scheme === 'dark').map((e) => [`${e.gate}|${e.subject}`, e])
+describe('values with nothing finite to measure', () => {
+	const REASON = 'value gives no finite number to measure, so the gates reading it are skipped';
+	const check = (...variables: Array<StyleVariable>): ThemeGateReport =>
+		gate_theme({ name: 't', variables });
+	const assert_finite = (report: ThemeGateReport, label: string): void => {
+		assert.deepEqual(
+			report.entries.filter((e) => !Number.isFinite(e.value)),
+			[],
+			label
 		);
-		for (const entry of report.entries) {
-			if (entry.scheme !== 'light') continue;
-			const twin = dark_by_subject.get(`${entry.gate}|${entry.subject}`);
-			assert(twin, `dark twin exists for ${entry.subject}`);
-			assert.closeTo(entry.value, twin.value, 1e-9, `${entry.gate} ${entry.subject}`);
+	};
+
+	test.each([
+		// a zero curve divides by zero past the floored stop
+		['palette_lightness_curve', '0'],
+		['text_lightness_curve', '0'],
+		// a contrast that bends the text curve to zero
+		['contrast', String(1 / 0.66)],
+		// past what a number holds
+		['palette_lightness_curve', '1e400'],
+		['chroma_scale', '1e400'],
+		['shade_lightness_00', '1e400'],
+		['contrast', '1e400'],
+		['neutral_chroma', '1e400'],
+		['hue_a', '1e400'],
+		['chroma_scale', 'calc(var(--hue_a) * 1e400)'],
+		// a number whose color overflows
+		['chroma_scale', '1e300'],
+		['palette_a_chroma_scale', '1e300'],
+		['neutral_chroma', '1e300'],
+		['chroma_curve', '-1e300'],
+		['text_80', 'oklch(0.5 1e300 30)']
+	])('%s: %s is unchecked once, under its own name', (name, value) => {
+		const report = check({ name, base: value });
+		assert.isFalse(report.complete);
+		assert.deepEqual(report.unchecked, [{ variable: name, value, reason: REASON }]);
+		assert_finite(report, name);
+	});
+
+	test('the cause is found among the variables a theme sets, whatever their order', () => {
+		const cause = { name: 'palette_lightness_curve', base: 'var(--brand_flat)' };
+		const others = [
+			{ name: 'brand_flat', base: '0' },
+			{ name: 'palette_lightness_100', base: '0.2', dark: '0.9' },
+			{ name: 'chroma_scale', base: '0.9' }
+		];
+		for (const variables of [
+			[cause, ...others],
+			[...others, cause]
+		]) {
+			const report = check(...variables);
+			assert.deepEqual(report.unchecked, [
+				{ variable: cause.name, value: cause.base, reason: REASON }
+			]);
+			assert_finite(report, cause.name);
 		}
+	});
+
+	test('the cause is found within the stance the theme renders', () => {
+		// a search that lost the stance would name `shade_lightness_00` too
+		const report = gate_theme({
+			name: 't',
+			scheme: 'dark',
+			variables: [
+				{ name: 'palette_lightness_curve', base: '0' },
+				{ name: 'chroma_curve', base: '-1e300' },
+				{ name: 'shade_lightness_00', base: '-1e300' },
+				{ name: 'palette_lightness_00', base: '0.2' },
+				{ name: 'contrast', base: '1e102' }
+			]
+		});
+		assert.deepEqual(report.unchecked, [
+			{ variable: 'chroma_curve', value: '-1e300', reason: REASON }
+		]);
+	});
+
+	test('two causes are each named', () => {
+		const report = check(
+			{ name: 'palette_lightness_curve', base: '0' },
+			{ name: 'text_lightness_curve', base: '0' }
+		);
+		assert.sameMembers(
+			report.unchecked.map((u) => u.variable),
+			['palette_lightness_curve', 'text_lightness_curve']
+		);
+	});
+
+	test('a value that clamps to a finite color is still measured', () => {
+		// an infinite lightness renders at an end, so its flat steps fail
+		const report = check({ name: 'palette_lightness_curve', base: '-1e300' });
+		assert_finite(report, 'overshoot');
+		assert.isTrue(report.entries.some((e) => e.subject === 'palette_a_30'));
+	});
+});
+
+describe('scheme stance', () => {
+	const to_schemes = (report: ThemeGateReport): Array<string> => [
+		...new Set(report.entries.map((e) => e.scheme))
+	];
+
+	test('a stanced theme reports its stanced scheme alone', () => {
+		const dual = gate_theme({ name: 't', variables: [] });
+		for (const scheme of color_scheme_variants) {
+			const report = gate_theme({ name: 't', variables: [], scheme });
+			assert.deepEqual(
+				report,
+				{ ...dual, entries: dual.entries.filter((e) => e.scheme === scheme) },
+				scheme
+			);
+		}
+		for (const theme of shipped_themes) {
+			if (!theme.scheme) continue;
+			const report = gate_theme(theme);
+			assert.deepEqual(to_schemes(report), [theme.scheme], theme.name);
+			assert.sameMembers(
+				report.failures,
+				report.entries.filter((e) => !e.pass)
+			);
+		}
+	});
+
+	test('a dark slot that measures differently reports both schemes, under either stance', () => {
+		const variables = [{ name: 'text_80', dark: '#eeeeee' }];
+		const light = gate_theme({ name: 't', scheme: 'light', variables });
+		assert.deepEqual(to_schemes(light), ['light', 'dark']);
+		assert.isFalse(light.passed);
+		assert.sameMembers(
+			light.failures.map((e) => `${e.scheme} ${e.subject}`),
+			['00', '05', '10'].map((stop) => `dark text_80 on shade_${stop}`)
+		);
+		// the mirror yields to the name, so a dark stance's light scheme falls
+		// back to the default's light ground under the mirrored dark text
+		const ground = { name: 'shade_lightness_00', dark: '0.2' };
+		const dark = gate_theme({ name: 't', scheme: 'dark', variables: [ground] });
+		assert.deepEqual(to_schemes(dark), ['light', 'dark']);
+		assert.isFalse(dark.passed);
+		assert.isAbove(dark.failures.length, 0);
+		assert.isTrue(dark.failures.every((e) => e.scheme === 'light'));
+		const base = String(LIGHTNESS_KNOBS.shade.light.lightness_00);
+		assert.deepEqual(
+			dark,
+			gate_theme({ name: 't', scheme: 'dark', variables: [{ ...ground, base }] })
+		);
+	});
+
+	test('a dark-only name falls back to the light default of its own under a dark stance', () => {
+		// each default differs per scheme, and the mirror's dark value yields
+		const stanced = (dark: StyleVariable, base: string): [ThemeGateReport, ThemeGateReport] => [
+			gate_theme({ name: 't', scheme: 'dark', variables: [dark] }),
+			gate_theme({ name: 't', scheme: 'dark', variables: [{ ...dark, base }] })
+		];
+		const { light } = BORDER_COLOR_ALPHAS;
+		const [border, border_written] = stanced(
+			{ name: 'border_color_30', dark: '#fff8' },
+			`oklch(${BORDER_COLOR_LIGHTNESS.dark} ${
+				NEUTRAL_CHROMA.dark * BORDER_CHROMA_MULTIPLIER.dark
+			} 60 / ${light['30']}%)`
+		);
+		const cases: Array<[ThemeGateReport, ThemeGateReport]> = [
+			stanced({ name: 'text_max', dark: '#fff' }, '#000'),
+			stanced({ name: 'ink_10', dark: 'var(--lighten_10)' }, 'var(--darken_10)')
+		];
+		for (const [report, written] of cases) assert.deepEqual(report, written);
+		const divider = (r: ThemeGateReport): number =>
+			r.entries.find((e) => e.scheme === 'light' && e.subject === 'border_color_30 over shade_00')!
+				.value;
+		assert.closeTo(divider(border), divider(border_written), 1e-9);
+	});
+
+	test('a slot that splits nothing the gates measure reports the stance alone', () => {
+		const variables: Array<StyleVariable> = [
+			{ name: 'text_80', base: '#111' },
+			{ name: 'text_80', base: '#eee', dark: '#eee' },
+			{ name: 'hue_a', dark: '250' },
+			{ name: 'space_md', dark: '2rem' },
+			{ name: 'shade_lightness_00', base: '0.2' }
+		];
+		for (const scheme of color_scheme_variants) {
+			for (const v of variables) {
+				const report = gate_theme({ name: 't', scheme, variables: [v] });
+				assert.deepEqual(to_schemes(report), [scheme], `${scheme} ${JSON.stringify(v)}`);
+			}
+		}
+	});
+
+	test('an input unreadable in the other scheme alone is reported when its slot renders', () => {
+		const report = gate_theme({
+			name: 't',
+			scheme: 'light',
+			variables: [{ name: 'text_color', dark: 'gray' }]
+		});
+		assert.deepEqual(to_schemes(report), ['light', 'dark']);
+		assert.deepEqual(
+			report.unchecked.map((u) => u.variable),
+			['text_color']
+		);
+		// and when the stanced scheme's own value is unreadable too
+		const both = gate_theme({
+			name: 't',
+			scheme: 'light',
+			variables: [{ name: 'text_color', base: 'gray', dark: 'navy' }]
+		});
+		assert.deepEqual(
+			both.unchecked.map((u) => u.value),
+			['gray', 'navy']
+		);
 	});
 
 	test('every contrast gate emits its pinned subjects at its exported threshold', () => {
@@ -716,7 +889,7 @@ describe('scheme stance', () => {
 		}
 	});
 
-	test('the stanced exemplars pass their contrast gates in both schemes', () => {
+	test('the stanced exemplars pass their contrast gates', () => {
 		for (const theme of [marquee_theme, phosphor_theme]) {
 			const contrast = gate_theme(theme).entries.filter((e) => e.gate === 'contrast');
 			assert.isAbove(contrast.length, 0, `${theme.name}: contrast gates resolved`);
@@ -787,7 +960,7 @@ describe('contrast modifier compositions', () => {
 				(e) =>
 					e.gate === 'gamut' && (e.subject.startsWith('shade_') || e.subject.startsWith('text_'))
 			);
-			for (const scheme of color_scheme_variants) {
+			for (const scheme of to_reported_schemes(theme)) {
 				assert.isTrue(
 					neutral_gamut.some((e) => e.scheme === scheme && e.subject === 'shade_00'),
 					`${theme.name} ${scheme}: the ground's gamut resolved`
@@ -855,7 +1028,7 @@ describe('contrast modifier compositions', () => {
 			// the control border, however a theme sets it - `gate_theme` raises
 			// its floor at high contrast, so the entry carries the 3:1 threshold
 			const borders = report.entries.filter((e) => e.subject === 'border_color vs shade_00');
-			for (const scheme of color_scheme_variants) {
+			for (const scheme of to_reported_schemes(base)) {
 				assert.isTrue(
 					body.some((e) => e.scheme === scheme),
 					`${base.name} ${scheme}: the body text pairing resolved`

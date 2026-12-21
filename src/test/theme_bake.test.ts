@@ -360,6 +360,14 @@ describe('bake_theme', () => {
 		assert.notInclude(message, 'contrast');
 	});
 
+	test("a stanced theme's dark slot that fails is listed in its scheme", () => {
+		const [message] = gate_messages(
+			{ name: 'split', scheme: 'light', variables: [{ name: 'text_80', dark: '#eeeeee' }] },
+			default_variables
+		);
+		assert.include(message, 'contrast dark text_80 on shade_00');
+	});
+
 	test('a theme that passes everything bakes silently', () => {
 		const diagnostics: Array<GenerationDiagnostic> = [];
 		bake_theme({ name: 'quiet', variables: [] }, default_variables, diagnostics);

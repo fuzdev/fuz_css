@@ -430,9 +430,10 @@ export interface CssOutputOptions {
 	 *   in beneath the theme wherever they differ from the defaults or add a
 	 *   variable, so they measure what renders - a retuned role or color stop,
 	 *   and a build's own variable a role points at, included. Failures list
-	 *   worst first, and a stanced theme lists only its stanced scheme's. A
-	 *   theme can fail a gate knowingly, as marquee leaves sRGB on purpose,
-	 *   and `theme_waivers` accepts what it fails
+	 *   worst first, and a stanced theme lists only its stanced scheme's
+	 *   unless a variable with a `dark` slot splits the two. A theme can fail
+	 *   a gate knowingly, as marquee leaves sRGB on purpose, and
+	 *   `theme_waivers` accepts what it fails
 	 * - the lint: `lint_theme` runs over the theme, knowing the configured
 	 *   `variables`' names, each issue a `theme_lint` diagnostic at its own
 	 *   level - an unknown variable is an error naming the nearest known one,

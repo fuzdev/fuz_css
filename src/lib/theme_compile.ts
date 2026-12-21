@@ -44,9 +44,9 @@ export interface CompileThemeOptions {
 	 * build's configured `variables`. The stance mirror re-slots this set
 	 * rather than the defaults, and each variable it changes from the default
 	 * or adds is folded in beneath the theme's own (re-slotted for a stance as
-	 * the mirror re-slots it), so the gates measure what renders: a retuned
-	 * knob, role, or color stop, and a variable of the build's own that a role
-	 * points at. Only what a gate reads reaches the report, so a folded
+	 * the mirror re-slots it, unless the theme sets the name), so the gates
+	 * measure what renders: a retuned knob, role, or color stop, and a variable
+	 * of the build's own that a role points at. Only what a gate reads reaches the report, so a folded
 	 * variable no gate reads changes nothing, and one the gates read but can't
 	 * evaluate lands in `unchecked`. The lint knows the set's names, so a
 	 * theme may set a variable of the build's own, and the theme comes back
@@ -115,6 +115,7 @@ const fold_configured_variables = (
 	stance: ColorScheme | null
 ): Theme => {
 	const by_name: Map<string, StyleVariable> = new Map();
+	const configured: Map<string, StyleVariable> = new Map();
 	for (const v of variables) {
 		if (typeof v.name !== 'string' || v.name.startsWith('_')) continue;
 		// each name comes once (`compile_theme` deduplicates), so an entry left
@@ -123,13 +124,16 @@ const fold_configured_variables = (
 		const contained =
 			fallback && v.base === fallback.base && v.dark === fallback.dark ? null : contain_variable(v);
 		if (!contained) continue;
+		configured.set(v.name, contained);
 		by_name.set(
 			v.name,
 			(stance ? compute_scheme_mirror(stance, [contained])[0] : undefined) ?? contained
 		);
 	}
 	if (!by_name.size) return theme;
+	// the mirror yields to a name the theme sets, so beneath the theme's own
+	// value sits the configured one with its own slots
 	for (const v of theme.variables)
-		by_name.set(v.name, overlay_style_variable(by_name.get(v.name), v));
+		by_name.set(v.name, overlay_style_variable(configured.get(v.name), v));
 	return { ...theme, variables: [...by_name.values()] };
 };

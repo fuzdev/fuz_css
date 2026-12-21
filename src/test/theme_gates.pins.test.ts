@@ -622,20 +622,20 @@ describe('authored ink overlays', () => {
 				scheme
 			);
 		}
-		// a light stance renders its light wash in both schemes
-		const stanced = gate_theme({
-			name: 't',
-			scheme: 'light',
-			variables: [{ name: 'border_color', base: 'var(--paper_50)' }]
-		});
-		const lighten = gate_theme({
-			name: 't',
-			scheme: 'light',
-			variables: [{ name: 'border_color', base: 'var(--lighten_50)' }]
-		});
+		// a light stance renders its light wash in both schemes, seen in dark
+		// through a dark slot that splits the report
+		const stanced_at = (base: string): ThemeGateReport =>
+			gate_theme({
+				name: 't',
+				scheme: 'light',
+				variables: [
+					{ name: 'border_color', base },
+					{ name: 'text_80', dark: '#eee' }
+				]
+			});
 		assert.strictEqual(
-			get_entry(stanced, 'contrast', 'dark', subject).value,
-			get_entry(lighten, 'contrast', 'dark', subject).value
+			get_entry(stanced_at('var(--paper_50)'), 'contrast', 'dark', subject).value,
+			get_entry(stanced_at('var(--lighten_50)'), 'contrast', 'dark', subject).value
 		);
 	});
 
@@ -792,6 +792,25 @@ describe('references to variables the gates have no formula for', () => {
 			report.unchecked.map((u) => [u.variable, u.value]),
 			[['border_color', 'var(--brand_piedra)']]
 		);
+	});
+
+	test('a reference to a variable that holds no color is unchecked under the role', () => {
+		const reason =
+			'authored color references a variable the gates cannot evaluate, so the gates reading it are skipped';
+		for (const target of [
+			{ name: 'hue_a', base: '30' },
+			{ name: 'hue_a', base: 'var(--hue_b)' },
+			{ name: 'hue_accent', base: '30' },
+			{ name: 'space_md', base: '2rem' },
+			{ name: 'brand_size', base: '30' }
+		]) {
+			const role = { name: 'text_color', base: `var(--${target.name})` };
+			const expected = [{ variable: 'text_color', value: role.base, reason }];
+			const label = `${target.name}: ${target.base}`;
+			assert.deepEqual(check(role, target).unchecked, expected, label);
+			// as when nothing authors the target
+			assert.deepEqual(check(role).unchecked, expected, label);
+		}
 	});
 
 	test('a reference cycle is unchecked, not followed forever', () => {

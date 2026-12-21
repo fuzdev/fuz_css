@@ -233,13 +233,14 @@ export class ThemeEditorState {
 
 	/**
 	 * The gamut/monotonicity/contrast gate report for the draft - the same
-	 * gates the shipped themes are held to in CI.
+	 * gates the shipped themes are held to in CI. A stanced draft is checked
+	 * in its one scheme, unless a dark value splits the two.
 	 */
 	readonly gates: ThemeGateReport = $derived(this.compiled.gates);
 
 	/**
-	 * The gate entries that fail for the draft, worst first, and for a stanced
-	 * draft only the scheme it renders - the report's `failures`.
+	 * The gate entries that fail for the draft, worst first - the report's
+	 * `failures`.
 	 */
 	readonly failing_gates: Array<ThemeGateEntry> = $derived(this.gates.failures);
 

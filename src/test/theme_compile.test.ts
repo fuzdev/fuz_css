@@ -134,6 +134,22 @@ describe('compile_theme over configured variables', () => {
 		assert.deepEqual(compiled.lint, lint_theme(theme));
 	});
 
+	test("a stanced theme's dark-only name splits from the configured light value", () => {
+		const { gates } = compile_theme(
+			{ name: 't', scheme: 'dark', variables: [{ name: 'shade_00', dark: '#222' }] },
+			{ variables: configure({ name: 'shade_00', base: '#ccc', dark: '#111' }) }
+		);
+		// the mirror yields to the name, so light renders the configured base
+		// and not the stance's configured dark
+		const written = gate_theme({
+			name: 't',
+			scheme: 'dark',
+			variables: [{ name: 'shade_00', base: '#ccc', dark: '#222' }]
+		});
+		assert.deepEqual(gates, written);
+		assert.isTrue(gates.failures.some((e) => e.scheme === 'light'));
+	});
+
 	test('a configured color stop is gated at what renders', () => {
 		const { gates } = compile_theme(base_theme, {
 			variables: configure({ name: 'shade_00', base: 'oklch(0.5 0 0)' })

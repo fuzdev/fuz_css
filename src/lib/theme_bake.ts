@@ -68,12 +68,12 @@ const create_theme_waivers = (waivers: ReadonlyArray<string>): ThemeWaivers => {
  * `theme_malformed`, and the theme renders no variables.
  *
  * The gates report as warnings, since a theme can knowingly give up a gate:
- * `theme_gate_failed` lists the report's `failures`, worst first and only
- * the stanced scheme's for a stanced theme, which renders its one appearance
- * in both, and `theme_gate_unchecked` the inputs the gates couldn't
- * evaluate. The lint runs over the contained theme and knows the configured
- * set's names, so a slot reported as uncontained isn't reported again and a
- * theme may set a variable of the build's own: each issue is a `theme_lint`
+ * `theme_gate_failed` lists the report's `failures`, worst first, and
+ * `theme_gate_unchecked` the inputs the gates couldn't evaluate. For a
+ * stanced theme both cover its stanced scheme alone, unless a variable with a
+ * `dark` slot splits the two (`ThemeGateReport`). The lint runs over the
+ * contained theme and knows the configured set's names, so a slot reported as
+ * uncontained isn't reported again and a theme may set a variable of the build's own: each issue is a `theme_lint`
  * diagnostic at the issue's level, so an unknown variable fails a build that
  * throws on errors.
  *

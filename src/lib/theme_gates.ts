@@ -18,7 +18,7 @@ import {
 	type RgbUnit
 } from '@fuzdev/fuz_util/oklch.ts';
 
-import type { Theme } from './variable.ts';
+import type { StyleVariable, Theme } from './variable.ts';
 import { to_theme_stance } from './theme.ts';
 import { default_variables } from './variables.ts';
 import {
@@ -51,7 +51,13 @@ import {
 	type tone_stops
 } from './variable_data.ts';
 import { wcag_contrast_ratio } from './wcag.ts';
-import { STOPS_PATTERN, ThemeResolver, VAR_MATCHER } from './theme_resolver.ts';
+import {
+	REASON_NOT_FINITE,
+	STOPS_PATTERN,
+	ThemeResolver,
+	VAR_MATCHER,
+	type Resolved
+} from './theme_resolver.ts';
 
 //
 // Gate thresholds - the WCAG levels the derived palette is designed to clear.
@@ -178,8 +184,8 @@ export interface ThemeGateEntry {
 
 /**
  * A gate input the checker couldn't evaluate, so the gates reading it were
- * skipped: a knob or derived stop that doesn't resolve to a number, or a
- * pinned color in a form the gates don't read.
+ * skipped: a knob that doesn't resolve to a number, one that leaves a derived
+ * stop with no finite value, or a pinned color in a form the gates don't read.
  */
 export interface ThemeUncheckedEntry {
 	variable: string;
@@ -192,20 +198,26 @@ export interface ThemeUncheckedEntry {
  * whether what was measured holds, and whether everything was measured - a
  * theme that passes every gate it could evaluate may still have inputs the
  * gates couldn't read.
+ *
+ * Under a `scheme` stance the report covers the stanced scheme alone, since
+ * the stance renders its one appearance in both. The exception is a variable
+ * that splits the two, which under either stance is one with a `dark` slot:
+ * the dark scheme renders that slot, and the light one the variable's own
+ * `base`, or without one the default's light value, since the stance mirror
+ * yields to every name the theme sets. When the schemes measure differently
+ * for it, the report covers both, `failures` and `unchecked` included.
  */
 export interface ThemeGateReport {
-	/** Every evaluated entry passes - vacuously true when there are none. */
+	/** Every entry passes, so `failures` is empty - vacuously true when there are none. */
 	passed: boolean;
 	/** Nothing was left unchecked, so `entries` covers every gate input. */
 	complete: boolean;
 	entries: Array<ThemeGateEntry>;
 	/**
-	 * The failing entries of the schemes the theme renders, worst first:
-	 * contrast, then monotonicity, then gamut, and within each gate by how far
-	 * the entry misses its threshold (for contrast, relative to the threshold),
-	 * so a short list leads with the failures a reader acts on. Under a
-	 * `scheme` stance only that scheme's entries are listed - both schemes
-	 * resolve the same there, so the other's would repeat them.
+	 * The failing entries, worst first: contrast, then monotonicity, then
+	 * gamut, and within each gate by how far the entry misses its threshold
+	 * (for contrast, relative to the threshold), so a short list leads with the
+	 * failures a reader acts on.
 	 */
 	failures: Array<ThemeGateEntry>;
 	unchecked: Array<ThemeUncheckedEntry>;
@@ -214,28 +226,19 @@ export interface ThemeGateReport {
 // the order `failures` lists the gates in, the ones a reader acts on first
 const GATE_FAILURE_ORDER: Record<ThemeGateId, number> = { contrast: 0, monotonicity: 1, gamut: 2 };
 
-// how far a failing entry misses its threshold, in its gate's own terms - an
-// entry measured as NaN misses by an unknown amount, so it leads its gate
-// (a NaN shortfall would compare equal to every entry and leave the rest
-// unsorted, while two unknowns compare equal and keep their order)
-const gate_shortfall = (e: ThemeGateEntry): number => {
-	const shortfall =
-		e.gate === 'contrast'
-			? (e.threshold - e.value) / e.threshold
-			: e.gate === 'monotonicity'
-				? e.threshold - e.value
-				: e.value - e.threshold;
-	return Number.isNaN(shortfall) ? Infinity : shortfall;
-};
+// how far a failing entry misses its threshold, in its gate's own terms
+const gate_shortfall = (e: ThemeGateEntry): number =>
+	e.gate === 'contrast'
+		? (e.threshold - e.value) / e.threshold
+		: e.gate === 'monotonicity'
+			? e.threshold - e.value
+			: e.value - e.threshold;
 
-// the failing entries a stance renders, ordered for `failures`; the sort is
-// stable, so ties keep the order the gates ran in
-const to_gate_failures = (
-	entries: ReadonlyArray<ThemeGateEntry>,
-	stance: ColorScheme | null
-): Array<ThemeGateEntry> =>
+// the failing entries, ordered for `failures`; the sort is stable, so ties
+// keep the order the gates ran in
+const to_gate_failures = (entries: ReadonlyArray<ThemeGateEntry>): Array<ThemeGateEntry> =>
 	entries
-		.filter((e) => !e.pass && (!stance || e.scheme === stance))
+		.filter((e) => !e.pass)
 		.sort(
 			(a, b) =>
 				GATE_FAILURE_ORDER[a.gate] - GATE_FAILURE_ORDER[b.gate] ||
@@ -292,10 +295,20 @@ const mix_oklab = (a: RgbUnit, weight: number, b: RgbUnit): RgbUnit => {
 	);
 };
 
+// whether a color can be measured: channels past sRGB can, and ones that
+// overflowed to infinity or `NaN` can't
+const rgb_is_finite = (rgb: RgbUnit): boolean => rgb.every((c) => Number.isFinite(c));
+
+// reads a knob or ramp intermediate by name, `null` when it doesn't resolve
+type ReadNumber = (name: string) => number | null;
+
 /** The resolved inputs of a palette letter's or an intent's stops. */
 interface GateSlot {
 	/** The stops' name prefix: `palette_a`, `accent`. */
 	name: string;
+	hue_name: string;
+	/** The letter's own chroma multiplier's name, `null` for an intent. */
+	multiplier_name: string | null;
 	hue: number;
 	/** The letter's own chroma multiplier, always 1 for an intent, which has none. */
 	multiplier: number;
@@ -375,6 +388,22 @@ const ALIAS_DEFAULTS: Map<string, string> = new Map(
 		return m ? [[v.name, m[1]!]] : [];
 	})
 );
+
+// tells the declared variables that hold a color from the ones that don't,
+// like `hue_a` and `space_md`, by the default at the end of their aliases
+const DECLARED_COLOR_MATCHER = /^(?:#|oklch\(|color-mix\(|transparent$)/u;
+const declared_by_name: ReadonlyMap<string, StyleVariable> = new Map(
+	default_variables.map((v) => [v.name, v])
+);
+const declares_color = (name: string): boolean => {
+	const value = declared_by_name.get(name)?.base ?? '';
+	const alias = VAR_MATCHER.exec(value);
+	return alias ? declares_color(alias[1]!) : DECLARED_COLOR_MATCHER.test(value);
+};
+
+// matches an undeclared variable's value that can't be a color: a number, a
+// dimension, or a `calc()`
+const NUMERIC_VALUE_MATCHER = /^(?:[+-]?\.?\d|calc\()/iu;
 
 /**
  * A contrast gate over one painted color and the shade stops it sits on.
@@ -479,10 +508,12 @@ const NO_VISITS: ReadonlySet<string> = new Set();
 /**
  * Runs the gamut, monotonicity, and contrast gates against a theme, resolving
  * its authored CSS back to numbers through the resolution core. Report-only:
- * failures land in `entries` (with `pass: false`) and, ordered worst first
- * for the schemes the theme renders, in `failures`; inputs that can't be
- * evaluated land in `unchecked`; `passed` says every entry passes and
- * `complete` that nothing is unchecked. Never throws.
+ * failures land in `entries` (with `pass: false`) and, ordered worst first,
+ * in `failures`; inputs that can't be evaluated, or that leave nothing finite
+ * to measure, land in `unchecked`; `passed` says every entry passes and
+ * `complete` that nothing is unchecked. A single-scheme theme reports its
+ * stanced scheme alone unless a `dark` slot splits the two, as
+ * `ThemeGateReport` describes. Never throws.
  *
  * Every color a gate reads is looked up by its variable name, so a theme that
  * authors one directly - a stop (`palette_a_50`, `shade_00`, `text_max`,
@@ -493,6 +524,8 @@ const NO_VISITS: ReadonlySet<string> = new Set();
  * to another color the gates evaluate, or to a variable they have no formula
  * for that the theme authors (a build's own brand color), read the same way,
  * so an unreadable value is recorded once, under the variable that holds it.
+ * A reference to a variable that holds no color, like a hue, is recorded
+ * under the variable that makes it.
  * An authored color a gate depends on never passes unread, and one no gate
  * reads stays out of the report.
  *
@@ -511,21 +544,49 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 	const resolver = new ThemeResolver(theme);
 	const stance = to_theme_stance(theme.scheme);
 	const entries: Array<ThemeGateEntry> = [];
-	const unchecked: Array<ThemeUncheckedEntry> = [];
-	const seen_unchecked: Set<string> = new Set();
+	// each scheme's unchecked inputs, once each
+	const unchecked_by_scheme: Record<ColorScheme, Map<string, ThemeUncheckedEntry>> = {
+		light: new Map(),
+		dark: new Map()
+	};
 
-	const record = (r: ThemeUncheckedEntry): null => {
-		const key = `${r.variable}|${r.value}|${r.reason}`;
-		if (!seen_unchecked.has(key)) {
-			seen_unchecked.add(key);
-			unchecked.push({ variable: r.variable, value: r.value, reason: r.reason });
+	const record = (r: ThemeUncheckedEntry, scheme: ColorScheme): null => {
+		const { variable, value, reason } = r;
+		const key = `${variable}|${value}|${reason}`;
+		if (!unchecked_by_scheme[scheme].has(key)) {
+			unchecked_by_scheme[scheme].set(key, { variable, value, reason });
 		}
 		return null;
 	};
 
 	const num = (name: string, scheme: ColorScheme): number | null => {
 		const r = resolver.resolve(name, scheme);
-		return r.ok ? r.value : record(r);
+		return r.ok ? r.value : record(r, scheme);
+	};
+
+	// the scheme whose slot of a scheme-adaptive default renders: a stance
+	// mirrors its own into both, unless the theme sets the name
+	const default_slot = (name: string, scheme: ColorScheme): ColorScheme =>
+		resolver.pinned(name) ? scheme : (stance ?? scheme);
+
+	// a color derived from the resolved knobs, recorded under the knob at fault
+	// when its channels overflow
+	const derived_color = (
+		scheme: ColorScheme,
+		derive: (read: ReadNumber) => RgbUnit | null
+	): RgbUnit | null => {
+		const rgb = derive((name) => num(name, scheme));
+		if (!rgb || rgb_is_finite(rgb)) return rgb;
+		return record(
+			resolver.not_finite(scheme, (probe) => {
+				const probed = derive((name) => {
+					const r: Resolved = probe.resolve(name, scheme);
+					return r.ok ? r.value : null;
+				});
+				return probed !== null && rgb_is_finite(probed);
+			}),
+			scheme
+		);
 	};
 
 	// the theme's own value for a color variable, evaluated: `undefined` when
@@ -544,12 +605,16 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		if (authored === undefined) return undefined;
 		const value = authored.trim();
 		const literal = parse_color_literal(value);
-		if (literal) return literal;
+		if (literal) {
+			return rgb_is_finite(literal.rgb)
+				? literal
+				: record({ variable: name, value, reason: REASON_NOT_FINITE }, scheme);
+		}
 		const reference = VAR_MATCHER.exec(value);
-		if (!reference) return record({ variable: name, value, reason: reason_form });
+		if (!reference) return record({ variable: name, value, reason: reason_form }, scheme);
 		const color = color_of(reference[1]!, scheme, new Set(visited).add(name));
 		return color === undefined
-			? record({ variable: name, value, reason: reason_reference })
+			? record({ variable: name, value, reason: reason_reference }, scheme)
 			: color;
 	};
 
@@ -558,32 +623,37 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 	const opaque_color = (
 		name: string,
 		scheme: ColorScheme,
-		derive: () => RgbUnit | null,
+		derive: (read: ReadNumber) => RgbUnit | null,
 		visited: ReadonlySet<string> = NO_VISITS
 	): RgbUnit | null => {
 		const authored = authored_color(name, scheme, visited);
-		if (authored === undefined) return derive();
+		if (authored === undefined) return derived_color(scheme, derive);
 		if (authored === null) return null;
 		if (authored.alpha < 1) {
 			const value = resolver.authored(name, scheme)!.trim();
-			return record({ variable: name, value, reason: REASON_COLOR_ALPHA });
+			return record({ variable: name, value, reason: REASON_COLOR_ALPHA }, scheme);
 		}
 		return authored.rgb;
 	};
 
 	// a palette letter's resolved slot, or null when an input doesn't resolve
 	const letter_slot = (letter: PaletteVariant, scheme: ColorScheme): GateSlot | null => {
-		const hue = num(`hue_${letter}`, scheme);
-		const multiplier = num(`palette_${letter}_chroma_scale`, scheme);
+		const hue_name = `hue_${letter}`;
+		const multiplier_name = `palette_${letter}_chroma_scale`;
+		const hue = num(hue_name, scheme);
+		const multiplier = num(multiplier_name, scheme);
 		return hue === null || multiplier === null
 			? null
-			: { name: `palette_${letter}`, hue, multiplier };
+			: { name: `palette_${letter}`, hue_name, multiplier_name, hue, multiplier };
 	};
 
 	// an intent's resolved slot, which reads a hue alone
 	const intent_slot = (intent: IntentVariant, scheme: ColorScheme): GateSlot | null => {
-		const hue = num(`hue_${intent}`, scheme);
-		return hue === null ? null : { name: intent, hue, multiplier: 1 };
+		const hue_name = `hue_${intent}`;
+		const hue = num(hue_name, scheme);
+		return hue === null
+			? null
+			: { name: intent, hue_name, multiplier_name: null, hue, multiplier: 1 };
 	};
 
 	// a palette letter's or intent's color at a stop (`palette_a_50`,
@@ -597,15 +667,23 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		opaque_color(
 			`${slot.name}_${stop}`,
 			scheme,
-			() => {
-				const lightness = num(to_lightness_stop_name('palette', stop), scheme);
-				const chroma_stop = num(to_palette_chroma_name(stop), scheme);
-				const chroma_scale = num('chroma_scale', scheme);
-				if (lightness === null || chroma_stop === null || chroma_scale === null) {
+			(read) => {
+				const lightness = read(to_lightness_stop_name('palette', stop));
+				const chroma_stop = read(to_palette_chroma_name(stop));
+				const chroma_scale = read('chroma_scale');
+				const hue = read(slot.hue_name);
+				const multiplier = slot.multiplier_name === null ? 1 : read(slot.multiplier_name);
+				if (
+					lightness === null ||
+					chroma_stop === null ||
+					chroma_scale === null ||
+					hue === null ||
+					multiplier === null
+				) {
 					return null;
 				}
 				return oklch_to_srgb(
-					ramp_color_oklch(lightness, chroma_stop, slot.hue, chroma_scale, slot.multiplier)
+					ramp_color_oklch(lightness, chroma_stop, hue, chroma_scale, multiplier)
 				);
 			},
 			visited
@@ -621,15 +699,15 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		opaque_color(
 			`${family}_${stop}`,
 			scheme,
-			() => {
-				const lightness = num(to_lightness_stop_name(family, stop), scheme);
-				const neutral_c = num('neutral_chroma', scheme);
-				const shape = num(to_chroma_shape_name(stop), scheme);
-				const neutral_hue = num('hue_neutral', scheme);
+			(read) => {
+				const lightness = read(to_lightness_stop_name(family, stop));
+				const neutral_c = read('neutral_chroma');
+				const shape = read(to_chroma_shape_name(stop));
+				const neutral_hue = read('hue_neutral');
 				// the near-ground shade stops carry their share of the ground's own
 				// tint, held to sRGB at the ground's lightness
 				const ground_weight = neutral_ground_chroma_weight(family, stop);
-				const ground_c = ground_weight === 0 ? 0 : num(SHADE_GROUND_CHROMA_NAME, scheme);
+				const ground_c = ground_weight === 0 ? 0 : read(SHADE_GROUND_CHROMA_NAME);
 				if (
 					lightness === null ||
 					neutral_c === null ||
@@ -658,11 +736,10 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		visited: ReadonlySet<string> = NO_VISITS
 	): GateColor | null | undefined => {
 		if (visited.has(name)) {
-			return record({
-				variable: name,
-				value: `var(--${name})`,
-				reason: 'cyclic var() reference'
-			});
+			return record(
+				{ variable: name, value: `var(--${name})`, reason: 'cyclic var() reference' },
+				scheme
+			);
 		}
 		const letter_match = PALETTE_STOP_MATCHER.exec(name);
 		const slot_match = letter_match ?? INTENT_STOP_MATCHER.exec(name);
@@ -682,24 +759,26 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		}
 		const extreme_match = EXTREME_MATCHER.exec(name);
 		if (extreme_match) {
-			// `max` is the far end from the ground - black in light - and a stance
-			// renders its scheme's appearance in both
-			const black = (extreme_match[1] === 'max') === ((stance ?? scheme) === 'light');
+			// `max` is the far end from the ground - black in light
+			const black = (extreme_match[1] === 'max') === (default_slot(name, scheme) === 'light');
 			return opaque(opaque_color(name, scheme, () => (black ? [0, 0, 0] : [1, 1, 1]), visited));
 		}
 		const border_match = BORDER_COLOR_STOP_MATCHER.exec(name);
 		if (border_match) {
 			const authored = authored_color(name, scheme, visited);
 			if (authored !== undefined) return authored;
-			const border_l = num('border_color_lightness', scheme);
-			const border_c = num('border_color_chroma', scheme);
-			const border_h = num('hue_neutral', scheme);
-			if (border_l === null || border_c === null || border_h === null) return null;
-			// the alpha is baked into the stop's rendered CSS, which a stance
-			// mirrors into both schemes - so it follows the stance
+			const rgb = derived_color(scheme, (read) => {
+				const border_l = read('border_color_lightness');
+				const border_c = read('border_color_chroma');
+				const border_h = read('hue_neutral');
+				if (border_l === null || border_c === null || border_h === null) return null;
+				return oklch_to_srgb(clamp_oklch([border_l, border_c, border_h]));
+			});
+			// the alpha is baked into the stop's rendered CSS, so it takes the
+			// slot that renders
 			const stop = border_match[1] as NumericScaleVariant;
-			const alpha = BORDER_COLOR_ALPHAS[stance ?? scheme][stop] / 100;
-			return { rgb: oklch_to_srgb(clamp_oklch([border_l, border_c, border_h])), alpha };
+			const alpha = BORDER_COLOR_ALPHAS[default_slot(name, scheme)][stop] / 100;
+			return rgb && { rgb, alpha };
 		}
 		if (name === BORDER_ROLE) {
 			// the derived default, or the theme's own value written the same way
@@ -725,9 +804,8 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			const stop = overlay_match[2] as NumericScaleVariant;
 			if (family === 'ink' || family === 'paper') {
 				// `ink_NN` washes toward the text color, `darken_NN` in light and
-				// `lighten_NN` in dark, and `paper_NN` toward the ground, the
-				// reverse - the stance's in both, as its mirror renders
-				const light = (stance ?? scheme) === 'light';
+				// `lighten_NN` in dark, and `paper_NN` toward the ground, the reverse
+				const light = default_slot(name, scheme) === 'light';
 				const toward = light === (family === 'ink') ? 'darken' : 'lighten';
 				return color_of(`${toward}_${stop}`, scheme, new Set(visited).add(name));
 			}
@@ -736,6 +814,11 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 				alpha: overlay_alpha(stop)
 			};
 		}
+		// a variable that holds no color is the referring variable's mistake
+		const holds_color = declared_by_name.has(name)
+			? declares_color(name)
+			: !NUMERIC_VALUE_MATCHER.test(resolver.authored(name, scheme)?.trim() ?? '');
+		if (!holds_color) return undefined;
 		const alias = ALIAS_DEFAULTS.get(name);
 		if (alias !== undefined) {
 			const authored = authored_color(name, scheme, visited);
@@ -1018,11 +1101,24 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		}
 	}
 
+	// a stance renders one appearance in both schemes, so the other scheme is
+	// reported only when a `dark` slot makes it measure differently
+	const to_measured = (scheme: ColorScheme): string =>
+		JSON.stringify([
+			entries.filter((e) => e.scheme === scheme).map((e) => ({ ...e, scheme: null })),
+			[...unchecked_by_scheme[scheme].keys()]
+		]);
+	const schemes: ReadonlyArray<ColorScheme> =
+		stance && to_measured('light') === to_measured('dark') ? [stance] : color_scheme_variants;
+	const reported = entries.filter((e) => schemes.includes(e.scheme));
+	const unchecked = [
+		...new Map(schemes.flatMap((scheme) => [...unchecked_by_scheme[scheme]])).values()
+	];
 	return {
-		passed: entries.every((e) => e.pass),
+		passed: reported.every((e) => e.pass),
 		complete: unchecked.length === 0,
-		entries,
-		failures: to_gate_failures(entries, stance),
+		entries: reported,
+		failures: to_gate_failures(reported),
 		unchecked
 	};
 };

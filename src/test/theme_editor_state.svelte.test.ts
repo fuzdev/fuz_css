@@ -63,8 +63,9 @@ describe('gates and naming', () => {
 		const { entries } = editor.gates;
 		const dark = entries.filter((e) => !e.pass && e.scheme === 'dark');
 		assert.isAbove(dark.length, 0);
-		// both schemes resolve the same under the stance, so each failure would show twice
-		assert.isTrue(entries.some((e) => !e.pass && e.scheme === 'light'));
+		// both schemes render the same under the stance, so the editor's check
+		// count and its failures take each once
+		assert.isTrue(entries.every((e) => e.scheme === 'dark'));
 		assert.sameDeepMembers(editor.failing_gates, dark);
 		assert.lengthOf(editor.failing_gates, dark.length);
 		assert.deepEqual(editor.failing_gates, editor.gates.failures);

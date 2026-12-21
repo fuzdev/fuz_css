@@ -408,10 +408,11 @@ export default defineConfig({
 			</li>
 		</ul>
 		<p>
-			A value the gates need but can't evaluate lands in <code>unchecked</code> instead of passing
-			unread. Write a hue, lightness, chroma, curve, or contrast knob as a plain number, and a color
-			as hex or an <code>oklch(L C H)</code> literal. An exact <code>var()</code> reference to a
-			value of the same kind works for either. To hold a theme to the gates in a test:
+			A value the gates need but can't evaluate, or one that leaves them no finite number to measure
+			like a lightness curve of 0, lands in <code>unchecked</code> instead of passing unread. Write
+			a hue, lightness, chroma, curve, or contrast knob as a plain number, and a color as hex or an
+			<code>oklch(L C H)</code> literal. An exact <code>var()</code> reference to a value of the
+			same kind works for either. To hold a theme to the gates in a test:
 		</p>
 		<Code
 			lang="ts"

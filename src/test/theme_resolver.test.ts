@@ -163,6 +163,46 @@ describe('create_theme_resolver', () => {
 	});
 });
 
+describe('values with nothing finite to measure', () => {
+	test('a stop a zero curve divides by zero resolves to null, and the rest still resolve', () => {
+		const resolver = create_theme_resolver({
+			name: 't',
+			variables: [{ name: 'palette_lightness_curve', base: '0' }]
+		});
+		assert.isNull(resolver.resolve('_palette_lightness_70', 'light'));
+		assert.isNotNull(resolver.resolve('_palette_lightness_30', 'light'));
+		assert.strictEqual(resolver.resolve('palette_lightness_curve', 'light'), 0);
+	});
+
+	test('the search for a cause halves the variables, without a search in each step', () => {
+		// each resolver built reads the name of every variable it's given, and the
+		// cause is last, so every step of the search keeps it and fails to measure
+		let reads = 0;
+		const cause = {
+			get name(): string {
+				reads++;
+				return 'palette_lightness_curve';
+			},
+			base: '0'
+		};
+		const variables = [
+			...Array.from({ length: 31 }, (_, i) => ({ name: `brand_${i}`, base: '1' })),
+			cause
+		];
+		const resolver = create_theme_resolver({ name: 't', variables });
+		const reads_per_resolver = reads;
+		assert.isAbove(reads_per_resolver, 0);
+		reads = 0;
+		assert.isNull(resolver.resolve('_palette_lightness_70', 'light'));
+		assert.strictEqual(reads / reads_per_resolver, Math.log2(variables.length));
+	});
+
+	test('a number past what a number holds resolves to null', () => {
+		const theme: Theme = { name: 't', variables: [{ name: 'chroma_scale', base: '1e400' }] };
+		assert.isNull(create_theme_resolver(theme).resolve('chroma_scale', 'light'));
+	});
+});
+
 describe('scheme stance', () => {
 	test('a dark stance resolves light-scheme knobs to the dark defaults', () => {
 		const theme: Theme = { name: 't', variables: [], scheme: 'dark' };

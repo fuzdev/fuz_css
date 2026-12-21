@@ -13,10 +13,12 @@
  *   and so on) so they follow an overridden letter.
  * - Theme-authored values parse as a CSS `<number>` literal, an exact
  *   `var(--x)` reference (recursed through the same effective-value merge,
- *   with a visited-set cycle guard), a scaled reference
+ *   with a visited-set cycle guard), or a scaled reference
  *   `calc(var(--x) * <number>)`. Anything else is unresolvable and is
  *   recorded with its variable, value, and reason. A derived color is
- *   clamped as the browser clamps the `oklch()` it renders.
+ *   clamped as the browser clamps the `oklch()` it renders. A value that
+ *   gives no finite number (`1e400`, or a curve of `0`, which divides by zero
+ *   down the ramp) is recorded too, under the variable the theme sets.
  * - The private ramp intermediates (`_palette_lightness_NN` and its
  *   shade/text twins, `_chroma_shape_NN`, `_palette_chroma_NN`,
  *   `_shade_ground_chroma`, the floor intermediates
@@ -64,8 +66,10 @@
  * `theme.dark ?? theme.base`, falling back to the numeric-twin default for
  * the scheme. A single-scheme
  * stance (`Theme.scheme`) resolves through the same `compute_scheme_mirror`
- * mirror `resolve_theme_stance` computes, so the gates evaluate the stanced
- * reality in both schemes.
+ * mirror `resolve_theme_stance` computes, which yields to each name the theme
+ * sets. So both schemes resolve the stanced appearance, except where a theme
+ * variable carries a `dark` slot: dark renders that, and light the
+ * variable's `base`, or the default's own light value when it has none.
  *
  * @internal
  *
@@ -140,6 +144,14 @@ const INTENT_HUE_DEFAULT_BINDING: ReadonlyMap<string, string> = new Map(
 	Object.entries(intent_hue_defaults).map(([intent, letter]) => [`hue_${intent}`, `hue_${letter}`])
 );
 
+/**
+ * Why a value that parses but leaves nothing finite to measure is unresolved.
+ *
+ * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
+ */
+export const REASON_NOT_FINITE =
+	'value gives no finite number to measure, so the gates reading it are skipped';
+
 const CSS_NUMBER_MATCHER = new RegExp(`^${CSS_NUMBER_PATTERN}$`, 'u');
 
 /**
@@ -203,8 +215,16 @@ export class ThemeResolver {
 	readonly #authored_names: Set<string>;
 	readonly #memo: Map<string, Resolved> = new Map();
 	readonly #stance: ColorScheme | null;
+	readonly #is_probe: boolean;
+	readonly #probes: Array<ThemeResolver> = [];
 
-	constructor(theme: Theme) {
+	/**
+	 * @param theme - the theme to resolve
+	 * @param is_probe - whether this resolver only tests what `not_finite`
+	 *   asks, so it names no cause itself
+	 */
+	constructor(theme: Theme, is_probe = false) {
+		this.#is_probe = is_probe;
 		// a theme can't set an intermediate, and the renderer drops one it carries,
 		// as it drops an entry with no name (untyped data)
 		this.#by_name = new Map(
@@ -249,6 +269,50 @@ export class ThemeResolver {
 		return result;
 	}
 
+	/**
+	 * The failure for a derived value that isn't a finite number, under the
+	 * variable that causes it. It bisects for a variable whose drop, with every
+	 * one before it dropped too, is what makes the value measure. There always
+	 * is one, since nothing dropped doesn't measure and the defaults, with
+	 * everything dropped, do.
+	 *
+	 * @param scheme - the scheme the value was derived in
+	 * @param measures - whether the value is finite when a given resolver derives it
+	 */
+	not_finite(
+		scheme: ColorScheme,
+		measures: (resolver: ThemeResolver) => boolean
+	): Extract<Resolved, { ok: false }> {
+		let variable = '';
+		// a probe's caller asks only whether it measures, so searching for the
+		// cause there would nest a search in each step of this one
+		if (!this.#is_probe) {
+			const names = [...this.#authored_names];
+			let low = 0;
+			let high = names.length - 1;
+			while (low < high) {
+				const middle = Math.floor((low + high) / 2);
+				if (measures(this.#probe(middle))) high = middle;
+				else low = middle + 1;
+			}
+			variable = names[low] ?? '';
+		}
+		const value = this.authored(variable, scheme)?.trim() ?? '(default)';
+		return { ok: false, variable, value, reason: REASON_NOT_FINITE };
+	}
+
+	// the resolver over the theme without its variables up to and including `index`
+	#probe(index: number): ThemeResolver {
+		return (this.#probes[index] ??= new ThemeResolver(
+			{
+				name: 'probe',
+				...(this.#stance && { scheme: this.#stance }),
+				variables: [...this.#authored_names].slice(index + 1).map((n) => this.#by_name.get(n)!)
+			},
+			true
+		));
+	}
+
 	// the effective value for a slot (authored or stance-mirrored), honoring the
 	// dark → base fallback
 	#slot_value(name: string, scheme: ColorScheme): string | undefined {
@@ -270,14 +334,22 @@ export class ThemeResolver {
 		next.add(name);
 		const value = this.#slot_value(name, scheme);
 		if (value !== undefined) return this.#parse(name, value, scheme, next);
-		return this.#resolve_default(name, scheme, next);
+		const derived = this.#resolve_default(name, scheme, next);
+		// only `NaN` is lost: an infinite lightness still clamps to an end
+		return derived.ok && Number.isNaN(derived.value)
+			? this.not_finite(scheme, (r) => r.resolve(name, scheme).ok)
+			: derived;
 	}
 
 	#parse(name: string, value: string, scheme: ColorScheme, visited: Set<string>): Resolved {
 		const trimmed = value.trim();
+		const finite = (n: number): Resolved =>
+			Number.isFinite(n)
+				? { ok: true, value: n }
+				: { ok: false, variable: name, value: trimmed, reason: REASON_NOT_FINITE };
 		// numeric literal
 		const n = parse_css_number(trimmed);
-		if (n !== null) return { ok: true, value: n };
+		if (n !== null) return finite(n);
 		// exactly var(--x) - recurse through the same merge
 		const var_match = VAR_MATCHER.exec(trimmed);
 		if (var_match) return this.#resolve(var_match[1]!, scheme, visited);
@@ -286,7 +358,7 @@ export class ThemeResolver {
 		if (scaled_match) {
 			const inner = this.#resolve(scaled_match[1]!, scheme, visited);
 			if (!inner.ok) return inner;
-			return { ok: true, value: inner.value * Number(scaled_match[2]) };
+			return finite(inner.value * Number(scaled_match[2]));
 		}
 		return { ok: false, variable: name, value: trimmed, reason: 'unrecognized value expression' };
 	}
