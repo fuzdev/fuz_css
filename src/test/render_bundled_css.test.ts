@@ -18,6 +18,7 @@ import { assert_css_order } from './test_helpers.ts';
  */
 const create_mock_result = (overrides: Partial<CssResolutionResult> = {}): CssResolutionResult => ({
 	theme_css: ':root { --color: blue; }',
+	section_schemes: [],
 	registrations_css: '',
 	base_css: 'button { color: red; }',
 	preferences_css: '',

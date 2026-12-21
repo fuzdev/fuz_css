@@ -11,7 +11,8 @@ import { create_css_generator } from '#lib/css_generator.ts';
 import { extract_from_svelte } from '#lib/css_class_extractor.ts';
 import type { CssGeneratorBaseOptions } from '#lib/css_plugin_options.ts';
 import type { CssClassInterpreter } from '#lib/css_class_definitions.ts';
-import type { StyleVariable } from '#lib/variable.ts';
+import type { StyleVariable, Theme } from '#lib/variable.ts';
+import type { ColorScheme } from '#lib/variable_data.ts';
 import { CssGenerationError } from '#lib/diagnostics.ts';
 import { assert_css_contains, assert_css_not_contains } from './test_helpers.ts';
 
@@ -740,6 +741,14 @@ describe('include and exclude options', () => {
 });
 
 describe('a baked theme', () => {
+	// the baked sublayer's block, which only the utility classes follow
+	const to_overlay = (css: string): string => {
+		const start = css.indexOf('@layer fuz.theme.baked');
+		assert.isAbove(start, -1);
+		const end = css.indexOf('/* Utility Classes */', start);
+		return end === -1 ? css.slice(start) : css.slice(start, end);
+	};
+
 	test('a theme that moves hues and lightness bakes without a gamut warning', async () => {
 		const { css, warnings } = await render_source('<div></div>', {
 			theme: {
@@ -753,11 +762,61 @@ describe('a baked theme', () => {
 		});
 		// the clamp is in the defaults' own CSS, so the baked sublayer carries
 		// only what the theme authored
-		const baked = css.slice(css.indexOf('@layer fuz.theme.baked'));
+		const baked = to_overlay(css);
 		assert_css_contains(baked, '--hue_i: 199;');
 		assert.notInclude(baked, '--_palette_chroma_');
 		assert.deepEqual(warnings, []);
 	});
+
+	const DUAL_THEME: Theme = {
+		name: 'dual',
+		variables: [{ name: 'border_color', base: '#767676', dark: '#888888' }]
+	};
+	const DARK_THEME: Theme = {
+		name: 'stanced',
+		scheme: 'dark',
+		variables: [{ name: 'border_color', base: '#888888' }]
+	};
+	const PLAIN = '<div></div>';
+
+	test.each<
+		[label: string, source: string, options: CssGeneratorBaseOptions, schemes: Array<ColorScheme>]
+	>([
+		['neither class', PLAIN, {}, []],
+		['dark detected', '<div class="dark"></div>', {}, ['dark']],
+		['light detected', '<div class="light"></div>', {}, ['light']],
+		['both detected', '<div class="dark"><i class="light"></i></div>', {}, ['dark', 'light']],
+		['a hint', '<!-- @fuz-classes dark -->\n<div></div>', {}, ['dark']],
+		['additional_classes', PLAIN, { additional_classes: ['light'] }, ['light']],
+		['exclude_classes', '<div class="dark"></div>', { exclude_classes: ['dark'] }, []],
+		['every element', PLAIN, { additional_elements: 'all' }, ['dark', 'light']]
+	])(
+		'the overlay renders on the sections the defaults do: %s',
+		async (_label, source, options, schemes) => {
+			const to_sections = (css: string): Array<string> =>
+				[...new Set([...css.matchAll(/\.(dark|light):not\(:root\)/g)].map((m) => m[1]!))].sort();
+			// the sections the defaults declare in a build that bakes no theme,
+			// read from the variables alone, since `style.css`'s own section rule
+			// names both classes
+			const with_borders = { ...options, additional_variables: ['border_color', 'shade_00'] };
+			const unbaked = await render_source(source, with_borders);
+			const defaults = unbaked.css.slice(0, unbaked.css.indexOf('/* Base Styles */'));
+			assert.deepEqual(to_sections(defaults), schemes);
+			for (const theme of [DUAL_THEME, DARK_THEME]) {
+				const { css } = await render_source(source, { ...with_borders, theme });
+				const overlay = to_overlay(css);
+				assert.deepEqual(to_sections(overlay), schemes, theme.name);
+				assert_css_contains(overlay, '--border_color: #888888;');
+				const scope = [':root', ...schemes.map((scheme) => `.${scheme}:not(:root)`)].join(', ');
+				const first = theme.scheme ? 'color-scheme: dark;' : '--border_color: #767676;';
+				assert.include(overlay, `{\n${scope} {\n\t${first}`, theme.name);
+				if (!theme.scheme) {
+					const dark = `:root.dark${schemes.includes('dark') ? ', .dark:not(:root)' : ''} {`;
+					assert.include(overlay, dark);
+				}
+			}
+		}
+	);
 
 	test("a theme's failed gates warn once, however many renders", async () => {
 		const warnings: Array<string> = [];

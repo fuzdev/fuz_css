@@ -1,5 +1,5 @@
 import type { StyleVariable, Theme } from './variable.ts';
-import type { ColorScheme } from './variable_data.ts';
+import { color_scheme_variants, type ColorScheme } from './variable_data.ts';
 import {
 	css_comment_is_contained,
 	css_custom_property_name_is_contained,
@@ -296,6 +296,29 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
 export const render_theme_style = (
 	theme: Theme | ResolvedTheme,
 	options: RenderThemeStyleOptions = {}
+): string => render_theme(theme, options, to_section_schemes(options));
+
+/**
+ * Renders a baked theme's own overlay: what `render_theme_style` renders,
+ * unlayered, on the sections of `section_schemes` alone. The bundled
+ * stylesheet declares its defaults only on the sections whose class is in
+ * use, and an overlay on any other would make half a section of it.
+ *
+ * @internal
+ *
+ * @param theme - the baked theme with its mirror
+ * @param section_schemes - the schemes whose sections the stylesheet declares
+ * @returns the unlayered CSS, or an empty string when there's nothing to render
+ */
+export const render_baked_theme_style = (
+	theme: ResolvedTheme,
+	section_schemes: ReadonlyArray<ColorScheme>
+): string => render_theme(theme, { layer: null }, section_schemes);
+
+const render_theme = (
+	theme: Theme | ResolvedTheme,
+	options: RenderThemeStyleOptions,
+	section_schemes: ReadonlyArray<ColorScheme>
 ): string => {
 	// read as unchecked data: only null and undefined throw on a property read
 	const first = (theme ?? {}) as Unchecked<ResolvedTheme>;
@@ -314,7 +337,7 @@ export const render_theme_style = (
 	const mirror = stance
 		? to_array(scheme_mirror).filter((v) => !shadowed.has(to_entry_name(v)))
 		: [];
-	return render_variables([...mirror, ...own], stance, options);
+	return render_variables([...mirror, ...own], stance, options, section_schemes);
 };
 
 /**
@@ -332,7 +355,13 @@ export const render_theme_style = (
 export const render_style_variables = (
 	variables: Array<StyleVariable>,
 	options: RenderStyleVariablesOptions = {}
-): string => render_variables(to_array(variables), null, options);
+): string => render_variables(to_array(variables), null, options, to_section_schemes(options));
+
+// the schemes whose sections the `sections` option renders on: both or neither
+const to_section_schemes = (options: unknown): ReadonlyArray<ColorScheme> =>
+	((options ?? {}) as Unchecked<RenderStyleVariablesOptions>).sections === false
+		? []
+		: color_scheme_variants;
 
 // a dotted layer name, as `@layer` takes one
 const LAYER_NAME_MATCHER = /^[a-z_][a-z0-9_-]*(?:\.[a-z_][a-z0-9_-]*)*$/iu;
@@ -340,13 +369,11 @@ const LAYER_NAME_MATCHER = /^[a-z_][a-z0-9_-]*(?:\.[a-z_][a-z0-9_-]*)*$/iu;
 const render_variables = (
 	variables: Array<unknown>,
 	stance: ColorScheme | null,
-	options: unknown
+	options: unknown,
+	section_schemes: ReadonlyArray<ColorScheme>
 ): string => {
-	const {
-		comments,
-		layer: layer_option,
-		sections
-	} = (options ?? {}) as Unchecked<RenderStyleVariablesOptions>;
+	const { comments, layer: layer_option } = (options ??
+		{}) as Unchecked<RenderStyleVariablesOptions>;
 	const with_comments = comments === true;
 	const layer =
 		layer_option === null
@@ -363,17 +390,18 @@ const render_variables = (
 		.filter(Boolean);
 	// nothing declared - no variables, or every one of them empty or dropped
 	if (!rendered_base.length && !rendered_dark.length) return '';
-	const with_sections = sections !== false;
 	const { dark, light } = COLOR_SCHEME_SECTIONS;
-	const base_scope = with_sections ? `:root, ${dark}, ${light}` : ':root';
+	const with_dark = section_schemes.includes('dark');
+	const base_scope = `:root${with_dark ? `, ${dark}` : ''}${
+		section_schemes.includes('light') ? `, ${light}` : ''
+	}`;
 	const dark_declarations = rendered_dark.join('\n\t');
 	const blocks = [
 		rendered_base.length ? `${base_scope} {\n\t${rendered_base.join('\n\t')}\n}` : '',
 		rendered_dark.length
 			? render_color_scheme_rules('dark', (root) => {
 					// a section names its scheme, so it never follows the OS preference
-					const section =
-						with_sections && root === COLOR_SCHEME_ROOTS.dark.explicit ? `, ${dark}` : '';
+					const section = with_dark && root === COLOR_SCHEME_ROOTS.dark.explicit ? `, ${dark}` : '';
 					return `${root}${section} {\n\t${dark_declarations}\n}`;
 				})
 			: ''

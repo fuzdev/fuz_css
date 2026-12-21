@@ -13,10 +13,18 @@
 import type { Diagnostic, GenerationDiagnostic, SourceLocation } from './diagnostics.ts';
 import { generate_classes_css } from './css_class_generation.ts';
 import type { CssClassDefinition, CssClassInterpreter } from './css_class_definitions.ts';
-import { FUZ_LAYER_ORDER_STATEMENT, render_theme_style, type ResolvedTheme } from './theme.ts';
+import {
+	FUZ_LAYER_ORDER_STATEMENT,
+	render_baked_theme_style,
+	type ResolvedTheme
+} from './theme.ts';
 import type { StyleVariable } from './variable.ts';
 import type { ImportedOption } from './css_plugin_options.ts';
-import { resolve_css, render_bundled_css } from './css_bundled_resolution.ts';
+import {
+	resolve_css,
+	render_bundled_css,
+	type CssResolutionResult
+} from './css_bundled_resolution.ts';
 import type { BundledCssResources } from './bundled_resources.ts';
 import { extract_required_css_variables } from './css_variable_utils.ts';
 import { default_variables } from './variables.ts';
@@ -101,15 +109,19 @@ const check_base_css_variables_undefined = (
 // the baked theme's own overlay for the baked theme sublayer, filtered to the
 // variables the resolution kept so it stays as tree-shaken as the fuz.base
 // block it re-declares (a stance's mirror alone carries every scheme-adaptive
-// default); the color-scheme pin for a stance renders regardless
-const render_theme_overlay = (baked: ResolvedTheme, resolved_variables: Set<string>): string => {
+// default), and on the sections that block declares; the color-scheme pin for
+// a stance renders regardless
+const render_theme_overlay = (
+	baked: ResolvedTheme,
+	{ resolved_variables, section_schemes }: CssResolutionResult
+): string => {
 	const keep = (v: StyleVariable): boolean => resolved_variables.has(v.name);
-	return render_theme_style(
+	return render_baked_theme_style(
 		{
 			theme: { ...baked.theme, variables: baked.theme.variables.filter(keep) },
 			scheme_mirror: baked.scheme_mirror?.filter(keep)
 		},
-		{ layer: null }
+		section_schemes
 	);
 };
 
@@ -373,10 +385,7 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 						// theme, while a runtime theme still wins over it
 						theme_overlay_css:
 							include_theme && resources.variable_graph.theme
-								? render_theme_overlay(
-										resources.variable_graph.theme,
-										resolution.resolved_variables
-									)
+								? render_theme_overlay(resources.variable_graph.theme, resolution)
 								: null
 					})
 				: render_utility_only_css(utility_result.css);

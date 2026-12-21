@@ -30,7 +30,7 @@ import {
 	find_similar_variable
 } from './variable_graph.ts';
 import { FUZ_BAKED_THEME_LAYER, FUZ_LAYER_ORDER_STATEMENT } from './theme.ts';
-import { color_scheme_variants } from './variable_data.ts';
+import { color_scheme_variants, type ColorScheme } from './variable_data.ts';
 import { render_variable_registrations } from './variable_registration.ts';
 
 /**
@@ -39,6 +39,11 @@ import { render_variable_registrations } from './variable_registration.ts';
 export interface CssResolutionResult {
 	/** CSS for theme variables: base, dark, and the `.dark`/`.light` sections in use */
 	theme_css: string;
+	/**
+	 * The schemes whose `.dark`/`.light` section class is in use, which a baked
+	 * theme's overlay renders on too.
+	 */
+	section_schemes: Array<ColorScheme>;
 	/** `@property` rules for the private ramp numbers in `theme_css`, which go outside any layer */
 	registrations_css: string;
 	/** CSS for base styles (from `style.css`), destined for `fuz.base` */
@@ -361,10 +366,13 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	// Step 4: Generate theme CSS
 	const { root_css, dark_css } = render_theme_css(variable_graph, resolved_variables);
 	// a section's variables ship with the class that makes one
+	const section_schemes = color_scheme_variants.filter(
+		(scheme) => include_all_base_css || detected_classes.has(scheme)
+	);
 	const section_css = render_scheme_section_css(
 		variable_graph,
 		resolved_variables,
-		color_scheme_variants.filter((scheme) => include_all_base_css || detected_classes.has(scheme))
+		section_schemes
 	);
 	const theme_css = [root_css, dark_css, section_css].filter(Boolean).join('\n\n');
 	const registrations_css = render_variable_registrations(
@@ -380,6 +388,7 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 
 	return {
 		theme_css,
+		section_schemes,
 		registrations_css,
 		base_css,
 		preferences_css,
