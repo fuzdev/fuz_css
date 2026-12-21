@@ -1,0 +1,1 @@
+import{a as e,o as t}from"./BzOf7jfn.js";var n=n=>e(t(t(n,`https://`),`www.`),`/`);export{n as t};

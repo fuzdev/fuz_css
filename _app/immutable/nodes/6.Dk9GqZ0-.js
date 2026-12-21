@@ -1,0 +1,1 @@
+export{t as component}from"../chunks/BMo3v8m2.js";
