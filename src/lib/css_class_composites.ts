@@ -201,7 +201,10 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			}
 		`
 	},
-	// a box embedded into the page, useful for visually isolating content
+	// a box embedded into the page, useful for visually isolating content; it
+	// declares `box-shadow`, so it resets the shadow of an element it's combined
+	// with (a `.pane`, a `button`), while a shadow shape class (`shadow_md`) on
+	// the element still wins, since composites sit beneath single-purpose classes
 	panel: {
 		composite: true,
 		declaration: `
@@ -218,7 +221,11 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 	is offset a fixed number of steps from its `.sized_md` default on the variable's
 	own scale: `.sized_xs` two steps down, `.sized_sm` one down, `.sized_lg` one up,
 	`.sized_xl` two up. `.sized_md` restates the defaults so it works as a cascade
-	reset inside a sized parent. Each cascades to children, so it works on an
+	reset inside a sized parent. They scale controls and spacing (`--flow_margin`
+	included), but headings and prose keep their own font sizes - only a bare
+	`.heading`, which reads `--font_size`, follows the composite. `.sized_lg` and
+	`.sized_xl` step up the font size ladder, so their sizes follow
+	`--type_scale_ratio`. Each cascades to children, so it works on an
 	individual element or a container.
 	*/
 	sized_xs: {

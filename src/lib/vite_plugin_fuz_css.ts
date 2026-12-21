@@ -29,7 +29,10 @@
  * code-split and single-stylesheet builds alike (see
  * `vite_plugin_fuz_css_build.ts`). If the restatement can't run, the build
  * splices the CSS in at the placeholder's position in `generateBundle`
- * instead, unprocessed, with a warning.
+ * instead, unprocessed, with a warning. Each build environment's CSS comes
+ * from the modules in its own graph, so a client build never carries a class
+ * only server code uses, and a watch rebuild drops the classes of a deleted
+ * file.
  *
  * The build's passes and the dev server's evaluation report each need a
  * different position in the plugin order, so `vite_plugin_fuz_css` returns

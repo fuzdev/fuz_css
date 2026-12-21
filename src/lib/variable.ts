@@ -3,8 +3,8 @@
  * carries a set of them.
  *
  * These live together, and apart from `theme.ts`, so the renderer stays free
- * of the schema library - `theme.ts` imports the types type-only, which keeps
- * mounting a theme at roughly a kilobyte.
+ * of the schema library - `theme.ts` imports the types type-only, so mounting
+ * a theme doesn't pull in the schemas.
  *
  * @module
  */

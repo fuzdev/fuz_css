@@ -556,7 +556,8 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'font_family_serif', base: 'Georgia, serif' },
 	{ name: 'font_family_mono', base: 'ui-monospace, monospace' },
 	// the body font, kept apart from the three stacks so retargeting it doesn't
-	// make one of them mean something it isn't
+	// make one of them mean something it isn't; headings read
+	// `heading_font_family` instead, so one family everywhere is two knobs
 	{ name: 'font_family', base: 'var(--font_family_sans)', summary: 'the body font' },
 	{ name: 'font_weight', base: '400', summary: 'base body font weight' },
 	{ name: 'heading_font_family', base: 'var(--font_family_serif)' },
@@ -685,7 +686,9 @@ export const default_variables: Array<StyleVariable> = [
 	},
 
 	/* buttons - the raised/pressed affordance, which no other element has, so
-		the border style splits from `--border_style` here rather than globally */
+		the border style splits from `--border_style` here rather than globally.
+		The default resolves at `:root`, so a contextual `--border_style`
+		override doesn't reach buttons */
 	{ name: 'button_border_style', base: 'var(--border_style)' },
 	{
 		name: 'button_border_style_active',
