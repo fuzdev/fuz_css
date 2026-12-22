@@ -1,11 +1,9 @@
 /**
- * The compile step for a theme: the stance mirror derived from it, with the
- * gates and the lint run over that rendering, in one call. The build-time
- * bake (`bake_theme` in `theme_bake.ts`) compiles over the configured
- * variable set the same way.
+ * `compile_theme`, which derives a theme's scheme mirror, runs the gates, and lints it in
+ * one call.
  *
- * Apart from `theme_gates.ts` so the gates stay importable without the lint
- * (`lint_theme`) and the schemas it parses with.
+ * It's apart from `theme_gates.ts` so that the gates can be imported without the lint and
+ * the schemas it parses with.
  *
  * @module
  */
@@ -20,52 +18,37 @@ import { default_variables } from './variables.ts';
 import { contain_variable } from './css_containment.ts';
 
 /**
- * The output of `compile_theme`: the input theme with the stance mirror
- * derived from it, plus the gate report and lint over that rendering. Renders
- * as `render_theme_style(compiled)`.
+ * A theme with its scheme mirror, gate report, and lint. It renders as
+ * `render_theme_style(compiled)`.
  */
 export interface CompiledTheme extends ResolvedTheme {
-	/** The input theme, the same reference - compiling never edits it. */
+	/** The input theme, the same reference and unchanged. */
 	theme: Theme;
-	/** The stance mirror for a single-scheme theme, `undefined` for a dual one. */
+	/** The mirror for a single-scheme theme (`ThemeDerived`), `undefined` for a dual one. */
 	scheme_mirror: Array<StyleVariable> | undefined;
-	/** The gates over the theme, from `gate_theme`. */
 	gates: ThemeGateReport;
-	/** The theme's lint, from `lint_theme`. */
 	lint: Array<ThemeLintIssue>;
 }
 
-/**
- * Options for `compile_theme`.
- */
 export interface CompileThemeOptions {
 	/**
-	 * The variable set the theme overlays, when it isn't the defaults - a
-	 * build's configured `variables`. The stance mirror re-slots this set
-	 * rather than the defaults, and each variable it changes from the default
-	 * or adds is folded in beneath the theme's own (re-slotted for a stance as
-	 * the mirror re-slots it, unless the theme sets the name), so the gates
-	 * measure what renders: a retuned knob, role, or color stop, and a variable
-	 * of the build's own that a role points at. Only what a gate reads reaches the report, so a folded
-	 * variable no gate reads changes nothing, and one the gates read but can't
-	 * evaluate lands in `unchecked`. The lint knows the set's names, so a
-	 * theme may set a variable of the build's own, and the theme comes back
-	 * unfolded. A partial set mirrors only what it
-	 * contains, and the gates still measure the default for anything it leaves
-	 * out. A name the set repeats counts as its last entry, the one that
+	 * The variable set that the theme overlays, when it isn't the defaults, such as a build's
+	 * configured `variables`. A name it repeats counts as its last entry, the one a build
 	 * renders.
+	 *
+	 * - The mirror is made from this set alone, so a partial set gives a partial mirror.
+	 * - The gates measure the set's values beneath the theme's own. For a variable the set
+	 *   lacks, they measure the default.
+	 * - The lint takes it as its own `variables` option (`LintThemeOptions`).
 	 */
 	variables?: Array<StyleVariable>;
 }
 
 /**
- * Compiles a theme: computes its stance mirror, checks the gates, and lints it.
- * The theme comes back as the same reference and never carries the derived
- * data, so compiling the same theme again gives the same result.
+ * Compiles a theme: computes its scheme mirror, runs the gates (`gate_theme`), and lints it
+ * (`lint_theme`). What they find is in the result, and nothing is thrown for it.
  *
- * @param theme - the theme to compile
- * @param options - the variable set the theme overlays, when it isn't the defaults
- * @returns the theme with its mirror, gate report, and lint
+ * Parse an untrusted theme first (`parse_theme`), since a malformed one can throw.
  */
 export const compile_theme = (theme: Theme, options: CompileThemeOptions = {}): CompiledTheme => {
 	// each name once, so the mirror re-slots the entry that renders
@@ -81,14 +64,13 @@ export const compile_theme = (theme: Theme, options: CompileThemeOptions = {}): 
 };
 
 /**
- * A variable set with each name once: a repeated name keeps its last entry,
- * the one that renders, at its first position. An entry without a string
- * name (untyped data) is kept as is, for containment to report.
+ * A configured variable set with each name once. A repeated name keeps its last entry, the
+ * one a build renders, at its first position. An entry without a string name (untyped data)
+ * is kept, for `contain_variable` to report.
  *
- * @internal Shared with `variable_graph.ts` - not stable API.
+ * @internal
  *
- * @param variables - the variable set
- * @returns the set with each name once, `variables` itself when none repeats
+ * @returns `variables` itself when no name repeats
  */
 export const dedupe_style_variables = (variables: Array<StyleVariable>): Array<StyleVariable> => {
 	const by_name: Map<unknown, StyleVariable> = new Map();
@@ -103,12 +85,14 @@ const defaults_by_name: ReadonlyMap<string, StyleVariable> = new Map(
 	default_variables.map((v) => [v.name, v])
 );
 
-// the theme the gates measure: the configured set's variables that differ
-// from the defaults or have none, beneath the theme's own (re-slotted for a
-// stance as the mirror re-slots them), or the theme itself when none do. It
-// folds them all rather than the names the gates read, since the gates look
-// up only those, and a role's reference can reach any name. The private
-// intermediates stay out, as a theme can't set one
+/**
+ * The theme the gates measure: the configured variables that differ from their default or
+ * have no default, beneath the theme's own. Under a stance they're re-slotted as the mirror
+ * re-slots them. When there are none, it's the theme itself.
+ *
+ * It folds in every such variable rather than the names the gates read, since a role's
+ * reference can reach any name. The private ones stay out, as a theme can't set one.
+ */
 const fold_configured_variables = (
 	theme: Theme,
 	variables: Array<StyleVariable>,

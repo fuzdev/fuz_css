@@ -1,9 +1,8 @@
 /**
- * The theme bake: a build-time theme compiled over the configured variable
- * set and overlaid onto it, so the bundled stylesheet carries the theme's
- * values without any JS. The compile's lint issues and failed gates surface
- * as generation diagnostics. A build that configures `variables` with no
- * theme is gated the same way, through `gate_configured_variables`.
+ * The theme bake: a build-time theme compiled over the configured variable set
+ * (`bake_theme`) and overlaid onto it (`apply_theme_variables`), so the bundled stylesheet
+ * carries the theme's values without any JS. What the lint and the gates find becomes
+ * generation diagnostics.
  *
  * @internal
  *
@@ -18,7 +17,7 @@ import { lint_theme } from './theme_lint.ts';
 import { contain_variable } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
 
-// how many gate entries or unchecked inputs a diagnostic lists before summarizing
+/** How many gate entries or unchecked inputs a diagnostic lists before it counts the rest. */
 const DIAGNOSTIC_LIST_LIMIT = 8;
 
 const to_list = (items: Array<string>): string =>
@@ -28,10 +27,13 @@ const to_list = (items: Array<string>): string =>
 			} more`
 		: items.join('; ');
 
-// a gate failure as its warning names it, which is what a waiver spells
+/**
+ * A gate failure as its warning names it. Users copy this text into `theme_waivers`, so
+ * changing it breaks their waivers.
+ */
 const to_gate_failure_name = (e: ThemeGateEntry): string => `${e.gate} ${e.scheme} ${e.subject}`;
 
-// what a build accepts (the `theme_waivers` option), and which of it matched
+/** What a build accepts (the `theme_waivers` option), and which of it matched. */
 interface ThemeWaivers {
 	/** Whether a failure's name or a lint warning's code is waived, marking it used. */
 	accepts: (item: string) => boolean;
@@ -52,41 +54,27 @@ const create_theme_waivers = (waivers: ReadonlyArray<string>): ThemeWaivers => {
 };
 
 /**
- * Bakes a build-time theme: contains it, compiles it over the configured
- * variable set (`compile_theme` with `variables`), and reports what the
- * compile found as diagnostics. The result is what the theme renders with -
- * the stance mirror re-slotted from the configured `variables`, so a build
- * that customizes a scheme-adaptive variable mirrors its own value, not the
- * default.
+ * Bakes a build-time theme: leaves out what a stylesheet can't hold, compiles the rest over
+ * the configured variable set (`compile_theme`), and reports what that found. The result is
+ * for `apply_theme_variables`.
  *
- * The theme's variables pass the containment checks first, as
- * `build_variable_graph` applies them: a slot the stylesheet can't hold, or
- * an entry without a plain-identifier name, is reported as a
- * `variable_value_uncontained` error and left out, and the gates and the
- * overlay both see the contained theme - what renders. A theme whose
- * `variables` isn't a list skips containment: the lint reports it as
- * `theme_malformed`, and the theme renders no variables.
+ * It adds these to `diagnostics`:
  *
- * The gates report as warnings, since a theme can knowingly give up a gate:
- * `theme_gate_failed` lists the report's `failures`, worst first, and
- * `theme_gate_unchecked` the inputs the gates couldn't evaluate. For a
- * stanced theme both cover its stanced scheme alone, unless a variable with a
- * `dark` slot splits the two (`ThemeGateReport`). The lint runs over the
- * contained theme and knows the configured set's names, so a slot reported as
- * uncontained isn't reported again and a theme may set a variable of the
- * build's own: each issue is a `theme_lint` diagnostic at the issue's level,
- * so an unknown variable fails a build that throws on errors.
+ * - `variable_value_uncontained`, an error for each part of the theme left out
+ *   (`contain_variable`). The lint and the gates see the theme without it, so they don't
+ *   report it again.
+ * - `theme_lint`, each lint issue at the issue's own level
+ * - `theme_gate_failed` and `theme_gate_unchecked`, which are warnings because a theme can
+ *   knowingly give up a gate
+ * - `theme_waiver_unused`, a warning for the waivers that matched nothing. It's withheld when
+ *   part of the theme was left out or the schema refused it, since such a theme isn't checked
+ *   whole and the waiver may still be needed.
  *
- * The waivers leave out what the build accepts, as `theme_waivers` in
- * `CssOutputOptions` describes: a gate failure by its name, a lint warning by
- * its code. The rest report as without them, and the waivers that matched
- * nothing are one `theme_waiver_unused` warning.
+ * A theme whose `variables` isn't a list renders none, and the lint reports it.
  *
- * @param theme - the configured `theme` option
- * @param variables - the configured variable set the theme overlays
- * @param diagnostics - collects the containment errors, the lint issues, and the gate warnings, when given
- * @param theme_waivers - the gate failures and lint warnings the build accepts
- * @returns the contained wire theme with its mirror
+ * @param theme_waivers - what not to report, as `CssOutputOptions.theme_waivers` describes
+ * @returns the theme without what was left out, the same reference when nothing was, and its
+ *   mirror
  */
 export const bake_theme = (
 	theme: Theme,
@@ -139,19 +127,12 @@ export const bake_theme = (
 };
 
 /**
- * Gates a configured variable set that has no theme to bake, as the bake
- * gates a theme over it: `compile_theme` of an empty theme over the set, so
- * the gates measure each variable that differs from its default or adds one.
- * A retune through a `variables` callback renders as the same retune through
- * `theme` does, so it is gated the same way, as warnings with the subject
- * `variables`; it isn't linted, since a theme is the place a retune is
- * checked by name. A set that only adds variables no gate reads reports
- * nothing. The waivers apply as they do to a theme's gates, and one naming a
- * lint code matches nothing here.
+ * Gates a configured variable set that has no theme to bake, by compiling an empty theme over
+ * it. A retune through the `variables` option gets the same gate warnings as one through
+ * `theme`, identified as `variables`.
  *
- * @param variables - the configured variable set
- * @param diagnostics - collects the gate warnings
- * @param theme_waivers - the gate failures the build accepts
+ * The set isn't linted, so a value outside its knob's range isn't reported, and a waiver that
+ * names a lint code is reported as unused.
  */
 export const gate_configured_variables = (
 	variables: Array<StyleVariable>,
@@ -174,13 +155,15 @@ interface GateReportSubject {
 	subject: string;
 	/** The verbs agreeing with `subject`. */
 	verb: { failed: string; has: string };
-	/** How to fix a failure, which how to accept one completes. */
+	/** How to fix a failure. The message goes on to say how to accept one. */
 	failed_suggestion: string;
 }
 
-// a gate report as warnings: the failures no waiver accepts, worst first, the
-// inputs the gates couldn't evaluate, and the waivers that matched nothing,
-// the lint's included, so this runs after it
+/**
+ * Reports a gate report as warnings: the failures no waiver accepts, worst first, then the
+ * inputs the gates couldn't evaluate, then the waivers that matched nothing. Call it after
+ * reporting the lint, whose waivers count too.
+ */
 const report_gates = (
 	gates: ThemeGateReport,
 	diagnostics: Array<GenerationDiagnostic>,
@@ -240,8 +223,10 @@ const report_gates = (
 
 const round_gate_value = (value: number): string => String(Math.round(value * 1000) / 1000);
 
-// the theme with its variables contained, reporting what's left out - the same
-// reference when nothing is
+/**
+ * The theme without what `contain_variable` leaves out, which it reports. It's the same
+ * reference when nothing is left out.
+ */
 const contain_theme = (theme: Theme, diagnostics?: Array<GenerationDiagnostic>): Theme => {
 	const contained: Array<StyleVariable> = [];
 	let changed = false;
@@ -254,20 +239,16 @@ const contain_theme = (theme: Theme, diagnostics?: Array<GenerationDiagnostic>):
 };
 
 /**
- * Overlays a baked theme onto a resolved variable set, last-wins by name.
+ * Overlays a baked theme onto the configured variables by name (`overlay_style_variable`).
+ * The dependency graph then reads the theme's values like any others, so the variables they
+ * reference ship too.
  *
- * This is how a theme is baked in at build time: the overlaid values flow
- * through the dependency graph like any other, so the variables a theme
- * references are pulled in transitively and the output stays tree-shaken.
- * The overlay follows `render_theme_style`'s order - the stance mirror
- * (minus the names the theme sets), then the theme's own variables (minus
- * any internal name, which a theme can't set). A slot the stylesheet can't
- * hold is dropped before it overlays, as `render_theme_style` drops it, so the
- * value beneath it stays.
+ * As in `render_theme_style`, the mirror goes first, without the names the theme sets. An
+ * internal name in the theme is dropped, and so is a value a stylesheet can't hold, which
+ * leaves the one beneath it.
  *
- * @param variables - the resolved default or custom variables
- * @param theme - the baked theme to overlay (see `bake_theme`), or null/undefined for none
- * @returns the composed variables, or `variables` unchanged when there's no theme
+ * @param theme - from `bake_theme`
+ * @returns `variables` itself when there's no theme
  */
 export const apply_theme_variables = (
 	variables: Array<StyleVariable>,

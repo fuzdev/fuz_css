@@ -1,15 +1,10 @@
 /**
- * The default style variables - the `base` theme's values, and the only
- * declaration of what variable names exist.
+ * The default style variables, as one array, `default_variables`.
  *
- * The module exports a single array, and holds no data of its own: families
- * whose members follow one template are built by loop from the variant lists
- * and value tables in `variable_data.ts` and the emitters in `ramps.ts`, then
- * spread into `default_variables` in place - array order is the order the CSS
- * renders in, so a family's spread sits where its members belong in the
- * cascade. What lives here is the assembly: the loop templates, the units
- * and `calc()` wrappers the tables' unitless numbers get dressed in, and the
- * one-off variables that belong to no family.
+ * A family whose members follow one template is built by loop, from the variant lists and
+ * value tables in `variable_data.ts` or the emitters in `ramps.ts`. What lives here is the
+ * loop templates, the units and `calc()` wrappers that the tables' unitless numbers get, and
+ * the one-off variables that belong to no family.
  *
  * @module
  */
@@ -109,18 +104,23 @@ family builders - the loop templates the uniform families are built from
 
 */
 
-// the stops between a ramp's endpoints; 00/100 are the endpoint knobs themselves
+/**
+ * The stops between a ramp's endpoints. 00 and 100 are the endpoint knobs themselves, except the
+ * shade ramp's 00, which contrast moves (`contrast_intermediate_variables`).
+ */
 const derived_lightness_stops: Array<NumericScaleVariant> = numeric_scale_variants.slice(1, -1);
 
-// a variable rendered per scheme, with a dark slot only when it differs
+/** A variable rendered per scheme, with a dark slot only when it differs. */
 const scheme_variable = (name: string, render: (scheme: ColorScheme) => string): StyleVariable => {
 	const base = render('light');
 	const dark = render('dark');
 	return dark === base ? { name, base } : { name, base, dark };
 };
 
-// a neutral ramp's contrast intermediates: the shade ground moved toward its
-// end, and the curve bent, by the effective contrast (see `contrast_lightness_knobs`)
+/**
+ * A neutral ramp's contrast intermediates: the bent curve, and for the shade ramp the ground
+ * moved toward its end (`contrast_lightness_knobs`). The palette has none.
+ */
 const contrast_intermediate_variables = (family: RampFamily): Array<StyleVariable> =>
 	family === 'palette'
 		? []
@@ -136,8 +136,10 @@ const contrast_intermediate_variables = (family: RampFamily): Array<StyleVariabl
 				{ name: to_lightness_curve_name(family), base: render_contrast_curve_css(family) }
 			];
 
-// a lightness ramp's endpoint/curve knobs, its contrast intermediates, then
-// its derived stops
+/**
+ * A lightness ramp's endpoint and curve knobs, its contrast intermediates, the bound of its
+ * contrast floor (none for the shade ramp), then its derived stops.
+ */
 const lightness_ramp_variables = (family: RampFamily): Array<StyleVariable> => {
 	const knobs = LIGHTNESS_KNOBS[family];
 	return [
@@ -175,8 +177,10 @@ const lightness_ramp_variables = (family: RampFamily): Array<StyleVariable> => {
 	];
 };
 
-// the full stop scale for one hue slot - a palette letter's stops take the
-// `palette_` prefix (`palette_a_50`), an intent's are bare (`accent_50`)
+/**
+ * The full stop scale for one hue slot. A palette letter's stops take the `palette_` prefix
+ * (`palette_a_50`), and an intent's are bare (`accent_50`).
+ */
 const ramp_color_variables = (slot: PaletteVariant | IntentVariant): Array<StyleVariable> => {
 	const prefix = (palette_variants as ReadonlyArray<string>).includes(slot) ? 'palette_' : '';
 	return numeric_scale_variants.map((stop) => ({
@@ -185,12 +189,11 @@ const ramp_color_variables = (slot: PaletteVariant | IntentVariant): Array<Style
 	}));
 };
 
-// whether a font size is a fitted literal in `FONT_SIZES`, rather than a step
-// above `md` the CSS derives
+/** Whether a font size is a fitted literal, rather than a step above `md` the CSS derives. */
 const is_fitted_font_size = (size: string): size is keyof typeof FONT_SIZES =>
 	Object.hasOwn(FONT_SIZES, size);
 
-// a neutral (shade/text) scale, riding the palette's chroma shape
+/** A neutral (shade or text) color scale, which shares the palette's chroma shape. */
 const neutral_scale_variables = (family: Exclude<RampFamily, 'palette'>): Array<StyleVariable> =>
 	numeric_scale_variants.map((stop) => ({
 		name: `${family}_${stop}`,
@@ -204,8 +207,7 @@ colors
 The color system is derived: the hue knobs plus a handful of curve knobs
 produce every palette/shade/text stop at computed-value time in pure CSS.
 The fitted default knob values, the formulas, and the CSS emitters live in
-`ramps.ts`; tests gate the
-defaults for gamut, ramp monotonicity, and contrast.
+`ramps.ts`.
 
 Layers, each derivable from the one above: curve knobs → private ramp
 intermediates (`--_palette_lightness_50`, `--_palette_chroma_50`) → color
@@ -214,7 +216,7 @@ the knobs and may pin a color stop; the intermediates aren't settable.
 
 */
 
-// what each intent hue colors, the summary its knob carries
+/** What each intent hue colors, the summary its knob carries. */
 const intent_hue_summaries: Record<IntentVariant, string> = {
 	accent: 'links, focus, selection, selected states',
 	positive: 'success affordances',
@@ -225,16 +227,12 @@ const intent_hue_summaries: Record<IntentVariant, string> = {
 
 const slot_chroma_summary = "the slot's chroma multiplier under the global chroma_scale";
 
-/*
-
-darken/lighten - non-adaptive alpha overlays
-
-Color-scheme-agnostic overlays for consistent darkening/lightening regardless of
-light or dark mode. Use for backdrops, overlays, and demo backgrounds that need
-consistent contrast. Unlike the adaptive shade scale, these don't flip.
-
-*/
-
+/**
+ * The `darken_*` or `lighten_*` alpha overlays, which are the same in both color schemes. Use
+ * them for backdrops and demo backgrounds that shouldn't flip as the shade scale does.
+ *
+ * @param rgb - a six-digit hex color, which each stop appends its alpha byte to
+ */
 const overlay_variables = (family: 'darken' | 'lighten', rgb: string): Array<StyleVariable> =>
 	numeric_scale_variants.map((stop) => ({
 		name: `${family}_${stop}`,
@@ -243,19 +241,15 @@ const overlay_variables = (family: 'darken' | 'lighten', rgb: string): Array<Sty
 		summary: `${Math.round(overlay_alpha(stop) * 100)}%`
 	}));
 
-/*
-
-ink/paper - adaptive alpha overlays
-
-Color-scheme-adaptive overlays that swap direction per color scheme:
-- ink = a wash toward the text color (darkens in light mode, lightens in dark mode)
-- paper = a wash toward the ground (lightens in light mode, darkens in dark mode)
-
-Use for subtle backgrounds that work in both color schemes without explicit conditionals.
-These stack when nested (alpha accumulates), unlike the opaque shade scale.
-
-*/
-
+/**
+ * The `ink_*` or `paper_*` alpha overlays, which swap direction with the color scheme:
+ *
+ * - ink is a wash toward the text color. It darkens in light mode and lightens in dark mode.
+ * - paper is a wash toward the ground, the reverse
+ *
+ * Use them for subtle backgrounds that work in both schemes. They stack when nested, as alpha
+ * accumulates, unlike the opaque shade scale.
+ */
 const adaptive_overlay_variables = (family: 'ink' | 'paper'): Array<StyleVariable> => {
 	const toward = family === 'ink' ? 'darken' : 'lighten';
 	const away = family === 'ink' ? 'lighten' : 'darken';
@@ -294,8 +288,11 @@ const shadow_variables = (size: ShadowSizeVariant): Array<StyleVariable> => {
 	];
 };
 
-// the inset direction flips per color scheme so the highlight always reads as
-// lit from above; `active` is `hover` inverted, pressing the button inward
+/**
+ * A raised button's shadow, lit from above in both color schemes. The edges swap between the
+ * schemes because the umbra and the highlight do: the umbra is black in light and pale in
+ * dark. `button_shadow_active` takes the hover slots swapped, which presses the button inward.
+ */
 const button_shadow_slots = (
 	size: ShadowSizeVariant,
 	alpha: NumericScaleVariant
@@ -313,8 +310,15 @@ const button_shadow_slots = (
 const button_shadow_hover_slots = button_shadow_slots('sm', '40');
 
 /**
- * These are implicitly the variables for the `base` theme.
- * See also the empty `variables` array of the `base` theme in `themes/base.ts`.
+ * Every style variable that has a default on the root, with that default. The internal ones
+ * (`INTERNAL_VARIABLE_NAME_MATCHER`) are here too. The `base` theme sets nothing, so these are
+ * its values.
+ *
+ * The styles also read some variables that aren't here: the contextual hooks (`style_hooks`)
+ * and the hook knobs (`theme_knob_hook_names`).
+ *
+ * `theme.css` lists the variables in this order, which has no effect on the cascade because
+ * each name comes once.
  */
 export const default_variables: Array<StyleVariable> = [
 	// hue knobs - OKLCH hue angles; equal lightness/chroma across hues makes rotation safe
@@ -326,7 +330,7 @@ export const default_variables: Array<StyleVariable> = [
 
 	// per-slot chroma-character knobs - each multiplies its slot's chroma under
 	// the global chroma_scale, so the slot's character holds at any global
-	// setting; at or below 1 stays inside sRGB, above 1 knowingly clips
+	// setting; colors stay inside sRGB while the product of the two is at most 1
 	...palette_variants.map((letter) => ({
 		name: `palette_${letter}_chroma_scale`,
 		base: String(PALETTE_CHROMA_MULTIPLIERS[letter]),
@@ -346,8 +350,8 @@ export const default_variables: Array<StyleVariable> = [
 
 	/*
 
-	neutral intent knobs - the temperature of every surface, text, border, and
-	shadow; the neutral is an intent whose scales are shade_* and text_* rather
+	neutral intent knobs - the temperature of the surfaces, text, and borders,
+	and of the tinted shadow colors; the neutral is an intent whose scales are shade_* and text_* rather
 	than a neutral_00-100 family
 
 	*/
@@ -370,7 +374,9 @@ export const default_variables: Array<StyleVariable> = [
 	contrast - one knob over the neutral ramps: the ground stretches toward its
 	end and the shade and text curves bend, by the larger of the theme's
 	`--contrast` and the OS preference input the `prefers-contrast: more`
-	mapping sets; the palette is untouched (see `contrast_lightness_knobs`)
+	mapping sets (see `contrast_lightness_knobs`); the palette moves only at
+	stops 60 to 95, where its rising contrast floor passes the ramp (see
+	`CONTRAST_FLOORS`)
 
 	*/
 	{
@@ -381,7 +387,7 @@ export const default_variables: Array<StyleVariable> = [
 	},
 	// the OS preference input, set only by `style.css`'s `prefers-contrast` mapping
 	{ name: CONTRAST_PREFERENCE_NAME, base: '0' },
-	// the effective contrast the neutral lightness intermediates read
+	// the effective contrast (`effective_contrast`)
 	{ name: CONTRAST_NAME, base: render_contrast_css() },
 	// the ground lightness full contrast reaches, clamped to the ground so the
 	// stretch only moves toward the scheme's extreme
@@ -466,9 +472,8 @@ export const default_variables: Array<StyleVariable> = [
 
 	shade scale - the primary system for backgrounds and surfaces
 
-	Derived from the shade lightness knobs (see ramps.ts): a pow ramp, since
-	uniform OKLCH lightness steps are perceptually even and need no
-	compositing compensation.
+	Derived from the shade lightness knobs (see ramps.ts): a pow ramp, whose
+	curve holds the near-ground stops close to the page.
 
 	*/
 	// Untinted adaptive extremes
@@ -501,8 +506,8 @@ export const default_variables: Array<StyleVariable> = [
 	intent: the hue is `--hue_neutral` and the chroma derives from
 	`--neutral_chroma` (borders carry a stronger tint than surfaces, hence the
 	multiplier), so grayscale and retinted themes reshape borders in the same
-	move as everything else. The lightness sits mid-ramp as its own pinnable
-	knob. Higher alpha in dark mode compensates for lower perceived contrast.
+	move as everything else. The lightness is its own pinnable knob. Higher alpha
+	in dark mode compensates for lower perceived contrast.
 
 	*/
 	{
@@ -526,12 +531,11 @@ export const default_variables: Array<StyleVariable> = [
 
 	/*
 
-	text colors - flipped scale where low numbers = subtle, high numbers = bold
+	text colors - low numbers = subtle, high numbers = bold
 
 	Derived from the text lightness knobs (see ramps.ts).
 
 	*/
-	/* text colors don't use alpha because it affects performance too much */
 
 	// Untinted text extremes (parallel to shade_min/shade_max)
 	{ name: 'text_min', base: '#fff', dark: '#000' },
@@ -543,8 +547,7 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'text_disabled', base: 'var(--text_40)' },
 
 	/* decoration */
-	// hook on the page background (`:root`) for gradient skies, vignettes, and
-	// textures - the minimal decoration channel themes kept hitting walls on
+	// on the page background (`:root`), for gradient skies, vignettes, and textures
 	{ name: 'background_image', base: 'none' },
 
 	/* fonts */
@@ -615,7 +618,7 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'link_decoration_hover', base: 'underline' },
 	{ name: 'link_color_selected', base: 'var(--text_color)' },
 	// a translucent accent tint near each scheme's ground, following the accent
-	// intent and every ramp knob, and holding body text at AA (`gate_theme`)
+	// intent and every palette knob, and holding body text at AA (`gate_theme`)
 	{
 		name: 'selection_color',
 		base: render_selection_color_css('light'),

@@ -1,10 +1,5 @@
 /**
- * WCAG 2.x relative luminance and contrast ratio.
- *
- * Design-time and test use only, like the OKLCH conversions from
- * `@fuzdev/fuz_util/oklch.ts` - these power the contrast gates that assert
- * readable default pairings (body text on surfaces, links, focus outlines)
- * across the derived palette.
+ * WCAG 2.x relative luminance and contrast ratio, for opaque sRGB colors.
  *
  * @module
  */
@@ -12,7 +7,8 @@
 import { srgb_component_to_linear, type RgbUnit } from '@fuzdev/fuz_util/oklch.ts';
 
 /**
- * Computes WCAG 2.x relative luminance of a gamma-encoded sRGB color.
+ * Computes the WCAG 2.x relative luminance of a gamma-encoded sRGB color, from 0 for black to
+ * 1 for white.
  */
 export const srgb_relative_luminance = ([r, g, b]: RgbUnit): number =>
 	0.2126 * srgb_component_to_linear(r) +
@@ -20,8 +16,9 @@ export const srgb_relative_luminance = ([r, g, b]: RgbUnit): number =>
 	0.0722 * srgb_component_to_linear(b);
 
 /**
- * Computes the WCAG 2.x contrast ratio between two gamma-encoded sRGB colors,
- * in [1, 21] regardless of argument order.
+ * Computes the WCAG 2.x contrast ratio between two gamma-encoded sRGB colors, in [1, 21]
+ * regardless of argument order. Clamp a color outside sRGB first, since it can take the ratio
+ * out of that range.
  */
 export const wcag_contrast_ratio = (a: RgbUnit, b: RgbUnit): number => {
 	const la = srgb_relative_luminance(a);

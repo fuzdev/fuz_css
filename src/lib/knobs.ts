@@ -1,24 +1,16 @@
 /**
- * The theme knob catalog: typed metadata for the style variables a theme is
- * expected to set, keyed by variable name.
+ * The theme knob catalog: the style variables a theme is expected to set, each with what
+ * an editor or the lint needs to know about it (`ThemeKnob`).
  *
- * This is a side catalog over `variables.ts` - `StyleVariable` stays the
- * authored and rendered value form, and the catalog adds the metadata that
- * value form can't carry: what kind of value a knob takes (which widget edits
- * it), which axis of the theme space it moves, and how much leverage it has
- * (its control size in the editor). Defaults and base/dark slots are not
- * duplicated here - join against `default_variables` by name.
+ * It lists the inputs that the color ramps and the scales derive from, roles that the
+ * styles read directly, such as `border_color` and `font_family`, and tokens a theme may pin
+ * one at a time, like the space and radius steps. A theme may set any other public variable too,
+ * a color stop included, but `lint_theme` checks a value's type and range only for the
+ * variables listed here.
  *
- * It holds the inputs the color ramps and scales derive from, roles the
- * styles read directly (`border_color`, `font_family`), and tokens a theme
- * may pin one at a time, like the space, radius, border width, line height,
- * and duration steps. A theme may set any other public variable too, a color
- * stop included, but with no metadata here `lint_theme` checks its name and
- * not its value. The contextual hooks have their own catalog in
- * `style_hooks.ts`. A catalog entry may be a hook (`hook: true`) consumed by
- * `style.css` with per-site fallbacks rather than a declared variable - it
- * exists here so themes can set it without tripping the no-invented-variables
- * check.
+ * The default values are in `default_variables`, by the same names, except a `hook` knob's,
+ * which has none. The contextual hooks,
+ * which are set on an element rather than by a theme, are in `style_hooks.ts`.
  *
  * @module
  */
@@ -34,10 +26,10 @@ import {
 } from './variable_data.ts';
 
 /**
- * Matches a `var(--hue_X)` palette-letter binding, capturing the letter -
- * the value form `bindable` hue knobs default to. It accepts the whitespace
- * the gates and the lint do when they follow a binding, so a value the gates read
- * as bound to a letter reads that way here too.
+ * Matches a value that is exactly `var(--hue_X)` for a palette letter, capturing the
+ * letter. The `bindable` knobs default to this form. It accepts the same whitespace as
+ * `VAR_MATCHER` does on a trimmed value, so a binding to a letter that the gates follow
+ * matches here too.
  */
 export const HUE_BINDING_MATCHER: RegExp = new RegExp(
 	String.raw`^\s*var\(\s*--hue_(${palette_variants.join('|')})\s*\)\s*$`,
@@ -49,22 +41,22 @@ const palette_knob_names: ReadonlySet<string> = new Set(
 );
 
 /**
- * Whether a variable is a palette knob: a letter hue (`hue_a`) or a letter's
- * chroma multiplier (`palette_a_chroma_scale`).
+ * Whether a variable is a palette knob: a letter's hue (`hue_a`) or its chroma multiplier
+ * (`palette_a_chroma_scale`). An intent's hue (`hue_accent`) isn't one, since it binds a
+ * letter without moving it.
  *
- * This is the line in the registry's policy. The letters are a vocabulary that
- * content picks from by color, so a theme in `default_themes` never moves one
- * and an app can offer it whatever hues its content uses. Every other knob,
- * the intent bindings (`hue_accent`) included, is open to a registry theme,
- * and a theme that does set a palette knob ships as an exemplar.
+ * Content picks a letter by its color, so no theme in `default_themes` sets a palette
+ * knob.
  *
- * @param name - the variable name without its leading `--`
+ * @param name - without the leading `--`
  */
 export const is_palette_knob = (name: string): boolean => palette_knob_names.has(name);
 
-// the border-style keywords the shape knobs offer; `inset`/`outset` derive
-// their light and dark edges from the border color, which is what makes a
-// beveled raised/pressed pair expressible
+/**
+ * The border styles the shape knobs offer. `inset` and `outset` derive their light and dark
+ * edges from the border color, so a theme can pair them for a beveled button, raised at
+ * rest and sunken when pressed.
+ */
 const BORDER_STYLE_VALUES = [
 	'solid',
 	'dashed',
@@ -78,31 +70,30 @@ const BORDER_STYLE_VALUES = [
 ];
 
 /**
- * The value kind of a knob, determining the editor widget and how the value
- * validates. `text` is the unenriched fallback kind.
+ * The kind of value a knob takes, which decides its editor widget and how `lint_theme`
+ * checks the value. For a `color`, `font_stack`, `shadow`, or `text` it checks only what the
+ * schema does. `text` is for a value that fits no other kind.
  */
 export type KnobKind =
 	| 'hue' // OKLCH hue angle in degrees
 	| 'number' // unitless scalar (multipliers, curves, chroma, weights)
 	| 'percent'
 	| 'length' // CSS length like '0.8rem'
-	| 'time' // CSS time in seconds like '0.2s'
+	| 'time' // CSS time like '0.2s' or '200ms'
 	| 'color'
 	| 'font_stack'
 	| 'enum'
 	| 'shadow' // box-shadow value list
 	| 'text';
 
-/**
- * The axis of the theme-space taxonomy a knob moves.
- */
+/** The part of a theme's look that a knob changes, which an editor groups knobs by. */
 export type KnobAxis =
 	'color' | 'shape' | 'density' | 'depth' | 'typography' | 'motion' | 'decoration';
 
 /**
- * Leverage tier: how much of the system a knob reshapes, which the editor
- * renders as control size through the matching `sized_*` composite (`lg`
- * headline knobs down to `sm` escape hatches).
+ * How much of the system a knob reshapes, from `lg` for a headline knob to `sm` for one
+ * detail or token. The names match the `sized_*` composites, so an editor can size a
+ * knob's control by them.
  */
 export type KnobLeverage = 'lg' | 'md' | 'sm';
 
@@ -112,26 +103,25 @@ export interface ThemeKnob {
 	axis: KnobAxis;
 	leverage: KnobLeverage;
 	/**
-	 * The safe envelope for scalar kinds - editor sliders clamp to it, while
-	 * direct numeric entry may exceed it knowingly.
+	 * The range an editor's slider spans, for the `hue`, `number`, `percent`, and `time`
+	 * kinds: in degrees for a `hue`, percent for a `percent`, and seconds for a `time`. A theme may exceed it
+	 * knowingly, so `lint_theme` only warns.
 	 */
 	range?: [number, number];
+	/** The slider's step, in the units of `range`. */
 	step?: number;
 	/** Allowed values for the `enum` kind. */
 	values?: Array<string>;
 	/**
-	 * True for knobs consumed by `style.css` via `var()` fallbacks instead of
-	 * being declared in `default_variables`. Only for knobs whose fallbacks
-	 * differ per site, so no single declared default exists -
-	 * `heading_font_weight`, whose per-tier fallbacks give way to one weight when
-	 * set, and which `.heading` reads with none, inheriting while unset.
+	 * Whether the knob is read without being declared in `default_variables`, because no
+	 * one default fits everywhere it's read. While `heading_font_weight` is unset, each
+	 * heading tier falls back to its own weight and `.heading` inherits.
 	 */
 	hook?: boolean;
 	/**
-	 * True for hue knobs whose default is a palette-letter binding
-	 * (`var(--hue_X)`) - the intent and neutral hues. Editors render these as
-	 * a letter picker with a custom-angle escape, and edits may write either a
-	 * binding or a literal angle.
+	 * Whether the default is a binding to a palette letter (`var(--hue_X)`), as it is for
+	 * the intent and neutral hues. An editor can offer the letters for these, as well as an
+	 * angle.
 	 */
 	bindable?: boolean;
 }
@@ -146,8 +136,10 @@ const hue = (name: StyleVariableName, leverage: KnobLeverage, bindable = false):
 	...(bindable ? { bindable } : null)
 });
 
-// a slot chroma multiplier: [0, 1] is the safe envelope (1 = inside sRGB at
-// every hue); direct entry above 1 knowingly clips, like the global chroma_scale
+/**
+ * A palette letter's chroma multiplier. The range stops at 1 because a letter's colors stay
+ * in sRGB while its multiplier times `chroma_scale` is at most 1.
+ */
 const chroma_multiplier = (name: StyleVariableName): ThemeKnob => ({
 	name,
 	kind: 'number',
@@ -157,7 +149,6 @@ const chroma_multiplier = (name: StyleVariableName): ThemeKnob => ({
 	step: 0.01
 });
 
-// an escape-hatch-leverage CSS length token, pinnable under its family's scale knob
 const length_knob = (name: StyleVariableName, axis: KnobAxis): ThemeKnob => ({
 	name,
 	kind: 'length',
@@ -193,8 +184,8 @@ const lightness_ramp = (family: string): Array<ThemeKnob> => [
 ];
 
 /**
- * The theme knobs in editor display order: by axis, high leverage first,
- * with the palette knobs (`is_palette_knob`) last within the color axis.
+ * The theme knobs in the order an editor shows them: by axis, as `theme_knob_axes` orders
+ * them, with the palette knobs (`is_palette_knob`) last in the color axis.
  */
 export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	// color - the leverage core
@@ -284,7 +275,6 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		step: 0.01
 	},
 	{
-		// mid-ramp so borders read against both the page background and fills
 		name: 'border_color_lightness',
 		kind: 'number',
 		axis: 'color',
@@ -303,11 +293,12 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		step: 0.001
 	},
 	{
-		// the role every default border paints through - by default `shade_30`
+		// the role the default borders paint through, except on `hr` and table
+		// rows - by default `shade_30`
 		// mixed a quarter of the way toward `shade_50`, all the way as contrast
 		// rises to the high value; repoint it at another stop
 		// (or a text stop, for opaque high-contrast rules) to move them all. A
-		// repointed border is the theme's own and doesn't follow `--contrast`
+		// repointed border no longer shifts to a stronger stop as contrast rises
 		name: 'border_color',
 		kind: 'color',
 		axis: 'color',
@@ -323,7 +314,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	},
 	{
 		// the embedded `.panel`'s fill, translucent ink by default so panels
-		// stack; an opaque value makes a card (white on a tinted page)
+		// stack; an opaque value makes a card (white on a tinted page).
 		// Authored, body, muted, and colored text are gated on it
 		name: 'panel_fill',
 		kind: 'color',
@@ -379,7 +370,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		leverage: 'md'
 	},
 	{
-		// buttons and form fields (not checkboxes), apart from the surface tiers
+		// buttons and form fields (not checkboxes or radios), apart from the surface tiers
 		name: 'control_radius',
 		kind: 'length',
 		axis: 'shape',
@@ -585,9 +576,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	{ name: 'background_image', kind: 'text', axis: 'decoration', leverage: 'md' }
 ];
 
-/**
- * The theme-space axes in editor display order, with display titles.
- */
+/** The theme-space axes in editor display order, with display titles. */
 export const theme_knob_axes: ReadonlyArray<{ axis: KnobAxis; title: string }> = [
 	{ axis: 'color', title: 'Color' },
 	{ axis: 'shape', title: 'Shape' },
@@ -598,18 +587,11 @@ export const theme_knob_axes: ReadonlyArray<{ axis: KnobAxis; title: string }> =
 	{ axis: 'decoration', title: 'Decoration' }
 ];
 
-/**
- * The catalog indexed by variable name.
- */
 export const theme_knob_by_name: ReadonlyMap<string, ThemeKnob> = new Map(
 	theme_knobs.map((k) => [k.name, k])
 );
 
-/**
- * Names of hook knobs - consumed by `style.css` via fallbacks, not declared
- * in `default_variables`. The lint unions these with the declared
- * variable names.
- */
+/** The names of the `ThemeKnob.hook` knobs, which `default_variables` doesn't declare. */
 export const theme_knob_hook_names: ReadonlySet<string> = new Set(
 	theme_knobs.filter((k) => k.hook).map((k) => k.name)
 );

@@ -1,8 +1,6 @@
 /**
- * The shape of a declared shadow variable: a geometry token, then a shadow
- * color mixed down to a step of the alpha ramp. Kept in a leaf module with
- * type-only imports so a theme module can author shadows without pulling the
- * variable data into a runtime chunk.
+ * Renders the shadows that theme variables hold. It imports only types, so that a theme
+ * module can author shadows without pulling the variable data into a runtime chunk.
  *
  * @module
  */
@@ -17,8 +15,6 @@ import type {
 /**
  * Where a shadow falls: `shadow` centered on the element, `shadow_top` and
  * `shadow_bottom` cast to one side, and the `inset` twins drawn inside it.
- * Derived from `shadow_variant_prefixes`, the vocabulary the geometry tokens
- * are emitted from.
  */
 export type ShadowShape = (typeof shadow_variant_prefixes)[number] extends infer TPrefix
 	? TPrefix extends `${infer TShape}_`
@@ -27,20 +23,14 @@ export type ShadowShape = (typeof shadow_variant_prefixes)[number] extends infer
 	: never;
 
 /**
- * Renders one `box-shadow` layer from the shadow tokens, for a declared
- * shadow variable like `--button_shadow` or `--panel_shadow`. Join several
- * with `, ` to stack them.
+ * Renders one `box-shadow` layer from the shadow tokens, as the value of a variable like
+ * `--button_shadow` or `--panel_shadow`. Join several with `, ` to stack them.
  *
- * The color is named outright, not read through the contextual
- * `--shadow_color` the `.shadow_*` classes set: a custom property's `var()`s
- * substitute against the element that declares it, and theme variables are
- * declared on `:root`, so that indirection would only ever see its fallback.
+ * The color is named outright rather than read from `--shadow_color`, which the shadow color
+ * classes set on an element. A `var()` in a theme's variable resolves where the theme
+ * declares it, on the root or a `.dark` or `.light` section, not on that element.
  *
- * @param shape - where the shadow falls
- * @param size - the geometry step
- * @param color - the semantic shadow color, as in `--shadow_color_umbra`
- * @param alpha - the step of the shadow alpha ramp, scaled by `--shadow_alpha_scale`
- * @returns the layer as a CSS value
+ * @param alpha - the stop of `--shadow_alpha_NN`, which `--shadow_alpha_scale` multiplies
  */
 export const render_shadow_css = (
 	shape: ShadowShape,

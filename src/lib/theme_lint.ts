@@ -1,8 +1,6 @@
 /**
- * `lint_theme`, the structural lint for themes: the `Theme` schema, known
- * variable names, and advisory type/range warnings for the knob-tier
- * variables, plus the ramp-endpoint and accent-separation lints, read through
- * the resolution core in `theme_resolver.ts`.
+ * `lint_theme`, which checks a theme's shape, its variable names, and the values of its
+ * knobs. Contrast and the other accessibility gates are `gate_theme`'s.
  *
  * @module
  */
@@ -26,10 +24,8 @@ import {
 } from './theme_resolver.ts';
 
 /**
- * A structural lint finding. `error` marks a broken theme (bad shape, unknown
- * variable); `warning` is advisory (a value that likely isn't what the
- * author meant, like one outside its knob's safe range). `ThemeLintCode` lists
- * the checks.
+ * A problem `lint_theme` found. An `error` marks a broken theme, and a `warning` is advisory:
+ * something that likely isn't what the author meant. `ThemeLintCode` lists the checks.
  */
 export interface ThemeLintIssue {
 	level: 'error' | 'warning';
@@ -39,12 +35,15 @@ export interface ThemeLintIssue {
 	 */
 	code: ThemeLintCode;
 	message: string;
+	/**
+	 * The variable at fault, absent when a malformed part has no name. For
+	 * `accent_on_status_hue` it's `hue_accent`, which the theme may not set.
+	 */
 	variable?: string;
 }
 
 /**
- * The check behind a `ThemeLintIssue`, one per check. The schema's refusals
- * are the two `*_malformed` codes, told apart by where the refused path lands.
+ * The check behind a `ThemeLintIssue`. The two `*_malformed` codes are the schema's refusals.
  */
 export type ThemeLintCode =
 	/**
@@ -54,7 +53,7 @@ export type ThemeLintCode =
 	| 'theme_malformed'
 	/** Error: the schema refuses a variable entry - its shape, an internal name, or a slot value. */
 	| 'variable_malformed'
-	/** Error: a name that is no declared variable or hook knob. */
+	/** Error: a name that is no declared variable, hook knob, or variable of the configured set. */
 	| 'variable_unknown'
 	/** Warning: a contextual hook, which a theme is the wrong place to set. */
 	| 'variable_hook'
@@ -66,7 +65,7 @@ export type ThemeLintCode =
 	 * dark, so the one value flattens the dark ramp.
 	 */
 	| 'endpoint_base_only'
-	/** Warning: a knob value outside its safe range. */
+	/** Warning: a knob value outside its `ThemeKnob.range`. */
 	| 'value_out_of_range'
 	/** Warning: a knob value of the wrong form for its kind, or a length missing its unit. */
 	| 'value_invalid'
@@ -74,25 +73,25 @@ export type ThemeLintCode =
 	| 'accent_on_status_hue';
 
 /**
- * The variable names a theme may set: the declared defaults plus the hook
- * knobs `style.css` consumes through `var()` fallbacks, leaving out the
- * internal ramp intermediates (`INTERNAL_VARIABLE_NAME_MATCHER`). The
- * authoring-side companion to `lint_theme`, for tooling that completes or
- * checks names before a theme is assembled.
+ * The names of the fuz_css variables a theme may set: the declared defaults, without the
+ * internal ones (`INTERNAL_VARIABLE_NAME_MATCHER`), and the hook knobs
+ * (`theme_knob_hook_names`). For tooling that completes or checks names before a theme is
+ * assembled. A build can configure more (`LintThemeOptions`).
  */
 export const known_theme_variable_names: ReadonlySet<string> = new Set([
 	...default_variables.flatMap((v) => (INTERNAL_VARIABLE_NAME_MATCHER.test(v.name) ? [] : v.name)),
 	...theme_knob_hook_names
 ]);
 
-// the internal intermediates, so the public spelling a theme may still use
-// for one gets a pointer to the knobs rather than a bare unknown
+/**
+ * The internal names, so that a theme which spells one without its underscore gets a pointer
+ * to the knobs.
+ */
 const internal_variable_names: ReadonlySet<string> = new Set(
 	default_variables.flatMap((v) => (INTERNAL_VARIABLE_NAME_MATCHER.test(v.name) ? v.name : []))
 );
 
-// the names a theme may set over a configured set: the shipped ones plus the
-// set's own, internal intermediates left out
+/** The names a theme may set over a configured set: the shipped ones and the set's public ones. */
 const to_known_names = (variables: Array<StyleVariable> | undefined): ReadonlySet<string> => {
 	if (!variables) return known_theme_variable_names;
 	const known = new Set(known_theme_variable_names);
@@ -110,11 +109,11 @@ const to_known_names = (variables: Array<StyleVariable> | undefined): ReadonlySe
 const PERCENT_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})%$`, 'u');
 const TIME_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})(s|ms)$`, 'u');
 
-// what an unknown name with no near one is told: the names a theme may set
+/** What the message for an unknown name says when no known name is close to it. */
 const UNKNOWN_VARIABLE_DETAIL =
 	" - a theme sets fuz_css's variables and those the build configures in `variables`";
 
-// length knobs read inside `max()`, where even 0 needs a unit
+/** Length knobs read inside `max()`, where even 0 needs a unit. */
 const UNIT_REQUIRED_LENGTHS: ReadonlySet<string> = new Set(['border_radius_min']);
 
 const lint_knob_value = (
@@ -234,11 +233,11 @@ const lint_knob_value = (
 	return issues;
 };
 
-// maps one schema issue onto a `ThemeLintIssue`, naming the variable it landed on
-// when the path points into `variables` - the schema reports
-// the whole theme at once, so the path is what carries the location. An
-// unknown key is reported at the object holding it, naming the key, and a
-// failure with no text of fuz_css's own reads as what was expected and received
+/**
+ * Maps a schema issue to a `ThemeLintIssue`. The issue's path says which variable it's in, if
+ * any. An unknown key is reported at the object that holds it. A failure with no message of
+ * fuz_css's own reads as what was expected and what was received.
+ */
 const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue => {
 	let { path } = issue;
 	let message: string;
@@ -278,41 +277,29 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue =>
 	};
 };
 
-/**
- * Options for `lint_theme`.
- */
 export interface LintThemeOptions {
 	/**
-	 * The variable set the theme overlays, when it isn't the defaults - a
-	 * build's configured `variables`. Its names a theme may set join the
-	 * shipped ones, so a theme setting a variable of the build's own isn't
-	 * an unknown name; the internal intermediates stay out. The
-	 * `endpoint_base_only` check reads the set's values too: a base that
-	 * references one resolves through it, and a dark value it gives a ramp's
-	 * end is the default the message names.
+	 * The variable set that the theme overlays, when it isn't the defaults, such as a build's
+	 * configured `variables`. A theme may then set the set's public names too.
+	 *
+	 * Of the checks that compare values, `endpoint_base_only` reads the set's values, and
+	 * `accent_on_status_hue` doesn't: a hue that the set changes is read at its default, and
+	 * one that references a variable of the set isn't checked.
 	 */
 	variables?: Array<StyleVariable>;
 }
 
 /**
- * Lints a theme's structure: the `Theme` schema (errors), a known name per
- * variable (errors, with a warning instead for a contextual hook from
- * `style_hooks.ts`, which a theme shouldn't set), and advisory type/range
- * warnings for the knob-tier variables. Two more warnings read the theme as a
- * whole: an end of a lightness ramp set for both schemes at once, and an
- * accent hue within `ACCENT_STATUS_HUE_SEPARATION` of a status hue.
- * The value checks are advisory and never an error. An empty array means the
- * theme is structurally valid.
+ * Lints a theme by the checks that `ThemeLintCode` lists. The result is empty when they find
+ * nothing.
  *
- * A shape failure returns on its own: the knob lint reads values the schema
- * hasn't vouched for, so it runs only over a theme that parsed. Takes
- * `unknown` so untrusted input (a theme restored from storage, a pasted
- * object) needs no cast to be checked. An unknown name's message suggests
- * the nearest known one when one is close, and otherwise says which names a
- * theme sets.
+ * Any value can be passed, so untrusted input needs no cast. When the `Theme` schema refuses
+ * it, the schema's errors are the whole result, because the other checks read what the schema
+ * vouches for.
  *
- * @param theme - the theme to lint, untrusted
- * @param options - the variable set the theme overlays, when it isn't the defaults
+ * Only the value of a knob (`theme_knobs`) is checked for its type and range, and not when it is
+ * exactly `var(--x)` or `calc(var(--x) * <number>)`. A reference to a variable that doesn't exist
+ * isn't reported.
  */
 export const lint_theme = (
 	theme: unknown,
@@ -382,8 +369,10 @@ export const lint_theme = (
 	return issues;
 };
 
-// both ends of each lightness ramp, the knobs whose default is at opposite
-// extremes in the two schemes
+/**
+ * Both ends of each lightness ramp, the knobs whose default is at opposite extremes in the
+ * two schemes.
+ */
 const RAMP_ENDPOINT_NAMES: ReadonlySet<string> = new Set(
 	Object.keys(LIGHTNESS_KNOBS).flatMap((family) => [
 		`${family}_lightness_00`,
@@ -391,9 +380,10 @@ const RAMP_ENDPOINT_NAMES: ReadonlySet<string> = new Set(
 	])
 );
 
-// the endpoint lint: a base slot applies in both schemes, so an end of a ramp
-// set by its base alone puts the dark ramp's end at the light one's extreme. A
-// stance renders the one appearance, so there a base alone is the way to author
+/**
+ * The `endpoint_base_only` check. A single-scheme theme is exempt, since a base alone is how
+ * it's authored.
+ */
 const lint_ramp_endpoints = (
 	theme: Theme,
 	variables: Array<StyleVariable> | undefined
@@ -428,8 +418,10 @@ const lint_ramp_endpoints = (
 	return issues;
 };
 
-// a configured set as a build renders it: each name's last entry, with only
-// the slots a stylesheet can hold, since the set may be untyped data
+/**
+ * A configured set as a build renders it: each name's last entry, with only the slots a
+ * stylesheet can hold. The set may be untyped data.
+ */
 const to_configured_by_name = (
 	variables: Array<StyleVariable> | undefined
 ): Map<string, StyleVariable> => {
@@ -443,7 +435,7 @@ const to_configured_by_name = (
 	return configured;
 };
 
-// a theme's variables by name, a repeated name merged slot by slot as it renders
+/** A theme's variables by name, a repeated name merged slot by slot as it renders. */
 const merge_repeated_names = (variables: Array<StyleVariable>): Map<string, StyleVariable> => {
 	const merged: Map<string, StyleVariable> = new Map();
 	for (const { name, base, dark } of variables) {
@@ -454,20 +446,20 @@ const merge_repeated_names = (variables: Array<StyleVariable>): Map<string, Styl
 };
 
 /**
- * How far in degrees the accent hue has to sit from each status hue before
- * `lint_theme` stops warning. At the chroma links and labels render at,
- * 12 degrees reads as one color with a shift (a red accent beside the default
- * orange caution) while 30 reads as two (a pink accent beside the default
- * red negative), so the threshold sits between them. The defaults' closest
+ * How far in degrees the accent hue has to sit from each status hue before `lint_theme` stops
+ * warning. At the chroma links and labels render at, 12 degrees reads as one color with a
+ * shift (a red accent beside the default orange caution) and 31 reads as two (a pink accent
+ * beside the default red negative), so the threshold sits between them. The defaults' closest
  * accent and status pair, blue and cyan, is 40 degrees apart.
  */
 export const ACCENT_STATUS_HUE_SEPARATION = 20;
 
-// the separation lint: two intents at the same hue angle render the same
-// color at every stop, so an accent that lands on a status hue makes links,
-// focus, and selection indistinguishable from that status. Each scheme is
-// read through its own effective slot, and a hue that won't resolve to a
-// number is skipped rather than guessed at
+/**
+ * The `accent_on_status_hue` check. Two intents at the same hue angle derive the same color at
+ * every stop, so an accent that lands on a status hue makes links, focus, and selection
+ * indistinguishable from that status. A hue that doesn't resolve to a number is skipped. Each
+ * status is reported once, for the first scheme it collides in.
+ */
 const lint_accent_separation = (theme: Theme): Array<ThemeLintIssue> => {
 	const issues: Array<ThemeLintIssue> = [];
 	const resolver = new ThemeResolver(theme);
@@ -514,7 +506,7 @@ const lint_accent_separation = (theme: Theme): Array<ThemeLintIssue> => {
 	return issues;
 };
 
-// the shorter way around the hue circle, for angles in any range
+/** The shorter way around the hue circle in degrees, for angles in any range. */
 const hue_distance = (a: number, b: number): number => {
 	const turn = (((a - b) % 360) + 360) % 360;
 	return Math.min(turn, 360 - turn);

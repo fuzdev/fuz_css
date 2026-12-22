@@ -1,11 +1,8 @@
 /**
- * The scheme stance mirror, which makes a single-scheme theme render its one
- * appearance in both color schemes.
+ * The scheme mirror, which makes a single-scheme theme look the same in both color schemes.
  *
- * This lives apart from `theme.ts` so the renderer stays free of the variable
- * set. Only a stanced theme needs the mirror, and most consumers use a
- * dual-scheme theme, so keeping the dependency here means only the code that
- * renders a stanced theme pays for the data.
+ * It's apart from `theme.ts` because it needs the values of `scheme_adaptive_variables.ts`,
+ * which only a single-scheme theme uses.
  *
  * @module
  */
@@ -16,21 +13,15 @@ import type { ColorScheme } from './variable_data.ts';
 import { to_theme_stance, type ResolvedTheme } from './theme.ts';
 
 /**
- * Computes the mirror a single-scheme stance implies: every scheme-adaptive
- * variable in `variables` (those carrying a dark slot), re-slotted with the
- * stanced scheme's value in the `base` slot. A base-slot declaration in
- * `fuz.theme` applies in both color schemes - cascade-layer order beats the
- * higher specificity of the `fuz.base` dark-scheme defaults (`:root.dark` and
- * its `prefers-color-scheme` twin) - and keeping the mirror out of the dark
- * slot means later same-block declarations (the theme's own variables,
- * composed overlays) always win by source order.
+ * Computes the `scheme_mirror` of a `ResolvedTheme`: each variable that has a `dark` value,
+ * with the value of the theme's one scheme as its `base`. A `base` in the `fuz.theme` layer
+ * beats the defaults' dark values whatever their specificity, so it holds in both schemes.
  *
- * The mirror depends on the stance alone, not on the theme: the renderer
- * skips an entry whose name the theme sets.
+ * The mirror depends on the scheme and `variables` alone, not on the theme. The renderer
+ * skips the names the theme sets itself.
  *
- * @param scheme - the stance to mirror for
- * @param variables - the variable set to mirror, `scheme_adaptive_variables` by default
- * @returns the mirrored variables, to render before the theme's own
+ * @param variables - the set to mirror, which can hold variables with one value too. Defaults
+ *   to `scheme_adaptive_variables`. A light mirror leaves out a variable with no `base`.
  */
 export const compute_scheme_mirror = (
 	scheme: ColorScheme,
@@ -46,14 +37,9 @@ export const compute_scheme_mirror = (
 };
 
 /**
- * Resolves a theme for rendering: a single-scheme theme gets its stance
- * mirror beside it, a dual-scheme theme nothing. Safe to call on any theme,
- * and pure - the theme comes back as the same reference, never carrying the
- * derived data, so persisting `resolved.theme` persists only what was
- * authored.
- *
- * @param theme - the theme to resolve
- * @returns the theme with its derived data, for `render_theme_style(resolved)`
+ * Resolves a theme for `render_theme_style`: a single-scheme theme gets its mirror beside
+ * it, and a dual-scheme theme needs nothing, so any theme can be passed. The result's
+ * `theme` is the same reference, unchanged, and is what to persist.
  */
 export const resolve_theme_stance = (theme: Theme): ResolvedTheme => {
 	const stance = to_theme_stance(theme.scheme);
