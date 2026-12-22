@@ -1,32 +1,28 @@
 /**
- * Base stylesheet parser for bundled CSS generation.
+ * Parses a base stylesheet into an index that maps its top-level rules to the
+ * HTML elements and classes they style, so the bundled CSS includes only the
+ * rules a project uses. The stylesheet is the fuz_css `style.css` with what the
+ * `base_css` generator option adds, or what its callback returns.
  *
- * Parses a base stylesheet - the fuz_css `style.css`, with what the
- * `base_css` generator option adds or as its callback returns it - into a
- * structured index that maps its top-level rules to the HTML elements and
- * classes they style, so the bundled CSS generator includes only the rules a
- * project uses.
+ * A rule ships as written or not at all.
  *
- * The contract is pass-through with shallow tree-shaking, for any CSS the
- * parser (`parseCss` from `svelte/compiler`) accepts:
- *
- * - Top-level style rules and top-level conditional group rules (`@media`,
- *   `@supports`, `@container`) are tree-shaken by the elements and classes
- *   they target. A group is one unit - it ships whole or not at all. A rule
- *   with a selector the index can't match always ships.
- * - Every other at-rule (`@keyframes`, `@font-face`, `@property`, `@scope`,
- *   ...) ships as written.
- * - Every `var()` reference in a rule that ships is tracked, however deeply
- *   it is nested, so the theme includes the variables it needs.
+ * - Top-level style rules and conditional group rules (`@media`, `@supports`,
+ *   `@container`) ship when an element or class they target is in use. A group is
+ *   one unit. The ones that target `*` or the document itself (`:root`, `body`), or
+ *   that have a selector the index can't match, always ship (`CoreReason`).
+ * - Every other at-rule (`@keyframes`, `@font-face`, `@property`, `@scope`, ...)
+ *   always ships.
+ * - The variables a rule references are collected at any nesting depth, so the
+ *   theme includes them (`StyleRuleBase.variables_used`).
  * - The generator owns layering: everything lands in `fuz.base`, except the
  *   contents of a top-level `@layer fuz.preferences` block. A top-level
  *   `@layer fuz.base` block and the shipped layer order statement are accepted
  *   too. Any other `@layer` rule is an error, as are `@import` and
- *   `@namespace`, which are invalid inside a layer block. An error never
- *   removes CSS - the construct ships as written with the rule it sits in.
+ *   `@namespace`, which are invalid inside a layer block. An error removes
+ *   nothing: the construct stays, as written, in the rule it sits in.
  * - Left out at the top level: comments, the layer order statement, which the
  *   bundle emits itself, and `@charset`, an encoding marker that means nothing in
- *   a string, which preprocessors emit for non-ASCII output.
+ *   a string.
  *
  * @internal
  *
@@ -48,102 +44,102 @@ import type { FsDeps } from './deps.ts';
 import { FUZ_LAYER_ORDER_STATEMENT } from './theme.ts';
 
 /**
- * The cascade layer a rule is emitted into in bundled output. A base
- * stylesheet's rules land in `fuz.base`; the contents of a top-level
- * `@layer fuz.preferences` block keep that identity, because the OS
- * user-preference mappings must stay above the `fuz.base` defaults. No other
- * layer survives parsing - see `parse_style_css`.
+ * The cascade layer a rule is emitted into in bundled output: `fuz.base`, or
+ * `fuz.preferences` for the contents of a top-level `@layer fuz.preferences`
+ * block, because the OS user-preference mappings must stay above the `fuz.base`
+ * defaults.
  */
 export type RuleLayer = 'fuz.base' | 'fuz.preferences';
 
-/**
- * Base fields shared by all style rules.
- */
 export interface StyleRuleBase {
-	/** The full CSS text for this rule (including selector and declarations) */
+	/** The rule's source text, as written. */
 	css: string;
-	/** HTML element names this rule targets (e.g., 'button', 'input') */
+	/**
+	 * The element names in the rule's selectors, lowercased. A conditional group has
+	 * the ones of the rules inside it, and any other at-rule has none. Of
+	 * the selectors passed as arguments, only those of `:where()`, `:is()`, and
+	 * `:has()` are read. The rules nested in a style rule aren't.
+	 */
 	elements: Set<string>;
-	/** CSS class names this rule targets (e.g., 'unstyled', 'selected') */
+	/**
+	 * The class names in the rule's selectors, collected as `elements` are but with
+	 * their case kept.
+	 */
 	classes: Set<string>;
 	/**
-	 * CSS variables referenced anywhere in the rule's text, nested rules
-	 * included. Read from the raw text, so it can only over-include - which
-	 * never leaves a `var()` undefined.
+	 * The CSS variables referenced anywhere in the rule's text, without the `--`:
+	 * nested rules, fallbacks, and comments included.
+	 *
+	 * They're found by a text search (`extract_css_variables`), which misses some
+	 * spellings, such as `VAR(--x)`. The theme then leaves the variable out unless
+	 * something else references it.
 	 */
 	variables_used: Set<string>;
 	/**
-	 * The subset of `variables_used` that something outside the rule must
-	 * define: referenced with no fallback outside a comment, and not declared
-	 * by the rule itself.
+	 * The variables that something outside the rule must define: the ones referenced
+	 * with no fallback, outside comments, and declared nowhere in the rule's text. A
+	 * declaration in a nested rule counts as the rule's own, even where the reference
+	 * can't see it.
 	 */
 	variables_required: Set<string>;
 	/**
-	 * Custom properties the rule defines for the whole document: the ones a
-	 * top-level style rule declares when a selector in its list is exactly
+	 * The custom properties taken as defined for the whole document: all that a style
+	 * rule declares, in its nested rules too, when a selector in its list is exactly
 	 * `:root`, `:host`, `html`, `body`, or `*`. Empty for every other rule.
 	 */
 	variables_defined: Set<string>;
-	/** Original order in the stylesheet (for preserving cascade) */
+	/** The rule's index in `StyleRuleIndex.rules`, which is in source order. */
 	order: number;
-	/** The cascade layer this rule is emitted into in bundled output */
 	layer: RuleLayer;
 }
 
 /**
- * Reasons a rule is considered "core" and always included. `conditional_core`
- * marks a conditional group rule (`@media`, `@supports`, `@container`) that
- * contains something which always ships on its own - a core rule or an
- * `at_rule`. `at_rule` marks every at-rule that is not a conditional group
- * (`@keyframes`, `@font-face`, `@property`, `@scope`, ...): detection has no
- * way to tell whether one is used, so it ships as written. `untargetable`
- * marks rules with a selector the index can't match - one that names no
- * element or class at all (pseudo-element or attribute selectors like
- * `::selection` and `[hidden]`), or one with an escaped or non-ASCII
- * identifier (`.md\:flex`, `.café`) - so tree-shaking would drop them
- * whether or not the project uses them.
+ * Why a rule always ships, whatever elements and classes are detected:
+ *
+ * - `universal`, `root`, `host`, `body`, `html`: a selector names `*`, `:root`,
+ *   `:host`, `body`, or `html` where `StyleRuleBase.elements` reads names, even
+ *   beside others (`.box > *`, `body .x`)
+ * - `conditional_core`: a conditional group (`@media`, `@supports`, `@container`)
+ *   holds a rule with one of the reasons above, or an `at_rule`
+ * - `at_rule`: it's any other at-rule (`@keyframes`, `@font-face`, `@property`,
+ *   `@scope`, ...), and detection has no way to tell whether one is used
+ * - `untargetable`: a selector is one the index can't match, so tree-shaking could
+ *   drop a rule the project uses. It can match an element that has none of the
+ *   names in it (`::selection`, `[hidden]`, `:is(input, [contenteditable])`), or it
+ *   has an escape or a non-ASCII character (`.md\:flex`, `.café`). A conditional
+ *   group that holds such a rule, or no rule at all, has this reason too, unless
+ *   `conditional_core` applies.
  */
 export type CoreReason =
 	'universal' | 'root' | 'body' | 'conditional_core' | 'html' | 'host' | 'at_rule' | 'untargetable';
 
-/**
- * A core style rule that is always included in output.
- */
+/** A rule that ships whatever elements and classes are detected. */
 export interface CoreStyleRule extends StyleRuleBase {
 	is_core: true;
 	core_reason: CoreReason;
 }
 
-/**
- * A non-core style rule included only when its elements/classes are detected.
- */
+/** A rule that ships for a detected element or class it targets. */
 export interface NonCoreStyleRule extends StyleRuleBase {
 	is_core: false;
 	core_reason: null;
 }
 
-/**
- * A parsed style rule with metadata for filtering.
- * Discriminated union: check `is_core` to narrow to `CoreStyleRule` or `NonCoreStyleRule`.
- * All rules have a consistent shape - `core_reason` is null for non-core rules.
- */
+/** A top-level style rule or at-rule of a base stylesheet, which ships whole or not at all. */
 export type StyleRule = CoreStyleRule | NonCoreStyleRule;
 
-/**
- * Index of parsed style rules for efficient lookup.
- */
+/** A parsed base stylesheet: its rules, and which of them target an element or a class. */
 export interface StyleRuleIndex {
-	/** All rules in original order */
+	/** Every rule in source order. */
 	rules: Array<StyleRule>;
-	/** Rules indexed by element name */
+	/** Indexes into `rules` by lowercase element name. */
 	by_element: Map<string, Array<number>>;
-	/** Rules indexed by class name */
+	/** Indexes into `rules` by class name. */
 	by_class: Map<string, Array<number>>;
 	/**
-	 * Problems found while parsing: constructs the stylesheet contains that
-	 * don't belong in a base stylesheet (`base_css_layer`,
-	 * `base_css_unsupported_at_rule`). `resolve_css` forwards them with its own
-	 * diagnostics.
+	 * Errors for constructs that don't belong in a base stylesheet
+	 * (`base_css_layer`, `base_css_unsupported_at_rule`). The rules that hold them
+	 * are still in `rules`.
 	 */
 	diagnostics: Array<GenerationDiagnostic>;
 }
@@ -258,22 +254,14 @@ const create_rejected_at_rule_diagnostic = (
 };
 
 /**
- * Parses a base stylesheet into a `StyleRuleIndex`.
+ * Parses a base stylesheet, reporting what doesn't belong in one in the index's
+ * `diagnostics`. The contents of a top-level `@layer fuz.base` or
+ * `@layer fuz.preferences` block become top-level rules, each with its `RuleLayer`.
  *
- * Each top-level style rule and at-rule becomes one indexed rule that ships
- * whole or not at all. A top-level `@layer fuz.base` or `@layer
- * fuz.preferences` block is unwrapped first, so its contents are top-level
- * too and bundled output re-layers the selected rules; the shipped layer
- * order statement is skipped because the bundle emits its own, and so is
- * `@charset`, which means nothing in a string. Every other `@layer` rule, and
- * each `@import`/`@namespace`, becomes an error in the index's `diagnostics`
- * and is still indexed as written - an error never removes CSS.
- *
- * @param css - raw CSS string (e.g., contents of `style.css`)
- * @param line_offset - the lines of `css` ahead of the text the diagnostics
- *   count lines in, for a stylesheet appended to another
- * @returns `StyleRuleIndex` with rules, lookup maps, and diagnostics
- * @throws if `css` is not syntactically valid
+ * @param line_offset - how many lines to take off the line numbers in the
+ *   diagnostics, for a stylesheet appended to another
+ * @throws Error if Svelte's CSS parser rejects `css`, which it does for some valid
+ *   CSS too, such as `a{color:red;;}`
  */
 export const parse_style_css = (css: string, line_offset = 0): StyleRuleIndex => {
 	// a byte order mark would read as part of the first selector
@@ -312,8 +300,11 @@ export const parse_style_css = (css: string, line_offset = 0): StyleRuleIndex =>
 		}
 	};
 
-	// `unwrapped` is true inside a shipped layer block, where no further
-	// `@layer` is recognized - nesting one there would declare a sublayer
+	/**
+	 * Indexes the rules among `children`. `unwrapped` is true inside a shipped layer
+	 * block, where no further `@layer` is recognized, since one there declares a
+	 * sublayer.
+	 */
 	const walk_children = (
 		children: Iterable<AST.CSS.Node>,
 		layer: RuleLayer,
@@ -365,15 +356,17 @@ export const parse_style_css = (css: string, line_offset = 0): StyleRuleIndex =>
 	};
 };
 
-/** Selectors that reach the whole document, so a custom property declared there is defined everywhere. */
+/**
+ * The selectors whose custom properties count as defined for the whole document.
+ * `body` counts, though the root element doesn't inherit from it.
+ */
 const DOCUMENT_SELECTORS: ReadonlySet<string> = new Set([':root', ':host', 'html', 'body', '*']);
 
 /**
- * The three variable sets of a rule. `variables_used` reads the raw text, so
- * a theme variable can only be over-included; the other two feed a diagnostic
- * and read the text with comments removed.
+ * The three variable sets of a rule. `variables_used` is read from the raw text,
+ * since a variable that only a comment names does no harm in the theme. The other
+ * two feed a diagnostic, so they're read with the comments removed.
  *
- * @param rule_css - the rule's full text
  * @param selector_css - the selector list of a top-level style rule, or null for an at-rule
  */
 const extract_rule_variables = (
@@ -396,9 +389,6 @@ const extract_rule_variables = (
 	};
 };
 
-/**
- * Extracts a StyleRule from a CSS Rule AST node.
- */
 const extract_style_rule = (
 	rule: AST.CSS.Rule,
 	css: string,
@@ -411,8 +401,8 @@ const extract_style_rule = (
 
 	const selector_css = css.slice(rule.prelude.start, rule.prelude.end);
 	const scan = scan_selector_list(rule.prelude, css, elements, classes);
-	// a rule with a selector the index can't match would be dropped whether
-	// or not the project uses it, so it must always ship
+	// a rule with a selector the index can't match could be dropped though the
+	// project uses it, so it must always ship
 	const core_reason = scan.core_reason ?? (scan.targetable ? null : 'untargetable');
 
 	const base = {
@@ -433,19 +423,19 @@ const extract_style_rule = (
 interface ConditionalGroupScan {
 	elements: Set<string>;
 	classes: Set<string>;
-	/** Something inside always ships on its own: a core rule or a non-conditional at-rule. */
+	/**
+	 * Something inside always ships for what it names (`*`, `body`), or as an at-rule
+	 * that isn't a conditional group.
+	 */
 	has_core: boolean;
-	/** A rule inside has a selector the index can't match, so detection alone would drop it. */
+	/** A rule inside has a selector the index can't match, so detection alone could drop it. */
 	has_untargetable: boolean;
 }
 
 /**
- * Walks a conditional group's block, recursing through nested conditional
- * groups, to collect the elements and classes its rules target and whether
- * anything inside would always ship as a top-level rule (e.g. a `:root`
- * block or `@keyframes` inside a media query).
+ * Reads what a conditional group's block holds, nested conditional groups included.
  *
- * @mutates `scan` - adds the hooks found and sets its flags
+ * @mutates `scan` - adds the names found and sets its flags
  */
 const scan_conditional_group = (
 	block: AST.CSS.Block,
@@ -472,12 +462,6 @@ const scan_conditional_group = (
 	}
 };
 
-/**
- * Extracts a StyleRule from an at-rule. A conditional group (`@media`,
- * `@supports`, `@container`) tree-shakes as one unit by what its rules
- * target; every other at-rule always ships as written, the ones
- * `parse_style_css` reports as errors included.
- */
 const extract_atrule = (
 	atrule: AST.CSS.Atrule,
 	css: string,
@@ -560,9 +544,10 @@ const extract_atrule = (
 };
 
 /**
- * Matches a selector whose names the index can't compare reliably with what
- * the extractor detects: one with an escape (`.md\\:flex`) or a character
- * outside printable ASCII (`.café`).
+ * Matches a selector with an escape (`.md\:flex`) or a character outside
+ * printable ASCII (`.café`), whose rule always ships. The parser keeps the
+ * backslash of an escape like `\:` in the class name, so it never equals the
+ * `md:flex` the extractor detects.
  */
 const UNINDEXABLE_SELECTOR_PATTERN = /\\|[^\t\n\r -~]/;
 
@@ -575,24 +560,26 @@ const SELECTOR_ARG_PSEUDO_CLASSES: ReadonlySet<string> = new Set(['where', 'is',
 
 /** What a selector list holds that decides whether its rule always ships. */
 interface SelectorListScan {
-	/** Whether the index can match every selector in the list - `false` when one can match an element naming none of its elements or classes, or holds an escape or non-ASCII character. */
+	/**
+	 * Whether the index can match every selector in the list: `false` when one can
+	 * match on a page with none of the elements and classes it names, or has an
+	 * escape or a non-ASCII character.
+	 */
 	targetable: boolean;
-	/** Why the rule always ships whatever is detected, or `null` when detection decides. */
+	/**
+	 * Which name in the list makes the rule always ship, or `null`. A rule that isn't
+	 * `targetable` ships anyway.
+	 */
 	core_reason: Extract<CoreReason, 'universal' | 'root' | 'host' | 'body' | 'html'> | null;
 }
 
 /**
- * Reads a rule's selector list from the parsed tree: the element and class
- * names it targets, including inside `:where()`/`:is()`/`:has()`, and
- * whether it targets something every page has. Attribute selectors,
- * pseudo-elements, `:not()`, and other pseudo-classes contribute nothing, so
- * a name that only appears in an attribute value or a negation is never
- * indexed - a selector naming nothing else always ships.
+ * Reads a rule's selector list for the element and class names in it and for what
+ * makes the rule always ship. The arguments of a pseudo-class count only for
+ * `SELECTOR_ARG_PSEUDO_CLASSES`, so a name that appears only in a negation or an
+ * attribute value is never indexed.
  *
- * @param prelude - the rule's parsed selector list
  * @param css - the stylesheet the node positions index into
- * @param elements - set to add element names to
- * @param classes - set to add class names to
  * @mutates `elements`, `classes` - adds the names found
  */
 const scan_selector_list = (
@@ -606,9 +593,10 @@ const scan_selector_list = (
 	let root = false;
 	let host = false;
 
-	// collects a complex selector's names, returning whether every element it
-	// matches carries one of them - so detecting none of them means it matches
-	// nothing on the page
+	/**
+	 * Collects a complex selector's names, returning whether it can match only on a
+	 * page that has one of them.
+	 */
 	const visit = (
 		complex: AST.CSS.ComplexSelector,
 		selector_elements: Set<string>,
@@ -672,27 +660,19 @@ const scan_selector_list = (
 	return { targetable, core_reason };
 };
 
-/**
- * Loads and parses the package's default `style.css`.
- *
- * @param deps - filesystem deps for dependency injection
- * @returns promise resolving to `StyleRuleIndex`
- */
+/** Loads and parses the package's default `style.css` (`load_default_style_css`). */
 export const load_style_rule_index = async (deps: FsDeps): Promise<StyleRuleIndex> =>
 	parse_style_css(await load_default_style_css(deps));
 
 /**
- * Creates a `StyleRuleIndex` from the stylesheet a `base_css` option
- * supplies, reporting a value that can't be parsed as a `base_css` problem.
- *
- * An addition is parsed appended to the stylesheet it follows, so it ships
- * after it as one sheet, and its errors and diagnostics count lines from the
- * addition's own first line.
+ * Parses the stylesheet a `base_css` option supplies. A `base_css` string is an
+ * addition: it's parsed after `appended_to` as one sheet, and the lines in its
+ * errors and diagnostics count from its own first line.
  *
  * @param css - the `base_css` string, or the string its callback returned
- * @param appended_to - the stylesheet `css` is appended to, the default one for a `base_css` string
- * @returns `StyleRuleIndex`
- * @throws Error - if the stylesheet is not syntactically valid CSS, with the parser's error as the `cause`
+ * @param appended_to - the default stylesheet for a `base_css` string, omitted for a
+ *   callback's result
+ * @throws Error if the parser rejects the stylesheet (`parse_style_css`), with its error as the `cause`
  */
 export const create_style_rule_index = (css: string, appended_to?: string): StyleRuleIndex => {
 	// a byte order mark mid-sheet would read as part of the addition's first selector
@@ -723,10 +703,9 @@ const format_css_parse_error = (error: unknown, line_offset: number): string => 
 };
 
 /**
- * Loads the raw content of the package's default `style.css`.
+ * Loads the text of the package's default `style.css`.
  *
- * @param deps - filesystem deps for dependency injection
- * @returns promise resolving to the CSS string
+ * @throws Error if the file can't be read
  */
 export const load_default_style_css = async (deps: FsDeps): Promise<string> => {
 	// a file path, not the URL's `pathname`, which keeps percent-encoding (a
@@ -740,12 +719,10 @@ export const load_default_style_css = async (deps: FsDeps): Promise<string> => {
 };
 
 /**
- * Gets rules that should be included based on detected elements and classes.
+ * The rules that ship for the detected elements and classes, as indexes into
+ * `index.rules`: every core rule, and each other rule that targets one of them.
  *
- * @param index - the `StyleRuleIndex` to query
- * @param detected_elements - set of HTML element names found in source
- * @param detected_classes - set of CSS class names found in source
- * @returns set of rule indices to include
+ * @param detected_elements - in lowercase, as the index has them
  */
 export const get_matching_rules = (
 	index: StyleRuleIndex,
@@ -785,12 +762,8 @@ export const get_matching_rules = (
 };
 
 /**
- * Generates CSS from a `StyleRuleIndex` with only the included rules,
- * partitioned by destination cascade layer in one sorted pass.
- *
- * @param index - the `StyleRuleIndex`
- * @param included_indices - set of rule indices to include
- * @returns per-layer CSS strings, each in original rule order
+ * The CSS of the included rules by cascade layer, each in source order and without
+ * its `@layer` wrapper. A layer with no included rule is an empty string.
  */
 export const render_base_css_by_layer = (
 	index: StyleRuleIndex,
@@ -811,13 +784,7 @@ export const render_base_css_by_layer = (
 	};
 };
 
-/**
- * Collects all CSS variables used by the included rules.
- *
- * @param index - the `StyleRuleIndex`
- * @param included_indices - set of rule indices to include
- * @returns set of variable names (without -- prefix)
- */
+/** Every variable the included rules reference, from their `variables_used`. */
 export const collect_rule_variables = (
 	index: StyleRuleIndex,
 	included_indices: Set<number>

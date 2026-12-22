@@ -1,10 +1,8 @@
 /**
- * The numeric-twin accessibility gates for the derived OKLCH color system,
- * over the resolution core in `theme_resolver.ts`: `gate_theme` evaluates the
- * gamut, ramp-monotonicity, and contrast gates against an arbitrary theme (the
- * base theme's defaults included), reusing the `ramps.ts` numeric twin,
- * `oklch.ts` conversions, and `wcag.ts` ratios. It is report-only and never
- * throws. `compile_theme` in `theme_compile.ts` pairs it with the lint.
+ * The accessibility gates over a theme's colors. `gate_theme` measures gamut, ramp
+ * monotonicity, and contrast without a browser: `theme_resolver.ts` turns the
+ * theme's CSS into numbers, and the numeric twin in `ramps.ts` derives the colors
+ * from them. `compile_theme` in `theme_compile.ts` pairs it with the lint.
  *
  * @module
  */
@@ -62,7 +60,7 @@ import {
 } from './theme_resolver.ts';
 
 //
-// Gate thresholds - the WCAG levels the derived palette is designed to clear.
+// Gate thresholds.
 //
 
 /**
@@ -72,19 +70,16 @@ import {
 export const GATE_BODY_TEXT = 7;
 /**
  * AA body text in a text selection: `--text_color` on `--selection_color`,
- * composited over `shade_00`, at every contrast. `::selection` sets no text
- * color, so other text keeps its own there. Links and muted text read lower
- * on it and aren't gated.
+ * composited over `shade_00`, at every contrast. Other text keeps its own color
+ * there, since `::selection` sets none, and isn't gated: in the base theme's dark
+ * scheme, links and muted text fall below this ratio.
  */
 export const GATE_TEXT_SELECTION = 4.5;
 /** Disabled text's floor: `--text_disabled` (`text_40` by default) on `shade_00`. */
 export const GATE_DISABLED_TEXT = 3;
 /**
- * AA muted text: `text_50`, where the text ramp starts to read, on
- * `shade_00`, on each surface just above it, the ones `GATE_TONE_TEXT`
- * names, and on an authored `--panel_fill`. The stop's contrast floor
- * (`CONTRAST_FLOORS`) holds it, so a theme fails this by authoring the stop or
- * a surface directly.
+ * AA muted text: `text_50` on `shade_00` and on the single surfaces of
+ * `GATE_TONE_TEXT`. The CSS holds the stop to it, within limits (`CONTRAST_FLOORS`).
  */
 export const GATE_MUTED_TEXT = 4.5;
 /** Muted text at an effective contrast of `HIGH_CONTRAST` or more: AAA. */
@@ -103,63 +98,51 @@ export const GATE_UI = 3;
 /** Large-text floor: `text_max` on every stop-50 fill. */
 export const GATE_FILL_TEXT = 3;
 /**
- * AA selected-control inverse text: `text_00` on `shade_70` and on every
- * stop-60 fill - the selected-button pairings in `style.css` (`.selected`
- * fills with `shade_70`, `.palette_X.selected` and `.intent_X.selected` with
- * the hue's stop 60). The endpoint stop is immune to `text_lightness_curve`
- * bends, so this gate moves only when a theme moves the endpoints, the fill
- * ramps, or the hues.
+ * AA selected-control inverse text: `text_00` on `shade_70`, a selected button's
+ * fill, and on every stop 60, its fill under a tone class.
  */
 export const GATE_SELECTED_TEXT = 4.5;
 /**
- * AA tone text, the labels the tone classes paint (`.palette_X`,
- * `.intent_X`): every letter and intent at stop 60 on `shade_00` (colored
- * text, as an `.intent_X` paints any element's - the accent intent's is the
- * link gate's subject, at `GATE_LINK`) and on its own stop-10 tint (the
- * chip), and the button label - the scale's stop 70 - on each of the
- * button's fills. The
- * fills follow the `style.css` recipe: the hue at stop 60 at 8% alpha at
- * rest (and focused), 16% hovered, and 24% pressed, composited over
- * `shade_00` in gamma-encoded sRGB. A hovered label mixes 10% toward
- * `shade_max` in oklab, so a mouse press pairs that label with the pressed
- * fill, and a keyboard press, which doesn't hover, pairs the plain label with
- * it. An 8-bit raster quantizes both colors, so a rendered measurement lands
- * within about 0.15 of the ratio, and the gate reads it low more often than
- * high. The neutral button's label, `text_70`, is held to it on the same
- * fills tinted with `shade_50`.
+ * AA tone text, for every letter and intent. Colored text, stop 60, is held on the
+ * page, `shade_00`, and on the surfaces text sits on above it:
  *
- * Colored text also sits on the surfaces the base styles paint under text,
- * so stop 60 is gated on each: `code`'s `ink_05` and the `ink_10` of a
- * `.panel`, an `aside`, and a hovered row or summary, each composited over
- * `shade_00`, the raised `shade_10`, and an `ink_10` over either of those -
- * a surface in a surface - and on an authored `--panel_fill`. The stop's
- * contrast floor (`CONTRAST_FLOORS`) holds it on all of them, so a theme fails
- * this by authoring a stop or a surface directly, or with a chroma multiplier
- * above 1.
+ * - single: `ink_05` (`code`) and `ink_10` (a `.panel`, an `aside`, a hovered row or
+ *   summary) over `shade_00`, the raised `shade_10`, and an authored `--panel_fill`
+ * - nested: `ink_10` over that `ink_10`, and over `shade_10`
+ *
+ * The pairings:
+ *
+ * - stop 60, colored text, on the page and every surface. The accent's entry on the
+ *   page is the link's (`GATE_LINK`).
+ * - stop 60 on its own stop 10, a chip
+ * - stop 70, a button's label, on the button's fills over the page: at rest, hovered,
+ *   and pressed. A hovered label is mixed toward `shade_max`. Both labels are held on
+ *   the pressed fill, since a mouse press also hovers and a keyboard press doesn't.
+ *   The neutral button's label, `text_70`, is held the same way on its own fills.
+ *
+ * The CSS holds stop 60 to it on the page and the surfaces, within limits
+ * (`CONTRAST_FLOORS`).
+ *
+ * An 8-bit screenshot rounds both colors, so on the shipped themes a button label
+ * measured from one lands within about 0.15 of the gate's ratio.
  */
 export const GATE_TONE_TEXT = 4.5;
 /**
- * Colored text on a single surface above the page at an effective contrast
- * of `HIGH_CONTRAST` or more, replacing `GATE_TONE_TEXT` there. On the page
- * itself it reads higher still. A surface in a surface stays at AA.
+ * Colored text on a single surface (`GATE_TONE_TEXT`) at an effective contrast of
+ * `HIGH_CONTRAST` or more. The page and the nested surfaces keep the AA level.
  */
 export const GATE_TONE_TEXT_HIGH_CONTRAST = 6;
 /**
- * Control borders: `--border_color` (by default `shade_30` mixed a little
- * toward `shade_50`, all the way with contrast - `BORDER_CONTRAST_STOPS`,
- * `BORDER_CONTRAST_REST_SHARE`) vs `shade_00`, below
- * `HIGH_CONTRAST`. A regression floor for the shipped design, not a WCAG
- * level - 1.4.11's 3:1 applies to required component boundaries, and fuz
- * borders sit deliberately softer - so a theme can't silently wash control
- * borders out.
+ * Control borders: `--border_color` vs `shade_00`, below an effective contrast of
+ * `HIGH_CONTRAST`. A regression floor, so a theme can't silently wash them out, and
+ * not a WCAG level: 1.4.11's 3:1 applies to required component boundaries, and fuz
+ * borders are deliberately softer.
  */
 export const GATE_BORDER = 1.5;
 /**
- * Control borders at an effective contrast of `HIGH_CONTRAST` or more:
- * WCAG 1.4.11's 3:1, the floor a theme that asks for contrast (or that the OS
- * preference raises) holds its control boundaries to, replacing
- * `GATE_BORDER` - against `shade_00` and, only then, against `shade_10`, the
- * first raised surface a control sits on.
+ * Control borders at an effective contrast of `HIGH_CONTRAST` or more: WCAG
+ * 1.4.11's 3:1, in place of `GATE_BORDER`. Only then is the border also held
+ * against the raised `shade_10`.
  */
 export const GATE_BORDER_HIGH_CONTRAST = 3;
 /**
@@ -169,8 +152,10 @@ export const GATE_BORDER_HIGH_CONTRAST = 3;
  */
 export const GATE_BORDER_DIVIDER = 1.3;
 
-// the gamut gate's tolerance: how far outside sRGB (the largest channel
-// excess) a stop may sit and still pass - float noise, not visible clipping
+/**
+ * How far outside sRGB a stop's worst channel may sit and still pass the gamut gate:
+ * float noise, not visible clipping.
+ */
 const GATE_GAMUT_TOLERANCE = 1e-4;
 
 //
@@ -181,16 +166,23 @@ const GATE_GAMUT_TOLERANCE = 1e-4;
 export type ThemeGateId = 'gamut' | 'monotonicity' | 'contrast';
 
 /**
- * A single gate measurement against a theme. The `value`/`threshold`
- * comparison direction depends on the gate: `contrast` passes at
- * `value >= threshold` (a WCAG ratio floor), `monotonicity` at
- * `value > threshold` (the minimum ramp step must exceed 0), and `gamut` at
- * `value <= threshold` (sRGB channel excess stays within tolerance). `pass`
- * is authoritative; renderers formatting the comparison switch on `gate`.
+ * One gate's measurement of a theme. What passes depends on `gate`:
+ *
+ * - `contrast`: a `value` at or above `threshold`, both WCAG ratios
+ * - `monotonicity`: a `value` above `threshold`, which is 0. The value is the
+ *   smallest lightness step along the ramp, negative where the ramp turns back.
+ * - `gamut`: a `value` at or below `threshold`. The value is how far the worst sRGB
+ *   channel sits outside 0 to 1.
  */
 export interface ThemeGateEntry {
 	gate: ThemeGateId;
 	scheme: ColorScheme;
+	/**
+	 * What was measured: a color stop for `gamut` (`palette_a_50`), a ramp for
+	 * `monotonicity` (`shade_lightness`), and a pairing for `contrast`. A role that
+	 * defaults to a stop is named by that stop (`text_80 on shade_00`) until the theme
+	 * authors the role (`text_color on shade_00`).
+	 */
 	subject: string;
 	value: number;
 	threshold: number;
@@ -198,50 +190,54 @@ export interface ThemeGateEntry {
 }
 
 /**
- * A gate input the checker couldn't evaluate, so the gates reading it were
- * skipped: a knob that doesn't resolve to a number, one that leaves a derived
- * stop with no finite value, or a pinned color in a form the gates don't read.
+ * A gate input that couldn't be evaluated, so the gates reading it were skipped: a
+ * knob that doesn't resolve to a number, one that leaves a derived stop with no
+ * finite value, or an authored color the gates can't read (`gate_theme`).
  */
 export interface ThemeUncheckedEntry {
+	/**
+	 * The variable at fault. When a knob references something with no number, such as
+	 * an undefined name, it's the name referenced.
+	 */
 	variable: string;
 	value: string;
 	reason: string;
 }
 
 /**
- * The result of `gate_theme`. The two verdicts are separate questions:
- * whether what was measured holds, and whether everything was measured - a
- * theme that passes every gate it could evaluate may still have inputs the
- * gates couldn't read.
+ * The result of `gate_theme`. `passed` and `complete` are separate questions: a
+ * theme can pass every gate that was measured and still have inputs the gates
+ * couldn't read.
  *
- * Under a `scheme` stance the report covers the stanced scheme alone, since
- * the stance renders its one appearance in both. The exception is a variable
- * that splits the two, which under either stance is one with a `dark` slot:
- * the dark scheme renders that slot, and the light one the variable's own
- * `base`, or without one the default's light value, since the stance mirror
- * yields to every name the theme sets. When the schemes measure differently
- * for it, the report covers both, `failures` and `unchecked` included.
+ * A single-scheme theme (`Theme.scheme`) renders the same in both schemes, so the
+ * report covers its own scheme alone. A variable with a `dark` slot can split them:
+ * dark renders that slot, and light renders the variable's `base`, or the default's
+ * light value when it has none. When the two measure differently, the report covers
+ * both.
  */
 export interface ThemeGateReport {
-	/** Every entry passes, so `failures` is empty - vacuously true when there are none. */
+	/** Whether every entry passes, which is also true when nothing was measured. */
 	passed: boolean;
-	/** Nothing was left unchecked, so `entries` covers every gate input. */
+	/** Whether every input the gates read could be evaluated, so `unchecked` is empty. */
 	complete: boolean;
 	entries: Array<ThemeGateEntry>;
 	/**
-	 * The failing entries, worst first: contrast, then monotonicity, then
-	 * gamut, and within each gate by how far the entry misses its threshold
-	 * (for contrast, relative to the threshold), so a short list leads with the
-	 * failures a reader acts on.
+	 * The failing entries, worst first: contrast, then monotonicity, then gamut, and
+	 * within each gate by how far the entry misses its threshold (for contrast,
+	 * relative to the threshold).
 	 */
 	failures: Array<ThemeGateEntry>;
+	/** The inputs that couldn't be evaluated. One that both schemes read alike is listed once. */
 	unchecked: Array<ThemeUncheckedEntry>;
 }
 
-// the order `failures` lists the gates in, the ones a reader acts on first
+/** The order `ThemeGateReport.failures` lists the gates in. */
 const GATE_FAILURE_ORDER: Record<ThemeGateId, number> = { contrast: 0, monotonicity: 1, gamut: 2 };
 
-// how far a failing entry misses its threshold, in its gate's own terms
+/**
+ * How far a failing entry misses its threshold: for contrast as a share of it,
+ * else as a difference.
+ */
 const gate_shortfall = (e: ThemeGateEntry): number =>
 	e.gate === 'contrast'
 		? (e.threshold - e.value) / e.threshold
@@ -249,8 +245,7 @@ const gate_shortfall = (e: ThemeGateEntry): number =>
 			? e.threshold - e.value
 			: e.value - e.threshold;
 
-// the failing entries, ordered for `failures`; the sort is stable, so ties
-// keep the order the gates ran in
+/** The entries for `ThemeGateReport.failures`. Ties keep the order the gates ran in. */
 const to_gate_failures = (entries: ReadonlyArray<ThemeGateEntry>): Array<ThemeGateEntry> =>
 	entries
 		.filter((e) => !e.pass)
@@ -270,38 +265,42 @@ const clamp_rgb = (rgb: RgbUnit): RgbUnit => [
 	clamp(rgb[2], 0, 1)
 ];
 
-// max sRGB channel excess outside [0, 1] - 0 when in gamut
+/** How far the worst sRGB channel sits outside 0 to 1, or 0 when in gamut. */
 const gamut_excess = ([r, g, b]: RgbUnit): number => Math.max(0, -r, r - 1, -g, g - 1, -b, b - 1);
 
-// source-over compositing of a translucent color on an opaque backdrop, in
-// gamma-encoded sRGB - how browsers stack backgrounds and borders
+/**
+ * Composites a translucent color over an opaque backdrop in gamma-encoded sRGB, as
+ * browsers stack backgrounds and borders.
+ */
 const composite_over = (color: RgbUnit, alpha: number, backdrop: RgbUnit): RgbUnit => [
 	alpha * color[0] + (1 - alpha) * backdrop[0],
 	alpha * color[1] + (1 - alpha) * backdrop[1],
 	alpha * color[2] + (1 - alpha) * backdrop[2]
 ];
 
-// the fills of a button in `style.css`, each
-// `color-mix(in oklab, var(--fill, var(--shade_50)) N%, transparent)` - the
-// fill color at this alpha, the neutral's or a tone's - for `--button_fill`,
-// `--button_fill_hover`, and `--button_fill_active`
+/**
+ * The alphas `style.css` mixes a button's `--fill` to in `--button_fill`,
+ * `--button_fill_hover`, and `--button_fill_active`, for a tone and for the neutral.
+ * Change the two together.
+ */
 const BUTTON_FILL_ALPHAS = { rest: 0.08, hover: 0.16, active: 0.24 } as const;
 
-// a hovered button's label in `style.css`:
-// `color-mix(in oklab, var(--text_color) 90%, var(--shade_max))`
+/**
+ * The share of `--text_color` in a hovered button's label, which `style.css` mixes
+ * with `--shade_max` in oklab. Change the two together.
+ */
 const BUTTON_HOVER_LABEL_WEIGHT = 0.9;
 
-// the stops a `.palette_X` or `.intent_X` button in `style.css` paints
-// through `--tone_NN`: the label (`--text_color`) and the color its fills
-// tint with (`--fill`)
 type ToneStop = (typeof tone_stops)[number];
+/** The tone stop `style.css` paints a toned button's label with. */
 const TONE_BUTTON_LABEL_STOP: ToneStop = '70';
+/** The tone stop `style.css` tints a toned button's fills with. */
 const TONE_BUTTON_FILL_STOP: ToneStop = '60';
 
-// the shade stop a button with no tone tints its fills with
+/** The shade stop `style.css` tints the fills of a button with no tone with. */
 const NEUTRAL_BUTTON_FILL_STOP: NumericScaleVariant = '50';
 
-// mixes two opaque colors in oklab, as `color-mix(in oklab, a W%, b)` does
+/** Mixes two opaque colors as `color-mix(in oklab, a W%, b)` does, then clamps to sRGB. */
 const mix_oklab = (a: RgbUnit, weight: number, b: RgbUnit): RgbUnit => {
 	const [al, aa, ab] = srgb_to_oklab(a);
 	const [bl, ba, bb] = srgb_to_oklab(b);
@@ -314,11 +313,10 @@ const mix_oklab = (a: RgbUnit, weight: number, b: RgbUnit): RgbUnit => {
 	);
 };
 
-// whether a color can be measured: channels past sRGB can, and ones that
-// overflowed to infinity or `NaN` can't
+/** Whether a color can be measured. Channels past sRGB can, and infinite or `NaN` ones can't. */
 const rgb_is_finite = (rgb: RgbUnit): boolean => rgb.every((c) => Number.isFinite(c));
 
-// reads a knob or ramp intermediate by name, `null` when it doesn't resolve
+/** Reads a knob or ramp intermediate by name, `null` when it doesn't resolve. */
 type ReadNumber = (name: string) => number | null;
 
 /** The resolved inputs of a palette letter's or an intent's stops. */
@@ -339,26 +337,26 @@ interface GateColor {
 	alpha: number;
 }
 
-// the color literals the gates evaluate: `oklch(L C H)` with plain numeric
-// components and an optional `/ alpha` (a number or a percentage), and a hex
-// color of any of the four CSS lengths, the last digit or pair its alpha,
-// beside the `transparent` keyword
+/** Matches `oklch(L C H)` with plain numbers and an optional alpha, a number or a percentage. */
 const OKLCH_LITERAL_MATCHER = new RegExp(
 	String.raw`^oklch\(\s*(${CSS_NUMBER_PATTERN})\s+(${CSS_NUMBER_PATTERN})\s+(${CSS_NUMBER_PATTERN})\s*(?:\/\s*(${CSS_NUMBER_PATTERN})(%?)\s*)?\)$`,
 	'iu'
 );
+/** Matches a hex color of any of the four CSS lengths, capturing its digits. */
 const HEX_LITERAL_MATCHER = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/iu;
 
-// a hex color's channels and alpha in [0, 1], the short forms' digits doubled
+/** The color of a hex literal's digits, 3, 4, 6, or 8 of them. */
 const parse_hex_color = (digits: string): GateColor => {
 	const pairs = digits.length <= 4 ? [...digits].map((d) => d + d) : digits.match(/../gu)!;
 	const [r, g, b, a] = pairs.map((pair) => Number.parseInt(pair, 16) / 255);
 	return { rgb: [r!, g!, b!], alpha: a ?? 1 };
 };
 
-// parses an authored color literal - an `oklch()` with its lightness, chroma,
-// and alpha clamped the way the browser clamps it, a hex color, which can't
-// leave sRGB, or `transparent` - or `null` for every other form
+/**
+ * Parses an `oklch()` or hex literal or `transparent`, or gives `null` for any other
+ * form. An `oklch()` is clamped as the browser clamps it, which can still leave it
+ * outside sRGB.
+ */
 const parse_color_literal = (value: string): GateColor | null => {
 	const hex = HEX_LITERAL_MATCHER.exec(value);
 	if (hex) return parse_hex_color(hex[1]!);
@@ -382,7 +380,7 @@ const REASON_COLOR_ALPHA =
 const REASON_INK_AUTHORED =
 	'authored overlay color is not one the gates evaluate, so the tone text gates on it are skipped';
 
-// the names of the color variables the gates can evaluate, beyond the aliases
+// the color variables named by a stop or an extreme, which `gate_theme` derives
 const PALETTE_STOP_MATCHER = new RegExp(
 	`^palette_(${palette_variants.join('|')})_(${STOPS_PATTERN})$`,
 	'u'
@@ -393,16 +391,18 @@ const BORDER_COLOR_STOP_MATCHER = new RegExp(`^border_color_(${STOPS_PATTERN})$`
 const EXTREME_MATCHER = /^(?:shade|text)_(min|max)$/u;
 const OVERLAY_MATCHER = new RegExp(`^(ink|paper|darken|lighten)_(${STOPS_PATTERN})$`, 'u');
 
-// the control border role, whose default is the one derived role: a mix of
-// two shade stops by the effective contrast (`render_border_color_css`)
-// rather than a plain alias
+/**
+ * The control border's role. Its default isn't an alias but a mix of two shade stops
+ * by the effective contrast (`render_border_color_css`).
+ */
 const BORDER_ROLE = 'border_color';
 const BORDER_ROLE_DEFAULT = render_border_color_css();
 
-// the aliases the declared defaults carry - a variable whose default is
-// exactly `var(--x)`, like the roles `text_color` → `text_80` and
-// `link_color_selected` → `text_color`. Read from the declarations, so what a
-// role falls back to can't drift from what ships
+/**
+ * The declared variables whose default is exactly `var(--x)`, the same in both schemes,
+ * each to the name it references (`text_color` to `text_80`). Read from the declarations, so
+ * a role's default can't drift from what ships.
+ */
 const ALIAS_DEFAULTS: Map<string, string> = new Map(
 	default_variables.flatMap((v): Array<[string, string]> => {
 		const m = v.base !== undefined && v.dark === undefined ? VAR_MATCHER.exec(v.base) : null;
@@ -410,34 +410,32 @@ const ALIAS_DEFAULTS: Map<string, string> = new Map(
 	})
 );
 
-// the text selection's fill, whose default is the accent's ramp color at its
-// scheme's stop and alpha (`SELECTION_COLOR`)
 const SELECTION_ROLE = 'selection_color';
+/** The selection's default as `variables.ts` writes it, to recognize a theme that restates it. */
 const SELECTION_DEFAULTS: Readonly<Record<ColorScheme, string>> = {
 	light: render_selection_color_css('light'),
 	dark: render_selection_color_css('dark')
 };
 
-// tells the declared variables that hold a color from the ones that don't,
-// like `hue_a` and `space_md`, by the default at the end of their aliases
+/** Matches the forms a declared default writes a color in. */
 const DECLARED_COLOR_MATCHER = /^(?:#|oklch\(|color-mix\(|transparent$)/u;
 const declared_by_name: ReadonlyMap<string, StyleVariable> = new Map(
 	default_variables.map((v) => [v.name, v])
 );
+/** Whether a declared variable holds a color, by the default at the end of its aliases. */
 const declares_color = (name: string): boolean => {
 	const value = declared_by_name.get(name)?.base ?? '';
 	const alias = VAR_MATCHER.exec(value);
 	return alias ? declares_color(alias[1]!) : DECLARED_COLOR_MATCHER.test(value);
 };
 
-// matches an undeclared variable's value that can't be a color: a number, a
-// dimension, or a `calc()`
+/** Matches a value that can't be a color: a number, a dimension, or a `calc()`. */
 const NUMERIC_VALUE_MATCHER = /^(?:[+-]?\.?\d|calc\()/iu;
 
-// matches a pairing's ground that is a shade stop, whose subject adds the prefix
+/** Matches a pairing's ground that is a shade stop, which its subject writes as `shade_NN`. */
 const STOP_MATCHER = new RegExp(`^(?:${STOPS_PATTERN})$`, 'u');
 
-// the neutral button's fills, named as a subject reads them
+/** The alphas of the neutral button's fills, by the name a subject gives each fill. */
 const NEUTRAL_BUTTON_FILLS = {
 	'button fill': BUTTON_FILL_ALPHAS.rest,
 	'hover button fill': BUTTON_FILL_ALPHAS.hover,
@@ -492,10 +490,11 @@ interface PairingGate {
 	default_painted?: boolean;
 }
 
-// the single-color pairings, in report order. A role is gated here and
-// nowhere else: its default comes from `ALIAS_DEFAULTS` - except the control
-// border's, a contrast-driven mix of two shade stops that `gate_theme`
-// derives - and `gate_theme` measures whatever the theme points it at
+/**
+ * The gates on one color and its grounds, in report order. A role here is gated at
+ * whatever color the theme points it at. Its default is gated too, unless another gate
+ * covers it (`when_authored`).
+ */
 const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 	// body text on the page, the first raised surfaces, and an authored fill
 	{
@@ -544,9 +543,6 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 		grounds: ['00'],
 		threshold: GATE_BORDER,
 		high_contrast_threshold: GATE_BORDER_HIGH_CONTRAST,
-		// a control on the first raised surface holds the floor too, once
-		// contrast is asked for - at no contrast the soft default sits just
-		// above `GATE_BORDER` there, so the pairing isn't held then
 		high_contrast_grounds: ['00', '10']
 	},
 	// the `hr` divider, the one translucent default
@@ -578,62 +574,51 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 ];
 
 /**
- * The role variables the contrast gates follow - each aliases a color stop or
- * another role by default (`text_color` is `var(--text_80)`), except the
- * control border, which mixes two shade stops by the effective contrast - and
- * `gate_theme` measures whatever a theme points it at instead of the
- * default it left.
+ * The role variables the contrast gates follow to whatever color a theme points
+ * them at, such as `text_color` and `link_color`. The grounds they follow the same
+ * way, `selection_color`, `panel_fill`, and `input_fill`, aren't listed.
  */
 export const theme_gate_role_names: ReadonlyArray<string> = [
 	...new Set(PAIRING_GATES.map((gate) => gate.color))
 ].filter((name) => name === BORDER_ROLE || ALIAS_DEFAULTS.has(name));
 
-// equality slack for resolved hue angles and chroma multipliers
+/** The slack for comparing resolved hue angles and chroma multipliers. */
 const NUMERIC_EPSILON = 1e-9;
 
 const NO_VISITS: ReadonlySet<string> = new Set();
 
 /**
- * Runs the gamut, monotonicity, and contrast gates against a theme, resolving
- * its authored CSS back to numbers through the resolution core. Report-only:
- * failures land in `entries` (with `pass: false`) and, ordered worst first,
- * in `failures`; inputs that can't be evaluated, or that leave nothing finite
- * to measure, land in `unchecked`; `passed` says every entry passes and
- * `complete` that nothing is unchecked. A single-scheme theme reports its
- * stanced scheme alone unless a `dark` slot splits the two, as
- * `ThemeGateReport` describes. Never throws.
+ * Runs the gamut, monotonicity, and contrast gates against a theme, with the
+ * defaults for what it doesn't set. A gate that fails is a failing entry, and an
+ * input the gates can't evaluate is in `unchecked`. Neither throws. A theme that
+ * doesn't fit its type can, such as one with a number for a value.
  *
- * Every color a gate reads is looked up by its variable name, so a theme that
- * authors one directly - a stop (`palette_a_50`, `shade_00`, `text_max`,
- * `border_color_30`), an overlay (`ink_10`), or a role (`text_color`,
- * `link_color`, `border_color`, `panel_fill`, `selection_color`) - is
- * measured at the authored color when it is an `oklch(L C H)` numeric
- * literal, a hex color, `transparent`, or an exact `var()` reference, and
- * recorded in `unchecked` otherwise. A reference is followed to another color
- * the gates evaluate, or to a variable they have no formula for that the theme
- * authors (a build's own brand color), read the same way, so an unreadable
- * value is recorded once, under the variable that holds it.
- * A reference to a variable that holds no color, like a hue, is recorded
- * under the variable that makes it.
- * An authored color a gate depends on never passes unread, and one no gate
- * reads stays out of the report.
+ * A color the theme authors, whether a stop (`palette_a_50`), an overlay
+ * (`ink_10`), or a role (`link_color`), is measured as authored in these forms:
  *
- * A contrast subject names what was measured: the default stop while a role
- * is at its default (`text_80 on shade_00`), the role once the theme authors
- * it (`text_color on shade_00`).
+ * - `oklch(L C H)` or `oklch(L C H / A)` with plain numbers, or a percentage for
+ *   the alpha
+ * - a hex color
+ * - `transparent`
+ * - exactly `var(--x)`, to another color the gates evaluate or to a variable the
+ *   theme sets (a brand color of its own), which is read the same way
+ * - for `border_color` and `selection_color`, exactly the default value
  *
- * An intent stop that renders the same color as a palette letter's (the
- * default for every intent) folds into that letter's gamut entry rather than
- * duplicating it, so reports for letter-bound themes list fewer subjects than
- * the full letters × intents grid.
+ * Any other form is unchecked, and so is a translucent color where the gates need an
+ * opaque one, as for `palette_a_50`. A color no gate reads isn't reported. A letter
+ * whose hue or chroma multiplier can't be read has none of its stops measured, authored
+ * ones included. The same goes for an intent whose hue can't be read.
  *
- * @param theme - the theme to check
+ * The theme is measured with no OS contrast preference.
+ *
+ * An intent stop has no gamut entry when a palette letter with the same hue and chroma
+ * multiplier covers it, which at the defaults is every intent stop.
  */
 export const gate_theme = (theme: Theme): ThemeGateReport => {
 	const resolver = new ThemeResolver(theme);
 	const stance = to_theme_stance(theme.scheme);
 	const entries: Array<ThemeGateEntry> = [];
-	// each scheme's unchecked inputs, once each
+	/** Each scheme's unchecked inputs, once each. */
 	const unchecked_by_scheme: Record<ColorScheme, Map<string, ThemeUncheckedEntry>> = {
 		light: new Map(),
 		dark: new Map()
@@ -653,13 +638,17 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		return r.ok ? r.value : record(r, scheme);
 	};
 
-	// the scheme whose slot of a scheme-adaptive default renders: a stance
-	// mirrors its own into both, unless the theme sets the name
+	/**
+	 * The scheme whose slot of a scheme-adaptive default renders. A stance mirrors its
+	 * own into both, unless the theme sets the name.
+	 */
 	const default_slot = (name: string, scheme: ColorScheme): ColorScheme =>
 		resolver.pinned(name) ? scheme : (stance ?? scheme);
 
-	// a color derived from the resolved knobs, recorded under the knob at fault
-	// when its channels overflow
+	/**
+	 * Derives a color from the resolved knobs, recording the variable at fault when
+	 * its channels overflow.
+	 */
 	const derived_color = (
 		scheme: ColorScheme,
 		derive: (read: ReadNumber) => RgbUnit | null
@@ -678,11 +667,12 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		);
 	};
 
-	// the theme's own value for a color variable, evaluated: `undefined` when
-	// it authors none for the slot, `null` (recorded) when the value isn't a
-	// form the gates evaluate. Every gate color comes through here by name,
-	// which is what makes the set of authored colors the report answers for
-	// exactly the gates' own inputs
+	/**
+	 * The theme's own value for a color variable, evaluated: `undefined` when it
+	 * authors none for the scheme, and `null` when the value can't be read, which is
+	 * recorded. Look a gate's color up through here, or the gate measures the default
+	 * where the theme authored one.
+	 */
 	const authored_color = (
 		name: string,
 		scheme: ColorScheme,
@@ -707,8 +697,10 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			: color;
 	};
 
-	// an opaque color variable: the theme's authored color when it has one,
-	// else the value derived from the resolved knobs
+	/**
+	 * A color variable the gates need opaque: the theme's authored color when it has
+	 * one, else the derived one. A translucent color is recorded and gives `null`.
+	 */
 	const opaque_color = (
 		name: string,
 		scheme: ColorScheme,
@@ -725,7 +717,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		return authored.rgb;
 	};
 
-	// a palette letter's resolved slot, or null when an input doesn't resolve
+	/** A palette letter's resolved slot, or `null` when an input doesn't resolve. */
 	const letter_slot = (letter: PaletteVariant, scheme: ColorScheme): GateSlot | null => {
 		const hue_name = `hue_${letter}`;
 		const multiplier_name = `palette_${letter}_chroma_scale`;
@@ -736,7 +728,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			: { name: `palette_${letter}`, hue_name, multiplier_name, hue, multiplier };
 	};
 
-	// an intent's resolved slot, which reads a hue alone
+	/** An intent's resolved slot, or `null` when its hue, the one input, doesn't resolve. */
 	const intent_slot = (intent: IntentVariant, scheme: ColorScheme): GateSlot | null => {
 		const hue_name = `hue_${intent}`;
 		const hue = num(hue_name, scheme);
@@ -745,7 +737,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			: { name: intent, hue_name, multiplier_name: null, hue, multiplier: 1 };
 	};
 
-	// derives a slot's ramp color at a stop from the resolved knobs
+	/** Derives a slot's color at a stop from the resolved knobs. */
 	const derive_slot_color =
 		(slot: GateSlot, stop: NumericScaleVariant) =>
 		(read: ReadNumber): RgbUnit | null => {
@@ -766,8 +758,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			return oklch_to_srgb(ramp_color_oklch(lightness, chroma_stop, hue, chroma_scale, multiplier));
 		};
 
-	// a palette letter's or intent's color at a stop (`palette_a_50`,
-	// `accent_60`), derived from its slot
+	/** A slot's color at a stop (`palette_a_50`, `accent_60`), authored or derived. */
 	const slot_color = (
 		slot: GateSlot,
 		stop: NumericScaleVariant,
@@ -776,7 +767,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 	): RgbUnit | null =>
 		opaque_color(`${slot.name}_${stop}`, scheme, derive_slot_color(slot, stop), visited);
 
-	// a neutral (shade/text) ramp color at a stop
+	/** A shade or text color at a stop, authored or derived. */
 	const neutral_color = (
 		family: 'shade' | 'text',
 		stop: NumericScaleVariant,
@@ -813,10 +804,12 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 
 	const opaque = (rgb: RgbUnit | null): GateColor | null => rgb && { rgb, alpha: 1 };
 
-	// evaluates a color variable by name - a stop, an untinted extreme, an
-	// overlay, an alias followed through to what it points at, or any other
-	// variable the theme authors, read as written. `undefined` when the name
-	// is none of those
+	/**
+	 * Evaluates a color variable by name: one the gates derive, an alias followed to
+	 * what it points at, or any other the theme authors. `undefined` when the gates
+	 * have no color for the name, and `null` when the color can't be read, which is
+	 * recorded.
+	 */
 	const color_of = (
 		name: string,
 		scheme: ColorScheme,
@@ -899,8 +892,8 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		const overlay_match = OVERLAY_MATCHER.exec(name);
 		if (overlay_match) {
 			const family = overlay_match[1];
-			// the tone text gates read the ink overlays, and only a role reads a
-			// paper one, so it takes the reasons any other color does
+			// the text gates read the ink overlays, and only a role reads a paper
+			// one, so it takes the reasons any other color does
 			const reason = family === 'paper' ? undefined : REASON_INK_AUTHORED;
 			const authored = authored_color(name, scheme, visited, reason, reason);
 			if (authored !== undefined) return authored;
@@ -933,7 +926,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		return authored_color(name, scheme, visited);
 	};
 
-	// an `ink_NN` overlay, the wash the surfaces under text are painted with
+	/** An `ink_NN` overlay, the wash of the surfaces under text. */
 	const ink_color = (stop: NumericScaleVariant, scheme: ColorScheme): GateColor | null =>
 		color_of(`ink_${stop}`, scheme) ?? null;
 
@@ -993,15 +986,19 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		// and the resolver records it
 		const high_contrast = (num(CONTRAST_NAME, scheme) ?? 0) >= HIGH_CONTRAST;
 
-		// what a subject calls a painted color: the role once the theme authors
-		// it, the stop it defaults to until then
+		/**
+		 * What a subject calls a painted color. A role that defaults to a stop goes by
+		 * that stop until the theme authors it. Any other color goes by its own name.
+		 */
 		const label_of = (name: string): string => {
 			const alias = ALIAS_DEFAULTS.get(name);
 			return alias === undefined || authored(name) ? name : label_of(alias);
 		};
 
-		// a pairing's ground as opaque sRGB, `null` for one that doesn't resolve
-		// or a fill variable the theme doesn't author
+		/**
+		 * A pairing's ground as opaque sRGB, `null` for one that doesn't resolve or a
+		 * fill variable the theme doesn't author.
+		 */
 		const ground_of = (ground: PairingGround): RgbUnit | null => {
 			let fill: GateColor | null;
 			if (ground === 'panel_fill' || ground === 'input_fill') {
@@ -1020,8 +1017,10 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			return page && composite_over(clamp_rgb(fill.rgb), fill.alpha, clamp_rgb(page));
 		};
 
-		// one painted color against each of a gate's grounds, a translucent
-		// color composited over the ground first
+		/**
+		 * Measures one painted color against each of a gate's grounds, a translucent
+		 * color composited over the ground first.
+		 */
 		const push_pairing = (gate: PairingGate, name: string): void => {
 			const color = color_of(name, scheme);
 			const shade_max = gate.hovered ? color_of('shade_max', scheme) : null;
@@ -1060,9 +1059,8 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 				if (color) push_gamut(`${slot.name}_${stop}`, color, scheme);
 			}
 		}
-		// gamut: each intent stop that renders differently from every letter's -
-		// it folds into a letter's entry only when hue AND multiplier match and
-		// neither stop is authored as its own color
+		// gamut: each intent stop, folded into a letter's entry when hue and
+		// multiplier match and neither stop is authored
 		const intent_slots: Array<GateSlot> = [];
 		for (const intent of intent_variants) {
 			const slot = intent_slot(intent, scheme);
@@ -1094,9 +1092,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			push_monotonicity(family, scheme);
 		}
 
-		// contrast: the single-color pairings - body text, on the text selection
-		// too, selected-control and disabled text, the neutral button's label,
-		// borders, links, and the focus ring
+		// contrast: the single-color pairings
 		for (const gate of PAIRING_GATES) {
 			const role_authored = authored(gate.color);
 			if (gate.when_authored && !role_authored) continue;
@@ -1114,10 +1110,8 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		const text_00 = neutral_color('text', '00', scheme);
 		const text_max = color_of('text_max', scheme)?.rgb ?? null;
 		const shade_max = color_of('shade_max', scheme)?.rgb ?? null;
-		// the surfaces `style.css` paints under text beyond the page: `code`'s
-		// `ink_05`, the `ink_10` of asides, the default `--panel_fill`, and
-		// hovered rows and summaries, and `shade_10`, then for colored text
-		// `ink_10` over the ones it nests in
+		// the surfaces text sits on above the page (`GATE_TONE_TEXT`), the nested
+		// ones for colored text alone
 		const surfaces: Array<[surface: string, ground: RgbUnit]> = [];
 		const nested_surfaces: Array<[surface: string, ground: RgbUnit]> = [];
 		const push_surface = (
@@ -1184,7 +1178,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 					const on_tint = contrast(stop_60, tint);
 					push_contrast(`${label}_60 on ${label}_10`, on_tint, GATE_TONE_TEXT, scheme);
 				}
-				// the colored text on the surfaces the base styles paint under it
+				// the colored text on the surfaces above the page
 				for (const [surface, ground] of surfaces) {
 					push_contrast(
 						`${label}_60 on ${surface}`,

@@ -371,15 +371,15 @@ const CONTRAST_FLOOR_SLACK = 0.03;
  * Colored text takes a lower ratio than neutral text under high contrast
  * because the ratio costs chroma, which is what tells the hues apart.
  *
- * Not covered, and left to `gate_theme`:
+ * Among the cases not covered, which are left to `gate_theme`:
  *
- * - a ground near mid lightness, such as a light one at 0.6, where even black
- *   (white in dark) falls short of a ratio
+ * - a surface near mid lightness, where even black (white in dark) falls short of a
+ *   ratio: a light ground at 0.6, or `shade_10` under a low `--shade_lightness_curve`
  * - a chroma multiplier above 1, which takes a hue's luminance outside
  *   `HUE_LUMINANCE`
  * - a strong `--neutral_chroma`, which can take the text's tint out of sRGB: at
  *   0.09 and a contrast of 0.5, some hues fall short
- * - a color stop or `panel_fill` a theme authors directly
+ * - a color stop, an overlay, or a `panel_fill` a theme authors directly
  */
 export const CONTRAST_FLOORS: Readonly<Record<FlooredRampFamily, Readonly<ContrastFloor>>> = {
 	text: { stop: '50', raised: 4.5, raised_high_contrast: 7, nested: null },
