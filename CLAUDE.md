@@ -167,7 +167,7 @@ has the mechanics; what a session needs to use and debug it:
   handshake need different places in the plugin order: pass the array to
   `plugins` as is.
 - In dev it **pre-scans** project sources and the root `index.html`
-  (`prescan`) so the first served CSS is complete, then extracts the rest as
+  (`prescan`) so the first served CSS covers them, then extracts the rest as
   the dev server transforms it.
 - In build the virtual module is a **placeholder** until every transform has
   run; `renderChunk` restates it with the generated CSS through Vite's CSS
@@ -363,11 +363,11 @@ The options reached for most: `additional_classes`/`_elements`/`_variables`
 value adds to the defaults (an appended stylesheet, the app's own variables, a
 record merged over the definitions, interpreters run ahead of the literal
 one), a callback derives the whole set from a copy, and `null` omits it. Some
-options a combination leaves without effect (one for an `imported` layer,
-`theme` with no theme output) throw at creation. Every diagnostic carries a
-`code` from the closed `DiagnosticCode` union (`diagnostics.ts`), dispatched
-by `on_error`/`on_warning`. `src/lib/css_plugin_options.ts` has the full set
-and their contracts.
+combinations that leave an option without effect throw at creation, such as
+`base_css` with `imported: 'base'`, or `theme` with `variables: null`. Every
+diagnostic carries a `code` from the closed `DiagnosticCode` union
+(`diagnostics.ts`), dispatched by `on_error`/`on_warning`.
+`src/lib/css_plugin_options.ts` has the full set and their contracts.
 
 ## Docs
 

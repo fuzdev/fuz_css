@@ -1,20 +1,16 @@
 /**
- * The build half of `vite_plugin_fuz_css`: the passes that turn the virtual
- * module's placeholder into the generated CSS once every module has been
- * transformed.
+ * The build half of `vite_plugin_fuz_css`: the passes that replace the virtual
+ * module's placeholder rule (`css_placeholder_splice.ts`) with the generated CSS,
+ * once every module has been transformed.
  *
- * `renderChunk` renders the CSS, runs it through Vite's CSS pipeline
- * (`preprocessCSS` - PostCSS or lightningcss, as configured), and restates
- * the virtual module's text with the result, ahead of Vite's own CSS
- * rendering. The stylesheet Vite emits then holds the generated CSS from the
- * start: minified like the rest, named from its content, and in the position
- * import order gave it, for code-split and single-stylesheet builds alike.
+ * `renderChunk` renders the CSS, runs it through Vite's CSS pipeline, and restates
+ * the virtual module's text with the result before Vite builds the stylesheet
+ * from it. So the generated CSS is minified like the rest, counts toward the
+ * stylesheet's content hash, and sits where import order put the module.
  *
- * When the restatement can't run - it calls the `transform` of Vite's
- * `vite:css-post` plugin, a reach into Vite's internals - the build falls back
- * to splicing the CSS in at the placeholder's position in `generateBundle`
- * (see `css_placeholder_splice.ts`), in whichever of two passes the
- * stylesheets exist for, with a one-time warning.
+ * Restating calls the `transform` of Vite's `vite:css-post` plugin, a reach into
+ * Vite's internals. When that fails, the build warns once and `generateBundle`
+ * splices the CSS in at the placeholder instead, unprocessed.
  *
  * @internal
  *
@@ -36,10 +32,7 @@ const VITE_CSS_POST_PLUGIN_NAME = 'vite:css-post';
 /** The part of `vite:css-post`'s `transform` handler the restatement calls. */
 type CssModuleTransform = (this: Rollup.PluginContext, css: string, id: string) => unknown;
 
-/**
- * One build's generated CSS, rendered once and shared by the hooks that
- * need it.
- */
+/** One build's generated CSS, rendered once and shared by the hooks that need it. */
 interface BuildRender extends BuildCss {
 	/**
 	 * Whether the virtual module's text was restated with the generated CSS -
@@ -49,9 +42,7 @@ interface BuildRender extends BuildCss {
 	restated: boolean;
 }
 
-/**
- * One environment's generated CSS for a build, as the plugin renders it.
- */
+/** One environment's generated CSS for a build, as the plugin renders it. */
 export interface BuildCss {
 	/** The generated CSS, banners included. */
 	css: string;
@@ -85,23 +76,21 @@ export interface FuzCssBuildPasses {
 	plugin: Plugin;
 }
 
-/**
- * Creates the build passes over a plugin's render.
- */
 export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBuildPasses => {
 	const { virtual_id, loaded_virtual_ids, render, log_warn, log_error } = options;
 
 	/**
-	 * The build's rendered CSS per environment, so `renderChunk` restates the
-	 * same text a fallback `generateBundle` splices and diagnostics dispatch
-	 * once per output. An
-	 * entry lives from the first hook that needs it to that environment's next
-	 * `buildStart` - across every output of a Rollup build, which runs the
-	 * build phase once, but one output at a time under Rolldown (Vite 8+),
-	 * which reruns `buildStart` and the transforms for each output - and never
-	 * into a watch rebuild, whose transforms may have changed the classes. Keyed by
-	 * environment because one plugin instance can serve several whose builds
-	 * overlap.
+	 * Each environment's rendered CSS, kept from the first hook that needs it until
+	 * the environment's next `buildStart`. `renderChunk` and a fallback
+	 * `generateBundle` then use the same text, and its diagnostics are dispatched
+	 * once. A watch rebuild renders again, since its transforms may have changed the
+	 * classes.
+	 *
+	 * Rollup runs one build phase for all of a build's outputs, so they share a
+	 * render. Rolldown (Vite 8+) reruns `buildStart` and the transforms for each.
+	 *
+	 * Keyed by environment because one plugin instance can serve several whose
+	 * builds overlap.
 	 */
 	const build_renders: WeakMap<Environment, BuildRender> = new WeakMap();
 	/**
@@ -112,10 +101,10 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 	let warned_fallback = false;
 
 	/**
-	 * Returns the build's generated CSS for the environment building in
-	 * `context`, rendering it on first use. Only build hooks that run after
-	 * every transform call this (`renderChunk`, `generateBundle`), so the first
-	 * render already sees the full set of used classes.
+	 * The build's generated CSS for the environment building in `context`, rendered
+	 * on first use. Call it only from hooks that run after every transform, like
+	 * `renderChunk` and `generateBundle`: the first render is kept, so an earlier one
+	 * would miss classes.
 	 */
 	const render_build_css = (context: Rollup.PluginContext): BuildRender => {
 		let build_render = build_renders.get(context.environment);
@@ -126,12 +115,7 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 		return build_render;
 	};
 
-	/**
-	 * Logs, once, that the generated CSS couldn't go through Vite's CSS
-	 * pipeline, so it's spliced in afterwards. The build output is still
-	 * complete - what's lost is the pipeline's processing (minification,
-	 * PostCSS, lightningcss) and the filename tracking the content.
-	 */
+	/** Warns, once, that the generated CSS will be spliced in instead of restated. */
 	const warn_fallback = (reason: string): void => {
 		if (warned_fallback) return;
 		warned_fallback = true;
@@ -145,22 +129,16 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 
 	/**
 	 * Restates the virtual module's build-time text with the generated CSS,
-	 * processed by Vite's CSS pipeline, so the stylesheet Vite renders from
-	 * it holds the real CSS - minified, named from its content, and at the
-	 * position import order gave the module.
+	 * processed by Vite's CSS pipeline.
 	 *
-	 * Vite's CSS plugin keeps each CSS module's text from its `transform` and
-	 * reads it back when it renders the chunk holding the module, so running
-	 * that `transform` again for the virtual module replaces the text. That
-	 * reaches into Vite's internals, so every way it can fail is contained:
-	 * the placeholder stays in place for the splice, and `finish_bundle`
-	 * checks that the placeholder is actually gone from the output. The
-	 * pipeline itself runs outside that containment, so an error from the
-	 * project's own PostCSS or lightningcss setup fails the build, as it
-	 * would for any other stylesheet.
+	 * Vite's CSS plugin keeps each CSS module's text from its `transform` and reads
+	 * it back when it renders the chunk holding the module, so running that
+	 * `transform` again replaces the text. If that internal call fails, the
+	 * placeholder stays for the splice. If it runs but changes nothing,
+	 * `finish_bundle` finds the placeholder still in the output.
 	 *
 	 * @returns whether the text was restated
-	 * @throws Error - when Vite's CSS pipeline rejects the generated CSS
+	 * @throws Error when Vite's CSS pipeline rejects the generated CSS, as a PostCSS plugin of the project's can
 	 */
 	const restate_css = async (context: Rollup.PluginContext, css: string): Promise<boolean> => {
 		let handler: unknown;
@@ -208,16 +186,15 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 	};
 
 	/**
-	 * Finishes a bundle's stylesheets: confirms the restated CSS replaced the
-	 * placeholder, or else splices the build's generated CSS into the CSS asset
-	 * that holds it, and surfaces every way that can go wrong. Called from the
-	 * `generateBundle` pass that sees the stylesheets - see
-	 * `emits_css_in_render`.
+	 * Places the generated CSS in a bundle's stylesheets when restating it didn't. It
+	 * goes in at the placeholder. If no stylesheet holds one, it is appended to all of
+	 * them and an error is logged.
 	 *
-	 * @param context - the hook's context
-	 * @param bundle - the output bundle, as the hook received it
+	 * Call it from the `generateBundle` pass that sees the stylesheets (see
+	 * `emits_css_in_render`).
+	 *
 	 * @mutates bundle - rewrites the `source` of CSS assets
-	 * @throws Error - when `virtual:fuz.css` was imported and there's no CSS asset to hold its output
+	 * @throws Error when there is CSS to place and no stylesheet to hold it, unless the environment emits no assets
 	 */
 	const finish_bundle = (context: Rollup.PluginContext, bundle: Rollup.OutputBundle): void => {
 		// Nothing to place for an environment whose graph doesn't hold the
@@ -321,13 +298,13 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 	};
 
 	/**
-	 * Whether Vite emits an environment's stylesheets while rendering chunks,
-	 * so they all exist by the first `generateBundle` hook. That's a
-	 * code-split build; with `build.cssCodeSplit: false` Vite collects the CSS
-	 * and emits one stylesheet from its own `generateBundle` instead. Decides
-	 * which of the plugin's two `generateBundle` passes finishes the bundle -
-	 * a setting, not state carried between the passes, because a bundler need
-	 * not hand both hooks the same bundle object to key that state by.
+	 * Whether Vite emits an environment's stylesheets while rendering chunks, so
+	 * they exist by the first `generateBundle` hook. A code-split build does. With
+	 * `build.cssCodeSplit: false`, Vite emits one stylesheet from its own
+	 * `generateBundle` instead, and the plugin's second pass finishes it.
+	 *
+	 * The passes read this setting rather than share state keyed by the bundle,
+	 * because Rolldown gives each hook a different bundle object.
 	 */
 	const emits_css_in_render = (environment: Environment): boolean =>
 		environment.config.build.cssCodeSplit;
@@ -351,15 +328,13 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 		},
 
 		generate_bundle: (context, bundle) => {
-			// First pass, ahead of every other plugin's `generateBundle`: a
-			// code-split build's stylesheets all exist by now, so finish them
-			// here and those hooks read the generated CSS, not the placeholder.
+			// First pass, ahead of the `generateBundle` of plugins without
+			// `enforce: 'pre'` or `order: 'pre'`: a code-split build's stylesheets
+			// all exist by now, so finish them here and those hooks read the
+			// generated CSS, not the placeholder.
 			if (emits_css_in_render(context.environment)) finish_bundle(context, bundle);
 		},
 
-		/**
-		 * The build-only half, holding the fallback splice's second pass.
-		 */
 		plugin: {
 			name: 'vite-plugin-fuz-css:build',
 			apply: 'build',
