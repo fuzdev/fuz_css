@@ -1,10 +1,9 @@
 /**
- * CSS ruleset parser using Svelte's CSS parser.
+ * Parsing of a class's `ruleset`, and the selector rewriting that applies modifiers to
+ * it (`modify_ruleset`).
  *
- * Parses CSS rulesets to extract selectors and declarations with position information.
- * Used for:
- * - Phase 0a: Detecting single-selector rulesets that could be converted to declaration format
- * - Phase 2: Modifying selectors for modifier support on composite classes
+ * Svelte's CSS parser splits a ruleset into rules. Their selectors are then scanned as
+ * text, not parsed.
  *
  * @internal
  *
@@ -18,37 +17,30 @@ import { parseCss, type AST } from 'svelte/compiler';
 // Parsing
 //
 
-/**
- * A parsed CSS rule with its components and positions.
- */
+/** A style rule. Positions are string indexes into the CSS parsed, with the end exclusive. */
 export interface ParsedRule {
-	/** Full selector string (e.g., ".box", ".selectable:hover") */
+	/** The whole selector list as written, such as `.a, .b:hover`. */
 	selector: string;
-	/** Start position of selector in original CSS (0-indexed) */
 	selector_start: number;
-	/** End position of selector in original CSS */
 	selector_end: number;
-	/** The declarations block (without braces) */
+	/** The text between the braces, trimmed, nested rules included. */
 	declarations: string;
-	/** Start position of the entire rule */
 	rule_start: number;
-	/** End position of the entire rule */
 	rule_end: number;
 }
 
-/**
- * Result of parsing a CSS ruleset.
- */
 export interface ParsedRuleset {
-	/** All rules in the ruleset */
 	rules: Array<ParsedRule>;
 }
 
 /**
- * Parses a CSS ruleset string using Svelte's CSS parser.
+ * The style rules of a CSS string, in source order. A nested rule stays in its parent's
+ * `declarations`.
  *
- * @param css - raw CSS string (e.g., ".box { display: flex; }")
- * @returns `ParsedRuleset` with structured rule data and positions
+ * Rules inside an at-rule are listed without it, so a media condition is lost, and the
+ * steps of `@keyframes` are listed as rules (`from`, `to`).
+ *
+ * @throws Error if Svelte's CSS parser rejects the CSS
  */
 export const parse_ruleset = (css: string): ParsedRuleset => {
 	const ast = parseCss(css);
@@ -60,10 +52,6 @@ export const parse_ruleset = (css: string): ParsedRuleset => {
 	return { rules };
 };
 
-/**
- * Walks CSS AST children to extract rules.
- * @mutates `rules` - pushes extracted rules to the array
- */
 const walk_css_children = (
 	node: Omit<AST.CSS.StyleSheetFile, 'attributes' | 'content'> | AST.CSS.Atrule,
 	original_css: string,
@@ -81,10 +69,6 @@ const walk_css_children = (
 	}
 };
 
-/**
- * Walks a CSS block (from an at-rule) to extract rules.
- * @mutates `rules` - pushes extracted rules to the array
- */
 const walk_css_block = (
 	block: AST.CSS.Block,
 	original_css: string,
@@ -100,10 +84,6 @@ const walk_css_block = (
 	}
 };
 
-/**
- * Extracts a single rule from the AST.
- * @mutates `rules` - pushes the extracted rule to the array
- */
 const extract_rule = (rule: AST.CSS.Rule, original_css: string, rules: Array<ParsedRule>): void => {
 	const prelude = rule.prelude;
 
@@ -132,12 +112,9 @@ const extract_rule = (rule: AST.CSS.Rule, original_css: string, rules: Array<Par
 };
 
 /**
- * Checks if a ruleset has only a single simple selector (just the class name).
- * Used to detect rulesets that could be converted to declaration format.
+ * Whether the rules are a single one whose selector is only the class.
  *
- * @param rules - parsed rules from the ruleset
- * @param escaped_class_name - the CSS-escaped class name (e.g., "box" or "hover\\:card")
- * @returns true if there's exactly one rule with selector ".class_name"
+ * @param escaped_class_name - from `escape_css_selector`
  */
 export const is_single_selector_ruleset = (
 	rules: Array<ParsedRule>,
@@ -155,18 +132,16 @@ export const is_single_selector_ruleset = (
 };
 
 /**
- * Checks if any selector in the ruleset contains the expected class name.
- * Used to validate that ruleset definitions match their key.
+ * Whether any rule's selector contains the class, anywhere in its text, `:not(.card)`
+ * included. `.card_x` and `.card-x` don't count for `card`.
  *
- * @param rules - parsed rules from the ruleset
- * @param escaped_class_name - the CSS-escaped class name (e.g., "clickable" or "hover\\:card")
- * @returns true if at least one selector contains ".class_name"
+ * @param escaped_class_name - from `escape_css_selector`
  */
 export const ruleset_contains_class = (
 	rules: Array<ParsedRule>,
 	escaped_class_name: string
 ): boolean => {
-	// Match .class_name but not as part of another class (e.g., .class_name_foo)
+	// match .class_name but not .class_name_foo
 	const pattern = new RegExp(`\\.${escape_regexp(escaped_class_name)}(?![\\w-])`);
 	return rules.some((rule) => pattern.test(rule.selector));
 };
@@ -176,36 +151,25 @@ export const ruleset_contains_class = (
 //
 
 /**
- * Information about a modifier that was skipped for a selector during ruleset modification.
- * The selector is still included in output, just without the conflicting modifier applied.
+ * A modifier left off one selector, which already has that state or a pseudo-element. The
+ * selector still renders, without that modifier.
  */
 export interface SkippedModifierInfo {
-	/** The specific selector where the modifier was skipped (not the full selector list) */
+	/** The one selector as written, not the list it's in. */
 	selector: string;
-	/** Reason the modifier was skipped */
 	reason: 'pseudo_element_conflict' | 'state_conflict';
-	/** The conflicting modifier that was not applied (e.g., "::before" or ":hover") */
+	/** The modifier left off, as CSS (`:hover`, `::before`). */
 	conflicting_modifier: string;
 }
 
-/**
- * Result from modifying a selector group with conflict detection.
- *
- * Uses `| null` for skipped_modifiers to avoid allocating empty arrays.
- * Callers should use a guard pattern: `if (result.skipped_modifiers) { ... }`
- */
 export interface ModifiedSelectorGroupResult {
-	/** The modified selector list as a string */
+	/** The whole modified list, one selector to a line. */
 	selector: string;
-	/** Information about modifiers skipped for specific selectors, or null if none */
+	/** Null when none were skipped. */
 	skipped_modifiers: Array<SkippedModifierInfo> | null;
 }
 
-/**
- * Skips an identifier (class name, pseudo-class name, etc.) starting at `start`.
- *
- * @returns new position after the identifier
- */
+/** The position after the run of ASCII word characters and hyphens at `start`. */
 const skip_identifier = (selector: string, start: number): number => {
 	let pos = start;
 	while (pos < selector.length && /[\w-]/.test(selector[pos]!)) {
@@ -215,31 +179,18 @@ const skip_identifier = (selector: string, start: number): number => {
 };
 
 /**
- * CSS2 pseudo-elements that use single-colon syntax.
- * CSS3 uses double-colon (::before) but CSS2 syntax (:before) is still valid.
+ * Matches the pseudo-elements CSS still accepts with a single colon, from CSS2. It isn't
+ * anchored, so it finds one anywhere in the text, `::before` included.
  */
 const CSS2_PSEUDO_ELEMENTS = /:(before|after|first-letter|first-line)(?![\w-])/;
 
-/**
- * Checks if a selector contains a pseudo-element (::before, ::after, etc.).
- * Also detects CSS2 single-colon syntax (:before, :after, :first-letter, :first-line).
- */
 const selector_has_pseudo_element = (selector: string): boolean => {
 	return selector.includes('::') || CSS2_PSEUDO_ELEMENTS.test(selector);
 };
 
 /**
- * Checks if a selector already contains a specific state pseudo-class.
- * Handles functional pseudo-classes like :not(:hover) by checking for the state
- * both as a direct pseudo-class and within functional pseudo-classes.
- *
- * Uses regex to avoid false positives where a state is a prefix of another state:
- * - `:focus` should NOT match `:focus-within` or `:focus-visible`
- * - `:hover` should NOT match `[data-hover="true"]` (attribute value)
- *
- * @param selector - the CSS selector to check
- * @param state - the state to look for (e.g., ":hover", ":focus")
- * @returns true if the selector already contains this state
+ * Whether a selector has a state such as `:hover` anywhere in it: on any element it names
+ * (`.card .link:hover`), and inside a function (`:not(:hover)`).
  */
 const selector_has_state = (selector: string, state: string): boolean => {
 	// Match the state exactly, not when followed by word characters or hyphens
@@ -249,13 +200,12 @@ const selector_has_state = (selector: string, state: string): boolean => {
 };
 
 /**
- * Splits a selector list by commas, respecting parentheses, brackets, and quoted strings.
+ * Splits a selector list at its commas, except those inside parentheses, brackets, or a
+ * quoted string, and trims each selector.
  *
  * @example
  * ```ts
- * split_selector_list('.a, .b') // → ['.a', '.b']
- * split_selector_list('.a:not(.b), .c') // → ['.a:not(.b)', '.c']
- * split_selector_list('.a[data-x="a,b"], .c') // → ['.a[data-x="a,b"]', '.c']
+ * split_selector_list('.a:not(.b, .c), .d') // => ['.a:not(.b, .c)', '.d']
  * ```
  */
 export const split_selector_list = (selector_group: string): Array<string> => {
@@ -308,12 +258,11 @@ export const split_selector_list = (selector_group: string): Array<string> => {
 };
 
 /**
- * Finds the end position of the compound selector containing the class at class_pos.
- * A compound selector is a sequence of simple selectors without combinators.
+ * The position to insert a state at in the compound selector (simple selectors with no
+ * combinator between) that holds the class at `class_pos`. It's before the compound's
+ * pseudo-element, if it has one.
  *
- * @param selector - the CSS selector string
- * @param class_pos - position of the `.` in `.class_name`
- * @returns position where state modifiers should be inserted (before any pseudo-element)
+ * @param class_pos - the position of the class's `.`
  */
 export const find_compound_end = (selector: string, class_pos: number): number => {
 	let pos = class_pos + 1; // Skip the dot
@@ -385,25 +334,23 @@ export const find_compound_end = (selector: string, class_pos: number): number =
 };
 
 /**
- * Modifies a single CSS selector to add modifiers.
+ * Renames the first occurrence of a class in one selector, and adds states and a
+ * pseudo-element to the compound selector that holds it. A selector without the class
+ * returns unchanged.
  *
- * @param selector - a single CSS selector (not a selector list)
- * @param original_class - the base class name (e.g., "menuitem")
- * @param new_class_escaped - the escaped new class name (e.g., "hover\\:menuitem")
- * @param state_css - state modifier CSS to insert (e.g., ":hover")
- * @param pseudo_element_css - pseudo-element modifier CSS to insert (e.g., "::before")
- * @returns modified selector
+ * @param selector - one selector, not a list
+ * @param original_class - as in `modify_ruleset`
+ * @param new_class_escaped - from `escape_css_selector`
+ * @param state_css - every state to add, joined (`:focus:hover`), or `''`
+ * @param pseudo_element_css - the pseudo-element to add (`::before`), or `''`
  *
  * @example
  * ```ts
- * modify_single_selector('.menuitem', 'menuitem', 'hover\\:menuitem', ':hover', '')
- * // → '.hover\\:menuitem:hover'
- *
  * modify_single_selector('.card .icon', 'card', 'hover\\:card', ':hover', '')
- * // → '.hover\\:card:hover .icon'
+ * // => '.hover\\:card:hover .icon'
  *
  * modify_single_selector('.menuitem.selected', 'menuitem', 'hover\\:menuitem', ':hover', '')
- * // → '.hover\\:menuitem.selected:hover'
+ * // => '.hover\\:menuitem.selected:hover'
  * ```
  */
 export const modify_single_selector = (
@@ -435,16 +382,11 @@ export const modify_single_selector = (
 };
 
 /**
- * Modifies a selector list (comma-separated selectors) to add modifiers.
- * Handles conflicts per-selector: if one selector in a list has a conflict,
- * only that selector skips the modifier; other selectors still get it.
+ * Applies `modify_single_selector` to each selector of a list. A selector that already has
+ * one of the states, or any pseudo-element when one is being added, goes without that
+ * modifier, and the others in the list still get it.
  *
- * @param selector_group - CSS selector list (may contain commas)
- * @param original_class - the base class name
- * @param new_class_escaped - the escaped new class name
- * @param states_to_add - individual state modifiers (e.g., [":hover", ":focus"])
- * @param pseudo_element_css - pseudo-element modifier CSS to insert (e.g., "::before")
- * @returns result with modified selector list and information about skipped modifiers
+ * @param states_to_add - one state to an entry (`[':focus', ':hover']`)
  */
 export const modify_selector_group = (
 	selector_group: string,
@@ -507,30 +449,26 @@ export const modify_selector_group = (
 	};
 };
 
-/**
- * Result from modifying a ruleset's rules for a modified class.
- *
- * Uses `| null` for skipped_modifiers to avoid allocating empty arrays.
- * Callers should use a guard pattern: `if (result.skipped_modifiers) { ... }`
- */
 export interface ModifiedRulesetResult {
 	/** Each rule with its selector list rewritten, in source order. */
 	rules: Array<{ selector: string; declarations: string }>;
-	/** Information about modifiers that were skipped for certain rules, or null if none */
+	/** Null when none were skipped. */
 	skipped_modifiers: Array<SkippedModifierInfo> | null;
 }
 
 /**
- * Rewrites a ruleset's rules for a modified class: renames the base class and
- * appends the state and pseudo-element modifiers to each selector, skipping
- * per selector any it already carries. At-rules in the ruleset are flattened
- * to their rules; media and color-scheme wrappers are the generator's.
+ * Rewrites a ruleset's rules for a modified class, such as `hover:card` for the ruleset of
+ * `card`. Each selector with the class is renamed and takes the states and the
+ * pseudo-element (`modify_selector_group`), and the others come back unchanged. Media and
+ * color-scheme modifiers are left to the caller.
  *
- * @param ruleset - the original CSS ruleset string
- * @param original_class - the base class name
- * @param new_class_escaped - the escaped new class name with modifiers
- * @param states_to_add - individual state modifiers (e.g., [":hover", ":focus"])
- * @param pseudo_element_css - pseudo-element modifier CSS (e.g., "::before"), or ''
+ * @param original_class - the class the ruleset is written for. It and the other names in
+ * the ruleset's selectors must be ASCII and need no CSS escape (`card`, not `w-1/2`), or a
+ * selector can come out wrong.
+ * @param new_class_escaped - the modified class name, from `escape_css_selector`
+ * @param states_to_add - one state to an entry (`[':focus', ':hover']`)
+ * @param pseudo_element_css - the pseudo-element to add (`::before`), or `''`
+ * @throws Error if Svelte's CSS parser rejects the ruleset
  */
 export const modify_ruleset = (
 	ruleset: string,

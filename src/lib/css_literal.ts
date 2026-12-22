@@ -1,14 +1,10 @@
 /**
- * CSS-literal syntax parser, validator, and interpreter.
+ * Parsing and validation of CSS-literal classes (`display:flex`,
+ * `hover:opacity:80%`), and of the modifiers at the front of any class.
  *
- * Enables writing utility classes using actual CSS syntax:
+ * The parts of a class come out separate here, and `generate_classes_css` makes
+ * the selector, media query, and color scheme from its modifiers.
  *
- * - `display:flex` → `.display\:flex { display: flex; }`
- * - `hover:opacity:80%` → `.hover\:opacity\:80\%:hover { opacity: 80%; }`
- * - `md:dark:hover:before:opacity:80%` → media query, color scheme, state, and pseudo-element
- *   applied by the generator (see `generate_classes_css`)
- *
- * @see https://github.com/fuzdev/fuz_css for documentation
  * @internal
  *
  * @module
@@ -32,59 +28,34 @@ import {
 // Types
 //
 
-/**
- * Parsed CSS-literal class with all components extracted.
- */
+/** The parts of a CSS-literal class. The modifiers are as in `ExtractedModifiers`. */
 export interface ParsedCssLiteral {
-	/** Original class name */
+	/** The whole class name, modifiers included. */
 	class_name: string;
-	/** Media modifier (breakpoint or feature query) */
 	media: ModifierDefinition | null;
-	/** Ancestor modifier (dark/light) */
 	ancestor: ModifierDefinition | null;
-	/** State modifiers in alphabetical order (can have multiple) */
 	states: Array<ModifierDefinition>;
-	/** Pseudo-element modifier (before, after, etc.) */
 	pseudo_element: ModifierDefinition | null;
-	/** CSS property name */
 	property: string;
-	/** CSS value (with ~ replaced by spaces) */
+	/** The value as it renders, from `format_css_value`. */
 	value: string;
 }
 
-/**
- * Result of parsing a CSS-literal class name.
- *
- * Uses a discriminated union (Result type) because parsing a single class
- * is binary: it either succeeds or fails entirely. This differs from
- * `ExtractionResult` which uses embedded diagnostics because file
- * extraction can partially succeed (some classes extracted, others have errors).
- *
- * Uses `| null` for diagnostics to avoid allocating empty arrays.
- * Callers should use a guard pattern: `if (result.diagnostics) { ... }`
- */
+/** A parsed class with its warnings in `diagnostics`, null when it has none, or the one error. */
 export type CssLiteralParseResult =
 	| { ok: true; parsed: ParsedCssLiteral; diagnostics: Array<InterpreterDiagnostic> | null }
 	| { ok: false; error: InterpreterDiagnostic };
 
-/**
- * Extracted modifiers from a class name.
- * Used by both CSS-literal parsing and modified class interpretation.
- */
+/** The modifiers of a class, by type. */
 export interface ExtractedModifiers {
-	/** Media modifier (breakpoint or feature query) */
 	media: ModifierDefinition | null;
-	/** Ancestor modifier (dark/light) */
 	ancestor: ModifierDefinition | null;
-	/** State modifiers in alphabetical order (can have multiple) */
+	/** In alphabetical order by name. */
 	states: Array<ModifierDefinition>;
-	/** Pseudo-element modifier (before, after, etc.) */
 	pseudo_element: ModifierDefinition | null;
 }
 
-/**
- * Result of extracting modifiers from segments.
- */
+/** The modifiers, with the segments after them in `remaining`, or what's wrong with them. */
 export type ModifierExtractionResult =
 	| { ok: true; modifiers: ExtractedModifiers; remaining: Array<string> }
 	| { ok: false; error: InterpreterDiagnostic };
@@ -94,8 +65,8 @@ export type ModifierExtractionResult =
 //
 
 /**
- * Loads CSS properties from `@webref/css`.
- * Returns a fresh Set each time - callers should cache the result if needed.
+ * The CSS property names `@webref/css` lists, without custom properties. The index is
+ * read and a new set built on each call, so keep the result.
  */
 export const load_css_properties = async (): Promise<Set<string>> => {
 	const webref = await import('@webref/css');
@@ -103,20 +74,20 @@ export const load_css_properties = async (): Promise<Set<string>> => {
 	return new Set(Object.keys(indexed.properties));
 };
 
-// the shape of a property name when no property set is given to check it
-// against - a plain identifier, so it can't end its declaration or rule
+/**
+ * The shape a property name must have when there's no property set to check it
+ * against. The name renders verbatim, so this must admit nothing that could end its
+ * declaration or rule.
+ */
 const PROPERTY_NAME_MATCHER = /^-?[a-z][\w-]*$/iu;
 
 /**
- * Checks if a property name is a valid CSS property. The name renders
- * verbatim, so a custom property (`--*`) is valid when its name is a plain
- * identifier (`css_custom_property_name_is_contained`), and with no property
- * set to check against, any other name must be a plain identifier too.
+ * Whether a property name can go in a declaration. A custom property (`--*`) can when
+ * its name is a plain identifier (`css_custom_property_name_is_contained`), whatever
+ * `properties` holds.
  *
- * @param property - the CSS property name to validate
- * @param properties - Set of valid CSS properties from `load_css_properties()`
- *                     Pass `null` to skip validation against the set.
- * @returns true if valid CSS property or custom property
+ * @param properties - the names to accept, from `load_css_properties`, or null to check
+ * only the name's shape
  */
 export const is_valid_css_property = (
 	property: string,
@@ -144,12 +115,8 @@ const find_closest_match = (typo: string, candidates: Iterable<string>): string 
 };
 
 /**
- * Suggests a correct property name for a typo using Levenshtein distance.
- *
- * @param typo - the mistyped property name
- * @param properties - Set of valid CSS properties from `load_css_properties()`
- *                     Pass `null` to skip suggestions.
- * @returns the suggested property or null if no close match (Levenshtein distance > 2)
+ * The property name closest to a mistyped one, or null when none is within a Levenshtein
+ * distance of 2, or `properties` is null.
  */
 export const suggest_css_property = (
 	typo: string,
@@ -157,10 +124,8 @@ export const suggest_css_property = (
 ): string | null => (properties ? find_closest_match(typo, properties) : null);
 
 /**
- * Suggests a correct modifier name for a typo using Levenshtein distance.
- *
- * @param typo - the mistyped modifier name
- * @returns the suggested modifier or null if no close match (Levenshtein distance > 2)
+ * The name in `MODIFIERS` closest to a mistyped one, or null when none is within a
+ * Levenshtein distance of 2.
  */
 export const suggest_modifier = (typo: string): string | null =>
 	find_closest_match(typo, get_all_modifier_names());
@@ -170,12 +135,8 @@ export const suggest_modifier = (typo: string): string | null =>
 //
 
 /**
- * Formats a CSS-literal value for CSS output.
- * - Replaces `~` with space
- * - Ensures space before `!important`
- *
- * @param value - raw value from class name
- * @returns formatted CSS value
+ * A class name's value as CSS. Each `~` becomes a space, inside a quoted string too, and
+ * a trailing `!important` gets exactly one space before it.
  */
 export const format_css_value = (value: string): string => {
 	let result = value.replace(/~/g, ' ');
@@ -183,21 +144,21 @@ export const format_css_value = (value: string): string => {
 	return result;
 };
 
-// the `!important` suffix `format_css_value` normalizes, split off before
-// the containment check (which rejects a `!` outside strings)
+/**
+ * The `!important` suffix as `format_css_value` leaves it. It's split off before the
+ * containment check, which would reject its `!`.
+ */
 const IMPORTANT_SUFFIX_MATCHER = / !important$/;
 
 /**
- * Pattern to detect calc expressions possibly missing spaces around + or -.
- * CSS requires spaces around + and - in calc().
+ * Matches a number in a `calc()` that runs into a `+` or `-` and another digit, with no
+ * spaces between. It's a heuristic, so it can miss one or flag a valid value.
  */
 const CALC_MISSING_SPACE_PATTERN = /calc\([^)]*\d+[%a-z]*[+-]\d/i;
 
 /**
- * Checks if a value contains a possibly invalid calc expression.
- *
- * @param value - the formatted CSS value
- * @returns warning message if suspicious, null otherwise
+ * A warning message for a value whose `calc()` seems to lack the spaces CSS requires
+ * around `+` and `-`, or null.
  */
 export const check_calc_expression = (value: string): string | null => {
 	if (CALC_MISSING_SPACE_PATTERN.test(value)) {
@@ -211,11 +172,8 @@ export const check_calc_expression = (value: string): string | null => {
 //
 
 /**
- * Checks if a class name could be a CSS-literal class.
- * Quick check before attempting full parse.
- *
- * @param class_name - the class name to check
- * @returns true if it could be CSS-literal syntax
+ * Whether a class name is worth giving to `parse_css_literal`: it has a colon, and
+ * doesn't start or end with one.
  */
 export const is_possible_css_literal = (class_name: string): boolean => {
 	// Must contain at least one colon, so it splits into at least two parts
@@ -233,27 +191,27 @@ export const is_possible_css_literal = (class_name: string): boolean => {
 };
 
 /**
- * Extracts colon-separated segments from a class name, handling parentheses
- * and quoted strings. Parenthesized content (like function arguments) and
- * `"`- or `'`-quoted strings are kept intact, colons included; inside a
- * string a backslash escapes the next character, so an escaped quote doesn't
- * close it, and parentheses don't count. A name with an unterminated string
- * splits as if it held no quotes, so the diagnostic it gets is the one its
- * segments earn (an unknown modifier, or an uncontained value).
+ * Splits a class name at its colons, except those inside parentheses or a quoted
+ * string. In a string a backslash escapes the next character, and parentheses don't
+ * count. Empty segments are dropped, so `a::b` splits like `a:b`.
+ *
+ * A name with an unterminated string splits as if it held no quotes, so the
+ * diagnostic it gets is the one its segments earn (an unknown modifier, or an
+ * uncontained value).
  *
  * @example
  * ```ts
- * extract_segments('md:hover:display:flex') // → ['md', 'hover', 'display', 'flex']
- * extract_segments('nth-child(2n+1):color:red') // → ['nth-child(2n+1)', 'color', 'red']
- * extract_segments('width:calc(100%-20px)') // → ['width', 'calc(100%-20px)']
- * extract_segments('before:content:"a:b"') // → ['before', 'content', '"a:b"']
+ * extract_segments('md:hover:display:flex') // => ['md', 'hover', 'display', 'flex']
+ * extract_segments('before:content:"a:b"') // => ['before', 'content', '"a:b"']
  * ```
  */
 export const extract_segments = (class_name: string): Array<string> =>
 	split_segments(class_name, true) ?? split_segments(class_name, false)!;
 
-// splits at the colons outside parentheses (and outside strings when
-// `quote_aware`), or returns null for a string left open at the end
+/**
+ * The split behind `extract_segments`. Without `quote_aware` a quote is an ordinary
+ * character. With it, a string left open at the end returns null.
+ */
 const split_segments = (class_name: string, quote_aware: boolean): Array<string> | null => {
 	const segments: Array<string> = [];
 	let current = '';
@@ -296,14 +254,12 @@ const split_segments = (class_name: string, quote_aware: boolean): Array<string>
 };
 
 /**
- * Extracts and validates modifiers from the beginning of a segments array.
- * Modifiers are consumed from the front until a non-modifier segment is found.
+ * Takes the modifiers at the front of a class's segments, up to the first segment that
+ * isn't one. Modifiers that break the order or the limits `ModifierType` describes are
+ * an error.
  *
- * Used by both CSS-literal parsing and modified class interpretation.
- *
- * @param segments - array of colon-separated segments
- * @param class_name - original class name for error messages
- * @returns `ModifierExtractionResult` with modifiers and remaining segments, or error
+ * @param segments - from `extract_segments`
+ * @param class_name - named in the error, and not parsed
  */
 export const extract_and_validate_modifiers = (
 	segments: Array<string>,
@@ -482,24 +438,15 @@ export const extract_and_validate_modifiers = (
 };
 
 /**
- * Parses a CSS-literal class name into its components.
+ * Parses a CSS-literal class. Its last two segments are the property and the value, and
+ * each one before them must be a modifier.
  *
- * The value renders verbatim, so one that could end its declaration or rule
- * (an unclosed quote or bracket, a stray `)`, a top-level `;`) is an error:
- * it must pass `css_value_is_contained` once a trailing `!important` is
- * split off. That check is stricter than the CSS grammar - it also rejects
- * braces, comments, and escapes outside strings (`--x:{}`, `content:\201C`),
- * any `!` but that trailing one (`display:flex!`,
- * `color:red!important!important`), and an unquoted `url(` holding what
- * needs quotes - so quote such values or set them in a stylesheet. The
- * property name renders verbatim too, so it must pass
- * `is_valid_css_property`, which holds a custom property's name to a plain
- * identifier.
+ * The property and value render verbatim, so one that could end its declaration or
+ * rule is an error. The check on the value (`css_value_is_contained`) is stricter than
+ * CSS, so it also rejects some valid values, such as `--x:{}`. Set one in a stylesheet,
+ * or quote it where CSS takes a string.
  *
- * @param class_name - the class name to parse
- * @param css_properties - Set of valid CSS properties from `load_css_properties()`
- *                         Pass `null` to skip property validation.
- * @returns `CssLiteralParseResult` with parsed data or error
+ * @param css_properties - the property names to accept, as in `is_valid_css_property`
  */
 export const parse_css_literal = (
 	class_name: string,
@@ -623,9 +570,7 @@ export const parse_css_literal = (
 // CSS Generation
 //
 
-/**
- * Generates the CSS declaration for a parsed CSS-literal class.
- */
+/** The declaration alone (`opacity: 80%;`), without what the modifiers add. */
 export const render_declaration = (parsed: ParsedCssLiteral): string => {
 	return `${parsed.property}: ${parsed.value};`;
 };
@@ -634,17 +579,10 @@ export const render_declaration = (parsed: ParsedCssLiteral): string => {
 // Modifier Checks
 //
 
-/**
- * Checks if a parsed CSS literal has any modifiers.
- */
 export const has_modifiers = (parsed: ParsedCssLiteral): boolean => {
 	return !!(parsed.media || parsed.ancestor || parsed.states.length > 0 || parsed.pseudo_element);
 };
 
-/**
- * Checks if extracted modifiers contain any modifier.
- * Useful for tooling that needs to detect modified classes.
- */
 export const has_extracted_modifiers = (modifiers: ExtractedModifiers): boolean => {
 	return !!(
 		modifiers.media ||

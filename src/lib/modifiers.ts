@@ -1,41 +1,32 @@
 /**
- * Declarative modifier definitions for CSS-literal syntax.
+ * The modifiers a utility class of any kind can carry, such as `md:`, `dark:`,
+ * `hover:`, and `before:`.
  *
- * Modifiers enable responsive, state-based, and contextual styling:
- * - Media modifiers: `md:`, `print:`, `motion-safe:`
- * - Ancestor modifiers: `dark:`, `light:`
- * - State modifiers: `hover:`, `focus:`, `disabled:`
- * - Pseudo-element modifiers: `before:`, `after:`
+ * `MODIFIERS` lists the ones with a fixed name. `get_modifier` resolves those
+ * and the ones that take an argument, such as `min-width(800px):`.
  *
- * @see https://github.com/fuzdev/fuz_css for documentation
  * @module
  */
 
 /**
- * Type of modifier determining its position in the class name and CSS output.
- *
- * Order in class names: `[media:][ancestor:][state...:][pseudo-element:]property:value`
+ * The kind of a modifier, which fixes its place in a class name:
+ * `[media:][ancestor:][state...:][pseudo-element:]class`. A class takes any
+ * number of states, in alphabetical order, and at most one of each other type.
+ * A class that breaks this generates nothing.
  */
 export type ModifierType = 'media' | 'ancestor' | 'state' | 'pseudo-element';
 
-/**
- * A `media` modifier's viewport width bound. Width bounds order the emitted
- * rules: `min` ascending, then `max` descending, so the narrower range wins
- * where two overlap.
- */
+/** A `media` modifier's width bound, which orders its rules (`compare_media_modifiers`). */
 export interface ModifierWidthBound {
+	/** `min` includes `value` (`width >= value`), and `max` excludes it (`width < value`). */
 	bound: 'min' | 'max';
-	/** A CSS length, or a function like `calc()` (ordered after plain lengths). */
+	/** A CSS length, or a math function like `calc()`, as it renders in the media query. */
 	value: string;
 }
 
-/**
- * Definition for a single modifier.
- */
 export interface ModifierDefinition {
-	/** The prefix used in class names (e.g., 'hover', 'md', 'dark') */
+	/** The prefix in a class name without its colon, arguments included (`md`, `nth-child(2n)`). */
 	name: string;
-	/** Type determines position in modifier order and CSS output behavior */
 	type: ModifierType;
 	/**
 	 * The CSS the modifier contributes: the media condition for `media`
@@ -47,31 +38,26 @@ export interface ModifierDefinition {
 	/** The width bound of a breakpoint `media` modifier. */
 	width?: ModifierWidthBound;
 	/**
-	 * Cascade order among `state` modifiers, emitted ascending: the
-	 * interaction states by LVFHA, `disabled`/`enabled` after them, and every
-	 * other state at 0. Every `state` modifier sets it.
+	 * Where a `state` modifier's rules are emitted, ascending, among rules that tie
+	 * on color scheme, media query, and rank (`generate_classes_css`). A class with
+	 * several states takes the highest.
+	 *
+	 * `visited`, the focus states, `hover`, `active`, and `target` ascend in that
+	 * order, `disabled` and `enabled` come last, and the other states are at 0.
+	 * Every `state` modifier sets it.
 	 */
 	order?: number;
 }
 
 /**
- * The cascade order of `disabled` and `enabled`, after `target`, the last
- * interaction state. These two suppress or restore interaction itself, so a
- * rule carrying one emits after every interaction-only rule -
- * `disabled:opacity:50%` beats `hover:opacity:80%` on a hovered disabled
- * element. A rule's state order is the highest among its states
- * (`to_state_order` in `css_class_generation.ts`), so `disabled:hover:`
- * orders here too. Every other non-interaction state - form and value
- * (`checked`, `invalid`, `placeholder-shown`), structural (`odd`, `first`,
- * the parameterized `nth-*`), UI, and media - stays at 0 with `link`, so
- * hover, focus, and active feedback still shows on them, and a tie among
- * them falls through to the later sort keys.
+ * The `order` of `disabled` and `enabled`. It must stay above every interaction
+ * state's, so that `disabled:opacity:50%` beats `hover:opacity:80%` on a hovered
+ * disabled element. The other states that aren't interaction, such as `checked`,
+ * `invalid`, and `odd`, stay at 0, so that hover, focus, and active styles still
+ * show on them.
  */
 const INTERACTIVITY_STATE_ORDER = 8;
 
-/**
- * Builds a breakpoint `media` modifier from its width bound.
- */
 const to_width_modifier = (
 	name: string,
 	bound: 'min' | 'max',
@@ -87,8 +73,10 @@ const to_width_condition = (bound: 'min' | 'max', value: string): string =>
 	bound === 'min' ? `(width >= ${value})` : `(width < ${value})`;
 
 /**
- * All modifier definitions in a single declarative structure.
- * Adding a new modifier requires only adding to this array.
+ * Every modifier with a fixed name. The ones that take an argument aren't here:
+ * the breakpoints `min-width()` and `max-width()` (`parse_arbitrary_breakpoint`),
+ * and `nth-child()`, `nth-last-child()`, `nth-of-type()`, and `nth-last-of-type()`
+ * (`parse_parameterized_state`).
  */
 export const MODIFIERS: Array<ModifierDefinition> = [
 	// Media modifiers - viewport breakpoints (mobile-first)
@@ -165,7 +153,6 @@ export const MODIFIERS: Array<ModifierDefinition> = [
 	{ name: 'odd', type: 'state', css: ':nth-child(odd)', order: 0 },
 	{ name: 'even', type: 'state', css: ':nth-child(even)', order: 0 },
 	{ name: 'empty', type: 'state', css: ':empty', order: 0 },
-	// Note: nth-child(N), nth-last-child(N), nth-of-type(N), nth-last-of-type(N) are handled dynamically
 
 	// State modifiers - UI states
 	{ name: 'fullscreen', type: 'state', css: ':fullscreen', order: 0 },
@@ -177,7 +164,8 @@ export const MODIFIERS: Array<ModifierDefinition> = [
 	{ name: 'paused', type: 'state', css: ':paused', order: 0 },
 	{ name: 'playing', type: 'state', css: ':playing', order: 0 },
 
-	// Pseudo-element modifiers
+	// Pseudo-element modifiers - one whose name is also a CSS property goes in
+	// `PSEUDO_ELEMENT_PROPERTY_NAMES` too (`css_class_resolution.ts`)
 	{ name: 'before', type: 'pseudo-element', css: '::before' },
 	{ name: 'after', type: 'pseudo-element', css: '::after' },
 	{ name: 'cue', type: 'pseudo-element', css: '::cue' },
@@ -192,19 +180,13 @@ export const MODIFIERS: Array<ModifierDefinition> = [
 
 // Generated lookup maps for efficient access
 
-/** Map of media modifier names to their CSS output */
+/** The `media` modifiers of `MODIFIERS` by name, so without the arbitrary breakpoints. */
 export const MEDIA_MODIFIERS: Map<string, ModifierDefinition> = new Map();
-/** Map of ancestor modifier names to their CSS output */
 export const ANCESTOR_MODIFIERS: Map<string, ModifierDefinition> = new Map();
-/** Map of state modifier names to their CSS output */
+/** The `state` modifiers of `MODIFIERS` by name, so without `nth-child()` and its kin. */
 export const STATE_MODIFIERS: Map<string, ModifierDefinition> = new Map();
-/** Map of pseudo-element modifier names to their CSS output */
 export const PSEUDO_ELEMENT_MODIFIERS: Map<string, ModifierDefinition> = new Map();
-/**
- * All modifier names for quick lookup.
- *
- * @internal The lookup behind `get_all_modifier_names`.
- */
+/** @internal */
 export const ALL_MODIFIER_NAMES: Set<string> = new Set();
 
 for (const m of MODIFIERS) {
@@ -215,52 +197,33 @@ for (const m of MODIFIERS) {
 	else if (m.type === 'pseudo-element') PSEUDO_ELEMENT_MODIFIERS.set(m.name, m);
 }
 
-// the nth patterns take an An+B argument (`odd`, `even`, `2n+1`, `-n+3`,
-// `+5`), the only form a browser accepts there; it renders verbatim into the
-// selector, and the grammar keeps it from ending it
+/**
+ * The An+B argument the nth patterns take (`odd`, `even`, `2n+1`, `-n+3`, `+5`),
+ * lowercase and without spaces. It renders verbatim into the selector, so this
+ * must admit nothing that could end it.
+ */
 const AN_PLUS_B = String.raw`(odd|even|[+-]?\d*n(?:[+-]\d+)?|[+-]?\d+)`;
 
-/**
- * Pattern for parameterized nth-child: `nth-child(2n+1):`
- *
- * @internal Read by `get_modifier`; exported for its tests.
- */
+/** @internal */
 export const NTH_CHILD_PATTERN = new RegExp(`^nth-child\\(${AN_PLUS_B}\\)$`);
 
-/**
- * Pattern for parameterized nth-last-child: `nth-last-child(2n+1):`
- *
- * @internal Read by `get_modifier`; exported for its tests.
- */
+/** @internal */
 export const NTH_LAST_CHILD_PATTERN = new RegExp(`^nth-last-child\\(${AN_PLUS_B}\\)$`);
 
-/**
- * Pattern for parameterized nth-of-type: `nth-of-type(2n):`
- *
- * @internal Read by `get_modifier`; exported for its tests.
- */
+/** @internal */
 export const NTH_OF_TYPE_PATTERN = new RegExp(`^nth-of-type\\(${AN_PLUS_B}\\)$`);
 
-/**
- * Pattern for parameterized nth-last-of-type: `nth-last-of-type(2n):`
- *
- * @internal Read by `get_modifier`; exported for its tests.
- */
+/** @internal */
 export const NTH_LAST_OF_TYPE_PATTERN = new RegExp(`^nth-last-of-type\\(${AN_PLUS_B}\\)$`);
 
 /**
- * Extracts content from balanced parentheses after a prefix.
- * Supports nested parens for calc(), clamp(), min(), max(), etc.
- *
- * @param segment - the full segment to parse (e.g., "min-width(calc(100vw - 200px))")
- * @param prefix - the prefix before the opening paren (e.g., "min-width")
- * @returns the content inside the balanced parens, or null if no match/unbalanced
+ * The argument of a segment written `prefix(argument)`, nested parentheses
+ * included. Null for a segment of any other shape, or when the argument is empty.
  *
  * @example
  * ```ts
- * extract_balanced_parens("min-width(800px)", "min-width") // "800px"
- * extract_balanced_parens("min-width(calc(100vw - 20px))", "min-width") // "calc(100vw - 20px)"
- * extract_balanced_parens("min-width(calc(100vw)", "min-width") // null (unbalanced)
+ * extract_balanced_parens('min-width(calc(100vw - 20px))', 'min-width') // => 'calc(100vw - 20px)'
+ * extract_balanced_parens('min-width(calc(100vw)', 'min-width') // => null, unbalanced
  * ```
  */
 export const extract_balanced_parens = (segment: string, prefix: string): string | null => {
@@ -290,13 +253,12 @@ export const extract_balanced_parens = (segment: string, prefix: string): string
 	return null;
 };
 
-// class names can't hold spaces, so `~` stands for one, as in literal values
+/** Class names can't hold spaces, so `~` stands for one, as in `format_css_value`. */
 const decode_spaces = (value: string): string => value.replaceAll('~', ' ');
 
 /**
- * The length units a breakpoint takes: absolute, font-relative, viewport, and
- * container units, lowercase as class names write them. Percentages aren't
- * lengths in a media query, so browsers and minifiers reject them there.
+ * The length units a breakpoint takes, lowercase only. `%` stays out: a percentage
+ * isn't a length in a media query, and lightningcss fails the build on one.
  */
 const BREAKPOINT_LENGTH_UNITS: ReadonlySet<string> = new Set(
 	(
@@ -306,27 +268,38 @@ const BREAKPOINT_LENGTH_UNITS: ReadonlySet<string> = new Set(
 	).split(' ')
 );
 
-// a plain breakpoint length: `800px`, `50rem`, `1.5em`, `.5rem`, or a unitless `0`
+/**
+ * A plain breakpoint length: `800px`, `50rem`, `1.5em`, `.5rem`, or a unitless `0`.
+ * The unit is captured, and still has to be checked against `BREAKPOINT_LENGTH_UNITS`.
+ */
 const BREAKPOINT_LENGTH_MATCHER = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)([a-z]+))$/;
 
-// the math functions a breakpoint may open with
+/**
+ * The math functions a breakpoint may open with. `BREAKPOINT_TOKEN_MATCHER` repeats
+ * the list, and `breakpoint_math_is_valid` gives each its arity and evaluation.
+ */
 const BREAKPOINT_FUNCTION_MATCHER = /^(?:calc|clamp|min|max)\(/;
 
-// one token of a breakpoint math function: whitespace, a function opening, a
-// number with its sign and unit, or a symbol
+/**
+ * One token of a breakpoint math function: whitespace, a function opening, a
+ * number with its sign and unit, or a symbol.
+ */
 const BREAKPOINT_TOKEN_MATCHER =
 	/\s+|(calc|clamp|min|max)\(|([+-]?(?:\d+(?:\.\d+)?|\.\d+))([a-z]*)|[-+*/(),]/y;
 
+/** `spaced` marks a token that follows whitespace. */
 type BreakpointToken =
 	| { kind: 'function'; name: string; spaced: boolean }
 	| { kind: 'number'; value: number; unit: string; spaced: boolean }
 	| { kind: 'symbol'; symbol: string; spaced: boolean };
 
-// a math node's type; a number-typed node is a constant (`var()` isn't
-// admitted), so it carries its folded value
+/**
+ * What a part of the math evaluates to. A number is always a constant, since
+ * `var()` isn't admitted, so it carries its value for the division by zero check.
+ */
 type BreakpointMath = { type: 'number'; value: number } | { type: 'length' };
 
-// `spaced` marks a token that follows whitespace
+/** The tokens of `value`, or null when some text in it isn't a token. */
 const tokenize_breakpoint_math = (value: string): Array<BreakpointToken> | null => {
 	const tokens: Array<BreakpointToken> = [];
 	let spaced = false;
@@ -352,15 +325,14 @@ const is_symbol = (token: BreakpointToken | undefined, symbol: string): boolean 
 	token?.kind === 'symbol' && token.symbol === symbol;
 
 /**
- * Checks a breakpoint math function (`calc()`, `clamp()`, `min()`, `max()`)
- * against the CSS math grammar, typed so the whole is a length: sums of
- * products of numbers, lengths, parenthesized sums, and nested functions,
- * with whitespace around a binary `+` or `-` as CSS requires (a class writes
- * it as `~`), `calc()` taking one argument and `clamp()` three, and no
- * product of two lengths or division by a length or by a number that
- * evaluates to zero at single precision. The grammar admits only digits, units, operators,
- * parens, commas, and spaces, so the value can't end the media query it
- * renders into.
+ * Whether `value` is one `calc()`, `clamp()`, `min()`, or `max()` that evaluates to
+ * a length by the CSS math grammar. Spaces are required around a binary `+` or `-`.
+ * Multiplying two lengths fails, and so does dividing by a length or by zero.
+ *
+ * The value renders verbatim, so the tokens admitted must not be able to end the
+ * media query. The math is checked because lightningcss fails the build on a media
+ * query where it's invalid. It evaluates in single precision, so a divisor that rounds
+ * to zero there counts as zero here.
  */
 const breakpoint_math_is_valid = (value: string): boolean => {
 	if (!BREAKPOINT_FUNCTION_MATCHER.test(value)) return false;
@@ -412,8 +384,7 @@ const breakpoint_math_is_valid = (value: string): boolean => {
 			const right = parse_value();
 			if (!right) return null;
 			if (divide) {
-				// a divisor must be a number, and one that folds to zero fails the
-				// math (each step rounds to single precision, as minifiers evaluate it)
+				// a divisor must be a number, and one that folds to zero fails the math
 				if (right.type !== 'number' || right.value === 0) return null;
 				if (node.type === 'number') {
 					node = { type: 'number', value: Math.fround(node.value / right.value) };
@@ -450,12 +421,6 @@ const breakpoint_math_is_valid = (value: string): boolean => {
 	return parse_value()?.type === 'length' && i === tokens.length;
 };
 
-/**
- * Checks if a value is valid for an arbitrary breakpoint: a length with a
- * known unit (`800px`, `50rem`, a unitless `0`) or a math function of
- * lengths (see `breakpoint_math_is_valid`). A unitless number, a
- * percentage, and `env()` or `var()` aren't valid in a media query.
- */
 const is_valid_breakpoint_value = (value: string): boolean => {
 	const decoded = decode_spaces(value);
 	const length = BREAKPOINT_LENGTH_MATCHER.exec(decoded);
@@ -464,19 +429,19 @@ const is_valid_breakpoint_value = (value: string): boolean => {
 };
 
 /**
- * Parses an arbitrary breakpoint modifier into its width bound.
- * The value is a length or a `calc()`, `clamp()`, `min()`, or `max()` of
- * lengths, with `~` for spaces; anything else isn't a breakpoint, since
- * browsers drop a media query whose value isn't a length.
+ * The width bound of a `min-width(...)` or `max-width(...)` segment, or null when it
+ * isn't one or its argument isn't valid.
  *
- * @returns the width bound, or null if not an arbitrary breakpoint
+ * The argument is an unsigned length, or a `calc()`, `clamp()`, `min()`, or `max()`
+ * that evaluates to a length, with `~` for spaces. A length needs a lowercase unit,
+ * except a `0` on its own. Other CSS isn't accepted, such as a percentage, `var()`,
+ * `round()`, or an exponent (`1e3px`).
  *
  * @example
  * ```ts
- * parse_arbitrary_breakpoint("min-width(800px)") // {bound: 'min', value: '800px'}
- * parse_arbitrary_breakpoint("max-width(calc(100vw~-~200px))") // {bound: 'max', value: 'calc(100vw - 200px)'}
- * parse_arbitrary_breakpoint("min-width(px)") // null (invalid - no number)
- * parse_arbitrary_breakpoint("min-width(800)") // null (invalid - no unit)
+ * parse_arbitrary_breakpoint('min-width(800px)') // => {bound: 'min', value: '800px'}
+ * parse_arbitrary_breakpoint('max-width(calc(100vw~-~200px))') // => {bound: 'max', value: 'calc(100vw - 200px)'}
+ * parse_arbitrary_breakpoint('min-width(800)') // => null, no unit
  * ```
  */
 export const parse_arbitrary_breakpoint = (segment: string): ModifierWidthBound | null => {
@@ -494,10 +459,9 @@ export const parse_arbitrary_breakpoint = (segment: string): ModifierWidthBound 
 };
 
 /**
- * Describes the argument a parameterized modifier takes, for a segment shaped
- * like one (`min-width(...)`, `nth-child(...)`) whose argument isn't valid.
- *
- * @returns the hint, or null for a segment of any other shape
+ * A hint at the argument a modifier takes, for a segment that starts like one with an
+ * argument (`min-width(`, `nth-child(`), or null for any other. It doesn't check the
+ * argument, so ask only about a segment `get_modifier` returned null for.
  */
 export const to_modifier_argument_hint = (segment: string): string | null => {
 	if (/^(?:min|max)-width\(/.test(segment)) {
@@ -510,9 +474,9 @@ export const to_modifier_argument_hint = (segment: string): string | null => {
 };
 
 /**
- * Parses a parameterized state modifier (nth-child, nth-last-child, nth-of-type, nth-last-of-type).
- *
- * @returns object with name (including parameter) and CSS, or null if not parameterized
+ * The modifier for an `nth-child()`, `nth-last-child()`, `nth-of-type()`, or
+ * `nth-last-of-type()` segment, or null when it isn't one or its argument isn't valid.
+ * The argument is `odd`, `even`, or An+B without spaces (`3`, `2n+1`, `-n+3`).
  */
 export const parse_parameterized_state = (
 	segment: string
@@ -561,10 +525,9 @@ export const parse_parameterized_state = (
 };
 
 /**
- * Gets the modifier definition for a segment.
- * Handles both static modifiers and dynamic patterns (arbitrary breakpoints, parameterized states).
- *
- * @returns the modifier definition or null if not a known modifier
+ * The modifier a class name segment stands for, given without its colon (`hover`,
+ * `min-width(800px)`), or null when it isn't one or its argument isn't valid.
+ * `is_arbitrary` is set on a modifier that takes an argument.
  */
 export const get_modifier = (
 	segment: string
@@ -601,9 +564,9 @@ export const get_modifier = (
 };
 
 /**
- * A width bound's length in px for ordering, or null for a value that can't
- * be compared statically (`calc()` and the like). `rem` and `em` are taken at
- * 16px, the initial font size media queries resolve them against.
+ * A `px`, `rem`, or `em` width in px, for ordering, or null for any other, such as `20vw`
+ * or `calc()`. `rem` and `em` count as 16px, the usual initial font size. Media queries
+ * resolve them against that, not against the page's root font size.
  */
 const to_width_px = (value: string): number | null => {
 	const match = /^(\d*\.?\d+)(px|rem|em)$/.exec(value);
@@ -613,11 +576,12 @@ const to_width_px = (value: string): number | null => {
 };
 
 /**
- * Orders `media` modifiers for emission, so the later rule wins where two
- * apply: none first, then `min` width bounds ascending, then `max` width
- * bounds descending, then feature queries in registration order. Width
- * values that can't be compared statically sort after the comparable ones
- * of their bound, by value.
+ * Sorts `media` modifiers in the order their rules are emitted, where the later rule
+ * wins if two apply. Null, for no media modifier, is first. Then come `min` widths
+ * ascending, `max` widths descending, and feature queries in `MODIFIERS` order.
+ *
+ * Only `px`, `rem`, and `em` lengths compare by size. Any other width, such as `20vw`
+ * or `calc()`, sorts after those of its bound, by its text.
  */
 export const compare_media_modifiers = (
 	a: ModifierDefinition | null,
@@ -642,18 +606,14 @@ export const compare_media_modifiers = (
 	return MEDIA_ORDER.get(a.name)! - MEDIA_ORDER.get(b.name)!;
 };
 
-// min-width bounds, then max-width bounds, then feature queries
 const to_media_rank = (m: ModifierDefinition): number =>
 	m.width ? (m.width.bound === 'min' ? 0 : 1) : 2;
 
-// registration order of the feature-query media modifiers
 const MEDIA_ORDER: Map<string, number> = new Map(
 	MODIFIERS.filter((m) => m.type === 'media').map((m, i) => [m.name, i])
 );
 
-/**
- * Gets all modifier names for error message suggestions.
- */
+/** The names in `MODIFIERS`, sorted. */
 export const get_all_modifier_names = (): Array<string> => {
 	return Array.from(ALL_MODIFIER_NAMES).sort();
 };
