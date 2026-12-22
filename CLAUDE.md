@@ -32,7 +32,7 @@ gro build     # build the package for production
   (acorn-jsx is the consumer's, passed in through `acorn_plugins`)
 - fuz_schema (@fuzdev/fuz_schema) - the theme schemas, a required peer
 - @webref/css - CSS property validation
-- fuz_util (@fuzdev/fuz_util) - utility functions
+- fuz_util (@fuzdev/fuz_util) - utility functions, a required peer
 - Vite 6+ - required by the Vite plugin only
 
 ## Scope
@@ -141,12 +141,20 @@ used content is included. In utility-only mode, import `style.css` and
   with `@property` so it computes once.
 - **Derived data stays out of the wire `Theme`**, which is only what was
   authored. What it implies (a stanced theme's `scheme_mirror`) travels
-  beside it as `ThemeDerived` and is recomputed where it renders, so a
-  persisted theme never carries stale derived values.
+  beside it in a `ResolvedTheme`, from `resolve_theme_stance` or
+  `compile_theme`. `render_theme_style` takes one in place of the theme, and
+  reads a mirror from nowhere else. The mirror is recomputed where it
+  renders, so a persisted theme never carries stale derived values.
 - **Theme lint and gates**: `lint_theme` lints a theme, `gate_theme` runs the
   gamut, monotonicity, and contrast gates and reports an input it can't
   evaluate as `unchecked` rather than passing it, and `compile_theme` returns
-  both with the mirror.
+  both with the mirror. The contrast gates measure what the default styles
+  paint, through whatever a theme repoints a role to: links, borders,
+  buttons, fills, and text on the page, on the surfaces above it, and on the
+  `selection_color`. A `panel_fill` or `input_fill` is a ground once
+  authored. A build reports both as diagnostics on the theme it bakes, and
+  with no theme the gates alone on configured `variables`. `theme_waivers`
+  accepts a gate failure or a lint warning knowingly.
 
 ### Utility class generation
 
@@ -348,14 +356,14 @@ for `base_css` or `variables` means none of that layer, not an import.
 ### Customization
 
 The options reached for most: `additional_classes`/`_elements`/`_variables`
-(the last two take `'all'`), their `exclude_*` twins, `theme`, and the four
-with a default set, `base_css`, `variables`, `class_definitions`, and
-`class_interpreters`, which share one merge rule: a value adds to the
-defaults (an appended stylesheet, the app's own variables, a record merged
-over the definitions, interpreters run ahead of the literal one), a callback
-derives the whole set from a copy, and `null` omits it. An option a
-combination leaves without effect (one for an `imported` layer, `theme`
-with no theme output) throws at creation. Every diagnostic carries a
+(the last two take `'all'`), their `exclude_*` twins, `theme` and its
+`theme_waivers`, and the four with a default set, `base_css`, `variables`,
+`class_definitions`, and `class_interpreters`, which share one merge rule: a
+value adds to the defaults (an appended stylesheet, the app's own variables, a
+record merged over the definitions, interpreters run ahead of the literal
+one), a callback derives the whole set from a copy, and `null` omits it. An
+option a combination leaves without effect (one for an `imported` layer,
+`theme` with no theme output) throws at creation. Every diagnostic carries a
 `code` from the closed `DiagnosticCode` union (`diagnostics.ts`), dispatched
 by `on_error`/`on_warning`. `src/lib/css_plugin_options.ts` has the full set
 and their contracts.
@@ -384,15 +392,17 @@ registries consumers spread.
 - `variable_registration.ts` - `@property` rules for the private numbers
 - `ramps.ts` - the derived color system and its numeric twin
 - `wcag.ts` - WCAG luminance and contrast
-- `theme.ts` - theme rendering, cascade layers, `compose_themes`
+- `theme.ts` - theme rendering, cascade layers, `compose_themes`, color
+  scheme preferences
 - `css_containment.ts` - keeps untrusted theme text inside its declaration
 - `theme_stance.ts` - `resolve_theme_stance`, the scheme mirror
 - `scheme_adaptive_variables.ts` - generated twin of the dual-slot defaults
-- `themes.ts` - the curated registry and `contrast_modifiers`
+- `themes.ts` - `default_themes`, the curated registry, the default first
 - `exemplar_themes.ts` - `exemplar_themes`, the shipped themes outside the registry
 - `themes/` - one module per theme: each exemplar leads with one channel,
   quiets the rest, and is named for the artifact that already looks that
-  way; the high-contrast modifier too
+  way; the `high_contrast_theme` modifier too, composed over any theme with
+  `compose_themes` rather than picked
 - `shadow_css.ts` - `render_shadow_css`, a leaf for theme shadows
 - `knobs.ts` - the theme knob catalog
 - `style_hooks.ts` - the contextual hook catalog
@@ -453,7 +463,9 @@ hosts an inline theme editor (`ThemeEditor.svelte` and
 `vite.config.ts` declares the docs site's own generator inputs (a
 `docs_classes` list plus `additional_variables: 'all'` and
 `additional_elements: 'all'`), which lets the docs build class and variable
-names dynamically without `@fuz-classes` hints.
+names dynamically without `@fuz-classes` hints. It also aliases
+`@fuzdev/fuz_css/` onto `src/lib/`, so the installed fuz_ui runs against this
+source, and `gro build` fails when it imports an export removed here.
 
 ### Examples - ./examples/
 

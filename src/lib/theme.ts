@@ -19,12 +19,6 @@ export type ColorSchemePreference = ColorScheme | 'auto';
 export const color_scheme_preferences: Array<ColorSchemePreference> = ['light', 'auto', 'dark'];
 
 /**
- * The same array as `color_scheme_preferences`, one object under two names,
- * so the two can't disagree.
- */
-export const color_schemes: Array<ColorSchemePreference> = color_scheme_preferences;
-
-/**
  * Reads a stored or submitted color scheme setting, so a value from storage
  * or a form needs no cast to be checked.
  *
@@ -146,6 +140,7 @@ export interface ResolvedTheme extends ThemeDerived {
 	theme: Theme;
 }
 
+/** The options of `render_theme_style` and `render_style_variables`. */
 export interface RenderStyleVariablesOptions {
 	comments?: boolean;
 	/**
@@ -163,14 +158,6 @@ export interface RenderStyleVariablesOptions {
 	 */
 	sections?: boolean;
 }
-
-// TODO drop `ThemeDerived` from this interface once fuz_ui renders a `ResolvedTheme`
-/**
- * The options of `render_theme_style`: the rendering options, plus the
- * `scheme_mirror` of a plain `Theme` passed first. Prefer passing a
- * `ResolvedTheme`, which carries its own mirror and ignores this one.
- */
-export interface RenderThemeStyleOptions extends RenderStyleVariablesOptions, ThemeDerived {}
 
 /**
  * Reads the single-scheme stance a theme's `scheme` names, or `null` for a
@@ -267,11 +254,11 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
  * `render_theme_style(resolved)`, or `render_theme_style(compile_theme(theme))`.
  *
  * The first argument is a `ResolvedTheme` when it's an object whose `theme`
- * is an object (a parsed `Theme` can't carry a `theme` key), and then its own
- * `scheme_mirror` is the mirror, absent included. Otherwise it's the theme,
- * and the mirror comes from `options.scheme_mirror`. A theme composed after
- * resolving keeps the resolved mirror by replacing the theme in the
- * resolved result, as a contrast modifier renders over a resolved theme:
+ * is an object (a parsed `Theme` can't carry a `theme` key), and then its
+ * `scheme_mirror` is the mirror, if it has one. Otherwise it's the theme, and
+ * renders with no mirror. A theme composed after resolving keeps the resolved
+ * mirror by replacing the theme in the resolved result, as a contrast modifier
+ * renders over a resolved theme:
  * `render_theme_style({...resolved, theme: compose_themes(resolved.theme, overlay)})`.
  *
  * A theme can't set the internal ramp variables, so a `_`-prefixed name in
@@ -290,12 +277,12 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
  * isn't one drops its comment (see `css_containment.ts`).
  *
  * @param theme - the theme to render, or a resolved theme carrying its mirror
- * @param options - see `RenderThemeStyleOptions`
+ * @param options - see `RenderStyleVariablesOptions`
  * @returns the theme CSS, or an empty string when there's nothing to render
  */
 export const render_theme_style = (
 	theme: Theme | ResolvedTheme,
-	options: RenderThemeStyleOptions = {}
+	options: RenderStyleVariablesOptions = {}
 ): string => render_theme(theme, options, to_section_schemes(options));
 
 /**
@@ -317,7 +304,7 @@ export const render_baked_theme_style = (
 
 const render_theme = (
 	theme: Theme | ResolvedTheme,
-	options: RenderThemeStyleOptions,
+	options: RenderStyleVariablesOptions,
 	section_schemes: ReadonlyArray<ColorScheme>
 ): string => {
 	// read as unchecked data: only null and undefined throw on a property read
@@ -325,18 +312,16 @@ const render_theme = (
 	const resolved =
 		typeof first.theme === 'object' && first.theme !== null && !Array.isArray(first.theme);
 	const { scheme, variables } = (resolved ? first.theme : (theme ?? {})) as Unchecked<Theme>;
-	const { scheme_mirror } = resolved
-		? first
-		: ((options ?? {}) as Unchecked<RenderThemeStyleOptions>);
 	const stance = to_theme_stance(scheme);
 	// a theme can't set an intermediate; the derived data carries them by design
 	const own = to_array(variables).filter((v) => !to_entry_name(v)?.startsWith('_'));
 	// the mirror belongs to the stance, so a dual theme renders without it, and
 	// it yields every name the theme sets
 	const shadowed = new Set(own.map(to_entry_name));
-	const mirror = stance
-		? to_array(scheme_mirror).filter((v) => !shadowed.has(to_entry_name(v)))
-		: [];
+	const mirror =
+		resolved && stance
+			? to_array(first.scheme_mirror).filter((v) => !shadowed.has(to_entry_name(v)))
+			: [];
 	return render_variables([...mirror, ...own], stance, options, section_schemes);
 };
 

@@ -1,7 +1,8 @@
 import { test, assert, describe } from 'vitest';
 import * as s from '@fuzdev/fuz_schema/schema.ts';
 
-import { default_themes, DEFAULT_THEME, contrast_modifiers } from '#lib/themes.ts';
+import { default_themes } from '#lib/themes.ts';
+import { base_theme } from '#lib/themes/base.ts';
 import { exemplar_themes } from '#lib/exemplar_themes.ts';
 import { StyleVariable, type Theme } from '#lib/variable.ts';
 import { lint_theme } from '#lib/theme_lint.ts';
@@ -31,12 +32,9 @@ describe('default_themes', () => {
 		}
 	});
 
-	test('DEFAULT_THEME has empty variables array', () => {
-		assert.deepEqual(DEFAULT_THEME.variables, []);
-	});
-
-	test('DEFAULT_THEME is first in default_themes', () => {
-		assert.strictEqual(default_themes[0], DEFAULT_THEME);
+	test('the base theme is first, the default, and sets nothing', () => {
+		assert.strictEqual(default_themes[0], base_theme);
+		assert.deepEqual(base_theme.variables, []);
 	});
 
 	test('shipped theme names are unique across every module', () => {
@@ -51,21 +49,16 @@ describe('default_themes', () => {
 	});
 
 	test('contrast is a modifier, not a registry theme', () => {
-		const names = Object.values(contrast_modifiers).map((t) => t.name);
-		assert.deepEqual(names, ['high contrast']);
-		const registry = new Set(default_themes.map((t) => t.name));
-		for (const name of names) assert.isFalse(registry.has(name));
+		assert.strictEqual(high_contrast_theme.name, 'high contrast');
+		assert.notInclude(
+			default_themes.map((t) => t.name),
+			high_contrast_theme.name
+		);
 	});
 
-	test('contrast modifiers lint with no errors', () => {
-		for (const modifier of Object.values(contrast_modifiers)) {
-			const errors = lint_theme(modifier).filter((issue) => issue.level === 'error');
-			assert.deepEqual(errors, [], `Modifier "${modifier.name}" has lint errors`);
-		}
-	});
-
-	test('DEFAULT_THEME has name "base"', () => {
-		assert.strictEqual(DEFAULT_THEME.name, 'base');
+	test('the high contrast modifier lints with no errors', () => {
+		const errors = lint_theme(high_contrast_theme).filter((issue) => issue.level === 'error');
+		assert.deepEqual(errors, []);
 	});
 
 	test('themes lint with no errors', () => {
@@ -77,7 +70,7 @@ describe('default_themes', () => {
 });
 
 describe('shipped themes', () => {
-	test('the registry and the exemplars are every theme module but the modifiers', () => {
+	test('the registry and the exemplars are every theme module but the modifier', () => {
 		// the glob finds each module, so one left off both lists shows here
 		const by_name = (a: Theme, b: Theme): number => a.name.localeCompare(b.name);
 		const listed = [...default_themes, ...exemplar_themes].sort(by_name);
@@ -113,8 +106,8 @@ describe('palette knobs in themes', () => {
 	const sets_palette_knob = (theme: Theme): boolean =>
 		theme.variables.some((v) => is_palette_knob(v.name));
 
-	test('registry themes and modifiers set no palette knob', () => {
-		for (const theme of [...default_themes, ...Object.values(contrast_modifiers)]) {
+	test('registry themes and the high contrast modifier set no palette knob', () => {
+		for (const theme of [...default_themes, high_contrast_theme]) {
 			assert.isFalse(sets_palette_knob(theme), `"${theme.name}" sets a palette knob`);
 		}
 	});
@@ -125,7 +118,7 @@ describe('palette knobs in themes', () => {
 	});
 });
 
-describe('contrast modifiers over shipped themes', () => {
+describe('high contrast over shipped themes', () => {
 	test("high contrast moves every theme's ground toward the contrast end", () => {
 		// otherwise the modifier moves the ground the wrong way - lifting a dark
 		// ground lowers the contrast it names

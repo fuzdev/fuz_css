@@ -3,7 +3,6 @@ import { test, assert, describe, expectTypeOf } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
 	color_scheme_preferences,
-	color_schemes,
 	compose_themes,
 	parse_color_scheme_preference,
 	FUZ_LAYER_ORDER_STATEMENT,
@@ -11,14 +10,14 @@ import {
 	render_theme_style,
 	to_theme_stance,
 	type ColorSchemePreference,
-	type RenderThemeStyleOptions
+	type RenderStyleVariablesOptions
 } from '#lib/theme.ts';
 import type { ColorScheme } from '#lib/variable_data.ts';
 import type { StyleVariable, Theme } from '#lib/variable.ts';
 import { resolve_theme_stance, compute_scheme_mirror } from '#lib/theme_stance.ts';
 import { scheme_adaptive_variables } from '#lib/scheme_adaptive_variables.ts';
 import { default_variables } from '#lib/variables.ts';
-import { contrast_modifiers } from '#lib/themes.ts';
+import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 import { compile_theme } from '#lib/theme_compile.ts';
 
 // a scheme-adaptive default (dual slots) to observe the stance mirror through
@@ -65,10 +64,10 @@ describe('render_theme_style', () => {
 
 	test("a theme's internal names are dropped, the derived data's render", () => {
 		const end: StyleVariable = { name: '_contrast_ground_end', base: '0.1' };
-		const css = render_theme_style(
-			{ name: 't', scheme: 'dark', variables: [end, { name: 'chroma_scale', base: '2' }] },
-			{ scheme_mirror: [{ ...end, base: '0.2' }] }
-		);
+		const css = render_theme_style({
+			theme: { name: 't', scheme: 'dark', variables: [end, { name: 'chroma_scale', base: '2' }] },
+			scheme_mirror: [{ ...end, base: '0.2' }]
+		});
 		assert.include(css, '--chroma_scale: 2;');
 		assert.notInclude(css, '0.1;');
 		assert.include(css, '--_contrast_ground_end: 0.2;');
@@ -77,15 +76,13 @@ describe('render_theme_style', () => {
 	});
 
 	test('the mirror renders first, then the variables', () => {
-		const css = render_theme_style(
-			{ name: 't', scheme: 'dark', variables: [{ name: 'b', base: '2' }] },
-			{
-				scheme_mirror: [
-					{ name: 'a', base: '1' },
-					{ name: 'b', base: 'mirrored' }
-				]
-			}
-		);
+		const css = render_theme_style({
+			theme: { name: 't', scheme: 'dark', variables: [{ name: 'b', base: '2' }] },
+			scheme_mirror: [
+				{ name: 'a', base: '1' },
+				{ name: 'b', base: 'mirrored' }
+			]
+		});
 		assert.strictEqual(
 			css,
 			`@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;
@@ -133,25 +130,20 @@ describe('render_theme_style with a resolved theme', () => {
 		assert.include(split_schemes(css).light, mirrored);
 	});
 
-	test('renders a compiled theme as one argument', () => {
-		const compiled = compile_theme(stanced);
-		assert.strictEqual(
-			render_theme_style(compiled),
-			render_theme_style(stanced, { scheme_mirror: compiled.scheme_mirror })
-		);
+	test('a mirror in the options is not read', () => {
+		const { scheme_mirror } = resolve_theme_stance(stanced);
+		const options = { scheme_mirror } as RenderStyleVariablesOptions;
+		assert.strictEqual(render_theme_style(stanced, options), render_theme_style(stanced));
 	});
 
-	test("the resolved theme's mirror wins over the options', its absence included", () => {
-		const resolved = resolve_theme_stance(stanced);
-		const other: Array<StyleVariable> = [{ name: adaptive_default.name, base: '0.5' }];
-		const css = render_theme_style(resolved, { scheme_mirror: other });
+	test('renders a compiled theme as it does the resolved one', () => {
+		const css = render_theme_style(compile_theme(stanced));
 		assert.include(css, mirrored);
-		assert.notInclude(css, '0.5;');
-		// no mirror on the resolved theme means none, whatever the options carry
-		assert.strictEqual(
-			render_theme_style({ theme: stanced }, { scheme_mirror: other }),
-			render_theme_style(stanced)
-		);
+		assert.strictEqual(css, render_resolved(stanced));
+	});
+
+	test('a resolved theme with no mirror renders as the plain theme does', () => {
+		assert.strictEqual(render_theme_style({ theme: stanced }), render_theme_style(stanced));
 	});
 
 	test('the options still apply to a resolved theme', () => {
@@ -159,22 +151,6 @@ describe('render_theme_style with a resolved theme', () => {
 		const css = render_theme_style(resolved, { layer: null, sections: false });
 		assert.isTrue(css.startsWith(':root {'));
 		assert.include(css, mirrored);
-	});
-});
-
-describe('render_theme_style with the mirror in the options', () => {
-	const stanced: Theme = {
-		name: 't',
-		variables: [{ name: 'chroma_scale', base: '2' }],
-		scheme: 'dark'
-	};
-	const mirrored = `--${adaptive_default.name}: ${adaptive_default.dark};`;
-
-	test('a theme with its resolved theme as the options renders the mirror, as one argument does', () => {
-		const resolved = resolve_theme_stance(stanced);
-		const css = render_theme_style(resolved.theme, resolved);
-		assert.include(split_schemes(css).light, mirrored);
-		assert.strictEqual(css, render_theme_style(resolved));
 	});
 
 	test("a theme composed after resolving renders the overlay's variables and the resolved mirror", () => {
@@ -186,7 +162,10 @@ describe('render_theme_style with the mirror in the options', () => {
 				{ name: adaptive_default.name, base: '0.123' }
 			]
 		};
-		const css = render_theme_style(compose_themes(resolved.theme, overlay), resolved);
+		const css = render_theme_style({
+			...resolved,
+			theme: compose_themes(resolved.theme, overlay)
+		});
 		const { light } = split_schemes(css);
 		// the overlay's own variable, which the base doesn't set
 		assert.include(light, '--hue_a: 30;');
@@ -197,25 +176,6 @@ describe('render_theme_style with the mirror in the options', () => {
 		// the rest of the mirror renders
 		const other_adaptive = resolved.scheme_mirror!.find((v) => v.name !== adaptive_default.name)!;
 		assert.include(light, `--${other_adaptive.name}: ${other_adaptive.base};`);
-	});
-
-	test('compose_themes takes the high contrast modifier as a Theme overlay', () => {
-		expectTypeOf(contrast_modifiers.high).toEqualTypeOf<Theme>();
-		const base: Theme = {
-			name: 'b',
-			variables: [
-				{ name: 'contrast', base: '0.2' },
-				{ name: 'hue_a', base: '30' }
-			]
-		};
-		const composed = compose_themes(base, contrast_modifiers.high);
-		// last-wins by name: the modifier's values replace the base's, the rest stay
-		assert.deepEqual(composed.variables, [
-			...contrast_modifiers.high.variables.filter((v) => v.name === 'contrast'),
-			{ name: 'hue_a', base: '30' },
-			...contrast_modifiers.high.variables.filter((v) => v.name !== 'contrast')
-		]);
-		assert.strictEqual(composed.name, `b (${contrast_modifiers.high.name})`);
 	});
 });
 
@@ -289,13 +249,12 @@ describe('scheme stance', () => {
 		assert.include(css, 'color-scheme: dark;');
 	});
 
-	test('a dual theme passed a scheme_mirror renders without it', () => {
+	test('a dual theme beside a scheme_mirror renders without it', () => {
 		// the mirror belongs to the stance - without one it would repaint the
 		// light scheme with the other scheme's defaults and no color-scheme pin
 		const resolved = resolve_theme_stance({ name: 't', variables: [], scheme: 'dark' });
 		assert.isAbove(resolved.scheme_mirror!.length, 0);
 		const { scheme: _, ...dual } = resolved.theme;
-		assert.strictEqual(render_theme_style(dual, { ...resolved }), '');
 		assert.strictEqual(render_theme_style({ ...resolved, theme: dual }), '');
 	});
 
@@ -364,6 +323,24 @@ describe('compose_themes', () => {
 
 	test('no overlays returns the base unchanged', () => {
 		assert.strictEqual(compose_themes(base), base);
+	});
+
+	test('compose_themes takes the high contrast modifier as a Theme overlay', () => {
+		const base: Theme = {
+			name: 'b',
+			variables: [
+				{ name: 'contrast', base: '0.2' },
+				{ name: 'hue_a', base: '30' }
+			]
+		};
+		const composed = compose_themes(base, high_contrast_theme);
+		// last-wins by name: the modifier's values replace the base's, the rest stay
+		assert.deepEqual(composed.variables, [
+			...high_contrast_theme.variables.filter((v) => v.name === 'contrast'),
+			{ name: 'hue_a', base: '30' },
+			...high_contrast_theme.variables.filter((v) => v.name !== 'contrast')
+		]);
+		assert.strictEqual(composed.name, `b (${high_contrast_theme.name})`);
 	});
 
 	test('an overlay variable keeps its summary under a stanced base', () => {
@@ -574,8 +551,7 @@ describe('render_theme_style over malformed themes', () => {
 }`;
 	const variable = { name: 'a', base: '1' };
 
-	// the derived data rides in the options, so it's malformed there
-	const cases: Array<[shape: string, theme: unknown, expected: string, derived?: unknown]> = [
+	const cases: Array<[shape: string, theme: unknown, expected: string]> = [
 		['a null theme', null, ''],
 		['a number theme', 1, ''],
 		['a string theme', 'theme', ''],
@@ -586,19 +562,7 @@ describe('render_theme_style over malformed themes', () => {
 		['string variables', { name: 't', variables: 'ab' }, ''],
 		['number variables', { name: 't', variables: 1 }, ''],
 		[
-			'an object scheme_mirror under a stance',
-			{ name: 't', scheme: 'dark', variables: [] },
-			WRAPPED_DARK_STANCE,
-			{ scheme_mirror: { length: 1 } }
-		],
-		[
-			'a string scheme_mirror under a stance',
-			{ name: 't', scheme: 'dark', variables: [] },
-			WRAPPED_DARK_STANCE,
-			{ scheme_mirror: 'ab' }
-		],
-		[
-			"a scheme_mirror on the theme, where it's no longer read",
+			"a scheme_mirror on the theme, where it isn't read",
 			{ name: 't', scheme: 'dark', scheme_mirror: [variable], variables: [] },
 			WRAPPED_DARK_STANCE
 		],
@@ -681,11 +645,8 @@ describe('render_theme_style over malformed themes', () => {
 		]
 	];
 
-	test.each(cases)('%s renders as dropped', (_shape, theme, expected, derived) => {
-		const css = render_theme_style(theme as Theme, {
-			comments: true,
-			...(derived as RenderThemeStyleOptions)
-		});
+	test.each(cases)('%s renders as dropped', (_shape, theme, expected) => {
+		const css = render_theme_style(theme as Theme, { comments: true });
 		assert.strictEqual(css, expected);
 		assert_theme_css_is_contained(css);
 	});
@@ -708,7 +669,7 @@ describe('render_theme_style over malformed themes', () => {
 
 	test.each(option_cases)('%s render with the defaults', (_shape, options, expected) => {
 		const theme = { name: 't', variables: [{ ...variable, summary: 'the summary' }] };
-		const css = render_theme_style(theme, options as RenderThemeStyleOptions);
+		const css = render_theme_style(theme, options as RenderStyleVariablesOptions);
 		assert.strictEqual(css, expected);
 		assert_theme_css_is_contained(css);
 	});
@@ -832,12 +793,10 @@ describe('render_theme_style over malformed themes', () => {
 						...(random() < 0.2 && { variables: random_variables() })
 					}))
 				: random_plain_theme();
-		// the options carry the derived data, so they're as untrusted as the theme
 		const random_options = (): unknown =>
 			maybe(() => ({
 				...(random() < 0.5 && { comments: maybe(() => random() < 0.5) }),
-				...(random() < 0.5 && { layer: maybe(() => pick([null, 'fuz.theme', ...strings])) }),
-				...(random() < 0.5 && { scheme_mirror: random_variables() })
+				...(random() < 0.5 && { layer: maybe(() => pick([null, 'fuz.theme', ...strings])) })
 			}));
 
 		let rendered = 0;
@@ -847,7 +806,7 @@ describe('render_theme_style over malformed themes', () => {
 			const options = random_options();
 			let css: string;
 			try {
-				css = render_theme_style(theme as Theme, options as RenderThemeStyleOptions);
+				css = render_theme_style(theme as Theme, options as RenderStyleVariablesOptions);
 				assert_theme_css_is_contained(css);
 			} catch (error) {
 				throw new Error(`failed on ${JSON.stringify([theme, options])}`, { cause: error });
@@ -865,15 +824,12 @@ describe('color scheme types', () => {
 	test('ColorScheme is the rendered scheme and ColorSchemePreference the setting', () => {
 		expectTypeOf<ColorScheme>().toEqualTypeOf<'light' | 'dark'>();
 		expectTypeOf<ColorSchemePreference>().toEqualTypeOf<'light' | 'dark' | 'auto'>();
-		expectTypeOf(color_schemes).toEqualTypeOf<Array<ColorSchemePreference>>();
 		expectTypeOf(to_theme_stance).returns.toEqualTypeOf<ColorScheme | null>();
-		assert.deepEqual(color_schemes, ['light', 'auto', 'dark']);
 	});
 
-	test('color_scheme_preferences lists the settings in picker order, as color_schemes does', () => {
+	test('color_scheme_preferences lists the settings in picker order', () => {
 		expectTypeOf(color_scheme_preferences).toEqualTypeOf<Array<ColorSchemePreference>>();
 		assert.deepEqual(color_scheme_preferences, ['light', 'auto', 'dark']);
-		assert.deepEqual(color_schemes, color_scheme_preferences);
 	});
 
 	test('parse_color_scheme_preference returns a setting and null for anything else', () => {

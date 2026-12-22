@@ -7,7 +7,7 @@
  */
 
 import type { Theme } from '#lib/variable.ts';
-import { contrast_modifiers } from '#lib/themes.ts';
+import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 import { palette_variants } from '#lib/variable_data.ts';
 
 // `fixtures/theme_bake_fixture.gen.json.ts` has a twin of this discovery that
@@ -26,11 +26,9 @@ export const shipped_themes: Array<Theme> = Object.values(theme_modules).flatMap
 	Object.values(mod as Record<string, unknown>).filter(is_theme)
 );
 
-const modifier_names = new Set(Object.values(contrast_modifiers).map((t) => t.name));
-
-/** The shipped themes a contrast modifier composes over: everything but the modifiers. */
+/** The shipped themes high contrast composes over: everything but the modifier itself. */
 export const shipped_base_themes: Array<Theme> = shipped_themes.filter(
-	(t) => !modifier_names.has(t.name)
+	(t) => t !== high_contrast_theme
 );
 
 /**

@@ -7,7 +7,7 @@
 	import { theme_state_context } from '@fuzdev/fuz_ui/theme_state.svelte.ts';
 
 	import { render_theme_style } from '#lib/theme.ts';
-	import { contrast_modifiers } from '#lib/themes.ts';
+	import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 	import type { Theme } from '#lib/variable.ts';
 	import {
 		theme_knobs,
@@ -45,7 +45,7 @@
 	// composed over the draft where the page renders it, so it overrides the
 	// draft's value for each variable it sets, and an edit to one wouldn't render
 	const contrast_modifier: Theme | null = $derived(
-		theme_state.contrast === 'default' ? null : contrast_modifiers[theme_state.contrast]
+		theme_state.contrast === 'high' ? high_contrast_theme : null
 	);
 
 	const to_set_by = (name: string): string | null =>

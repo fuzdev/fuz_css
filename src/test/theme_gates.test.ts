@@ -30,7 +30,6 @@ import {
 import { lint_theme } from '#lib/theme_lint.ts';
 import { compose_themes } from '#lib/theme.ts';
 import type { StyleVariable, Theme } from '#lib/variable.ts';
-import { contrast_modifiers } from '#lib/themes.ts';
 import { theme_knob_by_name } from '#lib/knobs.ts';
 import { base_theme } from '#lib/themes/base.ts';
 import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
@@ -958,59 +957,51 @@ describe('scheme stance', () => {
 	});
 });
 
-describe('contrast modifier compositions', () => {
+describe('high contrast compositions', () => {
 	// the shipped themes come from a glob (see theme_test_helpers.ts), so a new
 	// exemplar module can't be silently left out of the composition matrix
 	const bases = shipped_base_themes;
 	// ruling floor for body text under high contrast, above the AAA body gate
 	const HIGH_CONTRAST_BODY_TEXT_FLOOR = 12;
 
-	test('every base × modifier validates with no errors', () => {
+	test('every base under high contrast validates with no errors', () => {
 		for (const base of bases) {
-			for (const modifier of Object.values(contrast_modifiers)) {
-				const composed = compose_themes(base, modifier);
-				const errors = lint_theme(composed).filter((issue) => issue.level === 'error');
-				assert.deepEqual(errors, [], `${composed.name}: ${JSON.stringify(errors)}`);
-			}
+			const composed = compose_themes(base, high_contrast_theme);
+			const errors = lint_theme(composed).filter((issue) => issue.level === 'error');
+			assert.deepEqual(errors, [], `${composed.name}: ${JSON.stringify(errors)}`);
 		}
 	});
 
-	test('every base × modifier resolves fully and keeps its lightness ramps monotonic', () => {
+	test('every base under high contrast resolves fully and keeps its lightness ramps monotonic', () => {
 		for (const base of bases) {
-			for (const modifier of Object.values(contrast_modifiers)) {
-				const composed = compose_themes(base, modifier);
-				const report = gate_theme(composed);
-				// nothing unresolvable: an unresolved knob silently removes gate
-				// entries, so this is what keeps the contrast assertions honest
-				assert.deepEqual(report.unchecked, [], composed.name);
-				const monotonicity = report.entries.filter((e) => e.gate === 'monotonicity');
-				assert.isAbove(monotonicity.length, 0, `${composed.name}: monotonicity resolved`);
-				const failing_monotonicity = monotonicity.filter((e) => !e.pass);
-				assert.deepEqual(failing_monotonicity, [], composed.name);
-			}
+			const composed = compose_themes(base, high_contrast_theme);
+			const report = gate_theme(composed);
+			// nothing unresolvable: an unresolved knob silently removes gate
+			// entries, so this is what keeps the contrast assertions honest
+			assert.deepEqual(report.unchecked, [], composed.name);
+			const monotonicity = report.entries.filter((e) => e.gate === 'monotonicity');
+			assert.isAbove(monotonicity.length, 0, `${composed.name}: monotonicity resolved`);
+			const failing_monotonicity = monotonicity.filter((e) => !e.pass);
+			assert.deepEqual(failing_monotonicity, [], composed.name);
 		}
 	});
 
-	test('every base × modifier keeps its contrast gates', () => {
+	test('every base under high contrast keeps its contrast gates', () => {
 		for (const base of bases) {
-			for (const modifier of Object.values(contrast_modifiers)) {
-				const composed = compose_themes(base, modifier);
-				assert_declared_contrast_failures(gate_theme(composed), [], 1, composed.name);
-			}
+			const composed = compose_themes(base, high_contrast_theme);
+			assert_declared_contrast_failures(gate_theme(composed), [], 1, composed.name);
 		}
 	});
 
 	test('every theme, composed or not, keeps its neutral scales in sRGB', () => {
 		// the ground tint clamps at the ground's lightness, so a modifier that
 		// moves the ground can't push a tinted ground past the gamut - the bare
-		// themes (the modifiers among them) and each base under each modifier.
+		// themes (the modifier among them) and each base under it.
 		// The OS preference needs no stand-in: it raises the same effective
 		// contrast the modifier sets, so the modifier case is the OS case
 		const themes: Array<Theme> = [
 			...shipped_themes,
-			...bases.flatMap((base) =>
-				Object.values(contrast_modifiers).map((modifier) => compose_themes(base, modifier))
-			)
+			...bases.map((base) => compose_themes(base, high_contrast_theme))
 		];
 		for (const theme of themes) {
 			const neutral_gamut = gate_theme(theme).entries.filter(
