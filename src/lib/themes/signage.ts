@@ -1,19 +1,8 @@
 import type { Theme } from '../variable.ts';
 
 /**
- * An exemplar theme: built for legibility, the way public signage is - read
- * at a distance, in passing, by anyone. Structure comes from scale and
- * weight: generous spacing, larger body text, an opened-up type scale, a
- * medium body weight where the system font has one, under bold grotesque
- * headings at normal tracking, thick borders, flat fields, underlined links,
- * and a focus ring too wide to miss. The palette stays inside sRGB: signage
- * color is saturated but it has to print.
- *
- * For public-facing sites, older readers, kiosks, and anyone who wants the
- * defaults turned up rather than restyled. Dual-scheme, and the one exemplar
- * whose accent changes between them: by day the wayfinding blue of a printed
- * board, by night the yellow of a lit departure display. Built from levers
- * only - the palette letters keep their default hues.
+ * Public signage, built to be read at a distance and in passing. It's the one shipped theme
+ * whose accent changes between schemes, so check a change to it in both.
  */
 export const signage_theme: Theme = {
 	name: 'signage',

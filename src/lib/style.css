@@ -59,7 +59,7 @@ Notes:
 	@media (prefers-contrast: more) {
 		:root {
 			--_contrast_preference: 0.5;
-			/* links end up closer to the body text around them, so they underline too */
+			/* in light, links end up closer to the body text around them, so they underline too */
 			--link_decoration: underline;
 		}
 	}

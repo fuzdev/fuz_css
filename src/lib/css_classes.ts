@@ -1,8 +1,5 @@
 /**
- * Collection management for extracted CSS classes.
- *
- * Tracks classes per-file for efficient incremental updates during watch mode.
- * Uses `null` instead of empty collections to avoid allocation overhead.
+ * The classes, elements, and hints extracted from source, kept per file.
  *
  * @internal
  *
@@ -13,11 +10,9 @@ import type { SourceLocation, ExtractionDiagnostic } from './diagnostics.ts';
 import type { ExtractionData } from './css_class_extractor.ts';
 
 /**
- * Collection of CSS classes extracted from source files.
- * Tracks classes per-file for efficient incremental updates, and explicit
- * class tracking. The `additional_classes` and `exclude_classes` options
- * apply later, in `generate_css`.
- * Uses `null` instead of empty collections to avoid allocation overhead.
+ * What each source file extracted, and the union over all of them. Results are kept per
+ * file, so one file's can be replaced or removed. The `additional_classes` and
+ * `exclude_classes` options apply later, in `generate_css`.
  */
 export class CssClasses {
 	#all: Set<string> = new Set();
@@ -27,36 +22,25 @@ export class CssClasses {
 	/** Classes by file id (files with no classes are not stored) */
 	#by_id: Map<string, Map<string, Array<SourceLocation>>> = new Map();
 
-	/** Explicit classes (from `@fuz-classes`) by file id */
+	/** From `@fuz-classes`, by file id. */
 	#explicit_by_id: Map<string, Set<string>> = new Map();
 
-	/** Aggregated explicit classes (from `@fuz-classes`) */
 	#explicit: Set<string> | null = null;
 
-	/** Diagnostics stored per-file so they're replaced when a file is updated */
 	#diagnostics_by_id: Map<string, Array<ExtractionDiagnostic>> = new Map();
 
-	/** HTML elements by file id */
 	#elements_by_id: Map<string, Set<string>> = new Map();
 
-	/** Aggregated elements */
 	#all_elements: Set<string> = new Set();
 
-	/** Explicit variables (from `@fuz-variables`) by file id */
+	/** From `@fuz-variables`, by file id. */
 	#explicit_variables_by_id: Map<string, Set<string>> = new Map();
 
-	/** Aggregated explicit variables */
 	#explicit_variables: Set<string> | null = null;
 
 	#dirty = true;
 
-	/**
-	 * Adds extraction results for a file.
-	 * Replaces any previous classes and diagnostics for this file.
-	 *
-	 * @param id - file identifier
-	 * @param data - extraction data fields to store for this file
-	 */
+	/** Records a file's extraction, replacing everything recorded for it before. */
 	add(id: string, data: ExtractionData): void {
 		this.#dirty = true;
 		if (data.classes) {
@@ -120,15 +104,12 @@ export class CssClasses {
 	}
 
 	/**
-	 * Gets all classes, their locations, and the elements and variables, in a
-	 * single call - the extraction inputs `generate_css` takes.
+	 * The union over all files, as `generate_css` takes it. An explicit set is `null` when no
+	 * file has any.
 	 *
-	 * The collections returned are the instance's own, not copies: the next
-	 * call after an `add` or `delete` clears and refills the same `all_classes`,
-	 * `all_classes_with_locations`, and `all_elements` (and replaces the
-	 * explicit sets). Read them before changing the collection again - a render
-	 * is synchronous and done with them before the next extraction lands -
-	 * rather than holding them across a change.
+	 * Read the result before the next `add` or `delete`, because the `all_*` collections are
+	 * this instance's own. The first `get_all` after a change clears and refills them in place,
+	 * and replaces the explicit sets.
 	 */
 	get_all(): {
 		all_classes: Set<string>;
@@ -147,9 +128,6 @@ export class CssClasses {
 		};
 	}
 
-	/**
-	 * Gets all extraction diagnostics from all files.
-	 */
 	get_diagnostics(): Array<ExtractionDiagnostic> {
 		const result: Array<ExtractionDiagnostic> = [];
 		for (const diagnostics of this.#diagnostics_by_id.values()) {

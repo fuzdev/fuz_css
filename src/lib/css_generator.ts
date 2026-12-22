@@ -1,10 +1,7 @@
 /**
- * The generator core the Vite plugin renders through: the options it reads
- * with their defaults, the resources a render needs, and the render itself -
- * from a collection of extracted classes to CSS, with its diagnostics
- * dispatched per `on_error` and `on_warning`. The plugin owns only how it
- * collects the classes and where the CSS goes, so the seam stays open for
- * another integration.
+ * The generator core the Vite plugin renders through. It reads the options, loads what a
+ * render needs, and turns extracted classes into CSS and diagnostics. How the classes are
+ * collected and where the CSS goes are the plugin's, so another integration can use this too.
  *
  * @internal
  *
@@ -45,7 +42,7 @@ export interface CssGenerator {
 	 * loads and later calls share its result. After a failed load, the next call
 	 * tries again.
 	 *
-	 * @throws Error when `base_css` isn't valid CSS, or its callback throws or returns something other than a string
+	 * @throws Error when the default `style.css` can't be read, or `base_css` isn't valid CSS, or its callback throws or returns something other than a string
 	 */
 	ensure_ready: () => Promise<void>;
 	/**
@@ -67,14 +64,17 @@ const to_option_set = (
 	return new Set(option);
 };
 
-// a creation error for an option the combination leaves without effect
+/** Throws for an option that another one leaves without effect. */
 const refuse_option = (option: string, other: string, why: string): never => {
 	throw new Error(`${option} has no effect with ${other} - ${why}`);
 };
 
 const IMPORTED_VALUES: ReadonlySet<unknown> = new Set(['base', 'theme', 'all']);
 
-// a string would otherwise read as a list of its characters
+/**
+ * Throws for a `theme_waivers` that isn't an array of strings. A lone string would otherwise
+ * read as a list of its characters.
+ */
 const assert_theme_waivers = (theme_waivers: unknown): void => {
 	if (theme_waivers === undefined) return;
 	const to_type = (value: unknown): string => (value === null ? 'null' : typeof value);

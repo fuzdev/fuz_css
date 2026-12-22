@@ -1,39 +1,7 @@
 /**
- * Deps interfaces for dependency injection.
- *
- * This is the core pattern enabling testability without mocks.
- * All file system side effects are abstracted into interfaces.
- *
- * **Design principles:**
- * - Internal functions take `deps` as a required first parameter
- * - Public APIs (plugin options) default to `default_fs_deps` (the Vite plugin adds `default_fs_search_deps`)
- * - All deps accept a single `options` object parameter
- * - All fallible deps return `Result<{value: T}, FsError>`
- * - Errors carry a discriminated `kind` so callers branch without string matching
- *
- * **Production usage:**
- * ```typescript
- * import {default_fs_deps} from './deps_defaults.ts';
- * const r = await deps.read_text({path: '/path/to/file.json'});
- * if (!r.ok) {
- *   if (r.kind === 'not_found') {
- *     // file missing
- *   }
- *   return;
- * }
- * const content = r.value;
- * ```
- *
- * **Test usage:**
- * ```typescript
- * import {create_mock_fs_deps, create_mock_fs_state} from '../test/fixtures/mock_deps.ts';
- * const state = create_mock_fs_state();
- * const deps = create_mock_fs_deps(state);
- * // Use deps in tests - all operations are in-memory
- * ```
- *
- * See `deps_defaults.ts` for real implementations.
- * See `test/fixtures/mock_deps.ts` for mock implementations.
+ * The filesystem interfaces the generator works through, injected so tests can replace them.
+ * Each function takes one options object, and returns a failure as a `Result` rather than
+ * throwing. The production implementations are in `deps_defaults.ts`.
  *
  * @internal
  *
@@ -42,22 +10,14 @@
 
 import type { Result } from '@fuzdev/fuz_util/result.ts';
 
-/**
- * Discriminated filesystem error kinds, so callers branch on `kind` instead of
- * matching `message`.
- */
+/** A filesystem failure. Branch on `kind`, since `message` is the thrown error's text. */
 export type FsError =
 	| { kind: 'not_found'; message: string }
 	| { kind: 'permission_denied'; message: string }
 	| { kind: 'already_exists'; message: string }
 	| { kind: 'io_error'; message: string };
 
-/**
- * The filesystem deps the generator reads and writes through: the extraction
- * cache's reads, atomic writes, and removals, and the load of the default
- * `style.css`. Abstracted to enable test isolation from the actual
- * filesystem.
- */
+/** Reads, writes, and removals of single files. */
 export interface FsDeps {
 	/**
 	 * Reads a text file.
@@ -66,8 +26,8 @@ export interface FsDeps {
 	read_text: (options: { path: string }) => Promise<Result<{ value: string }, FsError>>;
 
 	/**
-	 * Writes a text file atomically (temp file + rename for crash safety).
-	 * Creates parent directories if they don't exist.
+	 * Writes a text file so that a reader never sees part of it, creating parent directories
+	 * that don't exist.
 	 */
 	write_text_atomic: (options: {
 		path: string;

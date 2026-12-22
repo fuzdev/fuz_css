@@ -1,11 +1,5 @@
 /**
- * Cache-aware single-file class extraction for the Vite plugin's transform
- * hook and dev pre-scan. Returns extraction sourced from cache when the content hash and
- * the configuration key match, else freshly parsed, plus the cache path to
- * write on a miss.
- *
- * Callers own everything around this - in-memory hash short-circuits, the Vite
- * deletion-race guard, diagnostic logging, and how/when to write the cache.
+ * Class extraction for one file, through the cache.
  *
  * @internal
  *
@@ -20,13 +14,12 @@ import type { FsDeps } from './deps.ts';
 
 export interface ExtractFileCachedOptions {
 	deps: FsDeps;
-	/** Source file contents. */
 	content: string;
 	/** Content hash to validate the cache against. */
 	content_hash: string;
 	/** The configuration part of the key, from `to_extraction_cache_key`. */
 	extraction_key: string | null;
-	/** Cache file path, or null to skip the cache (CI or caching disabled). */
+	/** The file's cache path, or null to extract without the cache. */
 	cache_path: string | null;
 	/** File path, for parser selection and diagnostic locations. */
 	filename: string;
@@ -35,16 +28,18 @@ export interface ExtractFileCachedOptions {
 
 export interface ExtractFileCachedResult {
 	extraction: ExtractionData;
-	/** Whether the extraction came from cache. */
 	from_cache: boolean;
-	/** Cache file to write (miss with caching enabled), or null. */
+	/**
+	 * Where to write the extraction. Null on a hit, with no `cache_path`, and for a `.css` file,
+	 * which is never cached.
+	 */
 	cache_path_to_write: string | null;
 }
 
 /**
- * Loads the cached extraction when its content hash and configuration key match, otherwise extracts
- * fresh. On a miss with caching enabled, `cache_path_to_write` carries the path
- * the caller should write.
+ * Returns the cached extraction when its content hash and configuration key both match, and
+ * extracts afresh otherwise. It never writes the cache: on a miss, the caller writes the
+ * extraction to `cache_path_to_write`.
  */
 export const extract_file_cached = async (
 	options: ExtractFileCachedOptions

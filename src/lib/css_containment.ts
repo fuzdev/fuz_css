@@ -1,22 +1,15 @@
 /**
  * Containment checks for text rendered verbatim into a stylesheet.
  *
- * A theme is plain data, and a theme restored from storage or handed across
- * a boundary is untrusted data. Its values land in CSS as written, so each
- * one has to stay inside the declaration it was rendered into - and inside
- * the `<style>` element when the CSS is injected as HTML. The `Theme` schema
- * reports a failing value as an error, and `render_theme_style` drops it.
- * Class names render verbatim too: `parse_css_literal` runs a literal class's
- * value and custom-property name through these checks, while a modifier's
- * argument (`min-width(...)`, `nth-child(...)`) is held to its own grammar
- * in `modifiers.ts`.
+ * A theme's values land in CSS as written, and a theme restored from storage or sent by
+ * someone else is untrusted. Each value has to stay inside the declaration it's rendered
+ * into, and inside the `<style>` element when the CSS is injected as HTML. A literal class's
+ * value and custom property name render verbatim too, and go through the same checks.
  *
- * These are not CSS validators: a contained value can still be meaningless
- * CSS, which the browser discards on its own.
+ * These aren't CSS validators: a contained value can still be one the browser discards.
  *
- * Each check takes `unknown` and fails anything that isn't a string, so
- * unvalidated data can be handed over as it is: a non-string would otherwise
- * be coerced on its way into the stylesheet, past the check that read it.
+ * Each check takes `unknown` and fails anything that isn't a string, so unvalidated data can
+ * be passed as it is.
  *
  * @module
  */
@@ -24,38 +17,40 @@
 import type { StyleVariable } from './variable.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
 
-// the end tag that closes a `<style>` element from inside its text content
+/** The end tag that closes a `<style>` element from inside its text content. */
 const STYLE_CLOSER_MATCHER = /<\/style/iu;
 
-// a whole string - a newline ends a string early, so one is only a string
-// without them - or an unquoted `url(` token, whose contents CSS reads raw: a
-// quote there is no string, and a malformed one swallows up to the first `)`.
-// A `url(` after a name character, `#`, or `@` ends a longer name (`#url`,
-// `@url`) and opens a plain bracket, which the bracket balance reads. Matched
-// in one pass so the scan reads left to right like the tokenizer
+/**
+ * A whole string, or an unquoted `url(` token.
+ *
+ * An unescaped newline ends a string early, so a string has none. CSS reads a url token's contents raw:
+ * a quote there opens no string, and a malformed token swallows up to the first `)`. A `url(`
+ * after a name character, `#`, or `@` ends a longer name (`#url`, `@url`) and opens a plain
+ * bracket, which the bracket balance reads. One pass matches both, so the scan reads left to
+ * right like the tokenizer.
+ */
 const INERT_MATCHER =
 	/"(?:[^"\\\n\r\f]|\\[^])*"|'(?:[^'\\\n\r\f]|\\[^])*'|(?<![-\w#@\u{80}-\u{10FFFF}])url\((?![ \t\n\r\f]*["'])[ \t\n\r\f]*([^)]*)(\)?)/giu;
 
-// what a well-formed unquoted url holds past its leading whitespace: printable
-// characters other than a quote, bracket, or escape - so no inner whitespace
-// or control character - with only trailing whitespace before the `)`
+/**
+ * What a well-formed unquoted url holds past its leading whitespace: printable characters
+ * other than a quote, parenthesis, or backslash, with whitespace only before the `)`.
+ */
 const URL_CONTENTS_MATCHER = /^[!#-&*-[\]-~\u{80}-\u{10FFFF}]*[ \t\n\r\f]*$/u;
 
-// outside strings: a block, `!important`, a comment, a stray quote or escape
+/** Outside strings: a block, `!important`, a comment, or a stray quote or escape. */
 const ESCAPING_MATCHER = /[{}!"'\\]|\/\*/u;
 
 const INNERMOST_BRACKETS_MATCHER = /\([^()[\]]*\)|\[[^()[\]]*\]/gu;
 
 /**
- * Checks that a declaration value can't end its own declaration or rule:
- * quotes and brackets balance, and nothing outside a string closes the
- * declaration (a top-level `;`), opens or closes a block, sets `!important`,
- * opens a comment, or escapes a character. Stricter than the grammar where
- * that keeps the rule simple - braces, comments, and escapes outside strings
- * are rejected outright, as is an unquoted `url(` whose contents a quoted one
- * would hold, so quote a URL that needs them.
+ * Checks that a declaration value can't end its own declaration or rule. Quotes and brackets
+ * have to balance, and a semicolon has to be inside one or the other.
  *
- * @param value - the declaration value, e.g. a style variable's slot
+ * It's stricter than CSS, to stay simple. A comment, a backslash, a `!`, or a brace fails
+ * outside a string or an unquoted `url()`. An unquoted `url()` fails with a quote, a
+ * parenthesis, a backslash, or inner whitespace, so quote a URL that has one. `</style` fails
+ * even inside a string. A blank value passes.
  */
 export const css_value_is_contained = (value: unknown): boolean => {
 	if (typeof value !== 'string' || STYLE_CLOSER_MATCHER.test(value)) return false;
@@ -81,9 +76,8 @@ export const css_value_is_contained = (value: unknown): boolean => {
 };
 
 /**
- * Checks that text can sit inside a CSS comment without closing it.
- *
- * @param text - the comment body, e.g. a style variable's summary
+ * Checks that text can sit inside a CSS comment without closing it, or closing the `<style>`
+ * element around it.
  */
 export const css_comment_is_contained = (text: unknown): boolean =>
 	typeof text === 'string' && !text.includes('*/') && !STYLE_CLOSER_MATCHER.test(text);
@@ -99,15 +93,12 @@ export const css_custom_property_name_is_contained = (name: unknown): boolean =>
 	typeof name === 'string' && /^[\w\u{80}-\u{10FFFF}-]+$/u.test(name);
 
 /**
- * The slots of a style variable a stylesheet can hold, or `null` when none
- * can: a slot whose value could end its own declaration (or is blank) is
- * left out, and a variable whose name isn't a plain identifier is left out
- * whole. What's left out is reported as a `variable_value_uncontained` error
- * when `diagnostics` is given.
+ * The part of a style variable a stylesheet can hold: its slots with a contained value that
+ * isn't blank. That's `null` when no slot is left or the name isn't a plain identifier.
  *
  * @param v - the variable, possibly untyped data
- * @param diagnostics - collects an error per slot or variable left out, when given
- * @returns `v` itself when every slot is contained, a copy with the contained slots otherwise, or `null`
+ * @returns `v` itself when nothing is left out, otherwise a copy without its `summary`, or `null`
+ * @mutates diagnostics - gets a `variable_value_uncontained` error for each slot or name left out
  */
 export const contain_variable = (
 	v: StyleVariable,

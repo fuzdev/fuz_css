@@ -1,11 +1,6 @@
 /**
- * Construction of the bundled CSS resources (style-rule index and variable
- * graph) the generator core renders with.
- *
- * The Vite plugin loads them eagerly at dev-server startup and on first
- * virtual-module access in a build, once per plugin instance, through
- * `css_generator.ts`. This keeps their construction from the options in one
- * place.
+ * Builds what a render reads, the style-rule index and the variable graph, from the
+ * generator's options.
  *
  * @internal
  *
@@ -25,9 +20,8 @@ import { default_variables } from './variables.ts';
 import type { FsDeps } from './deps.ts';
 
 /**
- * The stylesheet and variable graph in effect: what base styles and theme
- * variables render from, and what hints are checked against for a layer
- * that doesn't ship. Build via `create_bundled_resources`.
+ * The stylesheet and variable graph in effect. Base styles and theme variables render from
+ * them, and the app's hints are checked against them even for a layer that doesn't ship.
  */
 export interface BundledCssResources {
 	style_rule_index: StyleRuleIndex;
@@ -36,19 +30,17 @@ export interface BundledCssResources {
 
 export interface CreateBundledResourcesOptions {
 	/**
-	 * The `base_css` option: a string appended to the default stylesheet, a
-	 * callback over it, or the default (`undefined` or `null`).
+	 * The `base_css` option, except that `null` loads the default stylesheet here, as
+	 * `undefined` does.
 	 */
 	base_css: BaseCssOption;
 	/**
-	 * The configured variable set, resolved from the `variables` option
-	 * (`resolve_variables_option`), or the defaults when omitted.
+	 * The variable set, resolved from the `variables` option (`resolve_variables_option`).
+	 *
+	 * @default `default_variables`
 	 */
 	variables?: Array<StyleVariable>;
-	/**
-	 * Optional theme baked into the variables, overlaid last-wins by name with
-	 * the mirror `bake_theme` (`theme_bake.ts`) derives for it.
-	 */
+	/** The theme to bake into the variables (`bake_theme`). */
 	theme?: Theme | null;
 	/**
 	 * Whether the app configured `variables` (an array or a callback), so a
@@ -62,11 +54,9 @@ export interface CreateBundledResourcesOptions {
 }
 
 /**
- * Builds the bundled CSS resources from generator options. The style-rule
- * index is always built, even when only theme output is enabled - from the
- * default `style.css`, with what `base_css` adds or as its callback returns it.
+ * Builds the style-rule index and the variable graph, even for a layer that doesn't ship.
  *
- * @throws Error - if `base_css` supplies something that isn't parseable CSS, including a callback that returns a non-string
+ * @throws Error if the default `style.css` can't be read, or if `base_css` isn't valid CSS, or its callback throws or returns something other than a string
  */
 export const create_bundled_resources = async (
 	options: CreateBundledResourcesOptions

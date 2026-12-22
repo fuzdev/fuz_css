@@ -1,8 +1,6 @@
 import type { Theme } from '../variable.ts';
 
-/**
- * The default theme - inherits every base default variable.
- */
+/** The default theme. It sets nothing, so `default_variables` are its values. */
 export const base_theme: Theme = {
 	name: 'base',
 	summary:

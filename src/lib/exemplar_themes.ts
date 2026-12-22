@@ -8,17 +8,15 @@ import { marquee_theme } from './themes/marquee.ts';
 import { signage_theme } from './themes/signage.ts';
 
 /**
- * The shipped themes outside `default_themes`. Each takes one channel, like
- * line, depth, or color, to carry the structure and quiets the rest, and is
- * named for the artifact that already looks that way. Its module under
- * `themes/` says what it does and what it gives up for it.
+ * The shipped themes outside `default_themes`. Each takes one channel, like line, depth, or
+ * color, to carry the structure and quiets the rest.
  *
- * For a gallery, or an app that wants more to offer than the registry:
- * `[...default_themes, ...exemplar_themes]`. Phosphor and marquee are
- * single-scheme themes, so a runtime renderer resolves them first
- * (`resolve_theme_stance`). It's a module of its own, apart from
- * `themes.ts`, so a picker over the registry alone doesn't load them, and an
- * app that wants one imports its module.
+ * For a gallery, or an app that offers more than the registry, use
+ * `[...default_themes, ...exemplar_themes]`. Phosphor and marquee are single-scheme themes, so
+ * resolve them before rendering at runtime (`resolve_theme_stance`).
+ *
+ * They're apart from `themes.ts` so that importing the registry doesn't load them. For one
+ * exemplar, import its own module under `themes/`.
  */
 export const exemplar_themes: Array<Theme> = [
 	zine_theme,

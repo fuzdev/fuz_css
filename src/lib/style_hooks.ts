@@ -1,23 +1,16 @@
 /**
- * The style hook catalog: the custom properties the base styles and the
- * class definitions read without declaring them in `default_variables`.
+ * The style hook catalog: the custom properties the base styles and classes read that aren't in
+ * `default_variables`.
  *
- * A hook is the stable contextual surface - set on an element (a literal
- * class like `--flow_margin:0`, a component's `<style>` block) to retune what
- * the rules reading it render there, the way the `sized_*` composites set
- * `--flow_margin` and `--font_size` for their subtree. Hooks have no `:root`
- * default: a read either carries a `var()` fallback, which renders when
- * nothing sets the hook, or sits in a rule that declares the hook itself
- * (`local`), whose own value a consumer overrides on the same element. The
- * tones are local the other way: a tone class's own rule declares them on
- * every element whose rule reads them, since the reading rule requires the
- * class.
+ * Set a hook on an element to change what the rules reading it render there, and in its
+ * subtree except where a rule on the reading element declares the hook itself, which is always so
+ * for a `local` hook. The `sized_*` composites set `--flow_margin` and
+ * `--font_size` this way. A hook has no `:root` default. A read carries a `var()` fallback, or
+ * sits where a rule on the same element declares the hook (`local`).
  *
- * Hooks are contextual, not theme variables. A theme's values render on its
- * root, where a `local` hook never reaches the element that reads it, and an
- * inherited hook retunes every reader at once - which the knobs do with the
- * gates watching - so `lint_theme` warns on a theme that sets one. The
- * one theme-level hook, `heading_font_weight`, is a knob in `knobs.ts`.
+ * `lint_theme` warns on a theme that sets a hook. A theme's values render on its root, where a
+ * `local` hook never sees them, and any other hook retunes every reader at once with no gate
+ * checking it. The one theme-level hook, `heading_font_weight`, is a knob in `knobs.ts`.
  *
  * @module
  */
@@ -307,7 +300,6 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 	}
 ];
 
-/** The catalog indexed by variable name. */
 export const style_hook_by_name: ReadonlyMap<string, StyleHook> = new Map(
 	style_hooks.map((h) => [h.name, h])
 );

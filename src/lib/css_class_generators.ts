@@ -15,8 +15,8 @@ export type GeneratedClassResult = {
 } | null;
 
 /**
- * A class template over up to three dimensions. A template declaring fewer
- * parameters is assignable, and is called with only the dimensions given.
+ * Makes the class for one combination of up to three values, or returns null to skip it. A
+ * template can declare fewer parameters, and a dimension that isn't given is `undefined`.
  */
 export type ClassTemplateFn<T1 = string, T2 = string, T3 = string> = (
 	v1: T1,
@@ -25,13 +25,10 @@ export type ClassTemplateFn<T1 = string, T2 = string, T3 = string> = (
 ) => GeneratedClassResult;
 
 /**
- * Generates CSS class declarations from templates.
- * Supports up to 3 dimensions of multiplicative combinations.
+ * Makes a class for each combination of the values. Of two with the same name, the last wins.
  *
- * @param template - function that generates CSS from values, can return null to skip
- * @param values - primary iterable of values
- * @param secondary - optional second dimension (makes it multiplicative)
- * @param tertiary - optional third dimension for even more combinations
+ * @param secondary - a second dimension, iterated again for each of `values`, so not a one-shot iterable
+ * @param tertiary - a third dimension, iterated again like `secondary`
  *
  * @example
  * ```ts
@@ -81,8 +78,8 @@ export const generate_classes = <T1 = string, T2 = string, T3 = string>(
 export const to_class_segment = (str: string): string => str.replace(/[-\s]+/g, '_');
 
 /**
- * Format spacing values for CSS: `0` and `auto` as-is, a space variant as its
- * `--space_*` variable. Used by the margin, padding, and gap classes.
+ * The CSS for a spacing value: `0` and `auto` as they are, and a space variant as its
+ * `--space_*` variable.
  */
 export const format_spacing_value = (value: string): string => {
 	if (value === '0') return '0';
@@ -91,12 +88,10 @@ export const format_spacing_value = (value: string): string => {
 };
 
 /**
- * Generate classes for a single CSS property with various values.
+ * Makes a class per value for one CSS property.
  *
- * @param property - the CSS property name (e.g. 'font-size', 'gap')
- * @param values - the values to generate classes for
- * @param formatter - optional function to format values (e.g. v => `var(--space_${v})`)
- * @param prefix - optional class name prefix (defaults to property with dashes replaced by underscores)
+ * @param formatter - the CSS for a value, which is the value itself by default
+ * @param prefix - the class name's prefix, which is `property` with underscores for hyphens by default
  */
 export const generate_property_classes = (
 	property: string,
@@ -114,12 +109,10 @@ export const generate_property_classes = (
 };
 
 /**
- * Generate directional classes for properties like margin and padding.
- * Creates classes for all directions: base, top, right, bottom, left, x (horizontal), y (vertical).
+ * Makes `margin` or `padding` classes for all sides, each side, and the `x` and `y` pairs. The
+ * prefix is the property's first letter, like `m_md`, `mt_md`, and `mx_md`.
  *
- * @param property - the base CSS property name (e.g. 'margin', 'padding')
- * @param values - the values to generate classes for
- * @param formatter - optional function to format values (defaults to identity)
+ * @param formatter - the CSS for a value, which is the value itself by default
  */
 export const generate_directional_classes = (
 	property: string,
@@ -169,11 +162,9 @@ export const generate_directional_classes = (
 };
 
 /**
- * Generate border radius corner classes for all four corners.
- * Creates classes for top-left, top-right, bottom-left, bottom-right corners.
+ * Makes a border radius class per value for each corner.
  *
- * @param values - the values to generate classes for
- * @param formatter - optional function to format values
+ * @param formatter - the CSS for a value, which is the value itself by default
  */
 export const generate_border_radius_corners = (
 	values: Iterable<string>,
@@ -197,12 +188,9 @@ export const generate_border_radius_corners = (
 };
 
 /**
- * Generate shadow classes for various shadow types and sizes.
- * Creates classes for regular, top, bottom, inset, inset-top, and inset-bottom shadows.
- * Each shadow uses color-mix with alpha values for transparency.
+ * Makes the shadow shape classes, for each kind of shadow at each size.
  *
- * @param sizes - the shadow size variants (xs, sm, md, lg, xl)
- * @param alpha_mapping - mapping of sizes to alpha numbers (1-5)
+ * @param alpha_mapping - the `--shadow_alpha_*` stop each size uses by default, like `'50'`, needed for every size
  */
 export const generate_shadow_classes = (
 	sizes: Iterable<string>,

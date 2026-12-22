@@ -15,13 +15,12 @@ import {
 } from './css_literal.ts';
 
 /**
- * Interpreter for CSS-literal classes (e.g., `display:flex`, `opacity:80%`).
- * Modifiers (`hover:opacity:80%`) are stripped by the generator before an
- * interpreter runs, so a literal reaching it is exactly `property:value`.
- * A broken literal fails under the parser's code, and the generator only
- * warns for the codes a class from another CSS framework can draw
- * (`class_property_unknown`, `class_modifier_unknown`,
- * `class_value_uncontained`) when nobody named the class explicitly.
+ * Resolves CSS literals such as `display:flex`, and fails a name that looks like one but
+ * doesn't parse. Returns null for a name not shaped like `a:b`, and for a literal that has a
+ * modifier, like `marker:color:red`.
+ *
+ * Modifiers are stripped before an interpreter runs (`CssClassInterpreter`), so
+ * `hover:opacity:80%` arrives as `opacity:80%`.
  */
 export const css_literal_interpreter: CssClassInterpreter = {
 	pattern: /^.+:.+$/,
@@ -39,8 +38,8 @@ export const css_literal_interpreter: CssClassInterpreter = {
 			return { ok: false, message, suggestion, code };
 		}
 
-		// the generator strips modifiers first, so a remaining one means the
-		// segment wasn't a property:value pair
+		// a name can be offered with a modifier put back, like `marker:color:red`,
+		// which isn't a property:value pair
 		if (has_modifiers(result.parsed)) {
 			return null;
 		}
@@ -55,23 +54,14 @@ export const css_literal_interpreter: CssClassInterpreter = {
 	}
 };
 
-/**
- * Collection of all builtin interpreters for dynamic CSS class generation.
- * Modifier handling isn't an interpreter - the generator strips modifiers
- * from every class name and applies them to whatever the base resolves to.
- */
+/** The builtin interpreters, which the `class_interpreters` option extends or replaces. */
 export const css_class_interpreters: Array<CssClassInterpreter> = [css_literal_interpreter];
 
 /**
- * Resolves the `class_interpreters` option against the builtin interpreters.
- * An array is prepended to them, so its interpreters see a class before the
- * CSS-literal one, whose failure for a colon-shaped name would stop the
- * search; a callback receives a copy of them and returns the interpreters to
- * use, and `null` is no interpreters, so no literal classes.
+ * The interpreters in effect for a `class_interpreters` option
+ * (`CssClassOptions.class_interpreters`).
  *
- * @param option - the `class_interpreters` option
- * @returns the interpreters to generate with
- * @throws Error - if a callback returns something other than an array
+ * @throws Error if a callback returns something other than an array
  */
 export const resolve_class_interpreters = (
 	option: ClassInterpretersOption

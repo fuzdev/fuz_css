@@ -1,8 +1,5 @@
 /**
- * Production implementations of deps interfaces.
- *
- * Provides real filesystem deps for production use.
- * For interface definitions and dependency injection pattern, see `deps.ts`.
+ * The production filesystem deps, over `node:fs/promises`.
  *
  * @internal
  *
@@ -19,8 +16,8 @@ import { ensure_end } from '@fuzdev/fuz_util/string.ts';
 import type { FsDeps, FsError, FsSearchDeps } from './deps.ts';
 
 /**
- * Classifies a thrown filesystem error into a discriminated `FsError` by its
- * Node `code`. Unknown codes fall through to `io_error`.
+ * Classifies a thrown filesystem error by its Node `code`. An unknown code, or none, is an
+ * `io_error`.
  */
 export const fs_classify_error = (error: unknown): FsError => {
 	const message = to_error_message(error);
@@ -38,9 +35,7 @@ export const fs_classify_error = (error: unknown): FsError => {
 	return { kind: 'io_error', message };
 };
 
-/**
- * Wraps an async void-returning function, converting thrown errors to typed `FsError`.
- */
+/** Runs `fn`, returning what it throws as an `FsError`. */
 const wrap_void = async (fn: () => Promise<unknown>): Promise<Result<object, FsError>> => {
 	try {
 		await fn();
@@ -55,7 +50,6 @@ const wrap_void = async (fn: () => Promise<unknown>): Promise<Result<object, FsE
  *
  * @param dir - the directory, with a trailing slash
  * @param file_filter - receives each file's absolute id
- * @param ids - the included files' ids
  * @mutates ids - appends each included file
  */
 const crawl_files = async (
@@ -77,9 +71,6 @@ const crawl_files = async (
 	if (subdirs) await Promise.all(subdirs.map((d) => crawl_files(d, file_filter, ids)));
 };
 
-/**
- * Default filesystem deps using `node:fs/promises`.
- */
 export const default_fs_deps: FsDeps = {
 	read_text: async ({ path }) => {
 		try {
@@ -91,8 +82,8 @@ export const default_fs_deps: FsDeps = {
 
 	write_text_atomic: async ({ path, content }) => {
 		return wrap_void(async () => {
-			// Atomic write: temp file + rename
-			// Include pid + timestamp to avoid conflicts with concurrent writes
+			// Atomic write: temp file + rename. The name is only unique per process and
+			// millisecond, so two writes of one path in the same millisecond can fail
 			await mkdir(dirname(path), { recursive: true });
 			const temp_path = path + '.tmp.' + process.pid + '.' + Date.now();
 			await writeFile(temp_path, content);
@@ -103,9 +94,6 @@ export const default_fs_deps: FsDeps = {
 	unlink: async ({ path }) => wrap_void(() => unlink(path))
 };
 
-/**
- * Default file search using `node:fs/promises`.
- */
 export const default_fs_search_deps: FsSearchDeps = {
 	search_files: async ({ dir, file_filter }) => {
 		const value: Array<{ id: string }> = [];

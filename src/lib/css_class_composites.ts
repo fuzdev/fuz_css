@@ -10,7 +10,7 @@ import { tone_class_names, tone_class_scale } from './variable_data.ts';
 
 const tone_class_selectors = tone_class_names.map((name) => `.${name}`).join(', ');
 
-// the stops a chip reads: its label (60) and its fill (10)
+/** The rules that set the stops a chip reads from its tone class: its label (60) and its fill (10). */
 const chip_tone_rules = tone_class_names
 	.map((name) => {
 		const scale = tone_class_scale(name);
@@ -22,14 +22,11 @@ const chip_tone_rules = tone_class_names
 	.join('\n\t\t\t');
 
 /**
- * The builtin composite classes. The multi-property ones render in the
- * `fuz.utilities.composites` sublayer (`composite: true`, the default for
- * rulesets), so a token or literal class on the same element wins over them;
- * the single-property shortcuts (`mb_flow`, `mt_flow`) are single-purpose
- * and order with the token classes. Their forced-colors rules nest inside
- * their own rules (`@media (forced-colors: active)`), so a modified variant
- * keeps them conditional, and a browser without CSS nesting, which also has
- * no forced-colors mode, skips them.
+ * The builtin composite classes (`CssClassDefinitionBase.composite`), with `mb_flow` and
+ * `mt_flow`, which are single-purpose and order with the token classes.
+ *
+ * Forced-colors rules nest inside their class's own rule, so a variant with a modifier keeps
+ * them conditional.
  */
 export const css_class_composites: Record<string, CssClassDefinition | undefined> = {
 	box: {

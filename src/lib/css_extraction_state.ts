@@ -1,7 +1,6 @@
 /**
- * The Vite plugin's extraction state: what each source file extracted, kept
- * current as files are transformed, re-read, and deleted, with a version
- * that moves whenever the extracted set changes.
+ * The Vite plugin's extraction state: what each source file extracted, kept current as files
+ * are transformed, re-read, and deleted.
  *
  * @internal
  *
@@ -24,7 +23,7 @@ import type { FsDeps } from './deps.ts';
 export interface CssExtractionStateOptions {
 	/** The collection extractions are recorded in. */
 	css_classes: CssClasses;
-	/** A file's cache path, or `null` when it isn't cached. */
+	/** A file's cache path, or `null` to leave the file uncached. */
 	get_cache_path: (id: string) => string | null;
 	/**
 	 * Whether a miss writes the cache and a removal deletes its entry; when
@@ -49,7 +48,10 @@ export interface CssExtractionStateOptions {
  */
 export class CssExtractionState {
 	readonly css_classes: CssClasses;
-	/** Increments each time the extracted set changes - a cache key for renders. */
+	/**
+	 * Increments each time a file's extraction is recorded or removed, even when it extracted
+	 * the same as before. A cache key for renders.
+	 */
 	version = 0;
 
 	readonly #get_cache_path: (id: string) => string | null;
@@ -88,17 +90,16 @@ export class CssExtractionState {
 	}
 
 	/**
-	 * Ingests one file's code: skipped when the content is unchanged, else
-	 * extracted (from the cache when it holds this content) and recorded,
-	 * with the cache written on a miss unless `cache_writes` says not.
+	 * Extracts one file's code and records the result, unless its content is unchanged. The
+	 * extraction is read from the cache when it holds this content, and a miss writes the cache
+	 * unless `cache_writes` says not.
 	 *
-	 * The cache write is fire-and-forget unless `await_cache_write` is set,
-	 * so a caller bounding its concurrency can cover the writes too.
+	 * The cache write is fire-and-forget unless `await_cache_write` is set, so a caller bounding
+	 * its concurrency can cover the writes too.
 	 *
 	 * @param id - the file's extraction id
-	 * @param code - the file's code
-	 * @param options - `epoch` claimed by the caller before its own await, and whether to await the cache write
-	 * @returns whether the extracted set changed
+	 * @param options - `epoch` is one the caller claimed with `claim_epoch` before its own await
+	 * @returns whether an extraction was recorded, false for unchanged content or a superseded ingest
 	 */
 	async ingest(
 		id: string,
@@ -152,11 +153,10 @@ export class CssExtractionState {
 	}
 
 	/**
-	 * Removes a deleted file's extraction and its cache entry (unless
-	 * `cache_writes` says not), and supersedes
-	 * any ingest of it in flight.
+	 * Removes a deleted file's extraction and its cache entry (unless `cache_writes` says not),
+	 * and supersedes any ingest of it in flight.
 	 *
-	 * @returns whether the extracted set changed
+	 * @returns whether the file had an extraction
 	 */
 	remove(id: string): boolean {
 		this.#epochs.delete(id);
@@ -175,7 +175,8 @@ export class CssExtractionState {
 	}
 
 	/**
-	 * The `var(--*)` names the ingested files reference, unfiltered.
+	 * The `var(--*)` names the ingested files reference, unfiltered. A name that several files
+	 * reference comes once for each.
 	 *
 	 * @param ids - only these files, when given
 	 */

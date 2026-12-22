@@ -1,7 +1,5 @@
 /**
- * CI detection, read once from `process.env.CI`. CI flips two generator
- * defaults: the extraction cache is skipped, since the next run won't reuse
- * it, and `on_error` throws rather than logs.
+ * Detects CI, where the extraction cache is off and errors throw by default.
  *
  * @internal
  *
@@ -9,12 +7,8 @@
  */
 
 /**
- * Parses a `CI` environment variable value. Any value is CI except unset,
- * empty, `false`, and `0` (case-insensitive, surrounding whitespace
- * ignored), so `CI=false` turns CI behavior off rather than on.
- *
- * @param value - the `CI` environment variable, if set
- * @returns whether the value marks a CI run
+ * Whether a `CI` environment variable marks a CI run. Any value does except unset, blank,
+ * `false`, and `0`, ignoring case and surrounding whitespace.
  */
 export const parse_ci_value = (value: string | undefined): boolean => {
 	if (value === undefined) return false;
@@ -22,8 +16,5 @@ export const parse_ci_value = (value: string | undefined): boolean => {
 	return normalized !== '' && normalized !== 'false' && normalized !== '0';
 };
 
-/**
- * Whether this is a CI run, per `parse_ci_value` on `process.env.CI`. Read by
- * the generator for its cache and `on_error` defaults.
- */
+/** Whether `process.env.CI` marks a CI run (`parse_ci_value`), read once when the module loads. */
 export const is_ci = parse_ci_value(process.env.CI);

@@ -18,7 +18,7 @@
 
 import type { CssClassDefinitionDeclaration } from './css_class_definitions.ts';
 
-// a keyword class setting `property` to the class's own name
+/** A class per keyword, setting `property` to the class's own name. */
 const to_keyword_classes = (
 	property: string,
 	keywords: ReadonlyArray<string>
@@ -28,10 +28,6 @@ const to_keyword_classes = (
 	return classes;
 };
 
-/**
- * The display keywords with a class: the inside formatting contexts and the
- * legacy inline forms, plus `block`.
- */
 export const display_keywords = [
 	'flex',
 	'inline-flex',
@@ -45,13 +41,10 @@ export const display_keywords = [
 /** The position keywords with a class, all but the initial `static`. */
 export const position_keywords = ['relative', 'absolute', 'fixed', 'sticky'] as const;
 
-/** The text-transform keywords with a class. */
 export const text_transform_keywords = ['uppercase', 'lowercase', 'capitalize'] as const;
 
-/** The font-style keywords with a class. */
 export const font_style_keywords = ['italic', 'oblique'] as const;
 
-/** The font-weight keywords with a class. */
 export const font_weight_keywords = ['bold', 'bolder', 'lighter'] as const;
 
 /**
@@ -68,9 +61,7 @@ export const text_decoration_line_keywords = ['underline', 'overline', 'line-thr
  */
 export const image_rendering_keywords = ['pixelated'] as const;
 
-/**
- * The keyword classes, plus `hidden`. Spread into `css_class_definitions`.
- */
+/** The keyword classes, plus `hidden`. */
 export const css_class_keywords: Record<string, CssClassDefinitionDeclaration> = {
 	...to_keyword_classes('display', display_keywords),
 	...to_keyword_classes('position', position_keywords),

@@ -2,15 +2,12 @@ import type { Theme } from '../variable.ts';
 import { render_shadow_css } from '../shadow_css.ts';
 
 /**
- * An exemplar theme: the river pebble. Structure comes from depth and
- * softness - round corners, worn to pills on the controls, controls that sit
- * raised on a soft drop shadow and press inward, panels that lift a little
- * off the page, and generous spacing. A cool gray whisper in the neutral and
- * one sans family at a semibold heading weight.
+ * The river pebble. Its structure is depth and softness, with controls that sit raised and
+ * press inward.
  *
- * Dual-scheme: in dark the drop falls into the `shadow_color_shroud` black
- * while the top edge catches a little light. Built from levers only - the
- * palette letters keep their default hues, and nothing leaves sRGB.
+ * At the default `--input_height`, a button or field is a pill only while `radius_scale` is at
+ * least `space_scale`, because its corner radius and half its height are the same length before
+ * scaling.
  */
 export const pebble_theme: Theme = {
 	name: 'pebble',

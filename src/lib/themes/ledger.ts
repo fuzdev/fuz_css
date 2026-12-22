@@ -1,15 +1,9 @@
 import type { Theme } from '../variable.ts';
 
 /**
- * The working theme: the ledger. For tools used all day - a cool gray
- * whisper in the neutral, color eased down so status reads without shouting,
- * compact spacing and leading (visibly tighter than the base, so the
- * registry's two entries read as two choices), one sans family, a flatter type scale,
- * and restrained corners and depth. Plain on purpose: no decoration, no
- * clipped gamut, the default accent.
- *
- * Dual-scheme, and it sets no palette knob (`is_palette_knob`), so the palette
- * letters keep their hues. It sits in the registry beside the base theme.
+ * The working theme, for tools used all day. Spacing and leading are visibly tighter than the
+ * base theme's, so the registry's two entries read as two choices. As a registry theme it sets
+ * no palette knob (`is_palette_knob`).
  */
 export const ledger_theme: Theme = {
 	name: 'ledger',

@@ -1,16 +1,8 @@
 import type { Theme } from '../variable.ts';
 
 /**
- * An exemplar theme: the manuscript page. Structure comes from type and
- * ruling - serif body text on warm parchment surfaces (the neutral's
- * default brown binding, tinted up), rubrication-red accents the way scribes
- * marked emphasis, and double-ruled frames. Chroma eases below 1 for aged
- * pigment, the page rather than its illumination.
- *
- * Dual-scheme: the dark appearance is the same page by candlelight, the
- * ground deepening to tanned leather and the ink warming to cream rather than
- * white. The material reads in both, so it takes no `scheme` stance - a
- * dark-mode reader who picks it isn't flashed a lit page.
+ * The manuscript page. The accent is red, so the negative and caution hues move away from it,
+ * and a change to one of the three has to keep them apart.
  */
 export const parchment_theme: Theme = {
 	name: 'parchment',

@@ -1,18 +1,11 @@
 import type { Theme } from '../variable.ts';
 
 /**
- * An exemplar theme: the theater marquee at night. Color is the content -
- * a magenta accent over a deep purple-cast dark, shadows turned to cyan and
- * magenta glows, corners rounded onto a common floor like tube
- * bends. Vivid past the gamut on purpose - lightness holds through the
- * clipping, so `gate_theme` reports gamut failures and baking it through the
- * build-time `theme` option warns with them. Dark-only via the `scheme`
- * stance: a lit sign has no daytime appearance, so it renders through
- * `resolve_theme_stance`, which computes the stance mirror beside it.
+ * The theater marquee at night. Its color goes past sRGB on purpose, so `gate_theme` reports
+ * gamut failures, and a build that bakes it warns with them unless `theme_waivers` lists them.
  *
- * The one exemplar that sets a palette knob (`is_palette_knob`): it rotates
- * the yellow slot to the amber of incandescent bulbs, so a letter hue itself
- * moves - the move that keeps a theme out of the registry.
+ * Dark only (`Theme.scheme`). It's the one exemplar that sets a palette knob
+ * (`is_palette_knob`), which keeps it out of `default_themes`.
  */
 export const marquee_theme: Theme = {
 	name: 'marquee',
@@ -27,7 +20,7 @@ export const marquee_theme: Theme = {
 		{ name: 'shade_chroma_00', base: '0.03' },
 		// magenta accent: links/focus/selection glow hot pink
 		{ name: 'hue_accent', base: 'var(--hue_g)' },
-		// vivid, knowingly clipping the weak hues
+		// vivid, knowingly clipping past sRGB
 		{ name: 'chroma_scale', base: '1.25' },
 		// a palette knob: the yellow slot turns to bulb amber - the letter hue
 		// itself moves
