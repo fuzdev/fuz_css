@@ -1,79 +1,22 @@
 /**
- * The numeric resolution core under `theme_lint.ts` and `theme_gates.ts`:
- * it turns the CSS strings themes author back into numbers so the lint and
- * the gates can run. `create_theme_resolver` exposes it for UI lookups, such
- * as the docs site's theme editor; the rest of the module's exports are the
- * internals the two modules share.
+ * Turns the CSS values a theme sets back into numbers, without a browser, for the
+ * lint and the gates. `gate_theme` builds the colors it measures from those numbers.
  *
- * Its contract:
+ * In light, a variable's value is the `base` the theme sets. In dark it's the `dark`, or
+ * else the `base`. Where the theme sets neither, it's the default:
  *
- * - Knob-tier defaults come from the numeric-twin constants in `ramps.ts`, not
- *   from parsing `default_variables`; intent and neutral hues default to their
- *   palette-letter binding (`hue_accent` → `hue_a`, `hue_neutral` → `hue_f`,
- *   and so on) so they follow an overridden letter.
- * - Theme-authored values parse as a CSS `<number>` literal, an exact
- *   `var(--x)` reference (recursed through the same effective-value merge,
- *   with a visited-set cycle guard), or a scaled reference
- *   `calc(var(--x) * <number>)`. Anything else is unresolvable and is
- *   recorded with its variable, value, and reason. A derived color is
- *   clamped as the browser clamps the `oklch()` it renders. A value that
- *   gives no finite number (`1e400`, or a curve of `0`, which divides by zero
- *   down the ramp) is recorded too, under the variable the theme sets.
- * - The private ramp intermediates (`_palette_lightness_NN` and its
- *   shade/text twins, `_chroma_shape_NN`, `_palette_chroma_NN`,
- *   `_shade_ground_chroma`, the floor intermediates
- *   `_surface_luminance_raised`/`_nested`, `_text_lightness_bound`, and
- *   `_palette_lightness_bound`, and the contrast intermediates `_contrast`,
- *   `_contrast_ground_end`, `_shade_lightness_00`, `_shade_lightness_curve`,
- *   and `_text_lightness_curve`) always derive through the `ramps.ts`
- *   formulas from the resolved knobs - the `Theme` schema keeps a theme from
- *   setting one, and the resolver ignores one in `variables` as the renderer
- *   drops it. The ground end and the floors take their slot from the theme's stance, or the
- *   requested scheme for a dual-scheme theme - the information its mirrored
- *   slot carries. The OS preference input `_contrast_preference` resolves
- *   to 0: the gates measure the theme, and the preference only ever raises
- *   the effective contrast past it.
- * - The color variables the gates read (the palette, intent, shade, and text
- *   stops, `text_max`, `border_color_30`, `selection_color`, and the `ink_NN`
- *   overlays) derive from those numbers unless the theme authors one
- *   directly. An authored color is measured as written when it is an `oklch(L C H)` literal with
- *   plain numeric components, a hex color, or `transparent` (a translucent
- *   one composites where the gate measures a color over its ground), or an
- *   exact `var()`
- *   reference to another color the gates evaluate or to a variable the theme
- *   authors, read the same way; any other form is recorded in `unchecked`
- *   and its gates are skipped. The gates look every color up by variable
- *   name, so this covers exactly the variables a gate reads and no others.
- * - The gates measure what the default styles paint, so they follow the
- *   roles those styles paint through: `text_color`, `text_disabled`,
- *   `link_color`, `link_color_selected`, `border_color`, and `outline_color`
- *   (`theme_gate_role_names`). Each aliases a stop or another role by
- *   default, read from the shipped declarations - except `border_color`,
- *   whose default mixes two shade stops by the effective contrast
- *   (`render_border_color_css`), which the gates evaluate as derived - and a
- *   theme that repoints one is gated at the color it points to - same rule,
- *   same `unchecked` fallback. One table of
- *   pairing gates names each role beside its grounds and threshold, so the
- *   gate definitions and the following can't drift. The `panel_fill` behind a
- *   panel's text and the `input_fill` behind field text are followed the same
- *   way as grounds, and only once authored. So is the `selection_color` behind
- *   selected body text, at its default too.
- * - Outside the gates: the micro-surface colors no pairing models
- *   (`caret_color`, `scrollbar_thumb_color`, `backdrop_color`), a selected
- *   link and selected muted text, which read lower than body text on the
- *   `selection_color`, a link, a border, and a button on an authored
- *   `panel_fill`, a field's border, glyphs, and placeholder on its
- *   `input_fill`, and a `background_image` painted over the `shade_00` ground.
+ * - For a dual-scheme theme, defaults come from constants, such as the ones in `ramps.ts`,
+ *   and not from `default_variables`. Only the color system's numbers have one here.
+ * - An intent's hue defaults to its palette letter's hue (`hue_accent` to `hue_a`), so
+ *   it follows a theme that moves the letter.
+ * - A single-scheme theme takes its own scheme's defaults in both schemes, as the
+ *   mirror in `theme_stance.ts` renders them. The mirror skips a name the theme sets, so
+ *   where that name has only a `dark` value, light gets the light default.
  *
- * The effective-value merge mirrors the renderer's cascade-layer semantics
- * (`theme.ts` `render_theme_style`): light = `theme.base`; dark =
- * `theme.dark ?? theme.base`, falling back to the numeric-twin default for
- * the scheme. A single-scheme
- * stance (`Theme.scheme`) resolves through the same `compute_scheme_mirror`
- * mirror `resolve_theme_stance` computes, which yields to each name the theme
- * sets. So both schemes resolve the stanced appearance, except where a theme
- * variable carries a `dark` slot: dark renders that, and light the
- * variable's `base`, or the default's own light value when it has none.
+ * The private ramp numbers (`_palette_lightness_30`) are computed from the resolved
+ * knobs with the formulas in `ramps.ts`. One that a theme carries is ignored, as the
+ * renderer drops it. The OS contrast preference counts as 0, so the numbers are the
+ * theme's own.
  *
  * @internal
  *
@@ -135,23 +78,21 @@ import {
 //
 
 /**
- * A resolved numeric value, or the offending variable/value/reason on failure.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
+ * What a variable resolved to. A `value` is never `NaN`, but a derived one can be
+ * infinite, as under an extreme curve. On failure, `variable` is the one at fault, which
+ * can be one that the requested variable reads.
  */
 export type Resolved =
 	{ ok: true; value: number } | { ok: false; variable: string; value: string; reason: string };
 
-// intent and neutral hue names to the palette letter hue each defaults to
-// (`hue_accent` to `hue_a`), from `intent_hue_defaults`
+/** Each intent's hue name, to the letter's hue name it defaults to (`hue_accent` to `hue_a`). */
 const INTENT_HUE_DEFAULT_BINDING: ReadonlyMap<string, string> = new Map(
 	Object.entries(intent_hue_defaults).map(([intent, letter]) => [`hue_${intent}`, `hue_${letter}`])
 );
 
 /**
- * Why a value that parses but leaves nothing finite to measure is unresolved.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
+ * The failure reason for a value that parses but gives no finite number, either itself
+ * (`1e400`) or in what derives from it (a `palette_lightness_curve` of `0`).
  */
 export const REASON_NOT_FINITE =
 	'value gives no finite number to measure, so the gates reading it are skipped';
@@ -159,26 +100,19 @@ export const REASON_NOT_FINITE =
 const CSS_NUMBER_MATCHER = new RegExp(`^${CSS_NUMBER_PATTERN}$`, 'u');
 
 /**
- * Parses text as a CSS `<number>`, or `null` when it isn't one.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
+ * Parses a CSS `<number>`, or gives `null` for any other text, one with whitespace around
+ * it included. A number too large to hold gives `Infinity`.
  */
 export const parse_css_number = (text: string): number | null =>
 	CSS_NUMBER_MATCHER.test(text) ? Number(text) : null;
 
-// matches a palette letter's hue name, capturing the letter
 const PALETTE_LETTER_MATCHER = new RegExp(`^hue_(${palette_variants.join('|')})$`, 'u');
 const PALETTE_MULTIPLIER_MATCHER = new RegExp(
 	`^palette_(${palette_variants.join('|')})_chroma_scale$`,
 	'u'
 );
 const LIGHTNESS_KNOB_MATCHER = /^(palette|shade|text)_lightness_(00|100|curve)$/u;
-/**
- * The stop alternation as a pattern source, built from the variant list so a
- * scale change can't strand a matcher.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
- */
+/** A regex source for any stop, `00` to `100`. It's a bare alternation, so wrap it in a group. */
 export const STOPS_PATTERN = numeric_scale_variants.join('|');
 const DERIVED_STOPS_PATTERN = numeric_scale_variants.slice(1, -1).join('|');
 // the private ramp intermediates, spelled as `ramps.ts` builds them
@@ -189,18 +123,13 @@ const LIGHTNESS_STOP_MATCHER = new RegExp(
 const PALETTE_CHROMA_STOP_MATCHER = new RegExp(`^_palette_chroma_(${STOPS_PATTERN})$`, 'u');
 const CHROMA_SHAPE_STOP_MATCHER = new RegExp(`^_chroma_shape_(${STOPS_PATTERN})$`, 'u');
 /**
- * Matches exactly `var(--x)`, capturing the name - the reference form the
- * resolver follows.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
+ * Matches a trimmed value that is exactly `var(--x)`, capturing the name. A reference with
+ * a fallback, or to a private `_` name, doesn't match.
  */
 export const VAR_MATCHER = /^var\(\s*--([a-z][a-z0-9_]*)\s*\)$/u;
 /**
- * Matches the scaled-reference form emitted for `border_color_chroma`
- * (`calc(var(--neutral_chroma) * 2.12)`), also useful for authored
- * multipliers, capturing the name and the factor.
- *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
+ * Matches a trimmed value that is exactly `calc(var(--x) * <number>)`, in that order,
+ * capturing the name and the factor. The default of `border_color_chroma` has this form.
  */
 export const SCALED_VAR_MATCHER = new RegExp(
 	String.raw`^calc\(\s*var\(\s*--([a-z][a-z0-9_]*)\s*\)\s*\*\s*(${CSS_NUMBER_PATTERN})\s*\)$`,
@@ -208,11 +137,10 @@ export const SCALED_VAR_MATCHER = new RegExp(
 );
 
 /**
- * Resolves knob-tier and derived-stop variables of a single theme to numbers,
- * mirroring the renderer's effective-value merge and the `ramps.ts` formulas.
- * `create_theme_resolver` is the narrower surface over it.
+ * Resolves the variables of one theme to numbers, by the rules in the module comment.
  *
- * @internal Shared by `theme_lint.ts` and `theme_gates.ts` - not stable API.
+ * When the theme repeats a name, only the last entry is read. That can differ from what
+ * renders, because the renderer keeps an earlier entry's slot where the last one has none.
  */
 export class ThemeResolver {
 	readonly #by_name: Map<string, StyleVariable>;
@@ -223,9 +151,8 @@ export class ThemeResolver {
 	readonly #probes: Array<ThemeResolver> = [];
 
 	/**
-	 * @param theme - the theme to resolve
-	 * @param is_probe - whether this resolver only tests what `not_finite`
-	 *   asks, so it names no cause itself
+	 * @param is_probe - set for the resolvers `not_finite` tests with, whose own failures
+	 *   name no variable
 	 */
 	constructor(theme: Theme, is_probe = false) {
 		this.#is_probe = is_probe;
@@ -250,20 +177,30 @@ export class ThemeResolver {
 		}
 	}
 
-	/** Whether the theme authors a value for `name` (a pin). */
+	/** Whether the theme sets `name` itself, in either slot. A mirrored default doesn't count. */
 	pinned(name: string): boolean {
 		return this.#authored_names.has(name);
 	}
 
 	/**
-	 * The theme's own value for `name` in `scheme` (a pin), or `undefined` when
-	 * it authors none for that slot. Stance-mirror entries are not pins.
+	 * The theme's own value for `name` in `scheme`, untrimmed, or `undefined` when it sets
+	 * none there. Dark falls back to `base`, and light has no fallback.
 	 */
 	authored(name: string, scheme: ColorScheme): string | undefined {
 		return this.#authored_names.has(name) ? this.#slot_value(name, scheme) : undefined;
 	}
 
-	/** Resolves `name` for `scheme`, memoized per name+scheme. */
+	/**
+	 * Resolves `name` in `scheme`, and keeps the result for later calls. A value the theme
+	 * sets resolves in three forms:
+	 *
+	 * - a CSS `<number>`
+	 * - exactly `var(--x)`, resolved the same way
+	 * - exactly `calc(var(--x) * <number>)`
+	 *
+	 * Any other form fails, and so does a reference cycle. When a derived number comes out
+	 * `NaN`, the failure names the variable the theme sets that causes it.
+	 */
 	resolve(name: string, scheme: ColorScheme): Resolved {
 		const key = `${scheme}|${name}`;
 		const cached = this.#memo.get(key);
@@ -274,14 +211,12 @@ export class ThemeResolver {
 	}
 
 	/**
-	 * The failure for a derived value that isn't a finite number, under the
-	 * variable that causes it. It bisects for a variable whose drop, with every
-	 * one before it dropped too, is what makes the value measure. There always
-	 * is one, since nothing dropped doesn't measure and the defaults, with
-	 * everything dropped, do.
+	 * The failure for a derived value that isn't finite, naming the variable of the theme
+	 * that causes it. It bisects for a variable whose drop, with every one before it dropped
+	 * too, makes the value finite. There always is one, because the value is finite with
+	 * every variable dropped, which leaves the defaults.
 	 *
-	 * @param scheme - the scheme the value was derived in
-	 * @param measures - whether the value is finite when a given resolver derives it
+	 * @param measures - whether the value is finite when the given resolver derives it
 	 */
 	not_finite(
 		scheme: ColorScheme,
@@ -305,7 +240,7 @@ export class ThemeResolver {
 		return { ok: false, variable, value, reason: REASON_NOT_FINITE };
 	}
 
-	// the resolver over the theme without its variables up to and including `index`
+	/** The resolver over the theme without its variables up to and including `index`. */
 	#probe(index: number): ThemeResolver {
 		return (this.#probes[index] ??= new ThemeResolver(
 			{
@@ -317,8 +252,10 @@ export class ThemeResolver {
 		));
 	}
 
-	// the effective value for a slot (authored or stance-mirrored), honoring the
-	// dark → base fallback
+	/**
+	 * The value set for `scheme`, by the theme or the mirror. Dark falls back to `base`, as
+	 * the cascade in `render_theme_style` does.
+	 */
 	#slot_value(name: string, scheme: ColorScheme): string | undefined {
 		const v = this.#by_name.get(name);
 		if (!v) return undefined;
@@ -581,7 +518,7 @@ export class ThemeResolver {
 		};
 	}
 
-	// resolves every name to a number, bailing with the first failure
+	/** Resolves the names in order, stopping at the first failure. */
 	#resolve_all(
 		names: Array<string>,
 		scheme: ColorScheme,
@@ -621,24 +558,25 @@ export class ThemeResolver {
 	}
 }
 
-/**
- * A reusable numeric resolver over one theme - the memoized query surface for
- * UI display (the theme editor's derived-knob readouts) and tests.
- */
+/** The numeric lookups over one theme, from `create_theme_resolver`. */
 export interface ThemeKnobResolver {
-	/** Resolves `name` for `scheme` to a number, or `null` when it can't be resolved. */
+	/**
+	 * The number a variable has in `scheme`, or `null` when it has none that
+	 * `ThemeResolver.resolve` can read. A number the color system reads (`hue_a`) resolves,
+	 * as does a private ramp number (`_palette_lightness_30`), and a color itself doesn't. A
+	 * variable outside the color system, such as `space_scale`, resolves only when the theme
+	 * sets it. The result can be infinite, as under an extreme curve.
+	 *
+	 * @param name - without the `--` prefix
+	 */
 	resolve(name: string, scheme: ColorScheme): number | null;
-	/** Whether the theme authors a value for `name` (a pin, never a mirror entry). */
+	/** Whether the theme sets `name` itself, in either slot. A mirrored default doesn't count. */
 	pinned(name: string): boolean;
 }
 
 /**
- * Creates a `ThemeKnobResolver` for `theme`, sharing the resolution core used
- * by `lint_theme`/`gate_theme`/`compile_theme`. The instance memoizes per
- * name+scheme, so repeated lookups (a UI rendering every knob) stay cheap -
- * create one per theme value and discard when the theme changes.
- *
- * @param theme - the theme to resolve
+ * Creates a resolver over a theme, to show the numbers behind its knobs as the lint and
+ * the gates read them. It keeps each result, so create another when the theme changes.
  */
 export const create_theme_resolver = (theme: Theme): ThemeKnobResolver => {
 	const resolver = new ThemeResolver(theme);

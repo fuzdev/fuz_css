@@ -1,9 +1,6 @@
 /**
- * Diagnostic types for CSS class extraction and generation.
- *
- * Provides a unified diagnostic system across all phases:
- * - Extraction: Parsing source files to find class names
- * - Generation: Producing CSS output from class definitions
+ * The generator's diagnostics: their types and codes, and the dispatch that logs or
+ * throws them.
  *
  * @module
  */
@@ -12,14 +9,12 @@
 // Source Location
 //
 
-/**
- * Source location for IDE/LSP integration.
- */
 export interface SourceLocation {
+	/** The file's name as the extractor was given it, which under Vite is its module id. */
 	file: string;
-	/** 1-based line number */
+	/** 1-based. */
 	line: number;
-	/** 1-based column number */
+	/** 1-based. */
 	column: number;
 }
 
@@ -28,10 +23,7 @@ export interface SourceLocation {
 //
 
 /**
- * What went wrong, one code per kind of diagnostic - the stable key to match
- * on, where the message is prose that may change. Codes are snake_case and
- * lead with the family of their subject (`file_`, `hint_`, `class_`,
- * `variable_`, `base_css_`, `theme_`).
+ * What went wrong. Match on the code and not on the message, whose wording may change.
  *
  * Extraction:
  * - `file_parse_failed` - a source file, or an inline script of an HTML file, failed to parse, so nothing was extracted from it
@@ -39,11 +31,11 @@ export interface SourceLocation {
  *
  * Classes:
  * - `class_unresolved` - a hinted or listed class that nothing defines, interprets, or the base styles in effect target
- * - `class_literal_syntax` - a CSS literal without its `property:value` form
- * - `class_property_unknown` - a CSS literal naming a property that doesn't exist
+ * - `class_literal_syntax` - a class with a colon but no `property:value` form, like `bg-[url(a:b)]`, whose colon is in parentheses
+ * - `class_property_unknown` - a CSS literal naming a property that doesn't exist, which is also how a mistyped modifier on a token class reads (`hovr:p_md`)
  * - `class_value_uncontained` - a CSS literal value that could end its declaration or rule
- * - `class_calc_spacing` - a `calc()` in a literal value missing the spaces around `+` or `-`
- * - `class_modifier_unknown` - a segment in modifier position that names no modifier
+ * - `class_calc_spacing` - a `calc()` in a literal value that looks like it's missing the spaces around `+` or `-`
+ * - `class_modifier_unknown` - a segment before a CSS literal's property that names no modifier (`hovr:color:red`)
  * - `class_modifier_order` - modifiers out of their required order
  * - `class_modifier_conflict` - two modifiers that can't combine, like two media modifiers
  * - `class_modifier_skipped` - a modifier left off a ruleset rule that already carries it or a pseudo-element
@@ -53,26 +45,24 @@ export interface SourceLocation {
  * - `class_ruleset_unselected` - a `ruleset` with no selector naming its own class
  * - `class_ruleset_single` - a single-selector `ruleset` that could be a `declaration`
  * - `class_composes_unknown` - a `composes` entry naming no class
- * - `class_composes_cycle` - `composes` entries that reach back to the class being resolved
+ * - `class_composes_cycle` - `composes` entries that lead back to a class still being resolved
  * - `class_composes_depth` - `composes` nested past the depth limit, as an interpreter's chain of classes can
- * - `class_composes_redundant` - a `composes` entry another entry already includes
+ * - `class_composes_redundant` - a `composes` entry that an earlier one already includes
  * - `class_composes_modified` - a modified class in `composes`
  * - `class_composes_ruleset` - a `composes` entry naming a ruleset class
  * - `class_interpreter` - reported by a custom interpreter, for what the other codes don't cover (the default `code` of a failure or a `warn`)
- * - `class_interpreter_threw` - an interpreter that threw, which fails its class and no other
+ * - `class_interpreter_threw` - an interpreter that threw, which fails its class and not the render
  * - `class_interpreter_invalid` - an interpreter that returned something other than a result or null
  *
- * An element has no code: fuz_css checks names in the namespaces it owns,
- * classes and variables, while element names are the platform's, and it
- * knows only the ones it styles, so a hinted or listed element with no rule
- * is a no-op.
+ * No code covers an element. A hinted or listed one that no rule styles is ignored,
+ * since a typo can't be told from an element that fuz_css leaves unstyled.
  *
  * Variables:
  * - `variable_unknown` - a hinted (`@fuz-variables`) or listed (`additional_variables`) variable that names no theme variable
- * - `variable_misspelled` - a `var()` reference to an undefined name close to a theme variable's, unless already reported as `variable_unknown`
- * - `variable_excluded_referenced` - an excluded variable that shipped styles or variables still reference
- * - `variable_cycle` - a cycle among theme variables' references to each other
- * - `variable_value_uncontained` - a theme or configured variable left out because its value or name could escape its declaration
+ * - `variable_misspelled` - an undefined name close to a theme variable's, in a `var()` of a base rule in use, a generated class, or a shipped variable. One elsewhere in the scanned source isn't reported.
+ * - `variable_excluded_referenced` - an excluded variable that shipped styles, shipped variables, or the scanned source still reference
+ * - `variable_cycle` - a cycle among variables' references to each other. The `base` and `dark` values are followed together, so a cycle that neither scheme has alone is reported too.
+ * - `variable_value_uncontained` - a theme or configured variable, or one of its values, left out because the value is blank or could escape its declaration, or the name isn't a plain identifier
  *
  * Base styles:
  * - `base_css_variables_undefined` - shipped base styles reference default variables nothing defines
@@ -124,9 +114,6 @@ export type DiagnosticCode =
 	| 'theme_gate_unchecked'
 	| 'theme_waiver_unused';
 
-/**
- * Base diagnostic with common fields.
- */
 export interface BaseDiagnostic {
 	code: DiagnosticCode;
 	level: 'error' | 'warning';
@@ -134,43 +121,43 @@ export interface BaseDiagnostic {
 	suggestion: string | null;
 }
 
-/**
- * Diagnostic from the extraction phase.
- */
+/** A problem found while extracting from a source file. */
 export interface ExtractionDiagnostic extends BaseDiagnostic {
 	phase: 'extraction';
 	location: SourceLocation;
 }
 
-/**
- * Diagnostic from the generation phase.
- */
+/** A problem found while generating CSS: in a class, a variable, the base styles, or a theme. */
 export interface GenerationDiagnostic extends BaseDiagnostic {
 	phase: 'generation';
 	/**
-	 * The subject - a class, variable, or theme name, or `variables` for a
-	 * configured set's gates. A variable is named bare, without `--` (as
-	 * `exclude_variables` takes it), and a diagnostic about the base
-	 * stylesheet names its construct (`@layer foo`) or `base_css`.
+	 * The name of what the diagnostic is about:
+	 *
+	 * - a class, with its modifiers
+	 * - a variable, without its `--` prefix
+	 * - a theme, or `variables` for the gates of a configured set with no theme
+	 * - for the base stylesheet, the at-rule at fault (`@layer foo`), or `base_css`
 	 */
 	identifier: string;
-	/** Source locations where this class was used, or null if from `additional_classes` */
+	/**
+	 * Where the class is used. It's `null` for a class listed in `additional_classes`,
+	 * even one that is also used, and for a diagnostic about anything but a class.
+	 */
 	locations: Array<SourceLocation> | null;
 }
 
-/**
- * Union of all diagnostic types.
- */
 export type Diagnostic = ExtractionDiagnostic | GenerationDiagnostic;
 
 /**
- * Diagnostic from resolving a class: the CSS-literal parser, the class
- * resolution, and what the generator records for an interpreter. Internal;
- * converted to `GenerationDiagnostic` with locations. An interpreter reports
- * through its result and `CssClassInterpreterContext.warn` instead.
+ * A problem found while resolving a class, before its source locations are attached
+ * (`create_generation_diagnostic`). A custom interpreter doesn't make one: it reports
+ * through its result and `CssClassInterpreterContext.warn`.
  */
 export interface InterpreterDiagnostic extends BaseDiagnostic {
-	/** The subject - the class name this diagnostic refers to. */
+	/**
+	 * The class name, which may lack the modifiers it has in the source, or be the name of a
+	 * class it composes. `generate_classes_css` replaces it with the full name.
+	 */
 	identifier: string;
 }
 
@@ -178,12 +165,6 @@ export interface InterpreterDiagnostic extends BaseDiagnostic {
 // Diagnostic Utilities
 //
 
-/**
- * Converts an `InterpreterDiagnostic` to a `GenerationDiagnostic` with locations.
- *
- * @param diagnostic - interpreter diagnostic to convert
- * @param locations - source locations where the class was used
- */
 export const create_generation_diagnostic = (
 	diagnostic: InterpreterDiagnostic,
 	locations: Array<SourceLocation> | null
@@ -198,8 +179,9 @@ export const create_generation_diagnostic = (
 });
 
 /**
- * Formats a diagnostic for display, as `[code] subject: message (suggestion)`
- * after its first location - an extraction diagnostic has no subject.
+ * Formats a diagnostic as an indented list item, like
+ * `- file:line:column: [code] subject: message (suggestion)`. Only its first location is
+ * shown, and an extraction diagnostic has no subject.
  */
 export const format_diagnostic = (d: Diagnostic): string => {
 	const suggestion = d.suggestion ? ` (${d.suggestion})` : '';
@@ -214,11 +196,14 @@ export const format_diagnostic = (d: Diagnostic): string => {
 };
 
 /**
- * Error thrown when CSS generation encounters errors or warnings
- * (depending on `on_error` and `on_warning` settings).
- * Contains the full diagnostics array for programmatic access.
+ * Thrown by a render whose diagnostics include a level that `on_error` or `on_warning`
+ * sets to `'throw'`. The message lists what `diagnostics` holds.
  */
 export class CssGenerationError extends Error {
+	/**
+	 * The render's warnings when those are what threw, else its errors. A render never
+	 * throws both together.
+	 */
 	diagnostics: Array<Diagnostic>;
 
 	constructor(diagnostics: Array<Diagnostic>) {
@@ -244,9 +229,9 @@ export class CssGenerationError extends Error {
 }
 
 /**
- * Where a dispatcher writes the diagnostics it logs.
+ * Where a dispatcher writes the diagnostics it logs, each formatted by `format_diagnostic`.
  *
- * @internal The dispatch the generator core runs - not stable API.
+ * @internal
  */
 export interface DiagnosticSink {
 	warn: (message: string) => void;
@@ -254,9 +239,9 @@ export interface DiagnosticSink {
 }
 
 /**
- * How generation diagnostics are handled - see `CssDiagnosticsOptions`.
+ * The options of `CssDiagnosticsOptions`, with their defaults applied.
  *
- * @internal The dispatch the generator core runs - not stable API.
+ * @internal
  */
 export interface DiagnosticDispatchOptions {
 	on_error: 'log' | 'throw';
@@ -264,22 +249,18 @@ export interface DiagnosticDispatchOptions {
 }
 
 /**
- * Creates the diagnostic dispatch a generator runs after each render: a
- * diagnostic level set to `'throw'` fails the render with a
- * `CssGenerationError`, and the rest are logged to `sink` - except that a
- * message the previous dispatch already logged isn't logged again.
+ * Creates a function to call once per render, with all its diagnostics. It handles each
+ * level as `options` says: logged to `sink`, thrown in a `CssGenerationError`, or, for
+ * warnings, ignored.
  *
- * A render reports every file's diagnostics, so a dev server or watch mode
- * re-rendering on each edit would otherwise repeat every warning in the
- * project on every change. A diagnostic that goes away and comes back is
- * logged again.
+ * Warnings are handled first. When they throw, the errors aren't logged and aren't in the
+ * thrown error.
  *
- * @param options - the `on_error`/`on_warning` settings
- * @param sink - where logged diagnostics go
- * @returns the dispatch, to call with each render's diagnostics
- * @throws CssGenerationError - from the returned dispatch, for a level set to `'throw'`
+ * A message isn't logged again if the last dispatch that didn't throw for warnings logged
+ * it. A render reports on every file, so without this a dev server would repeat them all on
+ * each edit.
  *
- * @internal The dispatch the generator core runs - not stable API.
+ * @internal
  */
 export const create_diagnostic_dispatcher = (
 	options: DiagnosticDispatchOptions,

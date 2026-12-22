@@ -1,11 +1,9 @@
 /**
- * Variable dependency graph for bundled CSS generation.
+ * The dependency graph of the style variables. It decides what the bundled theme CSS
+ * carries, since a variable that ships brings along every variable its values reference.
  *
- * Builds a dependency graph from style variables to enable transitive
- * resolution of CSS custom properties. When a variable is needed,
- * all variables it depends on are also included. A build-time theme is
- * overlaid onto the variables before the graph is built, by the bake in
- * `theme_bake.ts`.
+ * A build-time theme is overlaid onto the variables before the graph is built
+ * (`theme_bake.ts`), so what the theme references ships too.
  *
  * @internal
  *
@@ -25,52 +23,37 @@ import type { VariablesOption } from './css_plugin_options.ts';
 import type { ColorScheme } from './variable_data.ts';
 
 /**
- * Information about a single style variable and its dependencies.
+ * A style variable and the names its values reference, all without the `--` prefix. The
+ * references include the ones in a `var()` fallback and names the graph lacks.
  */
 export interface StyleVariableInfo {
-	/** Variable name (without -- prefix) */
 	name: string;
-	/** Variables referenced in the base value */
 	base_deps: Set<string>;
-	/** Variables referenced in the dark value */
 	dark_deps: Set<string>;
-	/** The base value, rendered on `:root` in both schemes, or undefined if not defined */
 	base_value: string | undefined;
-	/** The dark value, rendered under the dark scheme over the base, or undefined if not defined */
 	dark_value: string | undefined;
 }
 
-/**
- * Dependency graph for style variables.
- */
 export interface VariableDependencyGraph {
-	/** Map from variable name to its info */
 	variables: Map<string, StyleVariableInfo>;
 	/**
-	 * The `variable_value_uncontained` errors for the slots left out of the
-	 * graph, and the gate warnings of a baked theme or a configured set with
-	 * none, which `resolve_css` forwards with every resolution.
+	 * What building the graph reported: the `variable_value_uncontained` errors, and what
+	 * `bake_theme` or `gate_configured_variables` found. `resolve_css` repeats them in every
+	 * result.
 	 */
 	diagnostics: Array<GenerationDiagnostic>;
 	/**
-	 * The build-time theme baked into the graph's values, with the mirror the
-	 * bake derived for it (see `bake_theme`), or `null` for none - what the
-	 * baked theme sublayer re-renders.
+	 * The build-time theme already overlaid on the graph's values, from `bake_theme`, or
+	 * `null` for none. The `fuz.theme.baked` sublayer renders it again.
 	 */
 	theme: ResolvedTheme | null;
 }
 
 /**
- * Builds a dependency graph from an array of style variables.
- *
- * The graph is what the bundled theme CSS renders from, verbatim, so it
- * applies the containment checks `render_theme_style` does: a slot whose
- * value could end its own declaration (or is blank), or a variable whose
- * name isn't a plain identifier, is left out and reported as a
- * `variable_value_uncontained` error rather than written into the stylesheet.
- *
- * @param variables - array of `StyleVariable` objects
- * @returns `VariableDependencyGraph`
+ * Builds the graph of a variable set. The theme CSS renders its values verbatim, so
+ * whatever `contain_variable` refuses is left out and reported in the graph's
+ * `diagnostics`. An entry that repeats a name replaces the earlier one whole, unless it's
+ * refused whole.
  */
 export const build_variable_graph = (variables: Array<StyleVariable>): VariableDependencyGraph => {
 	const graph: Map<string, StyleVariableInfo> = new Map();
@@ -92,32 +75,26 @@ export const build_variable_graph = (variables: Array<StyleVariable>): VariableD
 	return { variables: graph, diagnostics, theme: null };
 };
 
-/**
- * Result from transitive variable resolution.
- */
 export interface ResolveVariablesResult {
-	/** All resolved variable names. */
+	/** The requested names and all they depend on, `missing` ones included and excluded ones not. */
 	variables: Set<string>;
-	/** Names of the variables found on a dependency cycle, each once. */
+	/**
+	 * The variables where dependency cycles closed, each once: the one the walk came back to,
+	 * not every variable on the cycle. Base and dark references are followed together, so a cycle that
+	 * neither scheme has alone is listed too.
+	 */
 	cycles: Array<string>;
-	/** Variable names that were requested but not found in the graph. */
+	/** The names in `variables` that the graph lacks. */
 	missing: Set<string>;
-	/** Excluded variable names a resolved variable depends on. */
+	/** The excluded names that a resolved variable references. */
 	excluded: Set<string>;
 }
 
 /**
- * Resolves variables transitively using DFS with cycle detection.
- * When a variable is requested, all variables it depends on are included.
- * Both base and dark dependencies are always resolved together.
+ * Collects the requested variables and everything they depend on, through both their base
+ * and dark values, by depth-first search.
  *
- * An excluded variable is left out along with the dependencies only it
- * pulls in - whatever defines it in its place defines those too.
- *
- * @param graph - the variable dependency graph
- * @param initial_variables - initial set of variable names to resolve
- * @param excluded - variable names to leave out, and not resolve through
- * @returns `ResolveVariablesResult` with all transitive dependencies
+ * @param excluded - names to leave out, along with the dependencies that only they pull in
  */
 export const resolve_variables_transitive = (
 	graph: VariableDependencyGraph,
@@ -187,11 +164,9 @@ export const resolve_variables_transitive = (
 };
 
 /**
- * Generates theme CSS for the resolved variables.
- *
- * @param graph - the variable dependency graph
- * @param resolved_variables - set of variable names to include
- * @returns object with the `:root` block as `root_css` and the dark-scheme rules as `dark_css`
+ * Renders the variables' declarations, sorted by name: the base values on `:root` as
+ * `root_css`, and the dark values under the dark scheme as `dark_css`. Either is empty
+ * when it declares nothing. A name the graph lacks is skipped.
  */
 export const render_theme_css = (
 	graph: VariableDependencyGraph,
@@ -231,20 +206,17 @@ export const render_theme_css = (
 };
 
 /**
- * Renders the variables a `.dark` or `.light` section re-resolves
- * (`COLOR_SCHEME_SECTIONS`): the scheme-adaptive ones at the section's own
- * slot, and everything that depends on them, whose value is otherwise
- * computed on `:root` and inherited as the page's.
+ * Renders the variables that a `.dark` or `.light` section declares again
+ * (`COLOR_SCHEME_SECTIONS`): the ones with a dark value, each at the section's scheme, and
+ * everything that depends on them. A dependent's value is computed where it's declared, so
+ * without this a section would inherit the one computed for the page.
  *
- * Nothing else is declared, so the rest - a hue, a chroma scale, spacing -
- * inherits, and a page's own value for one of those holds in its sections.
- * The private numbers behind the declared ones come along, so a knob set on
- * the section itself reaches them.
+ * The private numbers derived from knobs that those variables read are declared too, so a
+ * knob set on the section itself reaches them. What isn't declared, such as a hue or a space, is inherited,
+ * so the page's own value for it holds in the sections.
  *
- * @param graph - the variable dependency graph
- * @param resolved_variables - set of variable names the stylesheet includes
- * @param schemes - the schemes to render sections for
- * @returns the CSS, or an empty string when there's nothing to render
+ * The result is empty when none of `resolved_variables` has a dark value, or `schemes` is
+ * empty.
  */
 export const render_scheme_section_css = (
 	graph: VariableDependencyGraph,
@@ -278,8 +250,12 @@ export const render_scheme_section_css = (
 	return blocks.join('\n\n');
 };
 
-// the variables whose value moves with the scheme: the adaptive ones, what
-// depends on them, and the private derived numbers those read
+/**
+ * The names a section declares: the variables with a dark value and what depends on them,
+ * then the derived private numbers any of those read, with what depends on these in turn.
+ * A private number that references nothing is left to inherit: a constant
+ * (`_chroma_shape_50`), or the input `_contrast_preference`.
+ */
 const to_scheme_dependent_names = (infos: Array<StyleVariableInfo>): Set<string> => {
 	const by_name = new Map(infos.map((info) => [info.name, info]));
 	const dependents: Map<string, Array<string>> = new Map();
@@ -305,44 +281,31 @@ const to_scheme_dependent_names = (infos: Array<StyleVariableInfo>): Set<string>
 	return names;
 };
 
-/**
- * Gets all variable names from the graph.
- *
- * @param graph - the variable dependency graph
- * @returns set of all variable names in the graph
- */
 export const get_all_variable_names = (graph: VariableDependencyGraph): Set<string> => {
 	return new Set(graph.variables.keys());
 };
 
 /**
- * Finds the most similar variable in the graph to the given name.
- * Returns null if no variable exceeds the similarity threshold.
- *
- * @param graph - the variable dependency graph
- * @param name - the variable name to find similar matches for
- * @returns the most similar variable name, or null if none are similar enough
+ * The graph's variable name most similar to `name`, or `null` when none is close enough to
+ * suggest (`find_similar_variable_name`).
  */
 export const find_similar_variable = (
 	graph: VariableDependencyGraph,
 	name: string
 ): string | null => find_similar_variable_name(name, graph.variables.keys());
 
-// the names fuz_css's defaults define, which an array of the app's own may not reuse
+/** The names fuz_css's defaults define, which a `variables` array may not reuse. */
 const default_variable_names: ReadonlySet<string> = new Set(default_variables.map((v) => v.name));
 
 /**
- * Resolves the `variables` option to the configured set, with each name
- * once. An array adds the app's own variables to the defaults and refuses a
- * default's name, which a `theme` retunes, or a callback redefines; a
- * callback receives a copy of the defaults and returns the whole set. A
- * repeated name keeps its last entry, at its first position, since the last
- * entry is the one that renders: deduplicating here, before the stance mirror
- * and the gates read the set, keeps them measuring what renders.
+ * Resolves the `variables` option, whose contract is on `CssOutputOptions`, to the
+ * configured set, or `null` for no theme output.
  *
- * @param variables - the `variables` option
- * @returns the configured set, or `null` for `variables: null`, which has no theme output
- * @throws Error - if the option is neither an array, a callback, nor null, an array entry names a default variable, or a callback returns something other than an array
+ * A repeated name keeps its last entry, the one that renders. That is settled here so that
+ * the stance mirror and the gates, which read this set, see what renders.
+ *
+ * @throws Error when the option or a callback's result has the wrong type, or an array entry
+ *   has a default variable's name
  */
 export const resolve_variables_option = (
 	variables: VariablesOption
@@ -378,16 +341,11 @@ export const resolve_variables_option = (
 };
 
 /**
- * Builds a variable dependency graph from the configured variable set (see
- * `resolve_variables_option`), with a build-time theme baked in through
- * `bake_theme`.
+ * Builds the graph of the configured variables (`resolve_variables_option`) with a
+ * build-time theme baked onto them (`bake_theme`).
  *
- * @param variables - the configured variable set
- * @param theme - an optional theme to bake onto the variables
- * @param gate_variables - whether to gate `variables` when there's no theme
- *   (`gate_configured_variables`), for a set the app configured
- * @param theme_waivers - the gate failures and lint warnings the build accepts
- * @returns `VariableDependencyGraph` built from the variables, carrying the baked theme
+ * @param gate_variables - whether to gate `variables` when there's no theme, for a set the
+ *   app configured (`gate_configured_variables`)
  */
 export const build_baked_variable_graph = (
 	variables: Array<StyleVariable>,

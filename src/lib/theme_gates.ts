@@ -609,6 +609,17 @@ const NO_VISITS: ReadonlySet<string> = new Set();
  * whose hue or chroma multiplier can't be read has none of its stops measured, authored
  * ones included. The same goes for an intent whose hue can't be read.
  *
+ * Some of what the default styles paint isn't gated, such as:
+ *
+ * - `caret_color`, `scrollbar_thumb_color`, and `backdrop_color`
+ * - on an authored `panel_fill`: a border, a button, the focus ring, disabled text, and a
+ *   repointed `link_color`
+ * - on a field's `input_fill`: its border, its placeholder, and a checkbox's or radio's
+ *   mark
+ * - selected text other than body text (`GATE_TEXT_SELECTION`)
+ *
+ * A `background_image` is ignored: the page is measured as `shade_00`.
+ *
  * The theme is measured with no OS contrast preference.
  *
  * An intent stop has no gamut entry when a palette letter with the same hue and chroma
