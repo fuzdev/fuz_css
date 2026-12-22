@@ -347,7 +347,7 @@ const HEX_LITERAL_MATCHER = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/iu;
 
 /** The color of a hex literal's digits, 3, 4, 6, or 8 of them. */
 const parse_hex_color = (digits: string): GateColor => {
-	const pairs = digits.length <= 4 ? [...digits].map((d) => d + d) : digits.match(/../gu)!;
+	const pairs = (digits.length <= 4 ? digits.replace(/./gu, '$&$&') : digits).match(/../gu)!;
 	const [r, g, b, a] = pairs.map((pair) => Number.parseInt(pair, 16) / 255);
 	return { rgb: [r!, g!, b!], alpha: a ?? 1 };
 };

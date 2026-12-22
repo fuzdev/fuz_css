@@ -116,7 +116,7 @@ const build_css = async (mode: string, deps: FsDeps & FsSearchDeps): Promise<str
 		mode,
 		customLogger: create_capturing_logger({ warnings: [], errors: [] }),
 		plugins: [vite_plugin_fuz_css({ filter_file: filter_fixture_file, cache_dir, deps })],
-		build: { write: false, rollupOptions: { input: entry_path } }
+		build: { write: false, rolldownOptions: { input: entry_path } }
 	});
 	assert(!('close' in outputs), 'a one-shot build, not a watcher');
 	const css = [outputs]

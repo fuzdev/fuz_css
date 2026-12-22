@@ -77,7 +77,7 @@ const create_fixture_config = (options: FixtureOptions, logs: FixtureLogs): Inli
 	build: {
 		write: false,
 		// a script entry rather than an html page; lib builds name their own
-		...(options.build?.lib ? null : { rollupOptions: { input: entry_path } }),
+		...(options.build?.lib ? null : { rolldownOptions: { input: entry_path } }),
 		...options.build
 	}
 });
@@ -293,10 +293,10 @@ describe('vite_plugin_fuz_css build filenames', () => {
 	test('each output of a multi-output build gets the content-hashed stylesheet', async () => {
 		const output: Array<Rollup.OutputOptions> = [{ format: 'es' }, { format: 'cjs' }];
 		const a = await build_with_classes(['p_md'], {
-			build: { rollupOptions: { input: entry_path, output } }
+			build: { rolldownOptions: { input: entry_path, output } }
 		});
 		const b = await build_with_classes(['p_lg'], {
-			build: { rollupOptions: { input: entry_path, output } }
+			build: { rolldownOptions: { input: entry_path, output } }
 		});
 		assert.strictEqual(a.css.length, 2, 'one stylesheet per output');
 		assert.strictEqual(b.css.length, 2);
@@ -369,7 +369,7 @@ describe('vite_plugin_fuz_css build output', () => {
 		// an iife output has no stylesheet: Vite injects the CSS from the chunk,
 		// which holds the restated text like a stylesheet would
 		const result = await build_with_classes(['p_md'], {
-			build: { rollupOptions: { input: entry_path, output: { format: 'iife' } } }
+			build: { rolldownOptions: { input: entry_path, output: { format: 'iife' } } }
 		});
 		assert.strictEqual(result.css.length, 0);
 		assert.include(result.chunks[0]!.code, '.p_md');
@@ -404,7 +404,7 @@ describe('vite_plugin_fuz_css build from an HTML page', () => {
 		build_fixture({
 			plugin_options: { filter_file: (path) => /\.(?:html|js)$/.test(path) },
 			plugins,
-			build: { rollupOptions: { input: join(fixture_root, 'page.html') } }
+			build: { rolldownOptions: { input: join(fixture_root, 'page.html') } }
 		});
 
 	test('classes used only in inline scripts ship, classic and module', async () => {
@@ -630,7 +630,7 @@ describe('vite_plugin_fuz_css build render lifetime', () => {
 				}
 			],
 			build: {
-				rollupOptions: { input: entry_path, output: [{ format: 'es' }, { format: 'cjs' }] }
+				rolldownOptions: { input: entry_path, output: [{ format: 'es' }, { format: 'cjs' }] }
 			}
 		});
 		assert.strictEqual(result.css.length, 2);
@@ -796,7 +796,7 @@ describe('vite_plugin_fuz_css build render lifetime', () => {
 						...config.build,
 						ssr: true,
 						emitAssets: true,
-						rollupOptions: { input: ssr_entry_path }
+						rolldownOptions: { input: ssr_entry_path }
 					}
 				}
 			}
@@ -831,7 +831,7 @@ describe('vite_plugin_fuz_css build render lifetime', () => {
 						...config.build,
 						ssr: true,
 						emitAssets: true,
-						rollupOptions: { input: variant_path }
+						rolldownOptions: { input: variant_path }
 					}
 				}
 			}
@@ -956,7 +956,7 @@ describe('vite_plugin_fuz_css build without the restatement', () => {
 		const result = await build_with_classes(['p_md'], {
 			plugins: [create_css_post_interference('throw')],
 			build: {
-				rollupOptions: { input: entry_path, output: [{ format: 'es' }, { format: 'cjs' }] }
+				rolldownOptions: { input: entry_path, output: [{ format: 'es' }, { format: 'cjs' }] }
 			}
 		});
 		assert.strictEqual(result.css.length, 2);

@@ -174,7 +174,7 @@ describe('create_bundled_resources', () => {
 				base_css: 'a { color: red; }\n\n@layer mine {\n\tb { color: blue; }\n}'
 			});
 			assert.deepEqual(
-				style_rule_index.diagnostics.map((d) => [d.code, d.message.match(/at line \d+/)?.[0]]),
+				style_rule_index.diagnostics.map((d) => [d.code, /at line \d+/.exec(d.message)?.[0]]),
 				[['base_css_layer', 'at line 3']]
 			);
 		});

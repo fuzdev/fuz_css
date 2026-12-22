@@ -182,7 +182,7 @@ describe('to_wire_theme', () => {
 		assert.deepEqual(wire, theme);
 		assert.deepEqual(Object.keys(wire).sort(), ['name', 'scheme', 'summary', 'variables']);
 		assert.notStrictEqual(wire, riding);
-		assert.isTrue(s.parse(Theme, riding).ok === false);
+		assert.isFalse(s.parse(Theme, riding).ok);
 		assert.deepEqual(parse_theme(wire), theme);
 	});
 
@@ -198,7 +198,7 @@ describe('to_wire_theme', () => {
 		const theme = { name: '', variables, scheme_mirror: [] } as unknown as Theme;
 		const wire = to_wire_theme(theme);
 		assert.strictEqual(wire.variables, variables);
-		assert.deepEqual(wire, { name: '', variables } as unknown as Theme);
+		assert.deepEqual(wire, { name: '', variables });
 		// a wire 'dual' is kept as it is, for the schema to refuse
 		const dual = to_wire_theme({ name: 't', variables: [], scheme: 'dual' } as unknown as Theme);
 		assert.strictEqual((dual as { scheme?: unknown }).scheme, 'dual');

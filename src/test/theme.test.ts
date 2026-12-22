@@ -852,7 +852,7 @@ describe('color scheme types', () => {
 			true,
 			['dark'],
 			{ toString: () => 'dark' },
-			new String('dark')
+			Object('dark') // a `String` object
 		]) {
 			assert.isNull(parse_color_scheme_preference(value), String(value));
 		}
