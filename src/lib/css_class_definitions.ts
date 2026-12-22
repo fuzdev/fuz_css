@@ -1,12 +1,10 @@
 /**
- * Built-in CSS class definitions combining composites, keyword classes, and
- * token classes, and the types custom classes are authored with: definitions
- * (`CssClassDefinition`) and interpreters (`CssClassInterpreter`).
+ * The built-in utility classes (`css_class_definitions`), and the types that custom
+ * classes are written with: definitions (`CssClassDefinition`), and interpreters
+ * (`CssClassInterpreter`), which make a class from a pattern in its name.
  *
- * Token classes map to CSS variables (design tokens), and keyword classes are
- * CSS value keywords that identify their property (`flex`, `sticky`). For
- * other CSS values, use CSS-literal syntax like `justify-content:center` or
- * `overflow:hidden`.
+ * The token classes, such as `p_md`, are defined here. The composites and the keyword
+ * classes come from `css_class_composites.ts` and `css_class_keywords.ts`.
  *
  * @module
  */
@@ -45,115 +43,128 @@ import { css_class_keywords } from './css_class_keywords.ts';
 
 export interface CssClassDefinitionBase {
 	/**
-	 * Whether the class is a composite, rendered in the
-	 * `fuz.utilities.composites` sublayer beneath every single-purpose class,
-	 * so a token or literal class on the same element always wins over the
-	 * composite's declaration of the same property. Defaults to `true` for a
-	 * `ruleset` definition or one with a non-empty `composes`, and `false` for
-	 * a lone `declaration`, however many properties it sets.
+	 * Whether the class is a composite, which renders in the
+	 * `fuz.utilities.composites` sublayer, beneath every single-purpose class.
+	 * `!important` aside, a token or literal class on the same element wins over it on a
+	 * property they both set. That holds when only the composite has a modifier too:
+	 * `hidden md:row` stays hidden.
+	 *
+	 * @default true for a `ruleset` or a non-empty `composes`, and false for a lone `declaration`, however many properties it sets
 	 */
 	composite?: boolean;
 	/**
-	 * Whether the class orders late within its bucket: after every rule that
-	 * ties with it on color scheme, media query, property rank, and state
-	 * order, interpreted literals included, so `display:flex hidden` hides
-	 * while a media query still outranks it (`hidden md:flex` shows at `md`
-	 * and up). For an override that should win its ties whatever else names
-	 * the same property, like `hidden`. Composites rank by their registry
-	 * position: a static composite's is its own, so the flag never moves one,
-	 * but every interpreted class shares one position after the static
-	 * definitions, so the flag orders interpreted composites among
-	 * themselves too.
+	 * Whether the class comes after the others it ties with. A tie is on color scheme,
+	 * media query, property rank, and state (`generate_classes_css`). At equal specificity
+	 * it then wins over them, literals included. `hidden` is one: `display:flex hidden`
+	 * hides, and `hidden md:flex` still shows from `md` up.
+	 *
+	 * It has no effect on a composite in the registry, which orders by its place there.
 	 */
 	late?: boolean;
 }
 
-/** Pure utility composition (composes only). */
+/** A class made only of other classes. */
 export interface CssClassDefinitionComposition extends CssClassDefinitionBase {
+	/**
+	 * The classes whose declarations to combine, in order. A class reached twice counts
+	 * only the first time. An entry can name any class that the registry or an interpreter
+	 * has, CSS literals included, except a modified class or a ruleset. An entry that can't be used is an error, and the whole class then renders nothing.
+	 */
 	composes: Array<string>;
 	declaration?: never;
 	ruleset?: never;
 }
 
-/** Custom CSS declaration (optionally seeded with composes). */
+/** A class with its own declarations, and optionally those of other classes. */
 export interface CssClassDefinitionDeclaration extends CssClassDefinitionBase {
+	/**
+	 * One or more CSS declarations. End the last one with a semicolon. `composes` joins
+	 * declarations with only a space between, so a missing semicolon can silently break a
+	 * class that composes this one.
+	 */
 	declaration: string;
+	/**
+	 * Classes whose declarations go before `declaration`, which wins over them. Entries
+	 * are as in `CssClassDefinitionComposition.composes`.
+	 */
 	composes?: Array<string>;
 	ruleset?: never;
 }
 
-/** Full ruleset with selectors. */
+/** A class with whole CSS rules, for what a declaration can't do, such as styling children. */
 export interface CssClassDefinitionRuleset extends CssClassDefinitionBase {
+	/**
+	 * CSS rules whose selectors name the class: `.card { ... } .card > * { ... }`. They
+	 * render as written for the class on its own.
+	 *
+	 * For a modified class (`hover:card`), `modify_ruleset` rewrites the selectors. The
+	 * names in them must be ASCII and need no CSS escape (`card`, not `w-1/2`), or the
+	 * selectors can come out wrong. An at-rule such as `@media` must be nested inside the
+	 * rule it applies to, because one around a rule is dropped. Neither mistake is
+	 * reported.
+	 */
 	ruleset: string;
 	composes?: never;
 	declaration?: never;
 }
 
 /**
- * A class definition: a `composes` list, a `declaration` (optionally seeded
- * with `composes`), or a `ruleset`. The class registry holds these, and an
- * interpreter returns one; interpreters themselves go in the
- * `class_interpreters` option, not the registry.
+ * What a utility class renders: other classes' declarations (`composes`), its own
+ * (`declaration`), both, or whole rules (`ruleset`). The registry of classes maps names
+ * to these, and an interpreter returns one.
  */
 export type CssClassDefinition =
 	CssClassDefinitionComposition | CssClassDefinitionDeclaration | CssClassDefinitionRuleset;
 
 /**
- * What a `CssClassInterpreter` returns for a class its pattern matched: a
- * definition, rendered like a static one, or a failure, which errors for the
- * class (`code` defaults to `class_interpreter`) and stops the search for
- * it. Return null instead when the class isn't the interpreter's, so the
- * next interpreter, or the name read with fewer leading modifiers, can claim
- * it.
+ * What a `CssClassInterpreter` returns for a class it recognizes. A definition renders
+ * like one in the registry. With a failure, the class renders nothing and `message` is
+ * reported under `code`. The default code, `class_interpreter`, is an error. Both end the search, so an
+ * interpreter returns null for a class that isn't its own.
  */
 export type CssClassInterpretResult =
 	| { ok: true; definition: CssClassDefinition }
 	| { ok: false; message: string; suggestion?: string | null; code?: DiagnosticCode };
 
-/**
- * Context passed to CSS class interpreters: a way to report warnings, and
- * the registry and property set the class resolves against.
- */
 export interface CssClassInterpreterContext {
 	/**
-	 * Reports a warning for the class being interpreted. `code` defaults to
-	 * `class_interpreter`, and `suggestion` to none. The warnings survive only
-	 * when the interpreter's result is used: an interpreter returning null
-	 * leaves none behind.
+	 * Reports a warning for the class. `code` defaults to `class_interpreter`. The
+	 * warning is dropped when the interpreter's result isn't used, such as when it returns
+	 * null.
 	 */
 	warn: (message: string, suggestion?: string | null, code?: DiagnosticCode) => void;
-	/** All known CSS class definitions (token + composite classes). */
+	/** The registry in effect, by class name, with the app's own definitions. */
 	class_definitions: Record<string, CssClassDefinition | undefined>;
-	/** Valid CSS properties for literal validation, or null to skip validation. */
+	/**
+	 * The property names a CSS literal can use, or null to check only a name's shape
+	 * (`is_valid_css_property`).
+	 */
 	css_properties: Set<string> | null;
 }
 
 /**
- * Interpreter for dynamic CSS class generation based on pattern matching.
+ * Makes classes from a pattern in their names, such as `grid-cols-4`. Interpreters run
+ * in order on a name the registry lacks, until one returns a result
+ * (`CssClassInterpretResult`). One that throws fails the class.
  *
- * An interpreter sees a class name with its modifiers already stripped -
- * `md:hover:grid-cols-4` reaches it as `grid-cols-4` - and returns a
- * definition like a static one, so modifiers, ordering, and layering apply to
- * what it returns the same as to a static class; `composite` and `late` go
- * on that definition. A `ruleset` names the class it was given; the
- * generator renames it to the full modified class. What an interpreter
- * returns renders verbatim, so containing values built from class names
- * found in markup is the interpreter's job.
+ * A name comes without its modifiers. `md:hover:grid-cols-4` is offered as
+ * `grid-cols-4`, and the modifiers, ordering, and layers apply to what's returned as
+ * they do to a class in the registry.
  *
- * Interpreters run in order, and the first to return a result decides the
- * class: a definition renders, and a failure errors with no other reading
- * of the name tried. An interpreter that throws fails its class the same
- * way, under `class_interpreter_threw`. The `pattern` matches as if it had no
- * `g` or `y` flag.
+ * When nothing takes a name, it's offered again with its last modifier put back, and so
+ * on up to the whole name. `marker` is both a modifier and a property, so `marker:none` is offered as `none`, and
+ * then whole. Return null for a name like `none` that a broad pattern happens to match,
+ * because a failure there would end the search.
  *
- * Leading segments named like modifiers are stripped greedily, and the
- * generator backs off one at a time, so an interpreter is offered the
- * shortest base first: `marker:none` arrives as `none` before the full
- * literal, since `marker` is also a pseudo-element modifier (`cue` likewise).
- * A broad pattern should return null for such a sub-base, since a failure
- * there stops the search before the full name is tried.
+ * What's returned isn't checked for containment before it renders. Class names come from
+ * markup, so check a value taken from one (`css_value_is_contained`). A returned `ruleset` names the
+ * class as it was offered.
  */
 export interface CssClassInterpreter {
+	/**
+	 * Matched anywhere in the name, so anchor it with `^` and `$`. Its `g` and `y` flags are
+	 * ignored.
+	 */
 	pattern: RegExp;
 	interpret: (
 		matched: RegExpMatchArray,
@@ -161,19 +172,18 @@ export interface CssClassInterpreter {
 	) => CssClassInterpretResult | null;
 }
 
-// `0` as-is, a radius variant as its `--border_radius_*` variable
 const format_border_radius_value = (value: string): string =>
 	value === '0' ? '0' : `var(--border_radius_${value})`;
 
 // TODO add animation support, either as a separate thing or rename `css_class_definitions` to be more generic, like `css_by_name` - need to collect `animation: foo ...` names like we do classes
 
 /**
- * All built-in CSS class definitions (composites, keyword classes, and token classes).
- *
- * @see `generate_classes_css`
+ * The built-in class definitions by name: the composites, the keyword classes, and the
+ * token classes. The order of the keys decides some ties (`generate_classes_css`).
  */
 export const css_class_definitions: Record<string, CssClassDefinition | undefined> = {
-	// Composite classes go first, so they can be overridden by the more specific classes.
+	// These go first so that the single-purpose ones, like `mb_flow`, lose a tie to a token
+	// class. The composites are in a lower layer wherever they go.
 	...css_class_composites,
 
 	// Keyword classes - bare CSS value keywords like `flex` and `sticky`, plus `hidden`
@@ -211,7 +221,7 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 	colors
 
 	*/
-	// Text colors (flipped scale: low numbers = subtle, high numbers = bold)
+	// Text colors (low numbers = subtle, high numbers = bold)
 	...generate_property_classes(
 		'color',
 		text_scale_variants,
@@ -454,15 +464,11 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 };
 
 /**
- * Resolves the `class_definitions` option against the built-in definitions.
- * A record merges over the defaults, taking precedence over a default with
- * the same name, a callback receives a copy of the defaults and returns
- * the whole set, and `null` is no definitions. An entry with a `pattern` is
- * refused, since an interpreter in the registry would never run.
+ * The class registry for a `class_definitions` option (`CssClassOptions`). When a record
+ * replaces a built-in definition, the new one keeps its place in the order
+ * (`generate_classes_css`).
  *
- * @param option - the `class_definitions` option
- * @returns the class definitions to generate with
- * @throws Error - if a callback returns something other than an object, or an entry has a `pattern`
+ * @throws Error if a callback returns something other than an object, or an entry is an interpreter (has a `pattern`)
  */
 export const resolve_class_definitions = (
 	option: ClassDefinitionsOption
@@ -488,8 +494,10 @@ export const resolve_class_definitions = (
 	return { ...css_class_definitions, ...option };
 };
 
-// the registry holds definitions only, but nothing stops plain JS (or a cast)
-// from putting an interpreter there, where it would never run
+/**
+ * Throws for an interpreter among the definitions, where it would never run. The types
+ * forbid one, but plain JS or a cast can put it there.
+ */
 const assert_no_interpreter_entries = (
 	definitions: Record<string, CssClassDefinition | undefined>
 ): void => {

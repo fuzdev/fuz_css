@@ -1,9 +1,7 @@
 /**
- * CSS class generation utilities.
- *
- * Produces the utility CSS for the classes a project uses: each resolves
- * (`css_class_resolution.ts`) to a rule, and the rules are ordered, grouped,
- * and layered here.
+ * Generates the utility CSS for a set of class names. Each name resolves to a
+ * definition (`css_class_resolution.ts`). The definitions become rules here, which are
+ * ordered, grouped, and layered.
  *
  * @internal
  *
@@ -44,22 +42,21 @@ import type { ColorScheme } from './variable_data.ts';
 // CSS Utilities
 //
 
-// ASCII punctuation and the space, escaped with a bare backslash as CSSOM does
+/**
+ * The ASCII characters that always take a bare backslash: the space, and all punctuation
+ * but `-` and `_`.
+ */
 const SELECTOR_PUNCTUATION = new Set(' !"#$%&\'()*+,./:;<=>?@[\\]^`{|}~');
 
 /**
- * Escapes special characters in a CSS class name for use in a selector.
- * ASCII punctuation like `:`, `%`, `(`, and `)` takes a bare backslash, as
- * does a space, which would otherwise split the selector in two; a leading
- * digit (also after a leading `-`) and control characters take a hex escape,
- * since neither is valid there as written, and NUL becomes U+FFFD.
+ * Escapes a class name for use in a selector, like the browser's `CSS.escape`.
  *
  * @example
  * ```ts
- * escape_css_selector('display:flex') // 'display\\:flex'
- * escape_css_selector('opacity:80%') // 'opacity\\:80\\%'
- * escape_css_selector('nth-child(2n)') // 'nth-child\\(2n\\)'
- * escape_css_selector('2xl:p_md') // '\\32 xl\\:p_md'
+ * escape_css_selector('display:flex') // => 'display\\:flex'
+ * escape_css_selector('opacity:80%') // => 'opacity\\:80\\%'
+ * escape_css_selector('nth-child(2n)') // => 'nth-child\\(2n\\)'
+ * escape_css_selector('2xl:p_md') // => '\\32 xl\\:p_md'
  * ```
  */
 export const escape_css_selector = (name: string): string => {
@@ -84,8 +81,10 @@ export const escape_css_selector = (name: string): string => {
 };
 
 /**
- * Shorthands whose longhands don't extend their name, ranked below them.
- * Every other property ranks by its name's depth (see `to_property_rank`).
+ * The ranks of the shorthands that the hyphen count of `to_property_rank` gets wrong,
+ * because a property they set has no more hyphens than they do. Each is below the ranks of all
+ * the properties it sets. A shorthand like this that's missing here can be emitted after
+ * one of those and override it.
  */
 const SHORTHAND_RANKS: Record<string, number> = {
 	all: -2, // every property
@@ -99,18 +98,18 @@ const SHORTHAND_RANKS: Record<string, number> = {
 };
 
 /**
- * The cascade rank of a CSS property, so a shorthand emits before the
- * longhands it sets and a longhand class wins where both apply: the depth of
- * its name (`padding` 0, `padding-left` 1, `border-top-color` 2), vendor
- * prefix ignored, with `SHORTHAND_RANKS` for the shorthands whose longhands
- * don't extend their name. Custom properties rank 0. Properties that aren't
- * shorthand-related can share a rank harmlessly - they never overlap.
+ * A property's place in the emission order, ascending, so that a shorthand comes
+ * before the longhands it sets and the longhand wins. The rank is the number of hyphens
+ * in the name without its vendor prefix, except for the shorthands in
+ * `SHORTHAND_RANKS`. A custom property ranks 0.
+ *
+ * @param property - the name in lowercase
  *
  * @example
  * ```ts
- * to_property_rank('padding') // 0
- * to_property_rank('padding-left') // 1
- * to_property_rank('inset') // -1, below `top`
+ * to_property_rank('padding') // => 0
+ * to_property_rank('padding-left') // => 1
+ * to_property_rank('inset') // => -1, below `top`
  * ```
  */
 export const to_property_rank = (property: string): number => {
@@ -125,11 +124,14 @@ export const to_property_rank = (property: string): number => {
 
 const DECLARED_PROPERTY_PATTERN = /(?:^|;)\s*(-{0,2}[a-zA-Z][\w-]*)\s*:/g;
 
-// the lowest rank among a declaration block's standard properties, so a class
-// setting a longhand and its custom-property companion ranks by the longhand.
-// A block setting several properties ranks half a step lower, so an axis pair
-// (`px_md`: padding-left and padding-right) comes before a single longhand
-// (`pl_lg`) and the longhand wins where both apply
+/**
+ * The rank of a declaration block: the lowest rank among its properties, or half a step
+ * below that when it has several. So an axis pair (`px_md`) comes before one of its
+ * longhands (`pl_lg`), and the longhand wins.
+ *
+ * Custom properties don't count, so a class that sets a longhand and a companion custom
+ * property ranks by the longhand.
+ */
 const to_declaration_rank = (declaration: string): number => {
 	let rank: number | null = null;
 	const properties: Set<string> = new Set();
@@ -147,10 +149,8 @@ const to_declaration_rank = (declaration: string): number => {
 // CSS Generation
 //
 
-/**
- * Result from CSS class generation.
- */
 export interface GenerateClassesCssResult {
+	/** An empty string when no class renders a rule. */
 	css: string;
 	diagnostics: Array<GenerationDiagnostic>;
 	/** CSS variables used by the generated classes (without -- prefix) */
@@ -161,26 +161,36 @@ export interface GenerateClassesCssOptions {
 	class_names: Iterable<string>;
 	class_definitions: Record<string, CssClassDefinition | undefined>;
 	interpreters: Array<CssClassInterpreter>;
-	/** Valid CSS properties for literal validation, or null to skip validation */
+	/**
+	 * The property names a CSS literal can use, or null to check only a name's shape
+	 * (`is_valid_css_property`).
+	 */
 	css_properties: Set<string> | null;
 	class_locations?: Map<string, Array<SourceLocation> | null>;
 	/**
-	 * Classes that were explicitly annotated (via `@fuz-classes` or `additional_classes`).
-	 * An explicit class that no definition or interpreter resolves is an error,
-	 * unless `is_base_style_class` claims it.
+	 * The classes that the app named itself, in a `@fuz-classes` hint or
+	 * `additional_classes`. Only the ones also in `class_names` count. One that no
+	 * definition or interpreter claims is the error `class_unresolved`, unless
+	 * `is_base_style_class` claims it.
+	 *
+	 * Any other class that none claims is skipped silently. One that may belong to
+	 * another CSS framework, such as `hover:bg-blue-500`, gets a warning where an
+	 * explicit class gets an error.
 	 */
 	explicit_classes?: Set<string> | null;
 	/**
-	 * Whether the base styles in effect target a class, so an explicit class
-	 * with no utility definition still resolves - its base rules ship
-	 * instead, when base styles ship at all. Null when no stylesheet is known,
-	 * where such a class errors.
+	 * Whether the base styles in effect have a rule for a class, which is enough for an
+	 * explicit class to count as resolved. Without this function, such a class is an
+	 * error.
 	 */
 	is_base_style_class?: ((class_name: string) => boolean) | null;
 }
 
-// the error codes a class from another CSS system may draw - an unknown
-// property or modifier, or a value the literal interpreter won't contain
+/**
+ * The error codes reported as warnings when the name of a class that isn't explicit draws
+ * them, since it may belong to another CSS framework. Misordered or conflicting modifiers
+ * are downgraded too, through `malformed`.
+ */
 const FOREIGN_SHAPE_CODES: ReadonlySet<DiagnosticCode> = new Set([
 	'class_property_unknown',
 	'class_modifier_unknown',
@@ -188,24 +198,22 @@ const FOREIGN_SHAPE_CODES: ReadonlySet<DiagnosticCode> = new Set([
 ]);
 
 /**
- * Generates the utility CSS for a set of class names, wrapped in the
- * `fuz.utilities` cascade layer.
+ * Generates the utility CSS for a set of class names, in the `fuz.utilities` cascade
+ * layer.
  *
- * Each class resolves to a structured rule - a definition plus the modifiers
- * stripped from its name - and the emitted order comes from that structure,
- * not from what the names say: composites render in the
- * `fuz.utilities.composites` sublayer beneath every single-purpose class, and
- * within each tier rules sort by color scheme, then media query
- * (`compare_media_modifiers`), then property rank (shorthands before
- * longhands, `to_property_rank`; definition order for composites), then
- * state order (LVFHA, then `disabled`/`enabled`), then the late flag (a
- * `late` class after the rules it ties with), then registry order
- * (interpreted classes after static ones), and only then by name, between
- * interpreted classes of equal rank.
- * Rules sharing a color scheme and
- * media query render in one block. `dark:` and `light:` add no
- * specificity (`:where()`), so they win by that order, and follow the OS
- * preference when the root names no scheme (`render_color_scheme_rules`).
+ * Composites go in the `fuz.utilities.composites` sublayer, beneath every
+ * single-purpose class. Within each of the two tiers, the later rule wins at equal
+ * specificity, and rules are in this order:
+ *
+ * 1. color scheme: none, then `dark:`, then `light:`, which add no specificity
+ * 2. media query (`compare_media_modifiers`)
+ * 3. property rank, with shorthands before longhands (`to_property_rank`) and 0 for a
+ *    `ruleset`, or for a composite, its place in the registry
+ * 4. state (`ModifierDefinition.order`)
+ * 5. `late` classes after the others (`CssClassDefinitionBase.late`)
+ * 6. place in the registry, with interpreted classes after all of it
+ * 7. name, by code units, so two literals that tie on all the rest resolve by name
+ *    (`opacity:50% opacity:80%`)
  */
 export const generate_classes_css = (
 	options: GenerateClassesCssOptions
@@ -316,12 +324,13 @@ export interface CssClassRule {
 	composite: boolean;
 	/**
 	 * Order within a color scheme and media query: the definition index for a
-	 * composite, the property rank (`to_property_rank`) otherwise.
+	 * composite, the rank of the declarations (`to_declaration_rank`) for a
+	 * single-purpose class, or 0 when that class is a ruleset.
 	 */
 	rank: number;
 	/**
-	 * The definition's position in the registry, after every static definition
-	 * for an interpreted class, breaking ties between rules of equal rank.
+	 * The definition's position in the registry. Every interpreted class has the same
+	 * one, after the last definition.
 	 */
 	definition_index: number;
 	/** Orders after the rules it ties with on rank and state (`CssClassDefinitionBase.late`). */
@@ -340,7 +349,10 @@ export type CssClassRuleBody =
 	| { type: 'rules'; rules: Array<{ selector: string; declarations: string }> }
 	| { type: 'verbatim'; css: string };
 
-// the rule a resolved class renders, or null after reporting why it renders nothing
+/**
+ * The rule a resolved class renders, or null when it renders nothing. The reason is
+ * reported, except for an empty `composes` with no `declaration`.
+ */
 const to_class_rule = (
 	class_name: string,
 	resolved: Extract<ResolveClassNameResult, { ok: true }>,
@@ -486,8 +498,6 @@ const to_rule_body_css = (body: CssClassRuleBody): string => {
 	}
 };
 
-// the cascade order among a rule's states, its latest state winning - `disabled`/`enabled`
-// order after every LVFHA state, the rest with `link` (`ModifierDefinition.order`)
 const to_state_order = (rule: CssClassRule): number => {
 	let order = 0;
 	for (const state of rule.modifiers.states) {
@@ -503,16 +513,7 @@ const compare_ancestors = (a: ModifierDefinition | null, b: ModifierDefinition |
 	return a.name.localeCompare(b.name);
 };
 
-/**
- * Orders class rules for emission, the later winning where two apply with
- * equal specificity: color scheme, media query, rank, state order, then
- * the late flag (`CssClassDefinitionBase.late`), then registry order (so a
- * token or literal wins a same-property tie with a single-property shortcut
- * like `mb_flow`), then the class name by code
- * units, a deterministic last resort that decides only between interpreted
- * classes of equal rank (two literals of one property, like
- * `opacity:50% opacity:80%`, conflict by name).
- */
+/** Compares two rules of one tier by the order `generate_classes_css` lists. */
 const compare_class_rules = (a: CssClassRule, b: CssClassRule): number =>
 	compare_ancestors(a.modifiers.ancestor, b.modifiers.ancestor) ||
 	compare_media_modifiers(a.modifiers.media, b.modifiers.media) ||
@@ -522,7 +523,7 @@ const compare_class_rules = (a: CssClassRule, b: CssClassRule): number =>
 	a.definition_index - b.definition_index ||
 	(a.class_name < b.class_name ? -1 : a.class_name > b.class_name ? 1 : 0);
 
-// renders sorted rules, one block per run sharing a color scheme and media query
+/** Renders sorted rules, grouping each run that shares a color scheme and media query. */
 const render_class_rules = (rules: Array<CssClassRule>): string => {
 	const blocks: Array<string> = [];
 	let i = 0;

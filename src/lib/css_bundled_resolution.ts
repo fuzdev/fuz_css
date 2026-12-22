@@ -1,13 +1,7 @@
 /**
- * CSS resolution algorithm for bundled CSS generation.
- *
- * Combines theme variables, base styles, and utility classes into a single
- * bundled output. Resolves which CSS rules and variables to include based
- * on what elements and classes are actually used in the project.
- *
- * This module provides low-level CSS resolution for advanced use cases.
- * Most users should use `vite_plugin_fuz_css`, which handles extraction and
- * caching automatically. See that module for a reference implementation.
+ * Decides what the bundled CSS includes, and assembles it. `resolve_css` picks the base
+ * rules and theme variables that the detected usage needs, and `render_bundled_css`
+ * joins them with the utility classes into one stylesheet.
  *
  * @internal
  *
@@ -34,104 +28,102 @@ import { color_scheme_variants, type ColorScheme } from './variable_data.ts';
 import { render_variable_registrations } from './variable_registration.ts';
 
 /**
- * Result from CSS resolution.
+ * The CSS that can ship, in parts, and what went into it. Each CSS string comes without its
+ * `@layer` wrapper, and is empty when it has nothing to hold.
  */
 export interface CssResolutionResult {
-	/** CSS for theme variables: base, dark, and the `.dark`/`.light` sections in use */
+	/**
+	 * The theme variables, for `fuz.base`: the `:root` rule, the dark scheme's rules, and
+	 * the `.dark` and `.light` sections of `section_schemes`.
+	 */
 	theme_css: string;
 	/**
-	 * The schemes whose `.dark`/`.light` section class is in use, which a baked
-	 * theme's overlay renders on too.
+	 * The schemes to render sections for: those whose `.dark` or `.light` class is
+	 * detected, or both under `additional_elements: 'all'`. A baked theme's overlay takes
+	 * the same ones (`render_baked_theme_style`).
 	 */
 	section_schemes: Array<ColorScheme>;
 	/** `@property` rules for the private ramp numbers in `theme_css`, which go outside any layer */
 	registrations_css: string;
-	/** CSS for base styles (from `style.css`), destined for `fuz.base` */
+	/** The base rules, for `fuz.base`. */
 	base_css: string;
 	/** CSS for the OS user-preference mappings, destined for `fuz.preferences` */
 	preferences_css: string;
-	/** All resolved variable names (including transitive deps) */
+	/**
+	 * The names of the variables in use or added by `additional_variables`, and of all they
+	 * depend on, without the excluded ones. A name the theme doesn't define is here too, with nothing in `theme_css`.
+	 */
 	resolved_variables: Set<string>;
-	/** Indices of rules included from the style index */
+	/** Indexes into `StyleRuleIndex.rules`. */
 	included_rule_indices: Set<number>;
-	/** Element names that were matched */
+	/**
+	 * The detected and listed additional elements without the excluded ones, whether or not
+	 * a rule targets them.
+	 */
 	included_elements: Set<string>;
-	/** Diagnostics from resolution */
+	/** Includes the ones the style rule index and the variable graph carry. */
 	diagnostics: Array<GenerationDiagnostic>;
 }
 
 /**
- * Options for CSS resolution.
+ * What to resolve against, the usage detected, and the generator's options. The
+ * `additional_` and `exclude_` fields are the options of the same names, which
+ * `CssOutputOptions` describes.
  */
 export interface CssResolutionOptions {
-	/** Index of `style.css` rules */
 	style_rule_index: StyleRuleIndex;
-	/** Dependency graph for theme variables */
 	variable_graph: VariableDependencyGraph;
-	/** HTML elements detected in source files */
+	/** Element names in lowercase, as the index has them. */
 	detected_elements: Set<string>;
-	/** CSS classes detected in source files */
 	detected_classes: Set<string>;
-	/** CSS variables directly referenced in source files */
+	/**
+	 * The variables referenced in source, without the `--`. One the theme lacks is ignored,
+	 * unless its name is close enough to a theme variable's for a `variable_misspelled`
+	 * warning.
+	 */
 	detected_css_variables: Set<string>;
-	/** CSS variables used by generated utility classes */
+	/** The variables the utility classes use, from `GenerateClassesCssResult.variables_used`. */
 	utility_variables_used: Set<string>;
-	/** Additional elements to always include, or 'all' to include all base styles */
 	additional_elements?: Iterable<string> | 'all';
-	/**
-	 * Additional variables to always include, or 'all' to include all theme
-	 * variables. A listed name the graph lacks is an error, as for a hint.
-	 */
 	additional_variables?: Iterable<string> | 'all';
-	/**
-	 * Elements to exclude from base CSS output, even if detected. Under
-	 * `additional_elements: 'all'` a rule drops when every element it targets
-	 * is excluded and it targets no class, as a detected element set leaves it
-	 * out.
-	 */
 	exclude_elements?: Iterable<string>;
-	/**
-	 * CSS variables to exclude from theme output, even if referenced.
-	 */
 	exclude_variables?: Iterable<string>;
 	/**
-	 * Variables explicitly annotated via `@fuz-variables` comments.
-	 * These produce errors (not warnings) if they don't exist in the theme.
+	 * The variables named in `@fuz-variables` hints. They're only checked here: one the
+	 * theme lacks is the error `variable_unknown`, unless it's excluded. For them to ship,
+	 * put them in `detected_css_variables` too.
 	 */
 	explicit_variables?: Set<string> | null;
 	/**
-	 * Which of the stylesheet's rules count, shipping and pulling their
-	 * variables:
-	 * - `'matched'`: the ones the detected usage matches, and the ones that
-	 *   always ship
-	 * - `'preferences'`: only the always-ship rules of the `fuz.preferences`
-	 *   layer - the root-level OS preference mappings, which set theme
-	 *   inputs - for a theme in effect, bundled or imported, with no base
-	 *   styles in effect (`base_css: null`), so the theme still follows the OS
-	 * - `'none'`: no rule, with neither base styles nor a theme in effect
+	 * Which of the stylesheet's rules count. A rule that counts is in the result, and the
+	 * variables it references are in use.
+	 *
+	 * - `'matched'`: the ones that the detected classes and the detected or additional
+	 *   elements match, and the ones that always ship (`CoreReason`)
+	 * - `'preferences'`: only the ones that always ship in the `fuz.preferences` layer. They
+	 *   map the OS preferences to theme inputs, so a theme with no base styles still
+	 *   follows the OS.
+	 * - `'none'`: no rule, when neither base styles nor a theme is in effect
+	 *
 	 * @default 'matched'
 	 */
 	rules?: 'matched' | 'preferences' | 'none';
 	/**
-	 * Whether the theme output ships, so an excluded variable that shipped
-	 * styles reference dangles; `false` with theme output off, where excluding
-	 * a variable names one something else defines.
+	 * Whether the theme will ship. When it won't, something else has to define its
+	 * variables, so excluding one that's still referenced isn't warned about. Nothing else
+	 * in the result changes.
+	 *
 	 * @default true
 	 */
 	include_theme?: boolean;
 }
 
 /**
- * Resolves which CSS to include based on detected usage.
+ * Resolves which base rules and theme variables ship, and renders them.
  *
- * Algorithm:
- * 1. Collect rules: core rules + element-matching + class-matching
- * 2. Collect variables: from rules, generated utility CSS, detected vars, additional_variables
- * 3. Resolve transitive variable dependencies
- * 4. Generate output: theme_css (base+dark), base_css (source order)
- *
- * @param options - resolution options including indexes, detected usage, and config
- * @returns resolution result with theme CSS, base CSS, and diagnostics
+ * By default, the rules are the ones for the detected elements and classes, and the ones
+ * that always ship. The variables are the ones referenced by those rules, the utility
+ * classes, and the source, with everything those depend on.
  */
 export const resolve_css = (options: CssResolutionOptions): CssResolutionResult => {
 	const {
@@ -224,8 +216,8 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	// styles, so it can't tell a typo from a real element left unstyled
 
 	// Step 2c: Error for a hinted (@fuz-variables) or listed
-	// (additional_variables) variable the theme doesn't define - the theme's
-	// names are fuz_css's own, so an unknown one is a typo
+	// (additional_variables) variable the theme doesn't define - the graph
+	// has every name the theme defines, so an unknown one is a typo
 	const unknown_variables: Set<string> = new Set();
 	const all_var_names = get_all_variable_names(variable_graph);
 	const check_variables = (names: Iterable<string>, source: string, remedy: string): void => {
@@ -399,36 +391,37 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	};
 };
 
-/**
- * Options for bundled CSS output generation.
- */
 export interface GenerateBundledCssOptions {
-	/** Include theme variables section. @default true */
+	/**
+	 * Whether to include the theme variables, their registrations, and
+	 * `theme_overlay_css`.
+	 *
+	 * @default true
+	 */
 	include_theme?: boolean;
-	/** Include base styles section. @default true */
+	/** @default true */
 	include_base?: boolean;
 	/**
-	 * Include the resolved `fuz.preferences` rules - with base styles, or the
-	 * root-level ones `resolve_css` keeps for a theme in effect with none.
+	 * Whether to include `preferences_css`. Turn it on without `include_base` for a theme
+	 * with no base styles, so that it follows the OS preferences. Resolve with
+	 * `rules: 'preferences'` then, or the preference rules of matched elements come too.
+	 *
 	 * @default include_base
 	 */
 	include_preferences?: boolean;
 	/**
-	 * A baked theme's own overlay (its variables + stance mirror +
-	 * `color-scheme` pin), rendered unlayered - emitted into the
-	 * `FUZ_BAKED_THEME_LAYER` sublayer so it outranks the `fuz.preferences` OS
-	 * mappings like the runtime renderer's output does, and loses to it.
+	 * The baked theme's overlay from `render_baked_theme_style`, which has no layer of its
+	 * own. It goes in `FUZ_BAKED_THEME_LAYER`.
 	 */
 	theme_overlay_css?: string | null;
 }
 
 /**
- * Generates combined CSS output from resolution result.
+ * Assembles the bundled stylesheet, which starts with `FUZ_LAYER_ORDER_STATEMENT`. It's an
+ * empty string when there's nothing to include.
  *
- * @param result - resolution result from `resolve_css`
- * @param utility_css - generated utility CSS, already layered (from `generate_classes_css`)
- * @param options - output options
- * @returns combined CSS string
+ * @param result - from `resolve_css`
+ * @param utility_css - from `generate_classes_css`, already in its layer
  */
 export const render_bundled_css = (
 	result: CssResolutionResult,
