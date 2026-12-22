@@ -1,86 +1,30 @@
 /**
- * Options for CSS generation: the core options `vite_plugin_fuz_css` takes
- * for extraction, generation, and bundled CSS, which the generator core
- * (`css_generator.ts`) reads.
+ * Options for `vite_plugin_fuz_css` and the generator core behind it
+ * (`css_generator.ts`).
  *
- * ## Bundled mode (default)
- *
- * By default, the generated CSS (`virtual:fuz.css`) includes
- * only the content your code uses from all three layers:
- * - Base styles (element defaults)
- * - Theme variables (CSS custom properties)
- * - Utility classes
- *
- * ## `undefined` vs `null` Convention
- *
- * Configuration options that accept both `undefined` and `null` follow this pattern:
- *
- * - **`undefined`** - Use framework defaults. The feature is enabled with standard behavior.
- * - **`null`** - Explicitly omit the set: no base styles or theme for that
- *   layer anywhere, and no static classes or interpreters for the class
- *   options.
- *
- * This applies to `BaseCssOption`, `VariablesOption`,
- * `ClassDefinitionsOption`, and `ClassInterpretersOption`.
- *
- * ## Imported stylesheets
- *
- * `imported` says the app loads fuz_css's own `style.css`, `theme.css`, or
- * both itself, so the generator ships no output for that layer while still
- * knowing it is there: `imported: 'base'` keeps pulling the theme variables
- * the default rules for detected elements and classes read, and
- * `imported: 'theme'` takes every default variable as defined. `imported:
- * 'all'` is utility-only mode, where the generator ships utility classes
- * alone over the two imported stylesheets (`@fuzdev/fuz_css/style.css` and
- * `theme.css`, which include all content).
- *
- * `null` and `imported` differ in what the generator assumes: `base_css:
- * null` means no base styles at all, so the theme ships only what the
- * utility classes and the source read, while `imported: 'base'` means the
- * default ones are present.
- *
- * Class and variable hints and `additional_classes` are checked the same
- * way in every mode, against the stylesheet and variable set in effect: the
- * configured ones when a layer is bundled, the defaults otherwise. A typo
- * errors in every mode, and a valid name never does; the mode decides only
- * what ships. `additional_variables` is checked the same way where it is
- * allowed, with a bundled theme. Element names are never checked:
- * they are the platform's, and fuz_css knows only the ones it styles, so an
- * element hint or `additional_elements` entry with no rule is a no-op.
- *
- * ## Contradictions
- *
- * An option that a combination leaves without effect fails generator
- * creation, naming the two and why: an option for a layer `imported` names
- * (`base_css: null` and `variables: null` included), `theme`,
- * `theme_waivers`, or `additional_variables` with no theme output,
- * `theme_waivers` with neither `theme` nor `variables` to gate,
- * `exclude_variables` with neither a theme nor bundled base styles to apply
- * to, and `additional_elements` or `exclude_elements` with no base styles in
- * effect or nothing for them to steer.
- *
- * The bundled layers are checked against each other: base styles that
- * reference a theme variable nothing defines raise the
- * `base_css_variables_undefined` error, whether `variables` is `null` or a
- * callback's set missing some of the defaults. To bundle every variable
- * instead, keep `variables` and set `additional_variables: 'all'`.
+ * By default the generated CSS (`virtual:fuz.css`) bundles three layers, base
+ * styles, theme variables, and utility classes, each cut to what the code uses.
  *
  * ## One merge rule
  *
- * Every option with a built-in default set - `base_css`, `variables`,
- * `class_definitions`, and `class_interpreters` - follows one rule: a value
- * adds to the defaults, a callback derives the whole set from a copy of
- * them, and `null` omits the set. So a project extends the defaults by
- * passing its own additions, and filters or replaces them with a callback
- * (`() => mine` replaces them outright), without importing the defaults
- * itself. The copy is shallow, so mutate the returned set rather than a
- * default's definition object, which the registry shares.
+ * The options with a built-in default set, `base_css`, `variables`,
+ * `class_definitions`, and `class_interpreters`, share one rule. Omitted, the
+ * defaults apply. A value adds to them, a callback returns the whole set from a
+ * copy of them (`() => mine` replaces them), and `null` means none.
  *
- * What a value adds to differs by option: `base_css` appends its string to
- * the default stylesheet, `variables` adds the app's own variables (a
- * default's name is refused, since a retune belongs in `theme`),
- * `class_definitions` merges its record over the defaults, and
- * `class_interpreters` puts its interpreters ahead of the defaults.
+ * The copy is shallow: return new entries rather than editing the ones it holds,
+ * which every caller shares.
+ *
+ * ## Checks
+ *
+ * Hinted names (`@fuz-classes`, `@fuz-variables`) and `additional_classes` are
+ * checked against the classes, stylesheet, and variables in effect, with the
+ * defaults standing in for a layer that isn't bundled. So a typo errors even
+ * where the name would ship nothing. `additional_variables` needs a bundled
+ * theme, and is checked against it.
+ *
+ * Some options that another one leaves without effect, such as `theme` with
+ * `imported: 'theme'`, throw when the generator is created.
  *
  * @module
  */
@@ -92,27 +36,24 @@ import type { CssClassDefinition, CssClassInterpreter } from './css_class_defini
 import type { StyleVariable, Theme } from './variable.ts';
 import type { FsDeps } from './deps.ts';
 
-/**
- * Acorn plugin type - a function that extends the Parser class.
- */
 export type AcornPlugin = (BaseParser: typeof Parser) => typeof Parser;
 
-/**
- * Options for CSS class extraction from source files.
- * Controls which files to scan and how to parse them.
- */
 export interface CssExtractionOptions {
 	/**
-	 * Filter function to determine which files to extract classes from,
-	 * called with each file's absolute id and the project root. By default,
-	 * extracts from .svelte, .html, .ts, .js, .tsx, .jsx files, excluding
-	 * test files, .gen files, and test directories inside the project or a
-	 * dependency's package (see `to_filter_scope`).
+	 * Decides which files are scanned, given each file's absolute id and the
+	 * project root. It replaces the default, `filter_file_default`, which takes
+	 * `.svelte`, `.html`, `.ts`, `.js`, `.tsx`, `.jsx`, and `.css` files, and skips
+	 * tests and `.gen.` files. A `.css` file is scanned only for the variables it
+	 * references.
+	 *
+	 * An id can carry a query. A Svelte component's styles come as
+	 * `Foo.svelte?svelte&type=style&lang.css`, which the default skips because
+	 * `Foo.svelte` already covers them.
 	 */
 	filter_file?: FileFilter;
 	/**
-	 * Additional acorn plugins for parsing.
-	 * Use `acorn-jsx` for React/Preact/Solid projects.
+	 * Parser plugins beyond the built-in TypeScript support. React, Preact, and
+	 * Solid projects need `acorn-jsx`.
 	 *
 	 * @example
 	 * ```ts
@@ -122,26 +63,15 @@ export interface CssExtractionOptions {
 	 */
 	acorn_plugins?: Array<AcornPlugin>;
 	/**
-	 * A string folded into the extraction cache key. The key already covers
-	 * file content, the `acorn_plugins` source text, and the installed
-	 * versions of fuz_css and its parsers, but a plugin's options
-	 * live in its closure, so change this when only a plugin's options change
-	 * (`jsx({allowNamespaces: false})`) to re-extract every file.
+	 * A string added to the extraction cache key. Change it to re-extract every
+	 * file after changing only an acorn plugin's options
+	 * (`jsx({allowNamespaces: false})`), which the key can't see. The key
+	 * already covers file content, the source text of `acorn_plugins`, and the
+	 * installed versions of fuz_css and its parsers.
 	 */
 	cache_salt?: string;
 }
 
-/**
- * Type for the class_definitions option used by the generator.
- *
- * Supports four forms:
- * - `undefined` - Use the default token and composite classes
- * - `Record` - Definitions merged over the defaults (a definition with a
- *   default's name replaces it)
- * - `(defaults) => Record` - Callback returning the whole set, which receives
- *   a copy of the defaults; `() => my_definitions` uses only your own
- * - `null` - No static class definitions
- */
 export type ClassDefinitionsOption =
 	| Record<string, CssClassDefinition | undefined>
 	| ((
@@ -150,42 +80,24 @@ export type ClassDefinitionsOption =
 	| null
 	| undefined;
 
-/**
- * Type for the class_interpreters option used by the generator.
- *
- * Supports four forms:
- * - `undefined` - Use the default interpreters (the CSS-literal interpreter)
- * - `Array<CssClassInterpreter>` - Interpreters run ahead of the defaults
- * - `(defaults) => Array<CssClassInterpreter>` - Callback returning
- *   the interpreters to use, which receives a copy of the defaults
- * - `null` - No interpreters, so no literal classes
- */
 export type ClassInterpretersOption =
 	| Array<CssClassInterpreter>
 	| ((defaults: Array<CssClassInterpreter>) => Array<CssClassInterpreter>)
 	| null
 	| undefined;
 
-/**
- * Options for CSS class definitions and interpretation.
- * Controls how classes are defined and how dynamic classes are generated.
- */
 export interface CssClassOptions {
 	/**
-	 * Class definitions, merged over the default token and composite classes
-	 * as a record, or a callback over the defaults returning the whole set;
-	 * `null` is no static classes. A record's definition takes precedence
-	 * over a default with the same name.
+	 * The classes that resolve by name:
 	 *
-	 * Registry order breaks ties between single-purpose classes of equal
-	 * rank, and for composites it is their order, so where a definition
-	 * lands matters: one with a new name is
-	 * ordered after the defaults, so it beats a built-in token it ties with on
-	 * the same property (though not a literal like `padding:0`, which orders
-	 * after every static definition), while one overriding a default's name
-	 * keeps that default's position. A callback's result is the registry in
-	 * the order it returns, and a callback that doesn't return an object fails
-	 * generator creation.
+	 * - `Record`: merged over the default token, keyword, and composite classes. A
+	 *   definition with a default's name replaces it, and `undefined` removes it.
+	 * - callback: returns the whole set from a copy of the defaults
+	 * - `null`: no static classes. Literal classes still work.
+	 *
+	 * When two classes on an element set the same property, a single-purpose class,
+	 * like `p_md`, beats a composite, which a definition with a `ruleset` or
+	 * `composes` is by default. `generate_classes_css` has the order.
 	 *
 	 * @example
 	 * ```ts
@@ -198,14 +110,14 @@ export interface CssClassOptions {
 	 */
 	class_definitions?: ClassDefinitionsOption;
 	/**
-	 * Interpreters for dynamic class generation. An array runs ahead of the
-	 * builtin interpreters, a callback over them returns the interpreters to
-	 * use, and `null` is none. The builtins are the CSS-literal interpreter,
-	 * whose failure for a colon-shaped name stops the search, so an
-	 * interpreter placed after it never sees one; keep the builtins to keep
-	 * literal classes.
+	 * The interpreters that resolve a class by pattern, tried in order:
 	 *
-	 * A callback that doesn't return an array fails generator creation.
+	 * - `Array`: runs ahead of the default, the CSS-literal interpreter
+	 * - callback: returns the interpreters to use from a copy of the defaults
+	 * - `null`: no interpreters, so no literal classes
+	 *
+	 * The CSS-literal interpreter fails any `a:b` name it can't read, which stops
+	 * the search, so an interpreter placed after it never sees one.
 	 *
 	 * @example
 	 * ```ts
@@ -219,96 +131,38 @@ export interface CssClassOptions {
 	class_interpreters?: ClassInterpretersOption;
 }
 
-/**
- * Type for the base_css option used by the generator.
- *
- * Supports four forms:
- * - `undefined` - Use default `style.css` (framework defaults)
- * - `null` - No base styles at all (for a stylesheet the app imports, use
- *   `imported: 'base'`)
- * - `string` - CSS appended to the defaults
- * - `(default_css) => string` - Callback returning the whole stylesheet,
- *   which receives the default CSS; `() => my_css` replaces it
- *
- * See module documentation for the `undefined` vs `null` convention, and
- * `CssOutputOptions.base_css` for what the generator does with the stylesheet.
- */
 export type BaseCssOption = string | ((default_css: string) => string) | null | undefined;
 
-/**
- * Type for the imported option: which of fuz_css's own stylesheets the app
- * loads itself, `style.css` (`'base'`), `theme.css` (`'theme'`), or both
- * (`'all'`).
- */
 export type ImportedOption = 'base' | 'theme' | 'all';
 
-/**
- * Type for the variables option used by the generator.
- *
- * Supports four forms:
- * - `undefined` - Use default variables (framework defaults)
- * - `null` - No theme output (for a stylesheet the app imports, use
- *   `imported: 'theme'`)
- * - `Array<StyleVariable>` - The app's own variables, added to the defaults
- * - `(defaults) => Array<StyleVariable>` - Callback returning the whole set,
- *   which receives a copy of the defaults
- *
- * See module documentation for the `undefined` vs `null` convention.
- */
 export type VariablesOption =
 	| Array<StyleVariable>
 	| ((defaults: Array<StyleVariable>) => Array<StyleVariable>)
 	| null
 	| undefined;
 
-/**
- * Options for CSS output generation (theme + base + utilities).
- * Controls how the three CSS layers are combined.
- */
 export interface CssOutputOptions {
 	/**
-	 * Base styles (element defaults) configuration.
-	 * - `undefined` (default): Use default style.css
-	 * - `null`: No base styles at all, so the theme ships only what the
-	 *   utility classes and the source read. With a theme in effect, bundled
-	 *   or imported, the default stylesheet's root-level OS preference
-	 *   mappings still ship, so the theme follows `prefers-reduced-motion` and
-	 *   `prefers-contrast`; the forced-colors restatements of element rules
-	 *   go with the base styles
-	 * - `string`: CSS appended to the defaults
-	 * - `(default_css) => string`: Callback returning the whole stylesheet
+	 * The base stylesheet:
 	 *
-	 * The stylesheet is any CSS the parser accepts (`parseCss` from
-	 * `svelte/compiler`), which the generator places in the `fuz.base` cascade
-	 * layer, below themes and utility classes:
+	 * - `string`: CSS appended to the default `style.css`
+	 * - callback: returns the whole stylesheet from the default CSS
+	 * - `null`: no base styles, and the theme leaves out the variables only they
+	 *   read. While a theme is in effect, bundled or imported, the default
+	 *   stylesheet's `prefers-reduced-motion` and `prefers-contrast` mappings still
+	 *   ship, so the theme follows them. For a `style.css` the app imports itself,
+	 *   use `imported: 'base'`.
 	 *
-	 * - Top-level style rules and top-level `@media`, `@supports`, and
-	 *   `@container` rules are tree-shaken by the elements and classes they
-	 *   target. A conditional rule ships whole or not at all. Rules that target
-	 *   `:root`, `:host`, `html`, `body`, or `*` always ship, and so does a
-	 *   rule with a selector that can't be matched against detected usage: one
-	 *   naming no element or class (`[role='button']`, `::selection`), or with
-	 *   an escaped or non-ASCII name (`.md\:flex`).
-	 * - Every other at-rule ships as written (`@keyframes`, `@font-face`,
-	 *   `@property`, `@scope`, ...), used or not.
-	 * - Every `var()` reference in CSS that ships is tracked, however deeply
-	 *   it is nested, so the theme includes the variables it needs.
-	 * - The generator owns layering. A callback's additions land in `fuz.base`
-	 *   with everything else, so they lose to themes, utility classes, and
-	 *   unlayered styles - put overrides that must win in your own stylesheet.
-	 *   Top-level `@layer fuz.base` and `@layer fuz.preferences` blocks are
-	 *   recognized as the default stylesheet uses them; any other `@layer`
-	 *   rule is the error `base_css_layer`.
-	 * - `@import` and `@namespace` are invalid inside a layer and are the
-	 *   error `base_css_unsupported_at_rule`.
+	 * The generator does the layering. By default, styles added here go in the
+	 * `fuz.base` cascade layer, which is below themes, utility classes, and unlayered
+	 * styles, so put an override that must win in your own stylesheet. `@import`,
+	 * `@namespace`, and `@layer` rules are errors, apart from the top-level `@layer`
+	 * rules the default stylesheet uses.
 	 *
-	 * An error never removes CSS: the construct ships as written (a layer
-	 * becomes a sublayer of `fuz.base`, and browsers ignore the other two),
-	 * and the error names it and its line, counted in an appended string from
-	 * its own first line. The one construct left out is a
-	 * top-level `@charset`, which means nothing in a string. A stylesheet the
-	 * parser rejects, or a callback that doesn't return a string, fails
-	 * generation with an error naming `base_css`.
+	 * Most rules ship only when an element or class they target is in use, and a
+	 * top-level `@media` rule ships whole or not at all. Some rules always ship, such
+	 * as one on `:root` or `[role='button']`, or a `@keyframes`.
+	 * `style_rule_parser.ts` has the exact rules.
 	 *
 	 * @example
 	 * ```ts
@@ -324,42 +178,27 @@ export interface CssOutputOptions {
 	 */
 	base_css?: BaseCssOption;
 	/**
-	 * Theme variables configuration.
-	 * - `undefined` (default): Use default variables from fuz_css
-	 * - `null`: No theme output
-	 * - `Array<StyleVariable>`: The app's own variables, added to the defaults
-	 * - `(defaults) => Array<StyleVariable>`: Callback returning the whole set
+	 * The theme variables:
 	 *
-	 * An array is for variables of the app's own: an entry with a default's
-	 * name fails generator creation, since a retune of a fuz_css variable
-	 * belongs in `theme`, which lints and gates it. A callback receives a
-	 * copy of the defaults and may redefine or drop any of them; one that
-	 * doesn't return an array fails generator creation. A name repeated in
-	 * either form keeps its last entry.
+	 * - `Array`: the app's own variables, added to the defaults. A default's name
+	 *   throws: retune it in `theme`, or redefine it in a callback.
+	 * - callback: returns the whole set from a copy of the defaults
+	 * - `null`: no theme output. For a `theme.css` the app imports itself, use
+	 *   `imported: 'theme'`.
 	 *
-	 * A configured set is gated as a theme is, with no `theme` too: a
-	 * callback's retunes render like the same retunes in a theme, so the
-	 * accessibility gates measure them and report `theme_gate_failed` and
-	 * `theme_gate_unchecked` warnings with the subject `variables`. They
-	 * aren't linted, since a retune belongs in `theme`, where the lint checks
-	 * it by name.
+	 * A name repeated in either form keeps its last entry.
 	 *
-	 * The resolved set is the whole theme: only variables in it are emitted,
-	 * and only the ones the output references. Base styles that reference a
-	 * variable the fuz_css defaults define but this set lacks - with `null`,
-	 * or a callback result missing some - raise the error
-	 * `base_css_variables_undefined`, because a `var()` with no fallback would
-	 * resolve to nothing. A reference with a fallback (`var(--x, 1px)`) is
-	 * never an error, nor is a name the base styles declare themselves: in the
-	 * rule that references it, or in a top-level rule with a selector that is
-	 * exactly `:root`, `:host`, `html`, `body`, or `*`.
-	 * Custom property names of your own are never checked.
+	 * A variable ships when the base styles in use, a utility class, the scanned
+	 * source, or another shipped variable references it, or when a
+	 * `@fuz-variables` hint or `additional_variables` names it.
 	 *
-	 * To fix the error, define the variables here (keep the defaults a
-	 * callback receives unless you replace what they style), or list the
-	 * ones something else defines in `exclude_variables`. To pair bundled base
-	 * styles with fuz_css's `theme.css` imported separately, set
-	 * `imported: 'theme'` instead of `variables`.
+	 * Configured variables go through the accessibility gates even with no
+	 * `theme`, and report as `theme_gate_failed` and `theme_gate_unchecked`
+	 * warnings.
+	 *
+	 * Leaving out a default that the bundled base styles need is the error
+	 * `base_css_variables_undefined`. If something else defines the variable, list
+	 * it in `exclude_variables`.
 	 *
 	 * @example
 	 * ```ts
@@ -374,22 +213,15 @@ export interface CssOutputOptions {
 	 */
 	variables?: VariablesOption;
 	/**
-	 * Which of fuz_css's own stylesheets the app imports itself, so the
-	 * generator ships no output for that layer:
-	 * - `'base'`: `style.css` - the theme still carries the variables the
-	 *   default rules for detected elements and classes read, and
-	 *   `additional_elements` and `exclude_elements` still steer which
-	 * - `'theme'`: `theme.css` - the bundled base styles take every default
-	 *   variable as defined; with `base_css: null`, the default stylesheet's
-	 *   root-level OS preference mappings still ship, since `theme.css` reads
-	 *   the inputs they set and has none of its own
-	 * - `'all'`: both, for utility-only mode
+	 * The fuz_css stylesheets the app loads itself, which are left out of the
+	 * output:
 	 *
-	 * An imported layer's own option (`base_css` for `'base'`, and
-	 * `variables`, `theme`, `theme_waivers`, `additional_variables`, and
-	 * `exclude_variables` for `'theme'`) fails generator creation, `base_css: null` and
-	 * `variables: null` included, as does `additional_elements` or
-	 * `exclude_elements` with `'all'`, or with `'base'` and `variables: null`.
+	 * - `'base'`: `style.css`. The theme still carries the variables read by the
+	 *   rules that would have shipped, which `additional_elements` and
+	 *   `exclude_elements` adjust.
+	 * - `'theme'`: `theme.css`. The bundled base styles take every default variable
+	 *   as defined.
+	 * - `'all'`: both. This is utility-only mode, where only utility classes ship.
 	 *
 	 * @example
 	 * ```ts
@@ -404,46 +236,24 @@ export interface CssOutputOptions {
 	 */
 	imported?: ImportedOption;
 	/**
-	 * A theme to bake into the generated CSS, overlaid onto `variables`
-	 * last-wins by name. This is how a project picks a theme statically: no JS
-	 * theme rendering at runtime, and the output stays tree-shaken because the
-	 * overlay happens before the dependency graph is built, so a theme's
-	 * referenced variables are pulled in transitively.
+	 * A theme to bake into the CSS at build time, with no JS at runtime. It
+	 * overlays `variables` by name. For a `ResolvedTheme`, pass its `theme`: the
+	 * bake derives the scheme mirror itself, from the configured `variables`.
 	 *
-	 * For runtime switching use fuz_ui's `ThemeRoot`; the two compose, with the
-	 * runtime theme winning by cascade layer. The theme's own overlay also
-	 * renders into the `fuz.theme.baked` sublayer - above the
-	 * `fuz.preferences` OS mappings, with `color-scheme` pinned for a stance,
-	 * and below a runtime theme's direct `fuz.theme` styles - so the baked
-	 * theme behaves like the same theme at runtime until one overrides it.
+	 * The theme is checked as it's baked:
 	 *
-	 * The option is a plain `Theme` (from a `ResolvedTheme`, pass its
-	 * `theme`), since the bake derives what the theme renders with and reports
-	 * what it finds:
+	 * - `gate_theme` reports `theme_gate_failed` and `theme_gate_unchecked`
+	 *   warnings, measuring the theme over the configured `variables`
+	 * - `lint_theme` reports `theme_lint` diagnostics. An unknown variable is an
+	 *   error, and a value outside its knob's range or type a warning.
 	 *
-	 * - a single-scheme theme's stance mirror, re-slotted from the configured
-	 *   `variables`, so a customized scheme-adaptive variable keeps its own
-	 *   value under the stance
-	 * - the gates: `gate_theme` runs over the theme and reports as warnings,
-	 *   `theme_gate_failed` and `theme_gate_unchecked`, measured against the
-	 *   shipped defaults' numeric twin with the configured `variables` folded
-	 *   in beneath the theme wherever they differ from the defaults or add a
-	 *   variable, so they measure what renders - a retuned role or color stop,
-	 *   and a build's own variable a role points at, included. Failures list
-	 *   worst first, and a stanced theme lists only its stanced scheme's
-	 *   unless a variable with a `dark` slot splits the two. A theme can fail
-	 *   a gate knowingly, as marquee leaves sRGB on purpose, and
-	 *   `theme_waivers` accepts what it fails
-	 * - the lint: `lint_theme` runs over the theme, knowing the configured
-	 *   `variables`' names, each issue a `theme_lint` diagnostic at its own
-	 *   level - an unknown variable is an error naming the nearest known one,
-	 *   the knob range and type checks are warnings
+	 * `theme_waivers` accepts a failure the theme means to have.
 	 *
-	 * The baked values become the output's defaults, so a runtime theme can't
-	 * revert to the pre-bake appearance by being empty - the base theme
-	 * renders nothing. To offer "back to fuz defaults" at runtime, render the
-	 * defaults explicitly, internal ramp variables included:
-	 * `render_style_variables(default_variables)`.
+	 * A runtime theme (fuz_ui's `ThemeRoot`) overrides the baked one by cascade
+	 * layer, but the baked values are now the page's defaults, so an empty runtime
+	 * theme shows the baked theme. To go back to fuz_css's own defaults at runtime,
+	 * render `render_style_variables(default_variables)`. See its comment for what
+	 * stays of the baked theme.
 	 *
 	 * @example
 	 * ```ts
@@ -453,25 +263,17 @@ export interface CssOutputOptions {
 	 */
 	theme?: Theme | null;
 	/**
-	 * The gate failures and lint warnings the build accepts knowingly, so they
-	 * aren't reported, while the rest still are. It applies to `theme`, or
-	 * to `variables` gated with no theme. Each entry matches exactly:
+	 * The gate failures and lint warnings to leave unreported, for `theme` or for
+	 * `variables` gated without one. Each entry matches exactly:
 	 *
-	 * - a gate failure as its `theme_gate_failed` warning prints it, without
-	 *   the numbers in parentheses: the gate, the scheme, and the subject.
-	 *   The warning lists the worst failures and counts the rest, so read them
-	 *   all from the `gates.failures` that `compile_theme(theme, {variables})`
-	 *   returns
-	 * - a lint warning's code (`ThemeLintCode`), which accepts every warning
-	 *   with that code
+	 * - a gate failure, as its `theme_gate_failed` warning prints it without the
+	 *   numbers in parentheses: the gate, the scheme, and the subject. The warning
+	 *   lists only the worst failures. `compile_theme(theme, {variables})` returns
+	 *   them all in `gates.failures`.
+	 * - a lint warning's `ThemeLintCode`, which accepts every warning with that
+	 *   code
 	 *
-	 * A lint error and an input the gates can't evaluate can't be waived. An
-	 * entry that matches nothing - a typo, a failure since fixed, an error's
-	 * code, or any lint code with no `theme`, since `variables` alone aren't
-	 * linted - is the `theme_waiver_unused` warning. An empty array accepts
-	 * nothing. With nothing gated (no `theme` and no `variables`,
-	 * `variables: null`, or an imported theme), the option fails generator
-	 * creation, empty or not.
+	 * A lint error and an input the gates can't evaluate can't be waived.
 	 *
 	 * @example
 	 * ```ts
@@ -483,61 +285,43 @@ export interface CssOutputOptions {
 	 */
 	theme_waivers?: Array<string>;
 	/**
-	 * Classes to always include in the output, regardless of detection.
-	 * Useful for dynamically generated class names that can't be statically extracted.
-	 * A class no class definition resolves is an error, as with a
-	 * `@fuz-classes` hint, unless a rule in the base stylesheet in effect
-	 * targets it (like `selected` or `palette_a`) - the bundled one, or the
-	 * default one when base styles are imported or off, where it ships
-	 * nothing.
+	 * Classes to include whether or not they're detected, for names assembled at
+	 * runtime. One that nothing resolves is an error. A class that only the base
+	 * styles target, like `selected`, resolves, but ships no rule when they aren't
+	 * bundled. With `imported: 'base'` the theme still carries the variables its
+	 * rules read.
 	 */
 	additional_classes?: Iterable<string>;
 	/**
-	 * Additional HTML elements to always include base styles for.
-	 * Use `'all'` to include all base styles regardless of detection.
-	 * Useful for elements generated at runtime via `document.createElement()`.
-	 * An element no rule targets is a no-op, as with an `@fuz-elements` hint.
-	 * With `imported: 'base'` it steers which theme variables ship for the
-	 * imported rules; with no base styles in effect (`base_css: null`, or
-	 * `imported: 'all'`), or with `imported: 'base'` and `variables: null`,
-	 * where it has nothing to steer, it fails generator creation.
+	 * Elements to include base styles for whether or not they're detected, such as
+	 * ones made with `document.createElement()`. `'all'` includes every base rule.
+	 * A name no rule targets is ignored, so a typo is silent.
 	 */
 	additional_elements?: Iterable<string> | 'all';
 	/**
-	 * Additional CSS variables to always include in theme output.
-	 * Use `'all'` to include all theme variables regardless of detection.
-	 * Useful for variables referenced dynamically. A name the theme lacks is
-	 * the error `variable_unknown`, as with an `@fuz-variables` hint, so the
-	 * app's own variables go in `variables` first. With no theme output
-	 * (`variables: null`, or an imported theme) it fails generator creation.
+	 * Theme variables to include whether or not they're referenced, or `'all'`. A
+	 * name the theme lacks is the error `variable_unknown`, so define the app's own
+	 * in `variables` first.
 	 */
 	additional_variables?: Iterable<string> | 'all';
 	/**
-	 * Classes to exclude from the output, even if detected.
-	 * Useful for filtering out false positives from extraction.
+	 * Classes to leave out, for false positives from extraction. Wins over
+	 * `additional_classes` and `@fuz-classes` hints.
 	 */
 	exclude_classes?: Iterable<string>;
 	/**
-	 * Elements to exclude from base CSS output, even if detected.
-	 * Useful for filtering out elements you don't want styles for. It
-	 * applies under `additional_elements: 'all'` too: a rule drops when every
-	 * element it targets is excluded and it targets no class. With no
-	 * base styles in effect (`base_css: null`, or `imported: 'all'`), or with
-	 * `imported: 'base'` and `variables: null`, where it has nothing to steer,
-	 * it fails generator creation.
+	 * Elements to leave out of the base styles. Wins over `additional_elements`,
+	 * `'all'` included. A rule still ships if it targets a class in use or another
+	 * included element, or if it always ships (see `base_css`), like one on `body`.
+	 * Under `additional_elements: 'all'`, a rule that targets any class ships.
 	 */
 	exclude_elements?: Iterable<string>;
 	/**
-	 * CSS variables to exclude from theme output, even if referenced.
-	 * Useful for filtering out variables you don't want in the theme, and for
-	 * declaring that something else defines one: an excluded variable leaves
-	 * out the dependencies only it pulls in, excluding one the output
-	 * references or a shipped variable depends on is a warning when the theme
-	 * has it, and a name listed here is skipped by the
-	 * `base_css_variables_undefined` check, so with `variables: null` it names
-	 * the variables something else defines for the bundled base styles. With an
-	 * imported theme, or with neither a bundled theme nor bundled base styles,
-	 * it fails generator creation.
+	 * Variables to leave out of the theme, along with the dependencies only they
+	 * pull in. Wins over `additional_variables`, `'all'` included, and
+	 * `@fuz-variables` hints. Use it for a variable something else defines: the
+	 * `base_css_variables_undefined` check skips the names listed here. Excluding a
+	 * theme variable that the output still references is a warning.
 	 *
 	 * @example
 	 * ```ts
@@ -548,48 +332,46 @@ export interface CssOutputOptions {
 	exclude_variables?: Iterable<string>;
 }
 
-/**
- * Options for error and warning handling. Each diagnostic carries a `code`
- * (`DiagnosticCode`) naming what went wrong, and a generation diagnostic an
- * `identifier` naming its subject.
- */
 export interface CssDiagnosticsOptions {
 	/**
-	 * How to handle errors during generation: unresolvable comment hints,
-	 * invalid CSS literals, and the base stylesheet and theme variable checks.
-	 * - 'log': Log errors, skip invalid classes, continue
-	 * - 'throw': Fail the render with every error it found, failing the build
+	 * What a render does with the errors it finds:
 	 *
-	 * A logged diagnostic is logged once while it persists - a dev server or
-	 * watch mode re-rendering on each edit doesn't repeat it - and again if it
-	 * goes away and comes back.
+	 * - `'log'`: logs them and still renders, without the classes that are invalid
+	 * - `'throw'`: throws one `CssGenerationError` with all of them, which fails a
+	 *   build
+	 *
+	 * When `on_warning` is `'throw'`, a render that also has warnings throws only the
+	 * warnings.
+	 *
+	 * A diagnostic that stays the same is logged once, not on each re-render. If it
+	 * goes away and comes back, it's logged again.
+	 *
 	 * @default 'throw' in CI (`CI` set to anything but empty, `false`, or `0`), 'log' otherwise
 	 */
 	on_error?: 'log' | 'throw';
 	/**
-	 * How to handle warnings during generation.
-	 * - 'log': Log warnings, continue (once while each persists, like errors)
-	 * - 'throw': Fail the render with every warning it found, failing the build
-	 * - 'ignore': Suppress warnings entirely
+	 * What a render does with the warnings it finds:
+	 *
+	 * - `'log'`: logs them and still renders. Repeats are skipped as for `on_error`.
+	 * - `'throw'`: throws one `CssGenerationError` with all of them, which fails a
+	 *   build
+	 * - `'ignore'`: drops them
+	 *
 	 * @default 'log'
 	 */
 	on_warning?: 'log' | 'throw' | 'ignore';
 }
 
-/**
- * Options for cache behavior.
- */
 export interface CssCacheOptions {
 	/**
-	 * Cache directory relative to project root. The Vite plugin keeps the dev
-	 * server from watching it, and only reads it in Vite's `test` mode
-	 * (Vitest's default), never writing it there.
+	 * The extraction cache directory, relative to the project root. The cache is
+	 * off in CI. In Vite's `test` mode, Vitest's default, it's read but not written.
+	 *
 	 * @default '.fuz/cache/css'
 	 */
 	cache_dir?: string;
 	/**
-	 * Filesystem deps for the extraction cache and the default `style.css` load.
-	 * Defaults to production implementation. Override for testing.
+	 * The filesystem operations to use, the real ones when omitted.
 	 *
 	 * @internal A test seam, not stable API.
 	 */
@@ -597,8 +379,9 @@ export interface CssCacheOptions {
 }
 
 /**
- * The combined options the generator core reads, which
- * `VitePluginFuzCssOptions` extends.
+ * The options that `vite_plugin_fuz_css` and `create_css_generator` share. The
+ * plugin applies `CssExtractionOptions` and `cache_dir` itself, and the generator
+ * ignores them.
  */
 export interface CssGeneratorBaseOptions
 	extends

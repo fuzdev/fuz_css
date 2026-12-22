@@ -1,18 +1,23 @@
 /**
- * AST-based CSS class extraction for Svelte, HTML, and TypeScript files.
+ * AST-based extraction of CSS classes, element names, and comment hints from
+ * Svelte, HTML, and TS/JS files.
  *
- * Replaces regex-based extraction with proper parsing to handle:
- * - `class="display:flex"` - string attributes
- * - `class={{ active, disabled: !enabled }}` - object attributes (Svelte 5.16+)
- * - `class={[cond && 'box', 'display:flex']}` - array attributes (Svelte 5.16+)
+ * Classes are found in:
+ * - `class="box row"` - string attributes, `className` in JSX too
+ * - `class={{ active, disabled: !enabled }}` - object attributes, by key
+ * - `class={[cond && 'box', 'display:flex']}` - array attributes
  * - `class:active={cond}` - class directives
- * - `clsx('foo', { bar: true })` - class utility function calls
- * - Variables with class-related names
- * - `// @fuz-classes class1 class2` - comment hints for dynamic classes
- * - `// @fuz-elements element1 element2` - comment hints for dynamic elements
- * - `// @fuz-variables var1 var2` - comment hints for dynamic CSS variables
+ * - `clsx('foo', { bar: true })` - calls to `clsx`, `cn`, and the like
+ * - `const button_class = 'box'` - variables and object properties with class-related names
+ * - `const foo = 'box'` with `class={foo}` - variables a class attribute names
  *
- * An HTML file's inline scripts are read like a component's `<script>`.
+ * In Svelte and HTML markup, calls, variables, and object properties outside a
+ * class attribute aren't read.
+ *
+ * Comment hints add what can't be detected, like a name built at runtime:
+ * - `// @fuz-classes class1 class2`
+ * - `// @fuz-elements element1 element2`
+ * - `// @fuz-variables var1 var2` - CSS variables, without the `--`
  *
  * @internal
  *
@@ -33,41 +38,27 @@ import type { AcornPlugin } from './css_plugin_options.ts';
 //
 
 /**
- * Cacheable extraction data fields shared between extraction and caching layers.
- * Uses `null` instead of empty collections to avoid allocation overhead.
+ * What extraction finds in one file, less `tracked_vars`, which isn't cached. An
+ * empty collection is `null`.
  */
 export interface ExtractionData {
-	/**
-	 * Map from class name to locations where it was used, or null if none.
-	 * Keys = unique classes, values = locations for diagnostics/IDE integration.
-	 */
+	/** Each class name with the locations it was found at. */
 	classes: Map<string, Array<SourceLocation>> | null;
 	/**
-	 * Classes explicitly annotated via `@fuz-classes` comments, or null if none.
-	 * These produce errors if they can't be resolved during generation - by a
-	 * class definition or a rule in the base stylesheet in effect.
+	 * Classes from `@fuz-classes` comments, which are in `classes` too. Generation
+	 * reports an unresolved one as an error.
 	 */
 	explicit_classes: Set<string> | null;
-	/** Diagnostics from the extraction phase, or null if none */
 	diagnostics: Array<ExtractionDiagnostic> | null;
-	/**
-	 * HTML elements found in the file, or null if none, `@fuz-elements` hints
-	 * included. Used for including only the `style.css` rules needed. A hinted
-	 * element is no different from a detected one: an element with no rule is
-	 * a no-op, since element names are the platform's and fuz_css knows only
-	 * the ones it styles.
-	 */
+	/** HTML element names, `@fuz-elements` hints included. */
 	elements: Set<string> | null;
 	/**
-	 * Variables explicitly annotated via `@fuz-variables` comments, or null if none.
-	 * These produce errors if they can't be resolved to theme variables.
+	 * Variables from `@fuz-variables` comments. Generation reports one the theme
+	 * lacks as an error.
 	 */
 	explicit_variables: Set<string> | null;
 }
 
-/**
- * Returns true if the extraction data has any non-null fields.
- */
 export const has_extraction_data = (data: ExtractionData): boolean =>
 	!!(
 		data.classes ||
@@ -78,36 +69,31 @@ export const has_extraction_data = (data: ExtractionData): boolean =>
 	);
 
 /**
- * Extraction result with classes mapped to their source locations.
- * Extends `ExtractionData` with `tracked_vars` which is internal to AST walking.
- *
- * Uses embedded diagnostics (rather than a Result type) because file extraction
- * can partially succeed: some classes may be extracted while others produce errors.
- * This differs from `CssLiteralParseResult` which uses a discriminated union
- * because single-class parsing is binary success/failure.
+ * The full result of extracting from one file. Problems are in `diagnostics`
+ * rather than thrown or returned as a `Result`, because part of a file can
+ * succeed: an HTML file keeps the rest when a nested script fails to parse. When
+ * the file itself fails to parse, everything but `diagnostics` is `null`.
  */
 export interface ExtractionResult extends ExtractionData {
-	/** Variables that were used in class contexts, or null if none */
+	/** Variable names collected from class attributes. */
 	tracked_vars: Set<string> | null;
 }
 
-/**
- * Options for CSS class extraction.
- */
 export interface ExtractCssClassesOptions {
 	/**
-	 * File path used to determine extraction method (Svelte, HTML, or TS)
-	 * and for location tracking in diagnostics.
+	 * Its extension selects the parser (see `extract_css_classes_with_locations`),
+	 * and it is the `file` of each location.
+	 * @default '<unknown>'
 	 */
 	filename?: string;
 	/**
-	 * Additional acorn plugins to use when parsing TS/JS files.
-	 * Useful for adding JSX support via `acorn-jsx` for React projects.
+	 * Acorn plugins for TS/JS files, applied after the TypeScript one. JSX fails
+	 * to parse without `acorn-jsx`.
 	 *
 	 * @example
 	 * ```ts
 	 * import jsx from 'acorn-jsx';
-	 * extract_css_classes(source, { acorn_plugins: [jsx()] });
+	 * extract_css_classes(source, { filename: 'App.tsx', acorn_plugins: [jsx()] });
 	 * ```
 	 */
 	acorn_plugins?: Array<AcornPlugin>;
@@ -118,12 +104,8 @@ export interface ExtractCssClassesOptions {
 //
 
 /**
- * Helper class for converting character offsets to line/column positions.
- * Svelte template nodes (Comment, Text, ExpressionTag) only have char offsets,
- * so this class enables efficient conversion.
- *
- * Build: O(n) where n = source length
- * Lookup: O(log m) where m = number of lines (binary search)
+ * Converts character offsets to line and column positions, by binary search over
+ * the line starts. Build one per source and reuse it.
  */
 export class SourceIndex {
 	private line_starts: Array<number>;
@@ -136,11 +118,9 @@ export class SourceIndex {
 	}
 
 	/**
-	 * Converts a character offset to a source location.
+	 * Converts a character offset to a location, whose line and column are 1-based.
 	 *
-	 * @param offset - 0-based character offset in the source
-	 * @param file - file path for the location
-	 * @returns `SourceLocation` with 1-based line and column
+	 * @param offset - 0-based
 	 */
 	get_location(offset: number, file: string): SourceLocation {
 		// Binary search for line
@@ -155,14 +135,6 @@ export class SourceIndex {
 	}
 }
 
-/**
- * Adds a class with its location to the extraction result.
- *
- * @param classes - map of classes to locations
- * @param class_name - class name to add
- * @param location - source location where the class was found
- * @mutates `classes` - adds or appends to the map entry
- */
 const add_class_with_location = (
 	classes: Map<string, Array<SourceLocation>>,
 	class_name: string,
@@ -191,35 +163,26 @@ const SVELTE_RUNES = new Set(['$derived', '$state']);
 // Pattern for variables with class-related names
 const CLASS_NAME_PATTERN = /(class|classes|class_?names?|class_?lists?)$/i;
 
-/**
- * State maintained during AST walking.
- */
 interface WalkState {
-	/** Map from class name to locations */
 	classes: Map<string, Array<SourceLocation>>;
-	/** Classes explicitly annotated via `@fuz-classes` comments */
 	explicit_classes: Set<string>;
-	/** Variables used in class contexts */
+	/** Variable names found while `in_class_context`, to extract from their initializers. */
 	tracked_vars: Set<string>;
-	/** Variables with class-like names, mapped to their initializers */
+	/**
+	 * Variables that match `CLASS_NAME_PATTERN`, with their initializers. `walk_script`
+	 * extracts these, so the tracked variables pass skips them.
+	 */
 	class_name_vars: Map<string, unknown>;
-	/** Whether we're in a class context (for tracking variable usage) */
+	/** Whether an identifier is added to `tracked_vars`. */
 	in_class_context: boolean;
-	/** File path for creating locations */
 	file: string;
-	/** Source index for char offset → line/column conversion (template only) */
+	/** Null for a TS/JS file, where acorn gives each node a line and column. */
 	source_index: SourceIndex | null;
-	/** Diagnostics collected during extraction */
 	diagnostics: Array<ExtractionDiagnostic>;
-	/** HTML elements found in the file */
 	elements: Set<string>;
-	/** Variables explicitly annotated via `@fuz-variables` comments */
 	explicit_variables: Set<string>;
 }
 
-/**
- * Creates a fresh `WalkState` for extraction.
- */
 const create_walk_state = (file: string, source_index: SourceIndex | null): WalkState => ({
 	classes: new Map(),
 	explicit_classes: new Set(),
@@ -233,9 +196,6 @@ const create_walk_state = (file: string, source_index: SourceIndex | null): Walk
 	explicit_variables: new Set()
 });
 
-/**
- * Converts `WalkState` to `ExtractionResult`, converting empty collections to null.
- */
 const finalize_extraction_result = (state: WalkState): ExtractionResult => ({
 	classes: state.classes.size > 0 ? state.classes : null,
 	explicit_classes: state.explicit_classes.size > 0 ? state.explicit_classes : null,
@@ -245,10 +205,6 @@ const finalize_extraction_result = (state: WalkState): ExtractionResult => ({
 	explicit_variables: state.explicit_variables.size > 0 ? state.explicit_variables : null
 });
 
-/**
- * Creates an empty `ExtractionResult` with only diagnostics.
- * Used when parsing fails early.
- */
 const empty_extraction_result = (diagnostics: Array<ExtractionDiagnostic>): ExtractionResult => ({
 	classes: null,
 	explicit_classes: null,
@@ -258,16 +214,10 @@ const empty_extraction_result = (diagnostics: Array<ExtractionDiagnostic>): Extr
 	explicit_variables: null
 });
 
-/**
- * Adds a class to the state with a location.
- */
 const add_class = (state: WalkState, class_name: string, location: SourceLocation): void => {
 	add_class_with_location(state.classes, class_name, location);
 };
 
-/**
- * Creates a location from a character offset using the source index.
- */
 const location_from_offset = (state: WalkState, offset: number): SourceLocation => {
 	if (state.source_index) {
 		return state.source_index.get_location(offset, state.file);
@@ -277,10 +227,7 @@ const location_from_offset = (state: WalkState, offset: number): SourceLocation 
 };
 
 /**
- * Creates the diagnostic for a source, or an inline script, that failed to parse.
- *
  * @param subject - what failed to parse, as the message names it
- * @param err - the parser's error
  * @param location - where the source or script begins
  */
 const create_parse_failed_diagnostic = (
@@ -296,26 +243,17 @@ const create_parse_failed_diagnostic = (
 	location
 });
 
-/**
- * Extracts CSS classes from a Svelte file using AST parsing.
- *
- * @param source - the Svelte file source code
- * @param file - file path for location tracking
- * @returns extraction result with classes, tracked variables, elements, and diagnostics
- */
 export const extract_from_svelte = (source: string, file = '<unknown>'): ExtractionResult =>
 	extract_from_markup(source, file, false);
 
 /**
- * Extracts CSS classes from an HTML file: its markup, parsed as Svelte's, and
- * its inline scripts wherever they are in the document. Only JavaScript is
- * read, classic or module, so data blocks like JSON and import maps are
- * skipped. A nested script that fails to parse is reported and costs only
- * itself; a broken top-level one fails the file, as in a component.
+ * Extracts from an HTML file: its markup, parsed as Svelte's, and its inline
+ * JavaScript, classic or module.
  *
- * @param source - the HTML file source code
- * @param file - file path for location tracking
- * @returns extraction result with classes, tracked variables, elements, and diagnostics
+ * A script nested in an element like `<head>` or `<body>` stands alone: a data
+ * block like JSON is skipped, and a syntax error is reported and costs only that
+ * script. A script outside any element is a component's own to Svelte's parser, so
+ * a duplicate, or content it can't parse such as a JSON object, fails the file.
  */
 export const extract_from_html = (source: string, file = '<unknown>'): ExtractionResult =>
 	extract_from_markup(source, file, true);
@@ -364,7 +302,8 @@ const extract_from_markup = (source: string, file: string, is_html: boolean): Ex
 	}
 	if (is_html) scripts.push(...extract_from_inline_scripts(ast.fragment, source, state));
 
-	// Second pass: extract from tracked variables that weren't already processed
+	// Second pass over the tracked variables. It adds no new class here, only repeated
+	// locations: the template was walked first, so `walk_script` already extracted them
 	if (state.tracked_vars.size > 0) {
 		for (const script of scripts) {
 			extract_from_tracked_vars_in_script(script, state);
@@ -471,7 +410,6 @@ interface ScriptComment {
 /**
  * Parses a script, collecting its comments through acorn's `onComment` callback.
  *
- * @param parse - parses the script with the options given
  * @throws SyntaxError if the script doesn't parse
  */
 const parse_script = (
@@ -510,9 +448,10 @@ const process_script_comments = (
 };
 
 /**
- * Creates a parser for `@fuz-{tag}` comment annotations.
- * Each parser matches `@fuz-{tag}` with optional colon, warns on colon usage,
- * and returns the space-separated list of names.
+ * Creates a parser for one kind of `@fuz-{tag}` comment, which returns the names
+ * listed, or `null` for any other comment. The tag has to open the comment and the
+ * names share one line, so one in a `/**` comment isn't a hint. A colon after
+ * the tag is accepted with a warning.
  */
 const create_fuz_comment_parser = (
 	tag: string
@@ -543,10 +482,6 @@ const parse_fuz_classes_comment = create_fuz_comment_parser('classes');
 const parse_fuz_elements_comment = create_fuz_comment_parser('elements');
 const parse_fuz_variables_comment = create_fuz_comment_parser('variables');
 
-/**
- * Processes a comment for `@fuz-classes`, `@fuz-elements`, and `@fuz-variables` annotations.
- * Adds found items to the appropriate state collections.
- */
 const process_fuz_comment = (content: string, location: SourceLocation, state: WalkState): void => {
 	// @fuz-classes
 	const class_list = parse_fuz_classes_comment(content, location, state.diagnostics);
@@ -577,7 +512,8 @@ const process_fuz_comment = (content: string, location: SourceLocation, state: W
 };
 
 /**
- * Extracts `@fuz-classes`, `@fuz-elements`, and `@fuz-variables` from Svelte HTML Comment nodes.
+ * Extracts the hints in the markup's HTML comments. JS comments inside its
+ * expressions aren't read.
  */
 const extract_fuz_comments_from_svelte = (ast: AST.Root, state: WalkState): void => {
 	const visitors: Visitors<AST.SvelteNode, WalkState> = {
@@ -589,9 +525,8 @@ const extract_fuz_comments_from_svelte = (ast: AST.Root, state: WalkState): void
 };
 
 /**
- * Extracts `@fuz-*` comments from script blocks by re-parsing with acorn.
- * Svelte's parser doesn't expose JS comments, so we parse the
- * script source separately to get comments via acorn's onComment callback.
+ * Extracts the hints in a component's script, which it parses again with acorn to
+ * get the comments. If that parse fails the hints are lost without a diagnostic.
  */
 const extract_fuz_comments_from_script = (
 	script: AST.Script,
@@ -623,12 +558,8 @@ const extract_fuz_comments_from_script = (
 };
 
 /**
- * Extracts CSS classes from a TypeScript/JS file using AST parsing.
- *
- * @param source - the TS/JS file source code
- * @param file - file path for location tracking
- * @param acorn_plugins - additional acorn plugins (e.g., acorn-jsx for React)
- * @returns extraction result with classes, tracked variables, elements, and diagnostics
+ * Extracts from a TS or JS file, parsed as a module. JSX needs `acorn-jsx` in
+ * `acorn_plugins`.
  */
 export const extract_from_ts = (
 	source: string,
@@ -657,8 +588,8 @@ export const extract_from_ts = (
 
 	walk_script(ast, state);
 
-	// Second pass: extract from tracked variables that weren't already processed
-	// This handles JSX patterns where className={foo} is encountered after const foo = '...'
+	// Second pass over the tracked variables, for JSX patterns where className={foo}
+	// comes after const foo = '...'. One declared after its use can be extracted twice
 	if (state.tracked_vars.size > 0) {
 		extract_from_tracked_vars_in_script(ast, state);
 	}
@@ -667,12 +598,8 @@ export const extract_from_ts = (
 };
 
 /**
- * Unified extraction function that auto-detects file type.
- * Returns just the class names as a Set.
- *
- * @param source - the file source code
- * @param options - extraction options
- * @returns set of class names, or null if none found
+ * The class names `extract_css_classes_with_locations` finds, without its
+ * diagnostics: `null` can mean no classes or a file that failed to parse.
  */
 export const extract_css_classes = (
 	source: string,
@@ -683,12 +610,12 @@ export const extract_css_classes = (
 };
 
 /**
- * Unified extraction function that auto-detects file type.
- * Returns full extraction result with locations and diagnostics.
+ * Extracts from a file by its extension: `.svelte`, `.html`, or `.ts`, `.js`,
+ * `.tsx`, and `.jsx`. A `.css` file gives an empty result.
  *
- * @param source - the file source code
- * @param options - extraction options
- * @returns full extraction result with classes, tracked variables, and diagnostics
+ * Anything else, a missing `filename` included, is read as Svelte, and when that
+ * finds no classes the TS/JS result is returned in its place, dropping everything
+ * the Svelte one found.
  */
 export const extract_css_classes_with_locations = (
 	source: string,
@@ -720,9 +647,6 @@ export const extract_css_classes_with_locations = (
 
 // Template AST walking
 
-/**
- * Walks the Svelte template AST to extract class names and element names.
- */
 const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 	const visitors: Visitors<AST.SvelteNode, WalkState> = {
 		// Handle regular elements - capture element name
@@ -781,9 +705,6 @@ const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 	walk(fragment as AST.SvelteNode, state, visitors);
 };
 
-/**
- * Processes attributes on an element to extract class names and CSS variables.
- */
 const process_element_attributes = (
 	attributes: Array<AST.Attribute | AST.SpreadAttribute | AST.Directive | AST.AttachTag>,
 	state: WalkState
@@ -801,10 +722,6 @@ const process_element_attributes = (
 	}
 };
 
-/**
- * Extracts classes from an attribute value.
- * Handles string literals, expressions, objects, and arrays.
- */
 const extract_from_attribute_value = (value: AST.Attribute['value'], state: WalkState): void => {
 	if (value === true) {
 		// Boolean attribute, no classes
@@ -838,8 +755,8 @@ const extract_from_attribute_value = (value: AST.Attribute['value'], state: Walk
 };
 
 /**
- * Extracts classes from a TS expression.
- * Handles strings, arrays, objects, conditionals, and function calls.
+ * Extracts classes from an expression, recursively. A form with no case here adds
+ * nothing and reports nothing.
  */
 const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void => {
 	// Get location from the expression's start offset
@@ -1049,8 +966,7 @@ const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void =
 		}
 
 		case 'MemberExpression': {
-			// Member access like obj.prop - we can't statically extract
-			// but track the root identifier
+			// Member access like obj.prop - nothing is extracted or tracked
 			break;
 		}
 
@@ -1100,11 +1016,6 @@ const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void =
 
 // Script AST walking
 
-/**
- * Extracts classes from a JSX attribute value (React className, Preact/Solid class, Solid classList).
- * Handles string literals and expression containers.
- * Sets in_class_context to enable variable tracking.
- */
 const extract_from_jsx_attribute_value = (value: unknown, state: WalkState): void => {
 	const node = value as {
 		type: string;
@@ -1130,9 +1041,6 @@ const extract_from_jsx_attribute_value = (value: unknown, state: WalkState): voi
 	}
 };
 
-/**
- * Walks a TypeScript/JS AST to extract class names.
- */
 const walk_script = (ast: unknown, state: WalkState): void => {
 	const visitors: Visitors<Node, WalkState> = {
 		// Variable declarations
@@ -1235,8 +1143,10 @@ const walk_script = (ast: unknown, state: WalkState): void => {
 };
 
 /**
- * Second pass to extract from tracked variables in one script's AST.
- * Used for Svelte and HTML scripts and standalone TS/JS files (including JSX).
+ * Second pass over one script, for a variable declared before the JSX that uses
+ * it. `walk_script` had already passed the declaration when it tracked the name.
+ * This pass doesn't look inside initializers, so it misses such a variable when
+ * it's declared inside `const X = () => {…}`.
  */
 const extract_from_tracked_vars_in_script = (ast: Node, state: WalkState): void => {
 	const find_visitors: Visitors<Node, WalkState> = {

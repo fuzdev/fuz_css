@@ -37,25 +37,23 @@ export interface CssRenderInput {
 	detected_css_variables: Iterable<string>;
 }
 
-/**
- * A generator's shared core - see `create_css_generator`.
- */
 export interface CssGenerator {
-	/** Creates an empty class collection. */
 	create_css_classes: () => CssClasses;
 	/**
-	 * Loads what a render needs - the CSS properties literal classes are
-	 * validated against, and the stylesheet and variable set in effect, which
-	 * render from or, for a layer that doesn't ship, check hints against.
-	 * Loads once; safe to call any number of
-	 * times, and a failed load is retried on the next call.
+	 * Loads what a render needs: the CSS property names that literal classes are
+	 * checked against, the base stylesheet, and the theme variables. The first call
+	 * loads and later calls share its result. After a failed load, the next call
+	 * tries again.
+	 *
+	 * @throws Error when `base_css` isn't valid CSS, or its callback throws or returns something other than a string
 	 */
 	ensure_ready: () => Promise<void>;
 	/**
-	 * Renders CSS and dispatches its diagnostics. Before
-	 * `ensure_ready` resolves it renders utility classes only.
+	 * Renders CSS, then logs or throws its diagnostics as `on_error` and
+	 * `on_warning` say. Until `ensure_ready` resolves, it renders utility classes
+	 * only.
 	 *
-	 * @throws CssGenerationError - for a diagnostic level set to `'throw'`
+	 * @throws CssGenerationError when there are errors or warnings and their option is `'throw'`
 	 */
 	render: (input: CssRenderInput) => string;
 }
@@ -91,9 +89,8 @@ const assert_theme_waivers = (theme_waivers: unknown): void => {
 
 /**
  * Throws for an `imported` or `theme_waivers` value of the wrong shape, then
- * for an option that another one leaves without effect, so a configuration
- * that can't mean what it says fails before anything renders. Checked in
- * order, so the first contradiction is the one named.
+ * for some options that another one leaves without effect. Checked in order, so
+ * the first contradiction is the one named.
  */
 const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
 	const { imported, base_css, variables, theme } = options;
@@ -194,9 +191,8 @@ const to_layer_sources = (
 /**
  * Creates the core a generator renders through.
  *
- * @param options - the generator's options
  * @param sink - where logged diagnostics go
- * @throws Error - for options a combination leaves without effect (see `css_plugin_options.ts`), a refused `variables` or `class_definitions` entry, or a callback returning the wrong shape
+ * @throws Error when it refuses an option
  */
 export const create_css_generator = (
 	options: CssGeneratorBaseOptions,

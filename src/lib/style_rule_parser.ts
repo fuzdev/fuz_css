@@ -19,12 +19,14 @@
  * - Every `var()` reference in a rule that ships is tracked, however deeply
  *   it is nested, so the theme includes the variables it needs.
  * - The generator owns layering: everything lands in `fuz.base`, except the
- *   contents of a top-level `@layer fuz.preferences` block. Any other
- *   `@layer` rule is an error, as are `@import` and `@namespace`, which are
- *   invalid inside a layer block. An error never removes CSS - the construct
- *   ships as written with the rule it sits in.
- * - The one construct left out is `@charset`: an encoding marker that means
- *   nothing in a string, which preprocessors emit for non-ASCII output.
+ *   contents of a top-level `@layer fuz.preferences` block. A top-level
+ *   `@layer fuz.base` block and the shipped layer order statement are accepted
+ *   too. Any other `@layer` rule is an error, as are `@import` and
+ *   `@namespace`, which are invalid inside a layer block. An error never
+ *   removes CSS - the construct ships as written with the rule it sits in.
+ * - Left out at the top level: comments, the layer order statement, which the
+ *   bundle emits itself, and `@charset`, an encoding marker that means nothing in
+ *   a string, which preprocessors emit for non-ASCII output.
  *
  * @internal
  *

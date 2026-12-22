@@ -287,11 +287,12 @@ Definitions are in `variables.ts`, variants in `variable_data.ts`.
   it for the shade and text stops, not for the more strongly tinted borders,
   which clip first.
 - **Contrast floors** in the CSS hold `text_50` and stop 60 of every hue
-  readable on any ground (`CONTRAST_FLOORS`). **One contrast knob**,
-  `--contrast`, moves the ground toward an end and bends the neutral curves;
-  the effective contrast is the larger of it and the OS preference
-  (`prefers-contrast: more`), so no theme silences the OS. The high-contrast
-  modifier sets the knob, last-wins (`themes/high_contrast.ts`).
+  readable on a theme's ground, within the limits `CONTRAST_FLOORS` lists.
+  **One contrast knob**, `--contrast`, moves the ground toward an end and
+  bends the neutral curves; the effective contrast is the larger of it and
+  the OS preference (`prefers-contrast: more`), so no theme silences the OS.
+  The high-contrast modifier sets the knob, last-wins
+  (`themes/high_contrast.ts`).
 - Stops run `00` (nearest the background) to `100`. **`_60` is the
   text-safe stop**: links, chip labels, and selected-button fills use it;
   the `.palette_X` button label is `_70`, holding AA on its tinted fills.
@@ -361,9 +362,9 @@ The options reached for most: `additional_classes`/`_elements`/`_variables`
 `class_definitions`, and `class_interpreters`, which share one merge rule: a
 value adds to the defaults (an appended stylesheet, the app's own variables, a
 record merged over the definitions, interpreters run ahead of the literal
-one), a callback derives the whole set from a copy, and `null` omits it. An
-option a combination leaves without effect (one for an `imported` layer,
-`theme` with no theme output) throws at creation. Every diagnostic carries a
+one), a callback derives the whole set from a copy, and `null` omits it. Some
+options a combination leaves without effect (one for an `imported` layer,
+`theme` with no theme output) throw at creation. Every diagnostic carries a
 `code` from the closed `DiagnosticCode` union (`diagnostics.ts`), dispatched
 by `on_error`/`on_warning`. `src/lib/css_plugin_options.ts` has the full set
 and their contracts.

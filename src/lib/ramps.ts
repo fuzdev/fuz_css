@@ -1,22 +1,23 @@
 /**
- * The derived color system's ramp model and fitted default knob values.
+ * The derived color system: the default knob values, the formulas that turn
+ * knobs into OKLCH colors, and the CSS those formulas ship as.
  *
- * This is the numeric single source of truth for the OKLCH palette: the same
- * constants and formulas that `variables.ts` renders as pure-CSS
- * `calc()`/`pow()`/`oklch()` defaults, evaluated here in TypeScript so
- * design-time tests and the theme gates (`theme_gates.ts`) can reason about
- * the palette without a browser.
+ * Most formulas exist twice. A `render_*_css` function emits the
+ * `calc()`/`pow()`/`oklch()` default that `variables.ts` declares, and a numeric
+ * twin evaluates the same formula without a browser, for the theme gates and
+ * the tests. Change the two together.
  *
- * The knob values were fitted against the pre-OKLCH HSL palette to minimize
- * the perceptual delta of the port. Model shapes:
+ * A color stop is built in this order:
  *
- * - lightness: `L(t) = L00 + (L100 - L00) * pow(t, curve)` with `t = stop/100`
- *   - the endpoint knobs literally are stops 00/100, so the dark scheme flips
- *   direction purely through knob values
- * - chroma: `C(t) = min + (max - min) * pow(4t(1-t), curve)`, a symmetric
- *   mid-peaked curve, clamped to the chroma every hue holds at the stop's
- *   lightness (`gamut_chroma`)
- * - the neutral scale rides the same chroma shape scaled by a single knob
+ * - the contrast knob moves the shade ground and bends the shade and text
+ *   curves (`contrast_lightness_knobs`)
+ * - the lightness ramp gives the stop's lightness (`LightnessRampKnobs`), which
+ *   a contrast floor then holds readable on the palette and text ramps
+ *   (`CONTRAST_FLOORS`)
+ * - the chroma curve gives the palette's chroma (`ChromaRampKnobs`), clamped to
+ *   what every hue holds at that lightness (`gamut_chroma`)
+ * - the neutral scales take the same curve scaled to one peak, unclamped, and
+ *   the shade stops near the ground add the ground's own tint
  *
  * @internal
  *
@@ -39,9 +40,8 @@ import {
 const ramp_stop_t = (stop: NumericScaleVariant): number => Number(stop) / 100;
 
 /**
- * Knobs for a pow-curve lightness ramp. The endpoints are the ramp's own
- * 00/100 stops, so light and dark schemes differ only in values, never in
- * formula - no direction flag needed.
+ * Knobs for a lightness ramp, `L(t) = L00 + (L100 - L00) * pow(t, curve)` with
+ * `t = stop / 100`. A dark ramp runs the other way by its endpoint values alone.
  */
 export interface LightnessRampKnobs {
 	/** OKLCH lightness at stop 00, in [0, 1]. */
@@ -54,10 +54,9 @@ export interface LightnessRampKnobs {
 
 /**
  * Knobs for the symmetric mid-peaked chroma curve,
- * `C(t) = min + (max - min) * pow(4t(1-t), curve)`.
- * The curve expresses the *request*; rendered stops are clamped by
- * `gamut_chroma` at their lightness, and `--chroma_scale` multiplies above the
- * clamp (so vivid themes can knowingly push past it and gamut-clip).
+ * `C(t) = min + (max - min) * pow(4t(1-t), curve)` with `t = stop / 100`.
+ * The curve is a request: `gamut_chroma` clamps it at each stop's lightness.
+ * `--chroma_scale` multiplies after the clamp, so it can push a color out of sRGB.
  */
 export interface ChromaRampKnobs {
 	/** Chroma requested at the ramp endpoints (stops 00/100), before clamping. */
@@ -83,13 +82,10 @@ export const PALETTE_HUES: Readonly<Record<PaletteVariant, number>> = {
 };
 
 /**
- * Per-slot chroma multipliers (`--palette_X_chroma_scale`), the palette's
- * chroma-character knobs. Each multiplies its slot's chroma under the global
- * `--chroma_scale` (multiplicative, so the slot's character is preserved at
- * any global setting); values at or below 1 stay inside sRGB by
- * construction, above 1 knowingly clips like the global knob. The
- * brown slot ships muted because brown is low-chroma dark orange - no hue
- * angle renders it at full palette chroma.
+ * Default chroma multiplier of each palette slot (`--palette_X_chroma_scale`),
+ * applied after the gamut clamp along with `--chroma_scale`. A color stays in
+ * sRGB while the product of the two is at most 1. Brown ships muted because it
+ * is low-chroma dark orange, which no hue angle gives at full palette chroma.
  */
 export const PALETTE_CHROMA_MULTIPLIERS: Readonly<Record<PaletteVariant, number>> = {
 	a: 1,
@@ -105,14 +101,15 @@ export const PALETTE_CHROMA_MULTIPLIERS: Readonly<Record<PaletteVariant, number>
 };
 
 /**
- * Lightness knobs per ramp family, each with a slot per scheme: the endpoints
- * (`--palette_lightness_00`, `--palette_lightness_100`) and the curve between
- * them (`--palette_lightness_curve`), and the shade and text twins.
+ * Default lightness knobs of each ramp family: `--palette_lightness_00`,
+ * `--palette_lightness_100`, `--palette_lightness_curve`, and the shade and text
+ * twins.
  */
 export const LIGHTNESS_KNOBS: Readonly<
 	Record<RampFamily, Readonly<Record<ColorScheme, Readonly<LightnessRampKnobs>>>>
 > = {
-	// the palette (`palette_X_NN`) ramps, fitted
+	// the palette (`palette_X_NN`) ramps, fitted to the HSL palette they replaced,
+	// as are the endpoints below
 	palette: {
 		light: { lightness_00: 0.985, lightness_100: 0.116, curve: 1.15 },
 		dark: { lightness_00: 0.147, lightness_100: 0.971, curve: 0.76 }
@@ -134,20 +131,15 @@ export const LIGHTNESS_KNOBS: Readonly<
 };
 
 /**
- * Fitted chroma-curve knobs for the palette ramps. `curve` renders as the
- * single `--chroma_curve`, which the neutral scales share; `chroma_min` and
+ * Default chroma-curve knobs of the palette ramps. `curve` renders as the
+ * single `--chroma_curve`, which the neutral scales share. `chroma_min` and
  * `chroma_max` are the palette's own.
  *
- * Fitted so the requested curve hugs the effective post-clamp chroma instead
- * of sitting above the clamp through the mid-range - turning the knobs down
- * responds immediately. Turning `chroma_max` up stays clamped by design;
- * `--chroma_scale` is the push-past-the-gamut knob. The residual vs
- * the HSL palette this fit ports is small (mean ΔEOK ≈ 0.005 light / 0.003
- * dark) except light stop 30 (−0.028 C): the symmetric mid-peaked model
- * can't reach the light gamut envelope's peak there - recovering it would
- * take an asymmetric shape (a peak-position knob).
+ * Raising `chroma_max` changes only the stops whose request is below the gamut
+ * clamp. `--chroma_scale` is the knob that pushes past it.
  */
 export const PALETTE_CHROMA_KNOBS: Readonly<Record<ColorScheme, Readonly<ChromaRampKnobs>>> = {
+	// fitted to the earlier HSL palette
 	light: { chroma_min: 0.0132, chroma_max: 0.106, curve: 1.3 },
 	dark: { chroma_min: 0.0214, chroma_max: 0.1088, curve: 1.27 }
 };
@@ -160,9 +152,8 @@ export const PALETTE_CHROMA_KNOBS: Readonly<Record<ColorScheme, Readonly<ChromaR
 const NEUTRAL_HUE = PALETTE_HUES[intent_hue_defaults.neutral];
 
 /**
- * Peak chroma of the neutral (shade/text) scales. The neutral rides the
- * palette's chroma shape scaled to this peak: strong tint at mid lightness,
- * nearly untinted near white and black.
+ * Default `--neutral_chroma`: the peak chroma of the shade and text scales,
+ * reached at stop 50 and falling to nearly none toward stops 00 and 100.
  */
 export const NEUTRAL_CHROMA: Readonly<Record<ColorScheme, number>> = {
 	light: 0.024,
@@ -170,36 +161,26 @@ export const NEUTRAL_CHROMA: Readonly<Record<ColorScheme, number>> = {
 };
 
 /**
- * The ground's own chroma (`--shade_chroma_00`), added to the near-ground
- * stops of the shade ramp by `neutral_ground_chroma_weight`. The chroma shape is 0 at the
- * endpoints, so without it the page ground is untinted whatever
- * `neutral_chroma` says; a theme whose identity is a tinted page (paper, a
- * lit night) sets it. 0 keeps the default ground neutral. The knob is the
- * tint requested: the stops render `shade_ground_chroma`, the request held
- * to sRGB at the ground's lightness, so a tint past what the ground can carry
- * clamps rather than clipping.
+ * Default `--shade_chroma_00`, the tint requested for the page ground. The
+ * chroma curve is 0 at the ground, so `--neutral_chroma` can't tint it: a theme
+ * with a tinted page sets this. The stops render `shade_ground_chroma`, the
+ * request clamped to sRGB.
  */
 export const SHADE_CHROMA_00 = 0;
 
 /**
- * How far up the shade ramp the ground's chroma reaches, as a ramp position
- * (0 is the ground, 1 the far end): the tint is whole at `shade_00` and gone
- * by this stop. The near-ground stops are the surfaces raised off the page -
- * sidebars, fills, wells - and the shared chroma shape is near 0 there too, so
- * without the reach they read gray beside a tinted ground.
+ * How far up the shade ramp the ground's tint reaches, as a ramp position from
+ * 0 (the ground) to 1. The stops nearest the ground are the surfaces raised off
+ * the page, which have almost no chroma of their own and would read gray beside
+ * a tinted ground.
  */
 export const SHADE_GROUND_CHROMA_REACH = 0.5;
 
 /**
- * The share of `--shade_chroma_00` a neutral stop carries: 1 at the ground
- * (`shade_00`), easing quadratically to 0 at `SHADE_GROUND_CHROMA_REACH`, and
- * 0 for every text stop. Rounded to four places, so the emitted CSS
- * multiplier and the numeric twins use the same number. Shared by the
- * emitter, both numeric twins, and `gate_theme`.
- *
- * @param family - the neutral ramp
- * @param stop - the stop on it
- * @returns the weight, from 0 to 1
+ * The share of the ground's tint a neutral stop carries: 1 at `shade_00`,
+ * easing quadratically to 0 at `SHADE_GROUND_CHROMA_REACH`, and 0 for every
+ * text stop. Rounded to four places, so the emitted CSS and the numeric twin
+ * use the same number.
  */
 export const neutral_ground_chroma_weight = (
 	family: Exclude<RampFamily, 'palette'>,
@@ -212,37 +193,28 @@ export const neutral_ground_chroma_weight = (
 };
 
 /**
- * Worst-hue sRGB chroma slopes toward the two lightness ends, bounding every
- * derived chroma (`gamut_chroma`). Toward black the bound is exact: scaling a
- * color's light scales its OKLCH lightness and chroma together, so below its
- * gamut peak a hue's largest chroma is a fixed share of its lightness - 0.170
- * at the worst hue, near 199. Toward white the envelope is nearly linear,
- * from about 0.463 of the distance to white near L 1 to 0.51 at L 0.75. Each
- * slope is rounded down for a margin, and each term holds where it binds:
- * every hue holds at least `light_end * (1 - L)` for L above about 0.730, and
- * at least `dark_end * L` for L up to about 0.75, and the two cross near
- * L 0.731 - so the tent `min(light_end * (1 - L), dark_end * L)` is in gamut
- * at every lightness and hue. The crossover sits about 0.001 above where the
- * light term starts to hold, so raising `dark_end` moves it into the region
- * the light term doesn't cover - a `dark_end` past the dark envelope fails
- * the gamut property test in the dark band first.
+ * The slopes of the chroma bound `min(light_end * (1 - L), dark_end * L)`, which
+ * is inside sRGB at every lightness and hue. Each is the worst hue's slope
+ * toward that end, rounded down: 0.170 of the lightness toward black, and about
+ * 0.462 of the distance to white. The margin is thin: past those figures
+ * some hue clips.
  */
 export const GAMUT_CHROMA_SLOPES: Readonly<{ light_end: number; dark_end: number }> = {
+	// the terms cross near L 0.731, and the light one is only safe above about
+	// 0.730. Raising `dark_end` moves the crossing down toward that, and past 0.170
+	// colors clip all through the dark side
 	light_end: 0.46,
 	dark_end: 0.169
 };
 
 /**
- * The chroma every hue holds inside sRGB at a lightness, by
- * `GAMUT_CHROMA_SLOPES`. Being a function of lightness alone, it follows any
- * ramp and any hue a theme sets, so the palette stops and the ground tint
- * clamp to it in CSS with nothing to recompute per theme. The cost is
- * uniformity: a hue with more headroom (blue, purple) isn't given it, which
- * keeps the letters interchangeable and leaves vividness to `--chroma_scale`.
+ * A chroma every hue holds inside sRGB at a lightness, by `GAMUT_CHROMA_SLOPES`:
+ * a safe bound, not the largest. It depends on lightness alone, so the CSS can
+ * clamp to it whatever hue a theme sets. A hue with more headroom isn't given it,
+ * which keeps the palette letters interchangeable.
  *
- * @param lightness - an OKLCH lightness
- * @returns the largest safe chroma - negative, like the CSS, for a lightness
- * outside 0..1, which the color clamp then handles as the browser does
+ * @returns negative for a lightness outside 0 to 1, like the CSS;
+ *   `clamp_oklch` then takes it to 0 as the browser does
  */
 export const gamut_chroma = (lightness: number): number =>
 	Math.min(
@@ -251,42 +223,36 @@ export const gamut_chroma = (lightness: number): number =>
 	);
 
 /**
- * The ground tint a ground can carry: the requested `--shade_chroma_00`,
- * held to sRGB at the ground's lightness by `gamut_chroma`. The numeric twin
- * of `render_shade_ground_chroma_css`, which the near-ground shade stops read
- * in place of the knob.
+ * The ground tint that renders: the requested `--shade_chroma_00`, clamped by
+ * `gamut_chroma`. The numeric twin of `render_shade_ground_chroma_css`.
  *
- * @param chroma_00 - the requested ground tint (`shade_chroma_00`)
- * @param lightness_00 - the effective ground's lightness (`_shade_lightness_00`)
- * @returns the tint, at most `chroma_00` - negative, like the CSS, for a
- * negative request or a ground lightness outside 0..1, which the color
- * clamp then handles as the browser does
+ * @param lightness_00 - the ground after contrast moves it
+ *   (`_shade_lightness_00`), not the `shade_lightness_00` knob
+ * @returns negative for a negative request or a lightness outside 0 to 1, as in
+ *   `gamut_chroma`
  */
 export const shade_ground_chroma = (chroma_00: number, lightness_00: number): number =>
 	Math.min(chroma_00, gamut_chroma(lightness_00));
 
-/**
- * The default of the `--contrast` knob: the theme's own ramps, unmoved.
- */
+/** Default `--contrast`: the ramps as the theme sets them, unmoved. */
 export const CONTRAST = 0;
 
 /**
- * The value the high-contrast modifier gives the `--contrast` knob, and the
- * value the `prefers-contrast: more` mapping gives the preference input
- * (`--_contrast_preference`), so the modifier and the OS preference render
- * the same derivation. Tuned against the floors the shipped themes hold under
- * it: body text at 12:1 and the control border at 3:1 against the ground.
+ * The `--contrast` value the high-contrast modifier sets. `style.css` hardcodes
+ * the same number for `prefers-contrast: more` (`--_contrast_preference`):
+ * change both. The modifier replaces a theme's own `--contrast`, while the OS
+ * preference only ever raises it (`effective_contrast`). Tuned so every
+ * shipped theme holds body text at 12:1 and the control border at 3:1 against
+ * the ground.
  */
 export const HIGH_CONTRAST = 0.5;
 
 /**
- * How far full contrast bends each neutral lightness curve: the effective
- * curve is `curve * (1 - CONTRAST_CURVE_BEND[family] * c)`. The text bend
- * pulls the text stops toward the contrast end. The shade bend is the
- * smaller one, so the near-ground surfaces keep close to the stretched
- * ground rather than moving toward the text on them - which would lower
- * body text on `shade_10` as contrast rises. The control border strengthens
- * on its own instead (`BORDER_CONTRAST_STOPS`).
+ * How far full contrast bends each neutral lightness curve
+ * (`contrast_lightness_curve`). The text bend pulls the text stops toward the
+ * contrast end. The shade bend moves the surfaces near the ground toward the text
+ * on them, so it is smaller: at the text's bend, body text on `shade_10` would
+ * lose contrast as the knob rises toward 1.
  */
 export const CONTRAST_CURVE_BEND: Readonly<Record<Exclude<RampFamily, 'palette'>, number>> = {
 	shade: 0.33,
@@ -294,13 +260,9 @@ export const CONTRAST_CURVE_BEND: Readonly<Record<Exclude<RampFamily, 'palette'>
 };
 
 /**
- * The ground lightness full contrast reaches, per scheme: the effective
- * ground (`--_shade_lightness_00`) moves the fraction `c` of the way from the
- * theme's own `--shade_lightness_00` to this end. The dark end stops short of
- * black, since the bottom of the lightness range carries almost no luminance.
- * The end is clamped to the ground (`contrast_ground_end`), so the stretch only
- * moves toward the scheme's extreme: a ground already past the end doesn't
- * move, though the shade and text curves still bend.
+ * The ground lightness full contrast reaches (`contrast_ground_end`). The dark
+ * end stops short of black, since the bottom of the lightness range carries
+ * almost no luminance.
  */
 export const CONTRAST_GROUND_END: Readonly<Record<ColorScheme, number>> = {
 	light: 1,
@@ -308,13 +270,12 @@ export const CONTRAST_GROUND_END: Readonly<Record<ColorScheme, number>> = {
 };
 
 /**
- * The ground end a scheme stretches toward, clamped to the ground: the larger
- * of `CONTRAST_GROUND_END.light` and the ground in light, the smaller of
- * `CONTRAST_GROUND_END.dark` and the ground in dark, so a ground already past
- * the end stays put. The numeric twin of `render_contrast_ground_end_css`.
+ * The lightness contrast moves a ground toward: `CONTRAST_GROUND_END`, or the
+ * ground itself when it is already past that end, so contrast never moves a
+ * ground back. The numeric twin of `render_contrast_ground_end_css`.
  *
- * @param scheme - the scheme whose end applies - a stanced theme's stance
- * @param lightness_00 - the ground's lightness (`shade_lightness_00`)
+ * @param scheme - a single-scheme theme's own scheme, else the one being rendered
+ * @param lightness_00 - the `shade_lightness_00` knob
  */
 export const contrast_ground_end = (scheme: ColorScheme, lightness_00: number): number =>
 	scheme === 'light'
@@ -323,30 +284,20 @@ export const contrast_ground_end = (scheme: ColorScheme, lightness_00: number): 
 
 /**
  * The effective contrast: the larger of the theme's `--contrast` and the OS
- * preference input, so a theme can author a baseline the OS raises but never
- * lowers. The numeric twin of `render_contrast_css`.
- *
- * @param contrast - the `--contrast` knob
- * @param preference - the `--_contrast_preference` input, 0 unless the OS asks
+ * preference input (`--_contrast_preference`), so a theme can author a baseline
+ * the OS raises but never lowers. The numeric twin of `render_contrast_css`.
  */
 export const effective_contrast = (contrast: number, preference: number): number =>
 	Math.max(contrast, preference);
 
 /**
- * The lightness knobs a ramp renders at an effective contrast `c`: the shade
- * ground moves the fraction `c` of the way to its end (`contrast_ground_end`,
- * which never lies behind the ground), and the
- * shade and text curves bend by their `CONTRAST_CURVE_BEND`; the palette is
- * untouched, as are the text endpoints and the shade's far end. At `c = 0`
- * every knob comes back exactly as given. The numeric twin of the
- * `--_shade_lightness_00`, `--_shade_lightness_curve`, and
- * `--_text_lightness_curve` intermediates.
+ * The lightness knobs a ramp renders through at an effective contrast. The
+ * shade ground moves toward `contrast_ground_end`, and the shade and text curves
+ * bend by `CONTRAST_CURVE_BEND`. The palette's knobs, the text endpoints, and
+ * the shade's far end don't move. At 0 every knob comes back exactly as given.
  *
- * @param family - the ramp family
- * @param knobs - the family's knobs as the theme sets them
- * @param contrast - the effective contrast (`effective_contrast`)
- * @param scheme - the scheme, which picks the ground end
- * @returns the knobs the ramp's stops render through
+ * @param contrast - the effective contrast (`effective_contrast`), not the knob
+ * @param scheme - a single-scheme theme's own scheme, else the one being rendered
  */
 export const contrast_lightness_knobs = (
 	family: RampFamily,
@@ -369,8 +320,8 @@ export const contrast_lightness_knobs = (
 };
 
 /**
- * The effective ground lightness: `lightness_00` moved the fraction
- * `contrast` of the way to `end`. The numeric twin of
+ * The effective ground lightness: `lightness_00` moved the fraction `contrast`
+ * of the way to `end` (`contrast_ground_end`). The numeric twin of
  * `render_contrast_ground_lightness_css`.
  */
 export const contrast_ground_lightness = (
@@ -380,13 +331,8 @@ export const contrast_ground_lightness = (
 ): number => lightness_00 + (end - lightness_00) * contrast;
 
 /**
- * The effective shade or text curve: `curve` bent by the family's
- * `CONTRAST_CURVE_BEND` at `contrast`. The numeric twin of
- * `render_contrast_curve_css`.
- *
- * @param family - the neutral ramp, which picks the bend
- * @param curve - the ramp's curve knob
- * @param contrast - the effective contrast (`effective_contrast`)
+ * The effective shade or text curve: the knob bent by `CONTRAST_CURVE_BEND` at
+ * an effective contrast. The numeric twin of `render_contrast_curve_css`.
  */
 export const contrast_lightness_curve = (
 	family: Exclude<RampFamily, 'palette'>,
@@ -399,7 +345,8 @@ export type FlooredRampFamily = Exclude<RampFamily, 'shade'>;
 
 /**
  * A ramp's contrast floor: the stop where its readable text starts, and the
- * WCAG ratios that stop holds. The stops past it hold more.
+ * WCAG ratios that stop holds. The stops past it hold at least the same, unless
+ * the floor passes the ramp's far end (`floored_ramp_lightness`).
  */
 export interface ContrastFloor {
 	/** The first stop the floor holds. */
@@ -416,19 +363,23 @@ export interface ContrastFloor {
 const CONTRAST_FLOOR_SLACK = 0.03;
 
 /**
- * The contrast floors, which make "this stop reads as text" hold for any
- * theme's ground and hues by construction: the floored stop renders the
- * stronger of its ramp lightness and `lightness_bound`, the lightness that
- * reads at the floor's ratio on the hardest surface the base styles paint.
- * Neutral text reads from stop 50 and colored text from 60. Colored text
- * also holds AA on a panel in a panel, and takes the lower ratio under high
- * contrast because the ratio costs chroma, which is what tells the hues apart.
+ * The contrast floors, which hold a stop readable as text across themes' grounds
+ * and hues: the floored stop renders the stronger of its ramp lightness and
+ * `lightness_bound`. The surfaces covered are the page, `code`'s `ink_05`, a
+ * panel's `ink_10`, and `shade_10`.
  *
- * A surface is the page, `code`'s `ink_05`, a panel's `ink_10`, or
- * `shade_10`. Not covered, so `gate_theme` still measures them: a chroma
- * multiplier above 1, which takes a hue's luminance outside `HUE_LUMINANCE`,
- * and a directly authored color stop. A theme's own `panel_fill` is outside
- * both the floors and the gates.
+ * Colored text takes a lower ratio than neutral text under high contrast
+ * because the ratio costs chroma, which is what tells the hues apart.
+ *
+ * Not covered, and left to `gate_theme`:
+ *
+ * - a ground near mid lightness, such as a light one at 0.6, where even black
+ *   (white in dark) falls short of a ratio
+ * - a chroma multiplier above 1, which takes a hue's luminance outside
+ *   `HUE_LUMINANCE`
+ * - a strong `--neutral_chroma`, which can take the text's tint out of sRGB: at
+ *   0.09 and a contrast of 0.5, some hues fall short
+ * - a color stop or `panel_fill` a theme authors directly
  */
 export const CONTRAST_FLOORS: Readonly<Record<FlooredRampFamily, Readonly<ContrastFloor>>> = {
 	text: { stop: '50', raised: 4.5, raised_high_contrast: 7, nested: null },
@@ -436,11 +387,11 @@ export const CONTRAST_FLOORS: Readonly<Record<FlooredRampFamily, Readonly<Contra
 };
 
 /**
- * The luminance of a color as a multiple of its OKLCH lightness cubed, over
- * every hue, at the steepest chroma the palette's clamp allows
- * (`GAMUT_CHROMA_SLOPES.dark_end` of the lightness). A gray's multiple is
- * exactly 1, and since scaling a color's light scales its lightness and
- * chroma together, the bounds don't depend on lightness.
+ * A color's luminance divided by the cube of its OKLCH lightness, as the range
+ * over every hue, at the steepest chroma the palette's clamp allows
+ * (`GAMUT_CHROMA_SLOPES.dark_end` of the lightness). A gray's is 1. The range is
+ * the same at every lightness, because scaling a color's light scales its
+ * lightness and its chroma by the same factor.
  */
 export const HUE_LUMINANCE: Readonly<{ min: number; max: number }> = { min: 0.9355, max: 1.0654 };
 
@@ -450,10 +401,7 @@ export const HUE_LUMINANCE: Readonly<{ min: number; max: number }> = { min: 0.93
  */
 const SURFACE_TINT_LUMINANCE = 0.39;
 
-/**
- * The alpha an overlay stop renders with, from 0 to 1: its `OVERLAY_ALPHAS`
- * byte over 255.
- */
+/** The alpha an overlay stop (`ink_10`, `paper_10`) renders with, from 0 to 1. */
 export const overlay_alpha = (stop: NumericScaleVariant): number =>
 	Number.parseInt(OVERLAY_ALPHAS[stop], 16) / 255;
 
@@ -461,13 +409,11 @@ export const overlay_alpha = (stop: NumericScaleVariant): number =>
 const SURFACE_WASH_ALPHA = overlay_alpha('10');
 
 /**
- * An `ink_10` wash over a gray. The wash composites the sRGB-encoded value
- * `v` toward black in light and white in dark at the overlay's alpha `a`,
- * `(1 - a) * v + a * ink`, so it's linear in `u = (v + 0.055) / 1.055`, as
- * `scale * u + offset` with `scale = 1 - a` and `offset = a * (ink + 0.055) /
- * 1.055`. Derived from the alpha `ink_10` renders with, so the floors hold
- * on the surface the gates measure. For a gray `u` is `lightness ** 1.25`
- * outside sRGB's linear segment (`SRGB_LINEAR_SEGMENT`).
+ * An `ink_10` overlay composited over a gray, as `scale * u + offset`. Here `u`
+ * is `(v + 0.055) / 1.055`, where `v` is the gray's sRGB-encoded value, and the
+ * result is the composited gray in the same form. Above the near-black segment
+ * (`SRGB_LINEAR_SEGMENT`), `u` is `lightness ** 1.25` and the luminance is
+ * `u ** 2.4`.
  */
 export const SURFACE_WASH: Readonly<
 	Record<ColorScheme, Readonly<{ scale: number; offset: number }>>
@@ -487,7 +433,7 @@ const SRGB_LINEAR_SEGMENT: Readonly<{ base: number; slope: number; end: number }
 	end: 0.0901
 };
 
-/** What the hardest surfaces derive from: the two shade stops under them. */
+/** The lightness and chroma of the two shade stops that `surface_luminance` reads. */
 export interface SurfaceInputs {
 	/** The page's lightness (`_shade_lightness_00`). */
 	lightness_00: number;
@@ -500,8 +446,10 @@ export interface SurfaceInputs {
 }
 
 /**
- * The chroma of `shade_10`, as its color stop composes it: the neutral's, plus
- * its share of the ground's tint.
+ * The chroma of `shade_10`: the neutral's, plus its share of the ground's tint.
+ *
+ * @param ground_chroma - the whole tint (`shade_ground_chroma`), weighted here,
+ *   unlike in `neutral_color_oklch`
  */
 export const shade_10_chroma = (
 	neutral_chroma: number,
@@ -513,17 +461,17 @@ export const shade_10_chroma = (
 const washed = (u: number, scheme: ColorScheme): number =>
 	u * SURFACE_WASH[scheme].scale + SURFACE_WASH[scheme].offset;
 
-// the luminance a surface's tint can take it to, at the worst hue
+// the most a surface's tint can scale its luminance by, at the worst hue: down in
+// light and up in dark
 const surface_tint = (lightness: number, chroma: number, scheme: ColorScheme): number =>
 	1 + ((scheme === 'light' ? -1 : 1) * SURFACE_TINT_LUMINANCE * chroma) / Math.max(0.01, lightness);
 
 /**
- * The relative luminance of the hardest single surface to read on, the
- * darkest in light and the lightest in dark, of `shade_10` and an `ink_10`
- * wash over the page. The numeric twin of `render_surface_luminance_css`.
+ * The relative luminance of the hardest single surface to read on, of
+ * `shade_10` and an `ink_10` wash over the page: the darkest in light, the
+ * lightest in dark. The numeric twin of `render_surface_luminance_css`.
  *
- * @param inputs - the shade stops the surfaces derive from
- * @param scheme - the scheme, which picks the direction - a stanced theme's stance
+ * @param scheme - a single-scheme theme's own scheme, else the one being rendered
  */
 export const surface_luminance = (inputs: SurfaceInputs, scheme: ColorScheme): number => {
 	const l00 = Math.max(0, inputs.lightness_00);
@@ -544,8 +492,8 @@ export const surface_luminance = (inputs: SurfaceInputs, scheme: ColorScheme): n
  * wash over the hardest single one, since a wash keeps surfaces in order. The
  * numeric twin of `render_nested_surface_luminance_css`.
  *
- * @param raised_luminance - the hardest single surface (`surface_luminance`)
- * @param scheme - the scheme, which picks the wash - a stanced theme's stance
+ * @param raised_luminance - from `surface_luminance`
+ * @param scheme - a single-scheme theme's own scheme, else the one being rendered
  */
 export const nested_surface_luminance = (raised_luminance: number, scheme: ColorScheme): number =>
 	washed(Math.max(0, raised_luminance) ** (1 / 2.4), scheme) ** 2.4;
@@ -575,17 +523,15 @@ const lightness_at_ratio = (
 		: Math.cbrt(Math.min(1, ((luminance + 0.05) * ratio - 0.05) / hue));
 
 /**
- * The lightness a family's floored stop has to reach: at most this in light,
- * at least this in dark. It reads at the family's `CONTRAST_FLOORS` ratios on
- * the hardest surfaces whatever the hue. The numeric twin of
- * `render_lightness_bound_css`.
+ * The lightness a family's floored stop has to reach, at most this in light and
+ * at least this in dark, to hold its `CONTRAST_FLOORS` ratios on the hardest
+ * surfaces at every hue. The numeric twin of `render_lightness_bound_css`.
  *
- * @param family - the floored ramp
- * @param raised_luminance - the hardest raised surface (`surface_luminance`)
- * @param nested_luminance - the hardest nested surface (`nested_surface_luminance`)
- * @param contrast - the effective contrast (`effective_contrast`)
+ * @param raised_luminance - from `surface_luminance`
+ * @param nested_luminance - from `nested_surface_luminance`
+ * @param contrast - the effective contrast (`effective_contrast`), not the knob
  * @param neutral_chroma - the `neutral_chroma` knob, which tints the text ramp
- * @param scheme - the scheme, which picks the direction - a stanced theme's stance
+ * @param scheme - a single-scheme theme's own scheme, else the one being rendered
  */
 export const lightness_bound = (
 	family: FlooredRampFamily,
@@ -614,16 +560,15 @@ export const lightness_bound = (
 };
 
 /**
- * A floored ramp's lightness at a stop: the plain ramp below the floor's
- * stop, the stronger of the ramp and `bound` at it, and the rest of the ramp
- * rescaled between that and its far end, so the steps stay in order. The
- * numeric twin of `render_floored_lightness_stop_css`.
+ * A floored ramp's lightness at a stop. Below the floor's stop it is the plain
+ * ramp, and at it the stronger of the ramp and `bound`. Past it the rest of the
+ * ramp is rescaled between that and its far end. The steps stay in order unless
+ * `bound` is past the far end, which reverses them.
+ * The numeric twin of `render_floored_lightness_stop_css`.
  *
- * @param family - the floored ramp
- * @param knobs - the knobs the ramp renders through (`contrast_lightness_knobs`)
- * @param stop - the stop on it
+ * @param knobs - after contrast (`contrast_lightness_knobs`)
  * @param bound - the family's `lightness_bound`
- * @param scheme - the scheme, which picks the direction - a stanced theme's stance
+ * @param scheme - a single-scheme theme's own scheme, else the one being rendered
  */
 export const floored_ramp_lightness = (
 	family: FlooredRampFamily,
@@ -664,20 +609,15 @@ export const render_shadow_tint_css = (tint: ShadowTint): string => {
 	return `oklch(${lightness} ${chroma} var(--hue_neutral))`;
 };
 
-/**
- * OKLCH lightness of the border color family (`--border_color_lightness`),
- * fitted from the HSL palette. Sits mid-ramp so borders read against both
- * the page background and fills.
- */
+/** Default `--border_color_lightness`, the OKLCH lightness of every `--border_color_NN` stop. */
 export const BORDER_COLOR_LIGHTNESS: Readonly<Record<ColorScheme, number>> = {
 	light: 0.345,
 	dark: 0.857
 };
 
 /**
- * The border family's chroma as a multiple of `--neutral_chroma` - borders
- * carry a stronger tint than surfaces so they read at low alpha. In CSS this
- * is `--border_color_chroma: calc(var(--neutral_chroma) * <multiple>)`.
+ * The border family's chroma as a multiple of `--neutral_chroma`. Borders carry
+ * a stronger tint than surfaces so it reads at low alpha.
  */
 export const BORDER_CHROMA_MULTIPLIER: Readonly<Record<ColorScheme, number>> = {
 	light: 2.6667,
@@ -685,10 +625,8 @@ export const BORDER_CHROMA_MULTIPLIER: Readonly<Record<ColorScheme, number>> = {
 };
 
 /**
- * Alpha (in %) of each border color stop. A perceptually-uniform curve -
- * small gaps at the low end, large at the high end - boosted at the low end
- * in dark mode where borders are less visible against dark backgrounds.
- * Stop 00 renders `transparent` and stop 100 opaque.
+ * The alpha of each border color stop, in percent. The schemes differ because
+ * borders are less visible against a dark ground.
  */
 export const BORDER_COLOR_ALPHAS: Readonly<
 	Record<ColorScheme, Readonly<Record<NumericScaleVariant, number>>>
@@ -726,13 +664,11 @@ export const BORDER_COLOR_ALPHAS: Readonly<
 };
 
 /**
- * The shade stops the default control border (`--border_color`) mixes
- * between: near `rest` at no contrast (`BORDER_CONTRAST_REST_SHARE` of the
- * way toward `reach`), moving to `reach` as the effective contrast rises
- * (`BORDER_CONTRAST_GAIN`). The shade bend stays small so the surfaces hold
- * near the ground under contrast, which leaves the border to strengthen on
- * its own - toward WCAG 1.4.11's 3:1 against the ground at `HIGH_CONTRAST`,
- * while borders at no contrast stay deliberately softer.
+ * The shade stops the default control border (`--border_color`) mixes between:
+ * near `rest` at no contrast, all `reach` from `HIGH_CONTRAST` up
+ * (`border_contrast_share`). The border strengthens on its own because the
+ * shade bend is kept small (`CONTRAST_CURVE_BEND`). At rest it is deliberately
+ * softer than WCAG 1.4.11's 3:1.
  */
 export const BORDER_CONTRAST_STOPS: Readonly<{
 	rest: NumericScaleVariant;
@@ -740,48 +676,34 @@ export const BORDER_CONTRAST_STOPS: Readonly<{
 }> = { rest: '30', reach: '50' };
 
 /**
- * The share of the `reach` stop in the default control border at no
- * contrast. The shade curve holds `rest` close to the ground so raised
- * surfaces stay calm, which alone leaves control borders a shade too soft;
- * this fixed share of `reach` puts them back at about 2:1 against the ground
- * at rest, still well under the 3:1 that contrast brings.
+ * The share of the `reach` stop in the default control border at no contrast.
+ * The `rest` stop alone sits too close to the ground: this share brings the
+ * border to about 2:1 against it.
  */
 export const BORDER_CONTRAST_REST_SHARE = 0.25;
 
 /**
- * How fast the default control border moves the rest of the way to its
- * `reach` stop: the share of `reach` in the mix is
- * `min(1, BORDER_CONTRAST_REST_SHARE + BORDER_CONTRAST_GAIN * c)` at effective
- * contrast `c`. The gain is derived so the share reaches 1 at `HIGH_CONTRAST`
- * exactly: the high-contrast border is the `reach` stop itself, which every
- * shipped theme that keeps the default border clears 3:1 against the ground
- * with margin to spare, and a control on the first raised surface
- * (`shade_10`) clears it too, in both schemes.
+ * How fast the share of `reach` rises with the effective contrast, derived so it
+ * gets to 1 at `HIGH_CONTRAST` exactly.
  */
 const BORDER_CONTRAST_GAIN = (1 - BORDER_CONTRAST_REST_SHARE) / HIGH_CONTRAST;
 
 /**
- * The share of the `reach` stop in the default control border at an
- * effective contrast, from 0 to 1. The numeric twin of the percentage in
+ * The share of the `reach` stop in the default control border at an effective
+ * contrast, from 0 to 1. The numeric twin of the percentage in
  * `render_border_color_css`.
- *
- * @param contrast - the effective contrast (`effective_contrast`)
  */
 export const border_contrast_share = (contrast: number): number =>
 	Math.min(1, Math.max(0, BORDER_CONTRAST_REST_SHARE + BORDER_CONTRAST_GAIN * contrast));
 
 /**
- * Renders the default of the control border role (`--border_color`): the
- * `rest` shade stop mixed in oklab toward the `reach` stop by
- * `border_contrast_share` of the effective contrast - the rest share of
- * `reach` at no contrast, all of it from `HIGH_CONTRAST` up.
+ * Renders the default value of `--border_color`, the control border: the
+ * `BORDER_CONTRAST_STOPS` mixed in oklab by `border_contrast_share`.
  */
 export const render_border_color_css = (): string =>
 	`color-mix(in oklab, var(--shade_${BORDER_CONTRAST_STOPS.rest}), var(--shade_${BORDER_CONTRAST_STOPS.reach}) clamp(0%, calc(${BORDER_CONTRAST_REST_SHARE * 100}% + var(--${CONTRAST_NAME}) * ${BORDER_CONTRAST_GAIN * 100}%), 100%))`;
 
-/**
- * Computes the default OKLCH color of the border family (without alpha).
- */
+/** The default OKLCH color of the border family, without alpha. */
 export const border_color_oklch = (scheme: ColorScheme): Oklch => [
 	BORDER_COLOR_LIGHTNESS[scheme],
 	NEUTRAL_CHROMA[scheme] * BORDER_CHROMA_MULTIPLIER[scheme],
@@ -789,7 +711,11 @@ export const border_color_oklch = (scheme: ColorScheme): Oklch => [
 ];
 
 /**
- * Evaluates a lightness ramp at a stop.
+ * A ramp's lightness at a stop, before any contrast floor. For the lightness a
+ * palette or text stop renders at, use `floored_ramp_lightness`. The numeric twin
+ * of `render_lightness_stop_css`.
+ *
+ * @param knobs - after contrast (`contrast_lightness_knobs`)
  */
 export const ramp_lightness = (knobs: LightnessRampKnobs, stop: NumericScaleVariant): number => {
 	const t = ramp_stop_t(stop);
@@ -797,10 +723,9 @@ export const ramp_lightness = (knobs: LightnessRampKnobs, stop: NumericScaleVari
 };
 
 /**
- * Evaluates the normalized chroma shape `pow(4t(1-t), curve)` at a stop -
- * 0 at the endpoints, 1 at the midpoint. The endpoint/midpoint guards mirror
- * `render_chroma_shape_css`'s exact-literal short-circuits, keeping the twins
- * total for any curve (JS would otherwise yield `0 ** 0 === 1`).
+ * The normalized chroma shape `pow(4t(1-t), curve)` at a stop: exactly 0 at the
+ * endpoints and 1 at the midpoint for any curve, 0 included. The numeric twin of
+ * `render_chroma_shape_css`.
  */
 export const ramp_chroma_shape = (stop: NumericScaleVariant, curve: number): number => {
 	const t = ramp_stop_t(stop);
@@ -811,10 +736,9 @@ export const ramp_chroma_shape = (stop: NumericScaleVariant, curve: number): num
 };
 
 /**
- * Evaluates the palette chroma ramp at a stop: the knob curve clamped to the
- * chroma every hue holds at the stop's lightness (`gamut_chroma`). For the
- * defaults, pass `PALETTE_CHROMA_KNOBS[scheme]` and the stop's
- * `ramp_lightness`.
+ * The palette chroma at a stop: the knob curve clamped by `gamut_chroma`.
+ *
+ * @param lightness - the lightness the stop renders at, after its contrast floor
  */
 export const ramp_chroma = (
 	stop: NumericScaleVariant,
@@ -829,11 +753,8 @@ export const ramp_chroma = (
 	);
 
 /**
- * The palette chroma for a resolved chroma shape: the knob range at that
- * shape, clamped by `gamut_chroma` at the stop's lightness - the arithmetic
- * `ramp_chroma` and `ThemeResolver` share, the resolver supplying the shape
- * and lightness from a theme's resolved knobs. The numeric twin of
- * `render_chroma_stop_css`.
+ * `ramp_chroma` for an already resolved chroma shape (`ramp_chroma_shape`). The
+ * numeric twin of `render_chroma_stop_css`.
  */
 export const ramp_chroma_at_shape = (
 	shape: number,
@@ -843,12 +764,12 @@ export const ramp_chroma_at_shape = (
 ): number => Math.min(chroma_min + (chroma_max - chroma_min) * shape, gamut_chroma(lightness));
 
 /**
- * Combines resolved palette-ramp inputs into a color stop's OKLCH - the one
- * formula behind `--palette_X_NN` (`chroma * chroma_scale * slot multiplier`
- * at the ramp lightness) and `--<intent>_NN` (the same with no slot
- * multiplier), shared by the default twins below and `gate_theme`'s
- * theme-resolved gates so the two can't drift. Clamped as the browser clamps
- * the `oklch()` it renders.
+ * The OKLCH color of a palette stop (`--palette_X_NN`) or, with no slot
+ * multiplier, an intent stop (`--<intent>_NN`). Lightness and chroma are clamped
+ * as the browser clamps an `oklch()`, not to sRGB. The numeric twin of
+ * `render_ramp_color_css`.
+ *
+ * @param chroma - already clamped by `gamut_chroma` (`ramp_chroma`)
  */
 export const ramp_color_oklch = (
 	lightness: number,
@@ -859,11 +780,12 @@ export const ramp_color_oklch = (
 ): Oklch => clamp_oklch([lightness, chroma * chroma_scale * slot_chroma_scale, hue]);
 
 /**
- * Combines resolved neutral-scale inputs into a shade/text stop's OKLCH: the
- * peak `neutral_chroma` scaled by the shared chroma shape, plus the stop's
- * share of the ground's own chroma (`ground_chroma`, already weighted by
- * `neutral_ground_chroma_weight`; 0 past its reach and on text). The neutral twin
- * of `ramp_color_oklch`, shared with `gate_theme` for the same reason.
+ * The OKLCH color of a shade or text stop, clamped as in `ramp_color_oklch`. The
+ * numeric twin of `render_neutral_stop_css`.
+ *
+ * @param neutral_chroma - the `neutral_chroma` knob, the scale's peak
+ * @param ground_chroma - the stop's share of the ground's tint, already
+ *   weighted by `neutral_ground_chroma_weight`
  */
 export const neutral_color_oklch = (
 	lightness: number,
@@ -908,9 +830,7 @@ const default_floored_lightness = (
 	);
 };
 
-/**
- * Computes the default OKLCH color of a palette stop (`--palette_X_NN`).
- */
+/** The default theme's OKLCH color of a palette stop (`--palette_X_NN`). */
 export const palette_stop_oklch = (
 	letter: PaletteVariant,
 	stop: NumericScaleVariant,
@@ -926,9 +846,7 @@ export const palette_stop_oklch = (
 	);
 };
 
-/**
- * Computes the default OKLCH color of a shade stop (`--shade_NN`).
- */
+/** The default theme's OKLCH color of a shade stop (`--shade_NN`). */
 export const shade_stop_oklch = (stop: NumericScaleVariant, scheme: ColorScheme): Oklch => {
 	const knobs = contrast_lightness_knobs('shade', LIGHTNESS_KNOBS.shade[scheme], CONTRAST, scheme);
 	return neutral_color_oklch(
@@ -941,9 +859,7 @@ export const shade_stop_oklch = (stop: NumericScaleVariant, scheme: ColorScheme)
 	);
 };
 
-/**
- * Computes the default OKLCH color of a text stop (`--text_NN`).
- */
+/** The default theme's OKLCH color of a text stop (`--text_NN`). */
 export const text_stop_oklch = (stop: NumericScaleVariant, scheme: ColorScheme): Oklch =>
 	neutral_color_oklch(
 		default_floored_lightness('text', stop, scheme),
@@ -956,8 +872,9 @@ export const text_stop_oklch = (stop: NumericScaleVariant, scheme: ColorScheme):
 
 CSS emitters - the string twins of the numeric evaluators above. These render
 the pure-CSS `calc()`/`pow()`/`min()`/`oklch()` default values that
-`variables.ts` ships, pulling every literal (stop positions, shape constants,
-gamut slopes) from the same source the tests evaluate.
+`variables.ts` ships. The constants (gamut slopes, contrast floors) are shared
+with the evaluators, while some formula literals, like the exponents 1.25 and
+2.4, are written in both.
 
 */
 
@@ -970,11 +887,16 @@ Ramp intermediates - the derived variables between the knobs and the color
 stops: the lightness stops between a ramp's endpoints, the normalized chroma
 shape, and the gamut-clamped palette chroma and ground tint. They're
 plumbing, spelled with a leading underscore (`--_palette_lightness_30`) to
-mark them private: the `Theme` schema rejects the spelling, so a theme steers the ramps through
-their knobs and color stops, never by pinning an intermediate. The names
-here are the one place the spelling is built.
+mark them private: the `Theme` schema rejects the spelling, so a theme steers
+the ramps through their knobs and color stops, never by pinning an intermediate.
 
-The floor intermediates hold text readable on any ground (`CONTRAST_FLOORS`):
+The functions and constants below build the names, but library code in two files
+spells some by hand, so a rename has to change it too: `theme_resolver.ts` matches the
+lightness, palette chroma, and chroma shape stops, and `style.css` sets
+`--_contrast_preference`. Then regenerate with `gro gen`.
+
+The floor intermediates hold text readable across themes' grounds, within the
+limits `CONTRAST_FLOORS` lists:
 the hardest surfaces' luminance (`--_surface_luminance_raised`,
 `--_surface_luminance_nested`), then the lightness each text ramp's floored
 stop has to reach (`--_text_lightness_bound`, `--_palette_lightness_bound`).
@@ -991,11 +913,10 @@ mapping in `style.css`.
 */
 
 /**
- * The variable a lightness ramp stop renders through: the endpoint knob
- * itself at 00/100 (`palette_lightness_00`), else the private derived
- * intermediate (`_palette_lightness_30`). The shade ground is the exception:
- * its 00 stop is the contrast-adjusted intermediate `_shade_lightness_00`,
- * since the effective contrast moves it off the knob.
+ * The variable a lightness ramp stop renders through: the knob at the endpoints
+ * (`palette_lightness_00`), else a private intermediate
+ * (`_palette_lightness_30`). The shade ground is the exception, the
+ * intermediate `_shade_lightness_00`, since contrast moves it off the knob.
  */
 export const to_lightness_stop_name = (family: RampFamily, stop: NumericScaleVariant): string =>
 	(stop === '00' && family !== 'shade') || stop === '100'
@@ -1005,7 +926,7 @@ export const to_lightness_stop_name = (family: RampFamily, stop: NumericScaleVar
 /**
  * The variable a lightness ramp's curve renders through: the palette's knob
  * (`palette_lightness_curve`), or for the neutral ramps the contrast-bent
- * intermediate (`_shade_lightness_curve`, `_text_lightness_curve`).
+ * intermediate (`_shade_lightness_curve`).
  */
 export const to_lightness_curve_name = (family: RampFamily): string =>
 	family === 'palette' ? 'palette_lightness_curve' : `_${family}_lightness_curve`;
@@ -1014,11 +935,10 @@ export const to_lightness_curve_name = (family: RampFamily): string =>
 export const CONTRAST_NAME = '_contrast';
 
 /**
- * The private input the `prefers-contrast: more` mapping sets in
- * `fuz.preferences`, declared 0 in the defaults. The one private variable
- * that is an input rather than derived: the private spelling keeps a theme
- * from setting it (the `Theme` schema rejects it and the renderer drops it),
- * so a theme's `--contrast` can't silence the OS preference.
+ * The private input the `prefers-contrast: more` mapping in `style.css` sets,
+ * declared 0 in the defaults. It is the one private variable that isn't
+ * derived. Being private keeps a theme from setting it, so a theme can't
+ * silence the OS preference.
  */
 export const CONTRAST_PREFERENCE_NAME = '_contrast_preference';
 
@@ -1050,26 +970,29 @@ export const to_lightness_bound_name = (family: FlooredRampFamily): string =>
 	`_${family}_lightness_bound`;
 
 /**
- * A CSS `<number>` as a pattern source, stricter than what `Number()`
- * accepts - no hex, binary, `Infinity`, or empty string.
- *
- * @internal Shared by `variable.ts` and the theme modules - not stable API.
+ * A CSS `<number>` as an unanchored pattern source. Stricter than `Number()`: no
+ * hex, binary, `Infinity`, or empty string.
  */
 export const CSS_NUMBER_PATTERN = String.raw`[+-]?(?:\d*\.)?\d+(?:[eE][+-]?\d+)?`;
 
 /**
  * Formats a number for emitted CSS, rounded to six places so float noise
- * (`0.30000000000000004`) never reaches a stylesheet. The ramp emitters and
- * the `@property` initial values share it, so a number reads the same in both.
+ * (`0.30000000000000004`) never reaches a stylesheet.
  */
 export const format_ramp_number = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
 /**
- * Renders the derived default of an intermediate lightness ramp stop, e.g.
- * `--_palette_lightness_30: calc(var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) * pow(0.3, var(--palette_lightness_curve)))`.
- * Stops 00/100 have no derived form here. The neutral ramps read their
- * contrast intermediates (`to_lightness_stop_name`, `to_lightness_curve_name`)
- * in place of the shade ground and the curves.
+ * Renders the value of an intermediate lightness stop (`--_palette_lightness_30`),
+ * before any contrast floor. The CSS twin of `ramp_lightness`.
+ *
+ * Don't call it for stops 00 and 100. Nothing refuses them, but the shade ramp's
+ * 00 would refer to itself, and the others would only repeat their knob.
+ *
+ * @example
+ * ```ts
+ * render_lightness_stop_css('palette', '30');
+ * // => 'calc(var(--palette_lightness_00) + (var(--palette_lightness_100) - var(--palette_lightness_00)) * pow(0.3, var(--palette_lightness_curve)))'
+ * ```
  */
 export const render_lightness_stop_css = (
 	family: RampFamily,
@@ -1083,8 +1006,9 @@ export const render_lightness_stop_css = (
 };
 
 /**
- * Renders a scheme's slot of a floored ramp's intermediate stop, the CSS twin
- * of `floored_ramp_lightness`. Only the floor's own stop differs by scheme.
+ * Renders the value of a floored ramp's intermediate stop in a scheme. Only the
+ * floor's own stop differs by scheme. Not for stops 00 and 100, as in
+ * `render_lightness_stop_css`. The CSS twin of `floored_ramp_lightness`.
  */
 export const render_floored_lightness_stop_css = (
 	family: FlooredRampFamily,
@@ -1111,8 +1035,8 @@ const render_washed_css = (u: string, scheme: ColorScheme): string =>
 	)})`;
 
 /**
- * Renders a scheme's slot of the hardest single surface's luminance
- * (`--_surface_luminance_raised`). The CSS twin of `surface_luminance`.
+ * Renders the value of `--_surface_luminance_raised` in a scheme. The CSS twin of
+ * `surface_luminance`.
  */
 export const render_surface_luminance_css = (scheme: ColorScheme): string => {
 	const light = scheme === 'light';
@@ -1134,16 +1058,15 @@ export const render_surface_luminance_css = (scheme: ColorScheme): string => {
 };
 
 /**
- * Renders a scheme's slot of the hardest nested surface's luminance
- * (`--_surface_luminance_nested`). The CSS twin of `nested_surface_luminance`.
+ * Renders the value of `--_surface_luminance_nested` in a scheme. The CSS twin of
+ * `nested_surface_luminance`.
  */
 export const render_nested_surface_luminance_css = (scheme: ColorScheme): string =>
 	`pow(${render_washed_css(`pow(max(0, var(--${to_surface_luminance_name(false)})), 1 / 2.4)`, scheme)}, 2.4)`;
 
 /**
- * Renders a scheme's slot of a floored ramp's bound
- * (`--_text_lightness_bound`, `--_palette_lightness_bound`). The CSS twin of
- * `lightness_bound`.
+ * Renders the value of a floored ramp's bound (`--_text_lightness_bound`,
+ * `--_palette_lightness_bound`) in a scheme. The CSS twin of `lightness_bound`.
  */
 export const render_lightness_bound_css = (
 	family: FlooredRampFamily,
@@ -1177,44 +1100,29 @@ export const render_lightness_bound_css = (
 	return `pow(${hardest}, 1 / 3)`;
 };
 
-/**
- * Renders the default of the effective contrast (`--_contrast`): the larger
- * of the `--contrast` knob and the OS preference input. The CSS twin of
- * `effective_contrast`.
- */
+/** Renders the value of `--_contrast`. The CSS twin of `effective_contrast`. */
 export const render_contrast_css = (): string =>
 	`max(var(--contrast), var(--${CONTRAST_PREFERENCE_NAME}))`;
 
 /**
- * Renders a scheme's slot of the ground end (`--_contrast_ground_end`):
- * `CONTRAST_GROUND_END` clamped to the ground, `max()` in light and `min()` in
- * dark. The CSS twin of `contrast_ground_end`.
+ * Renders the value of `--_contrast_ground_end` in a scheme. The CSS twin of
+ * `contrast_ground_end`.
  */
 export const render_contrast_ground_end_css = (scheme: ColorScheme): string =>
 	`${scheme === 'light' ? 'max' : 'min'}(${CONTRAST_GROUND_END[scheme]}, var(--shade_lightness_00))`;
 
-/**
- * Renders the default of the effective ground lightness
- * (`--_shade_lightness_00`): the knob moved the effective contrast's fraction
- * of the way to the ground end. The CSS twin of `contrast_ground_lightness`.
- */
+/** Renders the value of `--_shade_lightness_00`. The CSS twin of `contrast_ground_lightness`. */
 export const render_contrast_ground_lightness_css = (): string =>
 	`calc(var(--shade_lightness_00) + (var(--${CONTRAST_GROUND_END_NAME}) - var(--shade_lightness_00)) * var(--${CONTRAST_NAME}))`;
 
 /**
- * Renders the default of a neutral ramp's effective curve
- * (`--_shade_lightness_curve`, `--_text_lightness_curve`): the knob bent by
- * the family's `CONTRAST_CURVE_BEND` at the effective contrast. The CSS twin
- * of `contrast_lightness_curve`.
+ * Renders the value of `--_shade_lightness_curve` or `--_text_lightness_curve`.
+ * The CSS twin of `contrast_lightness_curve`.
  */
 export const render_contrast_curve_css = (family: Exclude<RampFamily, 'palette'>): string =>
 	`calc(var(--${family}_lightness_curve) * (1 - ${CONTRAST_CURVE_BEND[family]} * var(--${CONTRAST_NAME})))`;
 
-/**
- * Renders the normalized chroma shape of a stop, shared by the palette chroma
- * ramp and the neutral scales: `pow(4t(1-t), --chroma_curve)`.
- * Exactly 0 at the endpoints and 1 at the midpoint.
- */
+/** Renders the value of `--_chroma_shape_NN`. The CSS twin of `ramp_chroma_shape`. */
 export const render_chroma_shape_css = (stop: NumericScaleVariant): string => {
 	const t = ramp_stop_t(stop);
 	// exact 0/1 at the endpoints and midpoint; format_ramp_number rounds the rest
@@ -1232,10 +1140,9 @@ const render_gamut_clamp_css = (request: string, lightness_name: string): string
 };
 
 /**
- * Renders the default of a palette chroma ramp stop (`--_palette_chroma_NN`):
- * the knob curve held to sRGB at the stop's own lightness, whatever hue and
- * ramp the theme sets. `--chroma_scale` multiplies outside this clamp, at the
- * color stops. The CSS twin of `ramp_chroma`.
+ * Renders the value of `--_palette_chroma_NN`, clamped at the stop's own lightness.
+ * `--chroma_scale` multiplies outside this clamp, at the color stops. The CSS
+ * twin of `ramp_chroma_at_shape`.
  */
 export const render_chroma_stop_css = (stop: NumericScaleVariant): string =>
 	render_gamut_clamp_css(
@@ -1244,16 +1151,11 @@ export const render_chroma_stop_css = (stop: NumericScaleVariant): string =>
 	);
 
 /**
- * Renders a color derived from the palette ramps at a stop for a hue slot -
- * the shared template behind palette stops and intent stops (`--accent_50`
- * renders with `var(--hue_accent)`). A letter's references are both built from
- * the slot name, so its hue (`--hue_X`) and chroma multiplier
- * (`--palette_X_chroma_scale`) stay paired in the emitted CSS by construction.
- * An intent has a hue alone: bound to a letter, it takes the letter's angle
- * and not its multiplier.
+ * Renders the value of a palette or intent color stop. An intent takes its hue
+ * alone: bound to a letter, it gets the letter's angle and not its chroma
+ * multiplier. The CSS twin of `ramp_color_oklch`.
  *
- * @param slot - a palette letter or intent name
- * @param alpha - optional CSS alpha (e.g. `40%`) appended inside the `oklch()`
+ * @param alpha - a CSS alpha with its unit (`40%`); opaque when omitted
  */
 export const render_ramp_color_css = (
 	slot: PaletteVariant | IntentVariant,
@@ -1270,8 +1172,8 @@ export const render_ramp_color_css = (
 
 /**
  * The default `--selection_color` in each scheme: the accent's ramp color at
- * `stop`, `alpha` (in %) opaque. Low stops, near the ground, so body text
- * keeps its contrast on it, which `gate_theme` measures.
+ * `stop`, with `alpha` in percent. Both are chosen so that body text keeps its
+ * contrast on the selection, which `gate_theme` measures.
  */
 export const SELECTION_COLOR: Readonly<
 	Record<ColorScheme, { stop: NumericScaleVariant; alpha: number }>
@@ -1280,18 +1182,16 @@ export const SELECTION_COLOR: Readonly<
 	dark: { stop: '40', alpha: 50 }
 };
 
-/** Renders the default `--selection_color` of a scheme (see `SELECTION_COLOR`). */
+/** Renders the default value of `--selection_color` in a scheme (see `SELECTION_COLOR`). */
 export const render_selection_color_css = (scheme: ColorScheme): string => {
 	const { stop, alpha } = SELECTION_COLOR[scheme];
 	return render_ramp_color_css('accent', stop, `${alpha}%`);
 };
 
 /**
- * Renders the derived default of a neutral (shade/text) stop. The neutral
- * rides the palette's chroma shape scaled by the `--neutral_chroma` peak;
- * the near-ground shade stops add their share of the ground's own tint,
- * `--_shade_ground_chroma` (see `neutral_ground_chroma_weight` and
- * `shade_ground_chroma`), since the shape is near 0 there.
+ * Renders the value of a shade or text color stop. The shade stops near the ground
+ * add their share of its tint (`neutral_ground_chroma_weight`). The CSS twin of
+ * `neutral_color_oklch`.
  */
 export const render_neutral_stop_css = (
 	family: Exclude<RampFamily, 'palette'>,
@@ -1308,21 +1208,13 @@ const render_ground_chroma_term = (weight: number): string => {
 	return ` + var(--${SHADE_GROUND_CHROMA_NAME}) * ${weight}`;
 };
 
-/**
- * Renders the default of the private ground tint (`--_shade_ground_chroma`):
- * `--shade_chroma_00` held to sRGB at the effective ground's lightness
- * (`--_shade_lightness_00`). The CSS twin of
- * `shade_ground_chroma`.
- */
+/** Renders the value of `--_shade_ground_chroma`. The CSS twin of `shade_ground_chroma`. */
 export const render_shade_ground_chroma_css = (): string =>
 	render_gamut_clamp_css('var(--shade_chroma_00)', to_lightness_stop_name('shade', '00'));
 
 /**
- * Renders the derived default of a border color stop (`--border_color_NN`):
- * the border family's color at the stop's alpha from `BORDER_COLOR_ALPHAS`.
- * The color part is scheme-agnostic - the flip lives in the referenced knobs
- * - so stops whose alpha matches across schemes render identically and
- * `variables.ts` declares them single-slot.
+ * Renders the value of a border color stop (`--border_color_NN`). Only the alpha
+ * depends on the scheme, so stops whose alphas match render identically in both.
  */
 export const render_border_color_stop_css = (
 	stop: NumericScaleVariant,

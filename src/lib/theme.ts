@@ -12,53 +12,43 @@ import {
  */
 export type ColorSchemePreference = ColorScheme | 'auto';
 
-/**
- * The color scheme settings in picker order, light to dark with `auto`
- * between. A mutable `Array` because pickers take their options as one.
- */
+/** The color scheme settings, in the order a picker shows them. */
 export const color_scheme_preferences: Array<ColorSchemePreference> = ['light', 'auto', 'dark'];
 
-/**
- * Reads a stored or submitted color scheme setting, so a value from storage
- * or a form needs no cast to be checked.
- *
- * @param value - any value
- * @returns `value` when it's one of `color_scheme_preferences`, otherwise `null`
- */
+/** Returns `value` when it's a color scheme setting, or `null` for anything else. */
 export const parse_color_scheme_preference = (value: unknown): ColorSchemePreference | null =>
 	color_scheme_preferences.find((preference) => preference === value) ?? null;
 
 /**
- * The fuz_css cascade layer order: defaults (variables + element styles) in
- * `fuz.base`, component libraries' overridable defaults in `fuz.components`,
- * OS user-preference mappings (`prefers-contrast`, `forced-colors`,
- * `prefers-reduced-motion`) in `fuz.preferences`, theme overrides in
- * `fuz.theme`, generated utility classes in `fuz.utilities`. Layer order
- * beats specificity and source order, so a component default beats the
- * reset, the preference mappings beat both (a component can't erase a
- * forced-colors focus ring), theme overrides beat those, utility classes
- * beat all of them, and consumers' unlayered styles beat everything.
+ * Declares the fuz_css cascade layers. Each beats the ones before it, whatever
+ * the specificity or source order:
  *
- * fuz_css ships nothing in `fuz.components`. It's for a component's default
- * that a class on it should override: written unlayered, even at zero
- * specificity, it would beat `fuz.utilities`. A layer's place is fixed where
- * its name first appears, so a component stylesheet using it starts with
- * this statement; every fuz_css sheet does, so the order holds whichever
- * loads first.
+ * - `fuz.base`: variable defaults and element styles
+ * - `fuz.components`: a component library's defaults that a class on the
+ *   component should override. fuz_css ships none.
+ * - `fuz.preferences`: OS preference mappings (`prefers-contrast`,
+ *   `forced-colors`, `prefers-reduced-motion`), above components so that none
+ *   can erase a forced-colors focus ring
+ * - `fuz.theme`: theme overrides
+ * - `fuz.utilities`: generated utility classes
  *
- * Two deliberate exceptions, both `!important` declarations in a layer, which
- * outrank every later layer and unlayered styles: the `prefers-reduced-motion`
- * mapping (a theme's durations must not re-enable motion the user turned off)
- * and `[hidden]`.
+ * Unlayered styles beat every layer, so a component default written unlayered
+ * can't be overridden by a utility class, even at zero specificity. Two
+ * `!important` declarations beat later layers and unlayered styles: `[hidden]`,
+ * and the `prefers-reduced-motion` mapping, so a theme's durations can't re-enable
+ * motion the user turned off.
+ *
+ * Start a stylesheet that uses one of these layers with this statement, so the
+ * order holds whichever sheet loads first.
  */
 export const FUZ_LAYER_ORDER_STATEMENT =
 	'@layer fuz.base, fuz.components, fuz.preferences, fuz.theme, fuz.utilities;';
 
 /**
- * The root selectors that put a page in each color scheme: `explicit` names
- * the scheme with a class on the root element (fuz_ui's theme state sets one),
- * and `preferred` holds while the root names neither scheme, so the page
- * follows the OS preference without JS.
+ * The root selectors that put a page in each color scheme. `explicit` matches
+ * a root with the scheme's class. `preferred` matches a root without the other
+ * scheme's class, and belongs inside a `prefers-color-scheme` query, where it
+ * makes a root with neither class follow the OS without JS.
  */
 export const COLOR_SCHEME_ROOTS = {
 	dark: { explicit: ':root.dark', preferred: ':root:not(.light)' },
@@ -67,15 +57,12 @@ export const COLOR_SCHEME_ROOTS = {
 
 /**
  * Renders a color scheme's rules twice: once under the scheme's root class,
- * and once inside `@media (prefers-color-scheme: …)` for a root that names
- * no scheme. Both renderings carry the same declarations, so which one
- * applies changes nothing.
+ * and once inside `@media (prefers-color-scheme: …)` for a root without the
+ * other scheme's class. Both can match at once, so `to_rules` must return the
+ * same declarations for each.
  *
- * @param scheme - the color scheme the rules belong to
- * @param to_rules - renders the rules given which root selector applies
- * @param media - an outer media condition to combine with the preference
- *   (`(width >= 48rem)`), or null
- * @returns the CSS, with `media` (when given) wrapping both renderings
+ * @param to_rules - called once per rendering, with its root selector
+ * @param media - an outer media condition for both renderings, like `(width >= 48rem)`
  */
 export const render_color_scheme_rules = (
 	scheme: ColorScheme,
@@ -93,9 +80,10 @@ export const render_color_scheme_rules = (
 
 /**
  * The selectors that put a section of a page in a color scheme: the root's
- * scheme classes on any other element. The section re-resolves every
- * scheme-dependent variable (`render_scheme_section_css`), so it renders as a
- * page in that scheme does, whatever the page around it is.
+ * scheme classes on any other element. The stylesheet re-declares only its
+ * scheme-dependent variables on a section (`render_scheme_section_css`), which
+ * inherits the rest from the page. A theme's own variables render there too,
+ * scheme-dependent or not.
  */
 export const COLOR_SCHEME_SECTIONS: Readonly<Record<ColorScheme, string>> = {
 	dark: '.dark:not(:root)',
@@ -113,41 +101,41 @@ const indent_css = (css: string): string => css.replace(/^(?=.)/gm, '\t');
 export const FUZ_BAKED_THEME_LAYER = 'fuz.theme.baked';
 
 /**
- * Data derived from a theme rather than authored in it: what a theme's stance
- * implies, computed by `resolve_theme_stance` and `compile_theme`
- * (`theme_compile.ts`) and carried beside the theme in a `ResolvedTheme`.
- * Never part of a `Theme`, so a persisted or shared theme can't carry stale
- * derived values - it's recomputed from the theme wherever the theme renders,
- * and never validated.
+ * What a theme's stance implies, computed by `resolve_theme_stance` or
+ * `compile_theme` rather than authored. It travels beside the `Theme` in a
+ * `ResolvedTheme` and never inside it, so a persisted theme can't carry stale
+ * derived values.
  */
 export interface ThemeDerived {
 	/**
-	 * The stance mirror: the scheme-adaptive variables re-slotted (the
-	 * defaults' twin at runtime, the configured set at build time) into the
-	 * `base` position with the stanced scheme's value, so a single-scheme
-	 * theme's one appearance holds in both color schemes. Rendered first and
-	 * only under a stance, skipping any name the theme's variables set.
+	 * The scheme-adaptive variables with the stanced scheme's value in the
+	 * `base` slot, so a single-scheme theme looks the same in both color
+	 * schemes. It renders only under a stance, before the theme's variables and
+	 * without any name they set.
 	 */
 	scheme_mirror?: Array<StyleVariable>;
 }
 
 /**
- * A theme with its derived data beside it, ready to render:
- * `render_theme_style(resolved)`. The theme is wrapped rather than extended,
- * so serializing `theme` can't leak the derived data into what's persisted.
+ * A theme with its derived data beside it, for `render_theme_style`. Persist
+ * its `theme` alone.
  */
 export interface ResolvedTheme extends ThemeDerived {
 	theme: Theme;
 }
 
-/** The options of `render_theme_style` and `render_style_variables`. */
 export interface RenderStyleVariablesOptions {
+	/**
+	 * Whether to add each variable's `summary` as a CSS comment after its
+	 * declaration.
+	 * @default false
+	 */
 	comments?: boolean;
 	/**
-	 * The cascade layer wrapping the rendered variables. Theme overrides
-	 * default to `fuz.theme` so they beat the `fuz.base` defaults by layer
-	 * order; pass `null` to render unlayered. A value that isn't a dotted
-	 * layer name (`fuz.theme.baked`) falls back to the default.
+	 * The cascade layer to wrap the variables in, or `null` to render them
+	 * unlayered. A value that isn't a dotted layer name (`fuz.theme.baked`)
+	 * falls back to the default.
+	 * @default 'fuz.theme'
 	 */
 	layer?: string | null;
 	/**
@@ -160,19 +148,16 @@ export interface RenderStyleVariablesOptions {
 }
 
 /**
- * Reads the single-scheme stance a theme's `scheme` names, or `null` for a
- * dual-scheme theme. Total over any value, so it reads unvalidated data too.
- *
- * @param scheme - a theme's `scheme`
+ * Reads a theme's `scheme`: the one scheme a single-scheme theme is made for, or
+ * `null` for any other value, which means a dual-scheme theme.
  */
 export const to_theme_stance = (scheme: unknown): ColorScheme | null =>
 	scheme === 'light' || scheme === 'dark' ? scheme : null;
 
 /**
- * Picks the value a single-scheme stance renders from a dual-slot shape: the
- * stanced scheme's slot, dark falling back to the `base` position. Shared
- * by `compose_themes` and the theme editor so the re-slot semantics can't
- * drift.
+ * The value a variable takes under a single-scheme stance. Dark falls back to
+ * `base`, and light reads `base` alone, so a dark-only variable has no value
+ * under a light stance.
  */
 export const pick_stance_slot = (
 	v: { base?: string; dark?: string } | undefined,
@@ -180,14 +165,9 @@ export const pick_stance_slot = (
 ): string | undefined => (stance === 'dark' ? (v?.dark ?? v?.base) : v?.base);
 
 /**
- * Overlays one variable onto the same-named variable beneath it, the merge
- * every theme composition shares: the overlay replaces wholesale, except that
- * a dark-only overlay keeps the base slot beneath it. A dark slot only
- * shadows in the dark scheme, so dropping the base slot would leave the
- * variable without its light-scheme value.
- *
- * @param existing - the variable being overlaid, if any
- * @param overlay - the variable that wins
+ * Overlays one variable onto the same-named variable beneath it. The overlay
+ * replaces it wholesale, except that a dark-only overlay keeps the base slot
+ * beneath it, so the variable doesn't lose its light-scheme value.
  */
 export const overlay_style_variable = (
 	existing: StyleVariable | undefined,
@@ -198,20 +178,18 @@ export const overlay_style_variable = (
 		: overlay;
 
 /**
- * Composes a base theme with overlay fragments by flatten + last-wins: later
- * variables replace same-named earlier ones wholesale, a dark-only overlay
- * keeping the base slot beneath it (see `overlay_style_variable`). Any
- * knob-only theme is already a valid fragment - `high_contrast_theme` is
- * the canonical overlay. This is the hand-flatten precursor to a
- * first-class `extends`, with the same merge semantics.
+ * Composes a base theme with overlays, such as `high_contrast_theme`. Later
+ * variables replace same-named earlier ones, as `overlay_style_variable` does.
  *
- * The base's `scheme` stance wins; when the base is single-scheme, each
- * overlay variable is re-slotted to the stanced scheme's value so a
- * dual-slot fragment can't leak the other scheme's appearance past the
- * stance. The result is a plain theme like its inputs - resolve it to render
- * a stance faithfully. The composed name appends the overlay names so
- * name-keyed pickers and renderers treat the composition as its own theme,
- * and the base's `summary` carries through.
+ * The base's `scheme` and `summary` carry through, and the overlays' are
+ * ignored. Over a single-scheme base, each overlay variable is reduced to the
+ * stanced scheme's value, so the other scheme's appearance can't leak in. The
+ * result is a plain `Theme`, so a single-scheme one still has to be resolved
+ * before rendering (see `render_theme_style`).
+ *
+ * The result has a name of its own, like `base (overlay_a, overlay_b)`, so
+ * pickers and renderers keyed by name don't confuse it with the base. With no
+ * overlays, the base itself is returned.
  */
 export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme => {
 	if (!overlays.length) return base;
@@ -243,42 +221,29 @@ export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme =>
 };
 
 /**
- * Renders a theme's variables as CSS, wrapped in the `fuz.theme` cascade
- * layer by default.
+ * Renders a theme's variables as CSS, in the `fuz.theme` cascade layer unless
+ * `options.layer` says otherwise. The result is an empty string when there's
+ * nothing to render. A single-scheme theme always renders at least its
+ * `color-scheme`.
  *
- * Renders exactly what the theme carries plus its derived data: the stance
- * mirror (under a stance only, minus any name the theme sets), then the
- * theme's variables. An empty theme renders nothing (inheriting the
- * `fuz.base` defaults) unless a `scheme` stance needs pinning. To render a
- * single-scheme theme faithfully, resolve it first and pass the result:
- * `render_theme_style(resolved)`, or `render_theme_style(compile_theme(theme))`.
+ * Resolve a single-scheme theme first, with `resolve_theme_stance` or
+ * `compile_theme`, and pass the result. A bare theme renders no mirror, so the
+ * variables it doesn't set still follow the page's scheme.
  *
- * The first argument is a `ResolvedTheme` when it's an object whose `theme`
- * is an object (a parsed `Theme` can't carry a `theme` key), and then its
- * `scheme_mirror` is the mirror, if it has one. Otherwise it's the theme, and
- * renders with no mirror. A theme composed after resolving keeps the resolved
- * mirror by replacing the theme in the resolved result, as a contrast modifier
- * renders over a resolved theme:
- * `render_theme_style({...resolved, theme: compose_themes(resolved.theme, overlay)})`.
+ * Internal `_`-prefixed names in `theme.variables` are dropped, and those in
+ * the `scheme_mirror` render. For a variable set that isn't a theme, like the
+ * full defaults, use `render_style_variables`.
  *
- * A theme can't set the internal ramp variables, so a `_`-prefixed name in
- * `theme.variables` is dropped - the schema rejects one, and this holds the
- * same line for a theme that skipped it. The derived `scheme_mirror`
- * carries internal names by design and renders them. To render a
- * variable set that isn't a theme, like the full defaults, use
- * `render_style_variables`.
+ * Safe on any JSON value, since a theme restored from storage may not have
+ * passed the schema. Malformed data doesn't throw. It's left out, and so is text
+ * that could escape its declaration (`css_containment.ts`).
  *
- * Total over any JSON value in either argument, because a theme restored
- * from storage reaches this without passing the schema: whatever isn't the
- * type declared is dropped instead of thrown on or coerced into the
- * stylesheet. A `variables` or `scheme_mirror` that isn't an array
- * renders as empty, an entry that isn't an object is skipped, a name or slot
- * that isn't a contained string drops its declaration, and a summary that
- * isn't one drops its comment (see `css_containment.ts`).
- *
- * @param theme - the theme to render, or a resolved theme carrying its mirror
- * @param options - see `RenderStyleVariablesOptions`
- * @returns the theme CSS, or an empty string when there's nothing to render
+ * @example
+ * ```ts
+ * render_theme_style(resolve_theme_stance(theme));
+ * // an overlay composed after resolving keeps the mirror
+ * render_theme_style({ ...resolved, theme: compose_themes(resolved.theme, overlay) });
+ * ```
  */
 export const render_theme_style = (
 	theme: Theme | ResolvedTheme,
@@ -286,16 +251,12 @@ export const render_theme_style = (
 ): string => render_theme(theme, options, to_section_schemes(options));
 
 /**
- * Renders a baked theme's own overlay: what `render_theme_style` renders,
- * unlayered, on the sections of `section_schemes` alone. The bundled
- * stylesheet declares its defaults only on the sections whose class is in
- * use, and an overlay on any other would make half a section of it.
+ * Renders a baked theme as `render_theme_style` does, but unlayered, on the root
+ * and the sections of `section_schemes`. Those must be the schemes whose
+ * sections the stylesheet declares its defaults on: an overlay on any other
+ * would make half a section of it.
  *
  * @internal
- *
- * @param theme - the baked theme with its mirror
- * @param section_schemes - the schemes whose sections the stylesheet declares
- * @returns the unlayered CSS, or an empty string when there's nothing to render
  */
 export const render_baked_theme_style = (
 	theme: ResolvedTheme,
@@ -309,6 +270,7 @@ const render_theme = (
 ): string => {
 	// read as unchecked data: only null and undefined throw on a property read
 	const first = (theme ?? {}) as Unchecked<ResolvedTheme>;
+	// a parsed `Theme` can't carry a `theme` key, so an object there marks a resolved one
 	const resolved =
 		typeof first.theme === 'object' && first.theme !== null && !Array.isArray(first.theme);
 	const { scheme, variables } = (resolved ? first.theme : (theme ?? {})) as Unchecked<Theme>;
@@ -326,16 +288,15 @@ const render_theme = (
 };
 
 /**
- * Renders a variable set as CSS the way `render_theme_style` renders a
- * theme's, for a set that isn't a theme: the internal ramp variables render
- * too, and nothing is mirrored or pinned. This is how `theme.css` renders the
- * full defaults, and how a project that baked a theme in at build time can
- * restore the defaults at runtime: `render_style_variables(default_variables)`.
- * Total over any JSON value, like `render_theme_style`.
+ * Renders a variable set that isn't a theme as CSS, internal ramp variables
+ * included, or an empty string when there's nothing to render. Safe on any
+ * JSON value, like `render_theme_style`.
  *
- * @param variables - the variables to render, in order
- * @param options - see `RenderStyleVariablesOptions`
- * @returns the CSS, or an empty string when there's nothing to render
+ * `render_style_variables(default_variables)` restores the defaults at runtime
+ * over a theme baked in at build time. A variable the defaults lack stays, and so
+ * does the `color-scheme` a single-scheme theme pins. The defaults also override
+ * the stylesheet's `prefers-contrast` mapping, so the page stops following that
+ * preference.
  */
 export const render_style_variables = (
 	variables: Array<StyleVariable>,
