@@ -1,11 +1,7 @@
 /**
- * CSS class resolution: a class name to the definition it renders, and a
- * definition's `composes` to the declarations it combines.
- *
- * `resolve_class_name` reads a name as `[modifier:]*base` and resolves the
- * base through the registry, then the interpreters. `resolve_composes` resolves
- * each `composes` entry the same way, so an entry can name anything a class
- * in markup can, except a modified class or a ruleset.
+ * Resolves a class name to its definition, and a definition's `composes` to the
+ * declarations it combines. `CssClassDefinitionComposition.composes` says what an entry
+ * can name.
  *
  * @internal
  *
@@ -29,8 +25,10 @@ import {
 	type ExtractedModifiers
 } from './css_literal.ts';
 
-// the pseudo-element modifiers whose names are also CSS properties, for
-// backing off when no property set is loaded
+/**
+ * The pseudo-element modifiers whose names are also CSS properties. It stands in for
+ * the property set when none is loaded.
+ */
 const PSEUDO_ELEMENT_PROPERTY_NAMES: ReadonlySet<string> = new Set(['cue', 'marker']);
 
 const NO_MODIFIERS: ExtractedModifiers = {
@@ -42,10 +40,13 @@ const NO_MODIFIERS: ExtractedModifiers = {
 
 const FAILED = Symbol('failed');
 
-// with `g`, `match` returns every match and no capture groups, and with `y`,
-// matching starts at the pattern's `lastIndex`, left over from the previous
-// class, so a pattern carrying either matches through a copy without them
 const unflagged_patterns: WeakMap<RegExp, RegExp> = new WeakMap();
+
+/**
+ * The pattern without its `g` and `y` flags. With `g`, `match` returns every match and
+ * no capture groups. With `y`, it starts at the pattern's `lastIndex`, left over from
+ * the previous class.
+ */
 const to_match_pattern = (pattern: RegExp): RegExp => {
 	if (!pattern.global && !pattern.sticky) return pattern;
 	let unflagged = unflagged_patterns.get(pattern);
@@ -57,8 +58,9 @@ const to_match_pattern = (pattern: RegExp): RegExp => {
 };
 
 /**
- * A class name resolved to its definition and the modifiers stripped from
- * it, or the diagnostics of why it didn't resolve.
+ * A class name's definition and modifiers, with any warnings from the interpreter that
+ * made it. For a name that didn't resolve, the diagnostics say why, and are empty when its
+ * modifiers are in order and nothing claims it.
  */
 export type ResolveClassNameResult =
 	| {
@@ -72,32 +74,33 @@ export type ResolveClassNameResult =
 	| {
 			ok: false;
 			diagnostics: Array<InterpreterDiagnostic>;
-			/** Whether the class failed the modifier grammar (misordered modifiers). */
+			/** Whether the modifiers are at fault, out of order or in conflict. */
 			malformed: boolean;
 	  };
 
-/**
- * What a class name resolves against: the registry, the interpreters, and the
- * property set the CSS-literal interpreter validates with.
- */
 export interface CssClassResolutionContext {
 	class_definitions: Record<string, CssClassDefinition | undefined>;
 	interpreters: Array<CssClassInterpreter>;
-	/** Valid CSS properties for literal validation, or null to skip validation. */
+	/**
+	 * The property names a CSS literal can use, or null to check only a name's shape
+	 * (`is_valid_css_property`).
+	 */
 	css_properties: Set<string> | null;
 }
 
 /**
- * Resolves a class name by the grammar `[modifier:]*base`, where the base is
- * a static definition or what an interpreter returns for it. Leading segments
- * are taken as modifiers greedily, backing off one at a time when the base
- * doesn't resolve, so a base that starts with a modifier's name - the
- * `marker` property in `marker:none` or `before:marker:none` - still
- * resolves. Modifiers in the wrong order fail outright, and so does an
- * interpreter's failure (a `{ok: false}` result, a throw, or an invalid
- * result), with no other reading of the name tried, so a class nothing claims
- * comes back with no diagnostics. Markup classes and `composes` entries
- * resolve alike.
+ * Resolves a class name to its definition and modifiers. A name is `[modifier:]*base`,
+ * and the base is in the registry, or an interpreter returns a definition for it. A name
+ * that's in the registry whole, colons included, resolves to that entry with no modifiers.
+ *
+ * All the leading segments that name a modifier are read as modifiers first. When the
+ * rest doesn't resolve, the last modifier is read as part of the base instead, and so
+ * on. That's how `marker:none` resolves, because `marker` is both a modifier and a
+ * property.
+ *
+ * An interpreter that fails ends the search. So do modifiers that are out of order or in
+ * conflict, unless the last one read is a pseudo-element whose name is also a property's,
+ * as in `before:marker:none`. That name is then tried as the property.
  */
 export const resolve_class_name = (
 	class_name: string,
@@ -130,8 +133,8 @@ export const resolve_class_name = (
 			if (!extracted.ok) {
 				// a pseudo-element's name can also be a property's (`marker` in
 				// `before:marker:none`), so back off once to read it as the base;
-				// otherwise the modifiers are in the wrong order, and backing off
-				// would only reread a modifier as part of the base
+				// otherwise the modifiers are out of order or in conflict, and backing
+				// off would only reread a modifier as part of the base
 				const segment = segments[k - 1]!;
 				if (
 					grammar_error ||
@@ -148,8 +151,8 @@ export const resolve_class_name = (
 		const base_class_name = k > 0 ? segments.slice(k).join(':') : class_name;
 		const base = resolve_base_class(base_class_name, ctx, attempt_diagnostics);
 		if (base === FAILED) {
-			// after backing off a pseudo-element's name, the name is misordered
-			// whichever reading fails, so the grammar error stands for it
+			// after backing off a pseudo-element's name, the modifiers are out of order
+			// or in conflict whichever reading fails, so the grammar error stands for it
 			return grammar_error
 				? { ok: false, diagnostics: [grammar_error], malformed: true }
 				: { ok: false, diagnostics: attempt_diagnostics, malformed: false };
@@ -169,10 +172,12 @@ export const resolve_class_name = (
 	return { ok: false, diagnostics: [], malformed: false };
 };
 
-// a base class name's static definition, the first interpreter's result for
-// it, `FAILED` after reporting an interpreter that failed it, or null when
-// nothing claims it. Only the warnings of the interpreter whose result is
-// used reach `diagnostics`
+/**
+ * The definition of a name without its modifiers, `FAILED` when an interpreter failed
+ * it, or null when nothing claims it.
+ *
+ * @mutates `diagnostics` - adds why it failed, and the warnings of the interpreter whose result is used
+ */
 const resolve_base_class = (
 	base_class_name: string,
 	ctx: CssClassResolutionContext,
@@ -254,31 +259,25 @@ const is_interpret_result = (value: unknown): value is CssClassInterpretResult =
 };
 
 /**
- * Result from resolving a `composes` array to combined declarations.
+ * Declarations combined into one string, which is empty when there are none, or the first
+ * error found.
  */
 export type ResolveComposesResult =
 	| { ok: true; declaration: string; warnings: Array<InterpreterDiagnostic> | null }
 	| { ok: false; error: InterpreterDiagnostic };
 
 /**
- * How deep `composes` may nest, counting the class being resolved's own
- * `composes` as the first level. An interpreter can return a definition
- * composing a class it interprets too (`y-1` composing `y-2`), a chain no
- * cycle check ends.
+ * How many levels deep `composes` may nest. The `composes` of the class being resolved is
+ * the first level. An interpreter can return a definition composing a class it interprets
+ * too (`y-1` composing `y-2`), a chain no cycle check ends.
  */
 export const COMPOSES_DEPTH_MAX = 16;
 
 /**
- * Resolves a class definition's declaration, handling `composes` composition.
+ * The declarations a definition renders: those of its `composes`, then its own. A
+ * ruleset gives an empty string.
  *
- * If the definition has a `composes` property, resolves those classes recursively
- * and combines with any explicit `declaration`. If no `composes`, returns the
- * explicit `declaration` directly.
- *
- * @param def - the class definition to resolve
- * @param class_name - the name of the class being resolved (for error messages)
- * @param ctx - what `composes` entries resolve against
- * @returns combined declaration or an error
+ * @param class_name - the name `def` is defined under, for diagnostics and cycle detection
  */
 export const resolve_class_definition = (
 	def: CssClassDefinition,
@@ -342,38 +341,29 @@ export const resolve_class_definition = (
 	return { ok: true, declaration: '', warnings: null };
 };
 
-/**
- * Options for `resolve_composes`: what entries resolve against, and the
- * recursion's state.
- */
+/** What `composes` entries resolve against, and the state that every level of nesting shares. */
 export interface ResolveComposesOptions extends CssClassResolutionContext {
 	/** The class being defined, named in diagnostics. */
 	class_name: string;
-	/** The classes currently being resolved, for cycle detection and the depth limit. */
+	/**
+	 * The classes being resolved, the outermost one included, for cycle detection and the
+	 * depth limit.
+	 */
 	resolution_stack: Set<string>;
 	/** Every class already resolved, for deduplication. */
 	visited: Set<string>;
 }
 
 /**
- * Resolves an array of class names to their combined CSS declarations.
+ * Combines the declarations of the classes in a `composes` array, in order, with nested
+ * `composes` followed. `CssClassDefinitionComposition.composes` says what an entry can name.
  *
- * Each entry resolves like a class in markup (`resolve_class_name`), so it
- * can name a static definition or a class an interpreter matches, CSS
- * literals included when the CSS-literal interpreter is configured. An entry
- * that resolves with modifiers or to a `ruleset` is an error, since neither
- * merges into one declaration block, and so is one nothing resolves.
- * Nested `composes` resolve recursively, up to `COMPOSES_DEPTH_MAX` levels.
+ * A class that was already reached is skipped. The skip is a warning when an earlier entry
+ * of the same array was the first to reach the class, as itself or through its own
+ * `composes`. It's silent when the class was reached before this array, as when two entries
+ * both compose it.
  *
- * Deduplication behavior:
- * - Diamond dependencies (class reached via different composition branches) are silently skipped
- * - Redundant listings (class already included by an earlier sibling in this array) emit a warning
- *
- * @param class_names - array of class names to resolve
- * @param options - what entries resolve against, and the recursion's state
- * @returns combined declarations or an error
- * @mutates `options.resolution_stack` - temporarily adds/removes names during recursion
- * @mutates `options.visited` - adds resolved class names for deduplication
+ * @mutates `options.visited` - adds the names resolved
  */
 export const resolve_composes = (
 	class_names: Array<string>,

@@ -1,10 +1,12 @@
 /**
- * CSS variable extraction utilities.
+ * Finds the CSS variables that a string references or declares, and the known name
+ * closest to a misspelled one.
  *
- * Provides shared helper functions for extracting CSS custom property references
- * from CSS strings, for the base-style index, the variable graph, generated
- * classes, and the Vite plugin's source scans, plus the similarity metric
- * behind a misspelled variable's suggested name.
+ * The `extract_` functions search text with a regex rather than parse it, so they work on
+ * any source code. They also read what's in comments, which `strip_css_comments` removes
+ * from CSS.
+ *
+ * This module imports no other one from the library, so any of them can import it.
  *
  * @internal
  *
@@ -13,38 +15,20 @@
 
 import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
 
-/**
- * Pattern for matching CSS variable references: `var(--name)` or `var(--name, fallback)`.
- * Captures the variable name without the `--` prefix.
- * Allows optional whitespace after the opening parenthesis per CSS spec.
- *
- * Examples:
- * - `var(--palette_a_50)` → captures `palette_a_50`
- * - `var(--font_size_md, 1.6rem)` → captures `font_size_md`
- * - `var( --spacing )` → captures `spacing`
- */
+/** Matches a `var()` reference up to the end of its name, which it captures without the `--`. */
 const CSS_VARIABLE_PATTERN = /var\(\s*--([a-zA-Z_][a-zA-Z0-9_-]*)/g;
 
 /**
- * Extracts CSS variable names from a CSS string.
+ * The names a string references with `var()`, without the `--`. The references in a
+ * fallback count too.
  *
- * Parses `var(--name)` patterns and returns the variable names
- * without the `--` prefix. Handles fallback values by extracting
- * only the primary variable reference.
- *
- * @param css - CSS string potentially containing `var(--*)` references
- * @returns set of variable names (without `--` prefix)
+ * Any name a `Theme` can set is read whole. Other names that the `variables` option accepts
+ * can be missed or cut short, such as `--Δx` and `--aé`. Some ways to write the reference are
+ * missed, such as `VAR(--a)` or a comment before the name.
  *
  * @example
  * ```ts
- * extract_css_variables('color: var(--text_color);')
- * // → Set { 'text_color' }
- *
- * extract_css_variables('background: var(--bg_1, var(--bg_2));')
- * // → Set { 'bg_1', 'bg_2' }
- *
- * extract_css_variables('padding: 1rem;')
- * // → Set {}
+ * extract_css_variables('color: var(--bg_1, var(--bg_2));') // => Set(2) { 'bg_1', 'bg_2' }
  * ```
  */
 export const extract_css_variables = (css: string): Set<string> => {
@@ -56,19 +40,14 @@ export const extract_css_variables = (css: string): Set<string> => {
 };
 
 /**
- * Pattern for `var(--name` references plus what follows the name: `)` for a
- * reference with no fallback, `,` for one with a fallback.
+ * Matches what `CSS_VARIABLE_PATTERN` does, and also captures the `,` or `)` after the
+ * name. A `,` means the reference has a fallback.
  */
 const CSS_VARIABLE_REFERENCE_PATTERN = /var\(\s*--([a-zA-Z_][a-zA-Z0-9_-]*)\s*([,)])?/g;
 
 /**
- * Extracts the CSS variables a string references with no fallback - the ones
- * that must be defined for the value to resolve. `var(--a, 1px)` can't
- * resolve to nothing, so `a` is left out, while the `b` in
- * `var(--a, var(--b))` is required.
- *
- * @param css - CSS string potentially containing `var(--*)` references
- * @returns set of variable names (without `--` prefix)
+ * The names a string references with no fallback, without the `--`. `var(--a, 1px)`
+ * requires nothing, and `var(--a, var(--b))` requires `b`, whether or not `a` is defined.
  */
 export const extract_required_css_variables = (css: string): Set<string> => {
 	const variables: Set<string> = new Set();
@@ -79,19 +58,14 @@ export const extract_required_css_variables = (css: string): Set<string> => {
 };
 
 /**
- * Pattern for a custom property declaration: `--name:` at the start of a
- * declaration - after a block's brace, a `;`, the `}` of a nested rule, or
- * whitespace - which a `var(--name` reference or a dashed ident in an at-rule
- * prelude never is.
+ * Matches a `--name:` at the start of the text, or after a `{`, a `}`, a `;`, or
+ * whitespace, and captures the name. The `}` is for a declaration after a nested rule. A
+ * name right after a parenthesis is a query, as in `@container style(--a: 1)`, and doesn't
+ * match.
  */
 const CSS_VARIABLE_DECLARATION_PATTERN = /(?:^|[{};\s])--([a-zA-Z_][a-zA-Z0-9_-]*)\s*:/g;
 
-/**
- * Extracts the custom properties a CSS string declares.
- *
- * @param css - CSS string potentially containing `--name: value` declarations
- * @returns set of variable names (without `--` prefix)
- */
+/** The custom properties a CSS string declares, at any depth, without the `--`. */
 export const extract_declared_css_variables = (css: string): Set<string> => {
 	const variables: Set<string> = new Set();
 	for (const match of css.matchAll(CSS_VARIABLE_DECLARATION_PATTERN)) {
@@ -101,21 +75,20 @@ export const extract_declared_css_variables = (css: string): Set<string> => {
 };
 
 /**
- * Whether `css` has an unquoted `url(` function token at `index` - not one
- * that ends a longer name (`myurl(`, `#url(`, `@url(`).
+ * Whether a `url(` starts at `index`, for a quoted or an unquoted url, and isn't the end of
+ * a longer name (`myurl(`, `#url(`, `@url(`).
  */
 const is_css_url_start = (css: string, index: number): boolean =>
 	css.slice(index, index + 4).toLowerCase() === 'url(' &&
 	(index === 0 || !/[-\w#@\u{80}-\u{10FFFF}]/u.test(css[index - 1]!));
 
 /**
- * Removes the comments from a CSS string, so text inside one isn't read as
- * CSS. Quoted strings and unquoted `url()` values are left intact - a `/*`
- * inside either is not a comment - and each comment becomes a space because a
- * comment separates tokens. For analysis, not for output.
+ * Replaces each comment in a CSS string with a space, which keeps the tokens on either side
+ * apart. A `/*` inside a quoted string or an
+ * unquoted `url()` isn't a comment, and stays.
  *
- * @param css - CSS string potentially containing comments
- * @returns the string without its comments, or `css` itself when it has none
+ * The result is for analysis, not for output, because the space can change what the CSS
+ * means: `.a` and `.b` with only a comment between them become a descendant selector.
  */
 export const strip_css_comments = (css: string): string => {
 	if (!css.includes('/*')) return css;
@@ -158,11 +131,8 @@ export const strip_css_comments = (css: string): string => {
 };
 
 /**
- * Computes normalized string similarity (0-1, where 1 = identical).
- *
- * Uses Levenshtein distance because variable names are long and follow
- * consistent naming patterns (e.g., "palette_a_50", "border_radius_md"), where
- * it detects single-character insertions and deletions well.
+ * How similar two strings are, from 0 to 1 for identical: 1 minus their Levenshtein
+ * distance divided by the longer one's length.
  */
 const string_similarity = (a: string, b: string): number => {
 	const max_len = Math.max(a.length, b.length);
@@ -171,24 +141,15 @@ const string_similarity = (a: string, b: string): number => {
 };
 
 /**
- * Minimum similarity threshold to consider a variable name a likely typo.
- *
- * Set to 0.85, a high bar, because:
- * - Variable names are long, so small edit distances are more significant
- * - Many variables share prefixes (palette_a_10, palette_a_20, etc.) so a lower
- *   threshold would suggest unrelated variables
- * - User-defined variables shouldn't trigger false "did you mean?" suggestions
+ * The similarity that a suggested name must exceed. At 0.85, the two names can be one edit
+ * apart when the longer one has at least 7 characters, and two edits apart from 14. A lower
+ * bar would take more of an app's own variables for typos.
  */
 const TYPO_SIMILARITY_THRESHOLD = 0.85;
 
 /**
- * Finds the name most similar to `name` among `names`, for a "did you mean"
- * suggestion on a misspelled variable. A leaf, so the variable graph and the
- * theme lint share one metric without importing each other.
- *
- * @param name - the misspelled name
- * @param names - the known names
- * @returns the most similar name, or null if none is similar enough
+ * The one of `names` most similar to a misspelled name, or null when none is close enough
+ * to suggest (`TYPO_SIMILARITY_THRESHOLD`). The first one wins a tie.
  */
 export const find_similar_variable_name = (
 	name: string,

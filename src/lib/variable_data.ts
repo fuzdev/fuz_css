@@ -1,15 +1,11 @@
 /**
- * The variable vocabulary: which variants each style-variable family has, and
- * the fitted values its ladder steps through.
+ * The variants of each family of style variables, and their default values. A list such
+ * as `space_variants` names a family's steps in order. The table beside it, such as
+ * `SPACE_SIZES`, holds their values without units, which `variables.ts` adds along with
+ * any `calc()`.
  *
- * Variant lists name the steps (`space_variants`, `numeric_scale_variants`);
- * the tables beside them hold what those steps are worth, keyed by variant and
- * unitless - the emitters in `variables.ts` add the unit and any `calc()`
- * wrapper, so one table serves both the CSS and anything that wants the
- * numbers. A step the CSS derives from a knob instead has no table entry: the
- * font sizes above `md` climb from `md` by `--type_scale_ratio`. Colors are
- * the exception: their values are derived rather than fitted per step, and
- * live in `ramps.ts`.
+ * A list with no table has its values in `variables.ts`, or for the color scales in
+ * `ramps.ts`, which derives them.
  *
  * @module
  */
@@ -79,19 +75,18 @@ export const numeric_scale_variants = [
 ] as const;
 
 /**
- * Numeric scale with min/max extremes for scales that need untinted endpoints.
- * Used by text and shade scales where min/max represent pure black/white values.
+ * The numeric scale with untinted ends for the text and shade scales. `min` is on the
+ * background's side, so it's white in the light scheme and black in the dark one, and
+ * `max` is the reverse.
  */
 export const numeric_scale_with_extremes = ['min', ...numeric_scale_variants, 'max'] as const;
 
 export const text_variants = numeric_scale_variants;
 
-/** Full text scale including min/max extremes for knockout text. */
 export const text_scale_variants = numeric_scale_with_extremes;
 
 export const shade_variants = numeric_scale_variants;
 
-/** Full shade scale including min/max extremes for untinted surfaces. */
 export const shade_scale_variants = numeric_scale_with_extremes;
 
 export type SpaceVariant = ArrayElement<typeof space_variants>;
@@ -201,9 +196,10 @@ export type ShadowSizeVariant = ArrayElement<typeof shadow_size_variants>;
 export const shadow_size_variants = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
 
 /**
- * Shadow geometry per size in px. The directional variants sign the offset,
- * and the inset pair signs it the other way, so `top` always names the lit
- * edge; see `shadow_variant_prefixes` for the six shapes each size emits.
+ * Shadow geometry per size, in px. Each size has the six shapes of
+ * `shadow_variant_prefixes`, and only the directional ones use `offset`. `top` and
+ * `bottom` name the edge where the shadow shows, for the inset shapes too, so an inset
+ * shape's offset has the opposite sign.
  */
 export const SHADOW_GEOMETRY: Readonly<
 	Record<ShadowSizeVariant, Readonly<{ offset: number; blur: number; spread: number }>>
@@ -221,10 +217,7 @@ export const shadow_semantic_values = ['umbra', 'highlight', 'glow', 'shroud'] a
 export type IconSizeVariant = ArrayElement<typeof icon_size_variants>;
 export const icon_size_variants = ['xs', 'sm', 'md', 'lg', 'xl', 'xl2', 'xl3'] as const;
 
-/**
- * Icon sizes in px, stepping up by roughly the golden ratio and rounded to the
- * nearest pixel. Deliberately insensitive to font size, hence px rather than rem.
- */
+/** Icon sizes in px rather than rem, so that they don't follow the font size. */
 export const ICON_SIZES: Readonly<Record<IconSizeVariant, number>> = {
 	xs: 18,
 	sm: 32,
@@ -248,13 +241,9 @@ export type IntentVariant = ArrayElement<typeof intent_variants>;
 export const intent_variants = ['accent', 'positive', 'negative', 'caution', 'info'] as const;
 
 /**
- * The palette letter each intent hue binds by default: the `--hue_<intent>`
- * knobs default to `var(--hue_<letter>)`, so an intent follows its letter
- * until a theme rebinds it. The neutral binds like an intent
- * (`--hue_neutral`) despite being absent from `intent_variants`. It is the
- * one source of these defaults: `default_variables` renders them, and the
- * resolver, the lint, and `format_palette_gloss` read them. If two intents
- * ever share a letter, the gloss names the first.
+ * The palette letter each intent hue binds by default. The `--hue_<intent>` knobs
+ * default to `var(--hue_<letter>)`, so an intent follows its letter's hue until a theme
+ * rebinds it. The neutral binds the same way, though it isn't in `intent_variants`.
  */
 export const intent_hue_defaults: Readonly<Record<IntentVariant | 'neutral', PaletteVariant>> = {
 	accent: 'a',
@@ -288,18 +277,15 @@ export const tone_class_scale = (name: ToneClassName): string =>
 	name.startsWith('intent_') ? name.slice('intent_'.length) : name;
 
 /**
- * Every `--tone_NN` stop a component reads, which is what a tone is: the
- * stops of the scale a tone class puts in effect, where the element picks
- * the stop rather than the author. A button reads 60 (fill, border, ring)
- * and 70 (label), a chip 10 (fill) and 60 (label), and an intent's text 60.
- * Each component's tone rules set only the stops it reads.
+ * The stops that components read as `--tone_NN`. The author picks the scale with a tone
+ * class, and the element picks the stops. A button reads 60 (fill, border, ring) and 70
+ * (label), a chip 10 (fill) and 60 (label), and an intent's text 60.
  */
 export const tone_stops = ['10', '60', '70'] as const satisfies ReadonlyArray<NumericScaleVariant>;
 
 /**
- * Letter glosses: the color name of each palette slot's default hue. Display
- * data for docs and the theme editor - themes recolor the slots, so these
- * describe the defaults, not promises.
+ * The color name of each palette letter's default hue. A theme can recolor a letter, so the
+ * name holds only for the default.
  */
 export const palette_glosses: Readonly<Record<PaletteVariant, string>> = {
 	a: 'blue',
@@ -315,10 +301,9 @@ export const palette_glosses: Readonly<Record<PaletteVariant, string>> = {
 };
 
 /**
- * Formats a letter's gloss for display: the color name plus the intent that
- * binds it by default (`intent_hue_defaults`) where one does, e.g.
- * `blue · default accent`. Shared by display surfaces so the phrasing can't
- * drift.
+ * Formats a letter's gloss for display: the color name, and the intent that binds the
+ * letter by default (`intent_hue_defaults`) where one does, such as
+ * `blue · default accent`.
  */
 export const format_palette_gloss = (letter: PaletteVariant): string => {
 	const binding = Object.entries(intent_hue_defaults).find(([, bound]) => bound === letter)?.[0];
@@ -328,6 +313,7 @@ export const format_palette_gloss = (letter: PaletteVariant): string => {
 export type IntensityVariant = NumericScaleVariant;
 export const intensity_variants = numeric_scale_variants;
 
+/** Border widths, each its own value in px. */
 export const border_width_variants = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 export const alpha_variants = numeric_scale_variants;
@@ -357,10 +343,9 @@ export const OVERLAY_ALPHAS: Readonly<Record<NumericScaleVariant, string>> = {
 export const shadow_alpha_variants = alpha_variants;
 
 /**
- * Shadow alphas in %, per color scheme, before the `--shadow_alpha_scale`
- * multiplier. A perceptually-uniform curve - small gaps at the low end where
- * subtle changes are perceptible, large at the high end - boosted at the low
- * end in dark mode, where shadows read weakly against dark backgrounds.
+ * Shadow alphas in %, per color scheme, before the `--shadow_alpha_scale` multiplier. The
+ * dark scheme's are higher at every stop between the ends, because shadows read weakly
+ * against dark backgrounds.
  */
 export const SHADOW_ALPHAS: Readonly<
 	Record<NumericScaleVariant, Readonly<{ light: number; dark: number }>>
@@ -381,10 +366,8 @@ export const SHADOW_ALPHAS: Readonly<
 };
 
 /**
- * A rendered color scheme: what a theme's stance names, what the gates and
- * the mirror measure per scheme, and what the `dark:`/`light:` modifiers
- * target. The setting a user picks, which can also follow the OS, is
- * `ColorSchemePreference` in `theme.ts`.
+ * A rendered color scheme. The setting a user picks, which can also follow the OS, is
+ * `ColorSchemePreference`.
  *
  * @see https://developer.mozilla.org/en-US/docs/Web/CSS/color-scheme
  */

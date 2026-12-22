@@ -1,9 +1,7 @@
 /**
- * The CSS-generation pipeline the generator core (`css_generator.ts`) renders
- * through. The Vite plugin extracts classes from source files incrementally,
- * through its transform hook and dev pre-scan, then funnels the aggregated
- * result through this single function. Callers own where the CSS goes and
- * error/warning dispatch; this owns the generate → resolve → bundle pipeline.
+ * The pipeline from the classes, elements, and variables found in source to the final
+ * CSS. It runs the class generation, the resolution of what ships, and the bundling in
+ * turn. `css_generator.ts` loads its resources and dispatches the diagnostics it returns.
  *
  * @internal
  *
@@ -30,26 +28,20 @@ import { extract_required_css_variables } from './css_variable_utils.ts';
 import { default_variables } from './variables.ts';
 
 /**
- * The names fuz_css's defaults define - what tells a theme variable the
- * configured set lacks apart from a custom property of the consumer's own,
- * which is theirs to define.
+ * The names of the default variables. A reference to any other name that the configured
+ * variables lack isn't reported, because it may be the app's own.
  */
 const default_variable_names: ReadonlySet<string> = new Set(default_variables.map((v) => v.name));
 
 /**
- * Checks the emitted base styles for references to theme variables that
- * nothing defines - directly, or through the value of a variable the
- * configured `variables` do define. Covers `variables: null` and a set
- * missing some of the defaults alike.
+ * The error for default variables that the shipped base rules need and nothing defines,
+ * or null. A rule needs its `StyleRuleBase.variables_required`, and whatever the values
+ * of those variables require in turn.
  *
- * Only a reference with no fallback counts, since `var(--x, fallback)` can't
- * resolve to nothing. A name counts as defined when the configured set has
- * it, when the rule referencing it declares it too, when a shipped top-level
- * rule declares it for the whole document (a selector that is exactly
- * `:root`, `:host`, `html`, `body`, or `*`), or when `exclude_variables`
- * lists it - excluding a variable says something else defines it. A
- * declaration scoped to any other selector is not taken as defining the name
- * for other rules.
+ * A variable is defined when theme output is on and the configured variables have it, or
+ * when a shipped rule declares it for the whole document
+ * (`StyleRuleBase.variables_defined`). One in `exclude_variables` counts
+ * as defined too, because excluding it says that something else defines it.
  */
 const check_base_css_variables_undefined = (
 	resources: BundledCssResources,
@@ -72,8 +64,8 @@ const check_base_css_variables_undefined = (
 	const visit = (name: string): void => {
 		if (visited.has(name) || declared.has(name) || exclude_variables?.has(name)) return;
 		visited.add(name);
-		// with theme output disabled nothing in the graph is emitted (a
-		// configured `theme` still populates it), so nothing in it counts
+		// with theme output off nothing in the graph is emitted (it holds the
+		// defaults, for checking hints), so nothing in it counts
 		const info = include_theme ? variable_graph.variables.get(name) : undefined;
 		if (!info) {
 			if (default_variable_names.has(name)) undefined_variables.add(name);
@@ -106,11 +98,11 @@ const check_base_css_variables_undefined = (
 	};
 };
 
-// the baked theme's own overlay for the baked theme sublayer, filtered to the
-// variables the resolution kept so it stays as tree-shaken as the fuz.base
-// block it re-declares (a stance's mirror alone carries every scheme-adaptive
-// default), and on the sections that block declares; the color-scheme pin for
-// a stance renders regardless
+/**
+ * The baked theme's own variables again, for the baked theme sublayer. It keeps only the
+ * variables that ship, because a stance's mirror carries every scheme-adaptive default. A
+ * stance's `color-scheme` renders even when no variable is left.
+ */
 const render_theme_overlay = (
 	baked: ResolvedTheme,
 	{ resolved_variables, section_schemes }: CssResolutionResult
@@ -125,95 +117,89 @@ const render_theme_overlay = (
 	);
 };
 
-// utility classes alone, still layered, so the separately imported package
-// style.css/theme.css slot beneath the generated classes and consumers'
-// unlayered styles beat everything, same as bundled mode
+/**
+ * The utility classes alone, with the layer order statement, so that a `style.css` and
+ * `theme.css` the app imports go beneath them whichever loads first.
+ */
 const render_utility_only_css = (utility_css: string): string =>
 	utility_css
 		? `${FUZ_LAYER_ORDER_STATEMENT}\n\n/* Utility Classes */\n${utility_css.trimEnd()}`
 		: '';
 
 /**
- * Inputs to `generate_css`. The first group mirrors the shape returned by
- * `CssClasses.get_all()` plus its diagnostics, so callers can forward it
- * directly; the include and exclude options at the end apply over it.
+ * What was found in source, what to resolve it against, and the generator's options. The
+ * `additional_` and `exclude_` fields are the options of the same names, which
+ * `CssOutputOptions` describes.
  */
 export interface GenerateCssOptions {
-	/** All detected class names. */
+	/** The detected class names. It must include the ones in `explicit_classes`. */
 	all_classes: Set<string>;
 	/** Source locations per detected class, for diagnostics, or null for none. */
 	all_classes_with_locations: Map<string, Array<SourceLocation> | null>;
-	/** Classes from `@fuz-classes`; unresolved ones error. */
+	/**
+	 * The classes named in `@fuz-classes` hints. One that nothing resolves is an error
+	 * (`GenerateClassesCssOptions.explicit_classes`).
+	 */
 	explicit_classes: Set<string> | null;
 	/**
 	 * All detected HTML element names, `@fuz-elements` hints included - an
 	 * element no rule targets is a no-op, hinted or not.
 	 */
 	all_elements: Set<string>;
-	/** Variables from `@fuz-variables`; ones the theme lacks error. */
+	/**
+	 * The variables named in `@fuz-variables` hints, which ship like the detected ones. One
+	 * the theme lacks is an error, unless `exclude_variables` lists it.
+	 */
 	explicit_variables: Set<string> | null;
-	/** Diagnostics accumulated during extraction. */
 	extraction_diagnostics: Array<Diagnostic>;
 	/**
-	 * The `var(--*)` names referenced in source, unfiltered: names the theme
-	 * doesn't define are ignored, since they may be the project's own.
-	 * `@fuz-variables` are merged in here automatically.
+	 * The variables referenced in source, without the `--`. One the theme lacks is ignored,
+	 * because it may be the app's own.
 	 */
 	detected_css_variables: Iterable<string>;
 
 	class_definitions: Record<string, CssClassDefinition | undefined>;
 	interpreters: Array<CssClassInterpreter>;
-	/** Valid CSS properties for literal validation, or null to skip. */
+	/**
+	 * The property names a CSS literal can use, or null to check only a name's shape
+	 * (`is_valid_css_property`).
+	 */
 	css_properties: Set<string> | null;
 
-	/** Whether base styles ship, from the bundled stylesheet in `resources`. */
+	/**
+	 * Whether the base styles in `resources` ship. When false, their OS preference mappings
+	 * still ship for a theme in effect, bundled or imported, unless the app imports the base.
+	 */
 	include_base: boolean;
 	/**
-	 * Whether theme variables ship, from the variable graph in `resources`,
-	 * which carries a baked theme with its derived mirror; that baked theme
-	 * re-renders into the `fuz.theme` cascade layer (above the
-	 * `fuz.preferences` OS mappings, with a stance's `color-scheme` pin),
-	 * matching how the same theme behaves at runtime.
+	 * Whether the theme variables in `resources` ship, with the overlay of a baked theme
+	 * (`VariableDependencyGraph.theme`).
 	 */
 	include_theme: boolean;
 	/**
-	 * The stylesheets the app imports itself (the `imported` option). An
-	 * imported base's rules for the detected elements and classes still pull
-	 * theme variables, and with an imported theme the bundled base styles
-	 * take every default variable as defined.
+	 * The `imported` option, which `CssOutputOptions` describes. It doesn't turn off
+	 * `include_base` or `include_theme`, so turn off what it covers.
 	 */
 	imported?: ImportedOption | null;
 	/**
-	 * The stylesheet and variable graph in effect: what renders for a layer
-	 * that ships, and what hints are checked against for one that doesn't -
-	 * the defaults, for a layer imported or off. `null` before they load,
-	 * which renders utility classes alone and checks no element or variable
-	 * hints.
+	 * The stylesheet and variables in effect, or null before they load. Without them only
+	 * the utility classes render, variable hints go unchecked, and an explicit class that
+	 * only the base styles have, such as `selected`, is an error.
 	 */
 	resources: BundledCssResources | null;
 
-	/**
-	 * Classes to include whether or not they're detected. Each counts as
-	 * explicit, so an unresolvable one errors, and has no source locations.
-	 */
 	additional_classes?: Iterable<string>;
 	additional_elements?: Iterable<string> | 'all';
-	/** Variables to include; a listed one the theme lacks errors. */
 	additional_variables?: Iterable<string> | 'all';
-	/** Classes to leave out, detected, explicit, or additional alike. */
 	exclude_classes?: Iterable<string>;
 	exclude_elements?: Iterable<string>;
 	exclude_variables?: Iterable<string>;
 }
 
 /**
- * The class inputs `generate_css` renders: the detected classes with
- * `additional_classes` added ahead of them - explicit, with null locations -
- * and `exclude_classes` removed from all three, or the inputs as given when
- * neither option is set.
- *
- * @param options - the class inputs and the two class options
- * @returns the classes, their locations, and the explicit classes to render
+ * Applies `additional_classes` and `exclude_classes` to the detected classes. An
+ * additional class counts as explicit, and has null locations even when it's also
+ * detected.
  */
 export const to_class_inputs = (
 	options: Pick<
@@ -265,19 +251,16 @@ export const to_class_inputs = (
 };
 
 export interface GenerateCssResult {
-	/** Final CSS without banner comments - callers add their own. */
+	/** An empty string when nothing ships. */
 	css: string;
-	/** Extraction + generation + resolution diagnostics, unfiltered. */
+	/** Includes the `extraction_diagnostics` it was given. */
 	diagnostics: Array<Diagnostic>;
 }
 
 /**
- * Runs the full CSS-generation pipeline: utility classes via
- * `generate_classes_css`, then - when `resources` are available - the
- * resolution through `resolve_css`, which checks the variable hints in every
- * mode, and the base styles and theme variables that ship via
- * `render_bundled_css`. Returns the combined CSS and every diagnostic
- * produced along the way.
+ * Generates the stylesheet from what was found in source: the utility classes, and the
+ * base styles and theme variables in use. `include_base` and `include_theme` say which of
+ * those two ship. The errors and warnings come back in `diagnostics`.
  */
 export const generate_css = (options: GenerateCssOptions): GenerateCssResult => {
 	const {
@@ -332,7 +315,8 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 	let css: string;
 	if (resources) {
 		// a source reference counts only when the theme defines the name, while
-		// `@fuz-variables` are all kept so resolve_css checks them for typos
+		// `@fuz-variables` are all added so they ship: `resolve_css` only checks
+		// its `explicit_variables`
 		const detected: Set<string> = new Set();
 		for (const v of detected_css_variables) {
 			if (resources.variable_graph.variables.has(v)) detected.add(v);
