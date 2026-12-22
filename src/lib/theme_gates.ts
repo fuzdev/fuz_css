@@ -28,6 +28,7 @@ import {
 	HIGH_CONTRAST,
 	border_contrast_share,
 	render_border_color_css,
+	render_selection_color_css,
 	ramp_color_oklch,
 	neutral_color_oklch,
 	neutral_ground_chroma_weight,
@@ -37,6 +38,7 @@ import {
 	to_lightness_stop_name,
 	to_palette_chroma_name,
 	CSS_NUMBER_PATTERN,
+	SELECTION_COLOR,
 	type RampFamily
 } from './ramps.ts';
 import {
@@ -68,6 +70,13 @@ import {
  * and on `--panel_fill` and `--input_fill` where a theme authors them.
  */
 export const GATE_BODY_TEXT = 7;
+/**
+ * AA body text in a text selection: `--text_color` on `--selection_color`,
+ * composited over `shade_00`, at every contrast. `::selection` sets no text
+ * color, so other text keeps its own there. Links and muted text read lower
+ * on it and aren't gated.
+ */
+export const GATE_TEXT_SELECTION = 4.5;
 /** Disabled text's floor: `--text_disabled` (`text_40` by default) on `shade_00`. */
 export const GATE_DISABLED_TEXT = 3;
 /**
@@ -401,6 +410,14 @@ const ALIAS_DEFAULTS: Map<string, string> = new Map(
 	})
 );
 
+// the text selection's fill, whose default is the accent's ramp color at its
+// scheme's stop and alpha (`SELECTION_COLOR`)
+const SELECTION_ROLE = 'selection_color';
+const SELECTION_DEFAULTS: Readonly<Record<ColorScheme, string>> = {
+	light: render_selection_color_css('light'),
+	dark: render_selection_color_css('dark')
+};
+
 // tells the declared variables that hold a color from the ones that don't,
 // like `hue_a` and `space_md`, by the default at the end of their aliases
 const DECLARED_COLOR_MATCHER = /^(?:#|oklch\(|color-mix\(|transparent$)/u;
@@ -432,10 +449,11 @@ const is_neutral_button_fill = (ground: PairingGround): ground is NeutralButtonF
 
 /**
  * What a pairing's color sits on: a shade stop, a fill variable, gated only
- * when the theme authors it, or a fill of the neutral button. A translucent
- * one is composited over `shade_00`.
+ * when the theme authors it, the text selection's color, or a fill of the
+ * neutral button. A translucent one is composited over `shade_00`.
  */
-type PairingGround = NumericScaleVariant | 'panel_fill' | 'input_fill' | NeutralButtonFill;
+type PairingGround =
+	NumericScaleVariant | 'panel_fill' | 'input_fill' | typeof SELECTION_ROLE | NeutralButtonFill;
 
 /**
  * A contrast gate over one painted color and the grounds it sits on.
@@ -485,6 +503,14 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 		relation: 'on',
 		grounds: ['00', '05', '10', 'panel_fill', 'input_fill'],
 		threshold: GATE_BODY_TEXT
+	},
+	// body text while it's selected, gated at the default too, since the accent
+	// and neutral knobs move it
+	{
+		color: 'text_color',
+		relation: 'on',
+		grounds: [SELECTION_ROLE],
+		threshold: GATE_TEXT_SELECTION
 	},
 	// muted text on an authored panel; `gate_theme` covers its other surfaces
 	{
@@ -558,9 +584,9 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
  * `gate_theme` measures whatever a theme points it at instead of the
  * default it left.
  */
-export const theme_gate_role_names: ReadonlyArray<string> = PAIRING_GATES.map(
-	(gate) => gate.color
-).filter((name) => name === BORDER_ROLE || ALIAS_DEFAULTS.has(name));
+export const theme_gate_role_names: ReadonlyArray<string> = [
+	...new Set(PAIRING_GATES.map((gate) => gate.color))
+].filter((name) => name === BORDER_ROLE || ALIAS_DEFAULTS.has(name));
 
 // equality slack for resolved hue angles and chroma multipliers
 const NUMERIC_EPSILON = 1e-9;
@@ -580,13 +606,13 @@ const NO_VISITS: ReadonlySet<string> = new Set();
  * Every color a gate reads is looked up by its variable name, so a theme that
  * authors one directly - a stop (`palette_a_50`, `shade_00`, `text_max`,
  * `border_color_30`), an overlay (`ink_10`), or a role (`text_color`,
- * `link_color`, `border_color`, `panel_fill`) - is measured at the authored
- * color when it is an `oklch(L C H)` numeric literal, a hex color,
- * `transparent`, or an exact `var()` reference, and recorded in `unchecked`
- * otherwise. A reference is followed to another color the gates evaluate, or
- * to a variable they have no formula for that the theme authors (a build's own
- * brand color), read the same way, so an unreadable value is recorded once,
- * under the variable that holds it.
+ * `link_color`, `border_color`, `panel_fill`, `selection_color`) - is
+ * measured at the authored color when it is an `oklch(L C H)` numeric
+ * literal, a hex color, `transparent`, or an exact `var()` reference, and
+ * recorded in `unchecked` otherwise. A reference is followed to another color
+ * the gates evaluate, or to a variable they have no formula for that the theme
+ * authors (a build's own brand color), read the same way, so an unreadable
+ * value is recorded once, under the variable that holds it.
  * A reference to a variable that holds no color, like a hue, is recorded
  * under the variable that makes it.
  * An authored color a gate depends on never passes unread, and one no gate
@@ -719,6 +745,27 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			: { name: intent, hue_name, multiplier_name: null, hue, multiplier: 1 };
 	};
 
+	// derives a slot's ramp color at a stop from the resolved knobs
+	const derive_slot_color =
+		(slot: GateSlot, stop: NumericScaleVariant) =>
+		(read: ReadNumber): RgbUnit | null => {
+			const lightness = read(to_lightness_stop_name('palette', stop));
+			const chroma_stop = read(to_palette_chroma_name(stop));
+			const chroma_scale = read('chroma_scale');
+			const hue = read(slot.hue_name);
+			const multiplier = slot.multiplier_name === null ? 1 : read(slot.multiplier_name);
+			if (
+				lightness === null ||
+				chroma_stop === null ||
+				chroma_scale === null ||
+				hue === null ||
+				multiplier === null
+			) {
+				return null;
+			}
+			return oklch_to_srgb(ramp_color_oklch(lightness, chroma_stop, hue, chroma_scale, multiplier));
+		};
+
 	// a palette letter's or intent's color at a stop (`palette_a_50`,
 	// `accent_60`), derived from its slot
 	const slot_color = (
@@ -727,30 +774,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		scheme: ColorScheme,
 		visited?: ReadonlySet<string>
 	): RgbUnit | null =>
-		opaque_color(
-			`${slot.name}_${stop}`,
-			scheme,
-			(read) => {
-				const lightness = read(to_lightness_stop_name('palette', stop));
-				const chroma_stop = read(to_palette_chroma_name(stop));
-				const chroma_scale = read('chroma_scale');
-				const hue = read(slot.hue_name);
-				const multiplier = slot.multiplier_name === null ? 1 : read(slot.multiplier_name);
-				if (
-					lightness === null ||
-					chroma_stop === null ||
-					chroma_scale === null ||
-					hue === null ||
-					multiplier === null
-				) {
-					return null;
-				}
-				return oklch_to_srgb(
-					ramp_color_oklch(lightness, chroma_stop, hue, chroma_scale, multiplier)
-				);
-			},
-			visited
-		);
+		opaque_color(`${slot.name}_${stop}`, scheme, derive_slot_color(slot, stop), visited);
 
 	// a neutral (shade/text) ramp color at a stop
 	const neutral_color = (
@@ -855,6 +879,22 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			const c = num(CONTRAST_NAME, scheme);
 			if (!rest || !reach || c === null) return null;
 			return { rgb: mix_oklab(rest.rgb, 1 - border_contrast_share(c), reach.rgb), alpha: 1 };
+		}
+		if (name === SELECTION_ROLE) {
+			// the derived default, or the theme's own value written as either
+			// scheme's. It reads the ramp rather than the accent's stops, so a
+			// stop the theme authors doesn't reach it
+			const value = resolver.authored(name, scheme)?.trim();
+			const slot =
+				value === undefined
+					? default_slot(name, scheme)
+					: color_scheme_variants.find((s) => value === SELECTION_DEFAULTS[s]);
+			if (slot === undefined) return authored_color(name, scheme, visited);
+			const accent = intent_slot('accent', scheme);
+			if (!accent) return null;
+			const { stop, alpha } = SELECTION_COLOR[slot];
+			const rgb = derived_color(scheme, derive_slot_color(accent, stop));
+			return rgb && { rgb, alpha: alpha / 100 };
 		}
 		const overlay_match = OVERLAY_MATCHER.exec(name);
 		if (overlay_match) {
@@ -966,6 +1006,8 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			let fill: GateColor | null;
 			if (ground === 'panel_fill' || ground === 'input_fill') {
 				fill = authored(ground) ? (color_of(ground, scheme) ?? null) : null;
+			} else if (ground === SELECTION_ROLE) {
+				fill = color_of(ground, scheme) ?? null;
 			} else if (is_neutral_button_fill(ground)) {
 				const rgb = neutral_color('shade', NEUTRAL_BUTTON_FILL_STOP, scheme);
 				fill = rgb && { rgb, alpha: NEUTRAL_BUTTON_FILLS[ground] };
@@ -1052,8 +1094,9 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			push_monotonicity(family, scheme);
 		}
 
-		// contrast: the single-color pairings - body, selected, and disabled text,
-		// the neutral button's label, borders, links, and the focus ring
+		// contrast: the single-color pairings - body text, on the text selection
+		// too, selected-control and disabled text, the neutral button's label,
+		// borders, links, and the focus ring
 		for (const gate of PAIRING_GATES) {
 			const role_authored = authored(gate.color);
 			if (gate.when_authored && !role_authored) continue;

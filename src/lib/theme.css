@@ -1778,8 +1778,8 @@
 			var(--_text_lightness_bound)
 		);
 		--selection_color: oklch(
-			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
-				var(--hue_accent) / 40%
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
+				var(--hue_accent) / 50%
 		);
 		--button_shadow:
 			var(--shadow_inset_top_xs)
@@ -1944,8 +1944,8 @@
 				var(--_text_lightness_bound)
 			);
 			--selection_color: oklch(
-				var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
-					var(--hue_accent) / 40%
+				var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
+					var(--hue_accent) / 50%
 			);
 			--button_shadow:
 				var(--shadow_inset_top_xs)
@@ -3551,8 +3551,8 @@
 		--paper_90: var(--darken_90);
 		--paper_95: var(--darken_95);
 		--selection_color: oklch(
-			var(--_palette_lightness_80) calc(var(--_palette_chroma_80) * var(--chroma_scale, 1))
-				var(--hue_accent) / 40%
+			var(--_palette_lightness_40) calc(var(--_palette_chroma_40) * var(--chroma_scale, 1))
+				var(--hue_accent) / 50%
 		);
 		--shade_lightness_00: 0.171;
 		--shade_lightness_100: 0.97;

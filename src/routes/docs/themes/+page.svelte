@@ -392,10 +392,11 @@ export default defineConfig({
 		<ul>
 			<li>
 				<strong>Contrast</strong>: text, links, borders, fills, and colored labels against the page
-				and the surfaces above it, and text on a <code>panel_fill</code> or <code>input_fill</code>
-				the theme sets. The CSS already holds muted and colored text to these, so a failure usually
-				points at a color the theme sets directly. A role is measured at whatever the theme points
-				it to, and a failure names it, as in <code>border_color vs shade_00</code>.
+				and the surfaces above it, body text while it's selected, and text on a
+				<code>panel_fill</code> or <code>input_fill</code> the theme sets. The CSS already holds
+				muted and colored text to these, so a failure usually points at a color the theme sets
+				directly. A role is measured at whatever the theme points it to, and a failure names it, as
+				in <code>border_color vs shade_00</code>.
 			</li>
 			<li>
 				<strong>Gamut</strong>: colors past sRGB, which clip. At the default chroma, moving hues or

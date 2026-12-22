@@ -1269,6 +1269,24 @@ export const render_ramp_color_css = (
 };
 
 /**
+ * The default `--selection_color` in each scheme: the accent's ramp color at
+ * `stop`, `alpha` (in %) opaque. Low stops, near the ground, so body text
+ * keeps its contrast on it, which `gate_theme` measures.
+ */
+export const SELECTION_COLOR: Readonly<
+	Record<ColorScheme, { stop: NumericScaleVariant; alpha: number }>
+> = {
+	light: { stop: '20', alpha: 40 },
+	dark: { stop: '40', alpha: 50 }
+};
+
+/** Renders the default `--selection_color` of a scheme (see `SELECTION_COLOR`). */
+export const render_selection_color_css = (scheme: ColorScheme): string => {
+	const { stop, alpha } = SELECTION_COLOR[scheme];
+	return render_ramp_color_css('accent', stop, `${alpha}%`);
+};
+
+/**
  * Renders the derived default of a neutral (shade/text) stop. The neutral
  * rides the palette's chroma shape scaled by the `--neutral_chroma` peak;
  * the near-ground shade stops add their share of the ground's own tint,

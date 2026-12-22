@@ -18,6 +18,7 @@ import {
 	GATE_UI,
 	GATE_FILL_TEXT,
 	GATE_SELECTED_TEXT,
+	GATE_TEXT_SELECTION,
 	GATE_TONE_TEXT,
 	GATE_TONE_TEXT_HIGH_CONTRAST,
 	GATE_MUTED_TEXT,
@@ -807,7 +808,7 @@ describe('scheme stance', () => {
 		assert.isFalse(light.passed);
 		assert.sameMembers(
 			light.failures.map((e) => `${e.scheme} ${e.subject}`),
-			['00', '05', '10'].map((stop) => `dark text_80 on shade_${stop}`)
+			['shade_00', 'shade_05', 'shade_10', 'selection_color'].map((g) => `dark text_80 on ${g}`)
 		);
 		// the mirror yields to the name, so a dark stance's light scheme falls
 		// back to the default's light ground under the mirrored dark text
@@ -907,6 +908,7 @@ describe('scheme stance', () => {
 		expect_subject('text_80 on shade_00', GATE_BODY_TEXT);
 		expect_subject('text_80 on shade_05', GATE_BODY_TEXT);
 		expect_subject('text_80 on shade_10', GATE_BODY_TEXT);
+		expect_subject('text_80 on selection_color', GATE_TEXT_SELECTION);
 		expect_subject('text_00 on shade_70', GATE_SELECTED_TEXT);
 		for (const subject of [
 			'text_70 on button fill',

@@ -17,6 +17,7 @@ import {
 	GATE_LINK,
 	GATE_MUTED_TEXT,
 	GATE_MUTED_TEXT_HIGH_CONTRAST,
+	GATE_TEXT_SELECTION,
 	GATE_TONE_TEXT,
 	GATE_TONE_TEXT_HIGH_CONTRAST,
 	GATE_UI,
@@ -806,6 +807,126 @@ describe('authored fills', () => {
 	});
 });
 
+describe('selected text', () => {
+	const subject = 'text_80 on selection_color';
+	const over = (color: RgbUnit, alpha: number, ground: RgbUnit): RgbUnit =>
+		color.map((c, i) => alpha * c + (1 - alpha) * ground[i]!) as RgbUnit;
+	const ratio = (report: ThemeGateReport, scheme: ColorScheme, name = subject): number =>
+		get_entry(report, 'contrast', scheme, name).value;
+
+	test('the default is measured as declared, over the page', () => {
+		const selection = default_variables.find((v) => v.name === 'selection_color')!;
+		for (const [scheme, css] of [
+			['light', selection.base!],
+			['dark', selection.dark!]
+		] as const) {
+			const declared = /_palette_lightness_(\d+)\).*var\(--hue_accent\) \/ (\d+)%\)$/u.exec(css);
+			assert(declared, css);
+			const tint = srgb(palette_stop_oklch('a', declared[1] as NumericScaleVariant, scheme));
+			const ground = srgb(shade_stop_oklch('00', scheme));
+			const entry = get_entry(base_report, 'contrast', scheme, subject);
+			const expected = wcag_contrast_ratio(
+				srgb(text_stop_oklch('80', scheme)),
+				over(tint, Number(declared[2]) / 100, ground)
+			);
+			assert.closeTo(entry.value, expected, 1e-9, scheme);
+			assert.isTrue(entry.pass, scheme);
+		}
+	});
+
+	test('the default follows the accent and ramp knobs, not an authored accent stop', () => {
+		for (const scheme of ['light', 'dark'] as const) {
+			for (const knob of [
+				{ name: 'hue_accent', base: 'var(--hue_e)' },
+				{ name: 'chroma_scale', base: '0' },
+				{ name: 'palette_lightness_curve', base: '1.2' },
+				{ name: 'text_lightness_100', base: '0.5' }
+			]) {
+				assert.notStrictEqual(ratio(check(knob), scheme), ratio(base_report, scheme), knob.name);
+			}
+			for (const stop of ['20', '40']) {
+				const report = check({ name: `accent_${stop}`, base: '#777' });
+				assert.strictEqual(ratio(report, scheme), ratio(base_report, scheme), stop);
+			}
+		}
+		// a palette light enough at its low stops washes light text out
+		const washed = check({ name: 'palette_lightness_00', dark: '0.95' });
+		assert.isFalse(get_entry(washed, 'contrast', 'dark', subject).pass);
+	});
+
+	test('an authored color is measured as written, translucent ones over the page', () => {
+		for (const scheme of ['light', 'dark'] as const) {
+			const text = srgb(text_stop_oklch('80', scheme));
+			const ground = srgb(shade_stop_oklch('00', scheme));
+			const gray: RgbUnit = [0x77 / 255, 0x77 / 255, 0x77 / 255];
+			for (const [value, expected] of [
+				['#777', gray],
+				['#7773', over(gray, 0.2, ground)],
+				['transparent', ground]
+			] as const) {
+				const report = check({ name: 'selection_color', base: value });
+				assert.isTrue(report.complete, value);
+				assert.closeTo(ratio(report, scheme), wcag_contrast_ratio(text, expected), 1e-9, value);
+			}
+			assert.isFalse(
+				get_entry(check({ name: 'selection_color', base: '#777' }), 'contrast', scheme, subject)
+					.pass
+			);
+		}
+	});
+
+	test('a scheme without its own value keeps its default, and so does a restated default', () => {
+		const dark_only = check({ name: 'selection_color', dark: '#fff' });
+		assert.isFalse(get_entry(dark_only, 'contrast', 'dark', subject).pass);
+		assert.strictEqual(ratio(dark_only, 'light'), ratio(base_report, 'light'));
+		const { base, dark } = default_variables.find((v) => v.name === 'selection_color')!;
+		assert.deepEqual(check({ name: 'selection_color', base, dark }), base_report);
+	});
+
+	test('a form the gates cannot read is unchecked, its pairing skipped', () => {
+		const report = check({ name: 'selection_color', base: 'gray' });
+		assert.deepEqual(
+			report.unchecked.map((u) => [u.variable, u.value]),
+			[['selection_color', 'gray']]
+		);
+		assert.deepEqual(
+			report.entries,
+			base_report.entries.filter((e) => e.subject !== subject)
+		);
+	});
+
+	test('a repointed body role is measured on it under its own name', () => {
+		const report = check({ name: 'text_color', base: '#777' });
+		const entry = get_entry(report, 'contrast', 'light', 'text_color on selection_color');
+		assert.strictEqual(entry.threshold, GATE_TEXT_SELECTION);
+		assert.isFalse(entry.pass);
+		assert.isUndefined(find_entry(report, 'contrast', 'light', subject));
+	});
+
+	test('high contrast keeps the threshold and gains contrast', () => {
+		const report = check({ name: 'contrast', base: String(HIGH_CONTRAST) });
+		for (const scheme of ['light', 'dark'] as const) {
+			const entry = get_entry(report, 'contrast', scheme, subject);
+			assert.strictEqual(entry.threshold, GATE_TEXT_SELECTION);
+			assert.isAbove(entry.value, ratio(base_report, scheme));
+		}
+	});
+
+	test('a stance measures its own default in both schemes', () => {
+		for (const stance of ['light', 'dark'] as const) {
+			// a split `text_max` makes the report cover both schemes
+			const report = gate_theme({
+				name: 't',
+				scheme: stance,
+				variables: [{ name: 'text_max', base: '#000', dark: '#fff' }]
+			});
+			for (const scheme of ['light', 'dark'] as const) {
+				assert.closeTo(ratio(report, scheme), ratio(base_report, stance), 1e-9, scheme);
+			}
+		}
+	});
+});
+
 describe('transparent', () => {
 	test('a transparent fill measures as the page beneath it', () => {
 		for (const value of ['transparent', 'Transparent']) {
@@ -1022,7 +1143,6 @@ describe('variables no gate reads', () => {
 			{ name: 'text_min', base: '#eee' },
 			{ name: 'ink_20', base: '#0001' },
 			{ name: 'caret_color', base: '#f00' },
-			{ name: 'selection_color', base: '#f003' },
 			{ name: 'scrollbar_thumb_color', base: '#888' },
 			{ name: 'backdrop_color', base: '#0008' }
 		);

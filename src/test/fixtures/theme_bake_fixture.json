@@ -1,7 +1,7 @@
 [
 	{
 		"name": "base",
-		"compiled": "b9bf26db23b82a602f2304546f991d9180bbf9237cb047a237740d30f78db208",
+		"compiled": "7f6fb211435438452807b0e2dceebd96f8888e4df16d181880389991892f00a1",
 		"baked_defaults": {
 			"resolved": "9bfdf81b4badff206531e651f120560da94098421aeb9ad92c04610cbe3caa9b",
 			"diagnostics": []
@@ -23,7 +23,7 @@
 	},
 	{
 		"name": "guestbook",
-		"compiled": "343d447f972a3964d301c06aa57562de98819a777aa937c7ac2efd95d7cb3e89",
+		"compiled": "7dd3c29e451a14c0351d9b88ad6b2ea8a30f3c694c7a4d4ea80682797523939c",
 		"baked_defaults": {
 			"resolved": "18be67764e1900207f18e8e80b8fbeeeab8517a6f8561bbf02efb0384c22863a",
 			"diagnostics": []
@@ -45,7 +45,7 @@
 	},
 	{
 		"name": "high contrast",
-		"compiled": "d996ef0e381961ddb331458c0c9f49cf6c9502c2035f84085ee4e41a51e97585",
+		"compiled": "fdf20570608a667b58e10fd729c24f0bb16263291d8befac8238d4dc8d1a3b26",
 		"baked_defaults": {
 			"resolved": "cf9fa36cd2cdde47dc88a560165d1816d80d2907ca713e4c34a21fdf07c91952",
 			"diagnostics": []
@@ -67,7 +67,7 @@
 	},
 	{
 		"name": "ledger",
-		"compiled": "8cc28a7cb36c9df05e54ca0b167c27b128377628cd97e99fcfce2e1bc22e3210",
+		"compiled": "d632d655278105c1ab14880aeaa1977de1847788bea041c7f919e6d26a99c911",
 		"baked_defaults": {
 			"resolved": "ed49f88faa9c3e2d3e979fc9b22acad496199229d862bdb74ac7ae0d7695949b",
 			"diagnostics": []
@@ -79,9 +79,9 @@
 	},
 	{
 		"name": "marquee",
-		"compiled": "3b5c0a680910d8c7d69e52a286fef67d3e1f8f26b999c9fa92d15e34108dac87",
+		"compiled": "98090b5a76967f69b11b9a4428e830f2ca41fd298962bc7166586f4f8eded922",
 		"baked_defaults": {
-			"resolved": "6de61bf0d2e1b9c6f0328d5a9c099515b870b5bb32a70cf836805470feb2b05b",
+			"resolved": "aa716818abc6041d5d36836402082cac219cb07ebaf9dbeb160e88587f64965b",
 			"diagnostics": [
 				{
 					"phase": "generation",
@@ -95,7 +95,7 @@
 			]
 		},
 		"baked_retuned": {
-			"resolved": "a142991c2cedfd223bd497936ef174b3332941cd1d5dd7bdf2156350b0748300",
+			"resolved": "697cd144fc849bbfe53be645b634a291175ad59947206f0e29aec4edc165ccbd",
 			"diagnostics": [
 				{
 					"phase": "generation",
@@ -111,7 +111,7 @@
 	},
 	{
 		"name": "parchment",
-		"compiled": "dedc3199a2f58e794d766f8e4445da096ffe41243569bf85f6eb7244819b1515",
+		"compiled": "1d9a8563e8dc61efbed2100b8b6682640928b4b779356264093711161866df39",
 		"baked_defaults": {
 			"resolved": "43c5f4043414c720a3a41769d8b8861ff66a8e9f5ea09086625800ecd62f1a14",
 			"diagnostics": []
@@ -123,7 +123,7 @@
 	},
 	{
 		"name": "pebble",
-		"compiled": "522a8f4e73fb52ad951f8944b30c15dc9ba7db08ad66f38051a08e29e1349742",
+		"compiled": "7f94c4b75d696dd555ed2bf50bfd5cf6850557469701d2cffe0ad0aa08e50e47",
 		"baked_defaults": {
 			"resolved": "30d739cd14ef2aa8baea13fd78c48a30bd90f35ddf75897268c7119784a579be",
 			"diagnostics": []
@@ -145,13 +145,13 @@
 	},
 	{
 		"name": "phosphor",
-		"compiled": "59dede30f7391cdc2f6baa1026c82635ca9f71da090ff398ab87e8ac1e28ac66",
+		"compiled": "16326251e158cada48ba1c2e67e0f500263baf71d4e16a2a6aaf0545a15e21d3",
 		"baked_defaults": {
-			"resolved": "a699af48ed11561b2a957d60fdbc09ab16c52fa8100d23776c043043993f1346",
+			"resolved": "8f3c17d3a36867273661583c93061a7149eb8b93d3681b95ab3f50a6c3bc3a06",
 			"diagnostics": []
 		},
 		"baked_retuned": {
-			"resolved": "9b2fd3f7a6d185e0b92f42a09592d31d3c424efe9546174b81f6f9c7aa0cf24b",
+			"resolved": "6e8ee06d3dd1b3e548c2ae9dc9482a513cf063398cb9128387eab94e5d427248",
 			"diagnostics": [
 				{
 					"phase": "generation",
@@ -167,7 +167,7 @@
 	},
 	{
 		"name": "signage",
-		"compiled": "0f0f1b5551a3127f912c6c4a8e0836460e48cf98cbe5464c25117f59f8bc9b71",
+		"compiled": "e78688dd42a5bb1d540e64077106f99140191870d4899e47057b71beb732fc03",
 		"baked_defaults": {
 			"resolved": "8b235ddffeb97e1fbd7a76aeab740c4a9ce892a967c7d2334d9650395a7d2901",
 			"diagnostics": []
@@ -189,7 +189,7 @@
 	},
 	{
 		"name": "zine",
-		"compiled": "1117733e3c42e9a78f0f63c3061ddde4dcf8e7d248c754d74232b91ba92713f8",
+		"compiled": "30455403b8e33192c027feb671ded43cb9608e1788d0e96d2ad55b669e223daf",
 		"baked_defaults": {
 			"resolved": "cb4231c5c182eb49ede5bfd945396030f187dab9915885787263d05d2907dab0",
 			"diagnostics": []

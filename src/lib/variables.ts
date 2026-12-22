@@ -70,6 +70,7 @@ import {
 	render_nested_surface_luminance_css,
 	render_neutral_stop_css,
 	render_ramp_color_css,
+	render_selection_color_css,
 	render_shade_ground_chroma_css,
 	render_contrast_css,
 	render_contrast_curve_css,
@@ -613,12 +614,12 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'link_decoration', base: 'none' },
 	{ name: 'link_decoration_hover', base: 'underline' },
 	{ name: 'link_color_selected', base: 'var(--text_color)' },
-	// a light tint in both schemes (light stop 20, dark stop 80), following
-	// the accent intent and every ramp knob
+	// a translucent accent tint near each scheme's ground, following the accent
+	// intent and every ramp knob, and holding body text at AA (`gate_theme`)
 	{
 		name: 'selection_color',
-		base: render_ramp_color_css('accent', '20', '40%'),
-		dark: render_ramp_color_css('accent', '80', '40%')
+		base: render_selection_color_css('light'),
+		dark: render_selection_color_css('dark')
 	},
 
 	/* spacings, rounded to pixels for the default 16px case (at the default space scale of 1) */
