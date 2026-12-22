@@ -12,6 +12,7 @@ import {
 	tone_class_scale,
 	tone_stops
 } from '#lib/variable_data.ts';
+import { render_theme_style } from '#lib/theme.ts';
 import { css_class_composites } from '#lib/css_class_composites.ts';
 import { parse_style_css } from '#lib/style_rule_parser.ts';
 import { resolve_css } from '#lib/css_bundled_resolution.ts';
@@ -286,6 +287,29 @@ test('the reduced-motion mapping disables every duration and outranks themes', (
 	for (const variant of duration_variants) {
 		assert.include(rule.css, `--duration_${variant}: initial !important;`, String(variant));
 	}
+});
+
+test('the reduced-motion mapping reaches every element a theme declares its durations on', () => {
+	// a theme declares its variables on `.dark` and `.light` sections as well as
+	// the root, and a declaration there beats the value inherited from the root
+	const to_selectors = (css: string): Array<string> =>
+		[...css.matchAll(/([^{}]+)\{\s*--duration_/g)].flatMap((m) =>
+			m[1]!.split(',').map((selector) => selector.trim())
+		);
+	// both slots, since each renders its own rules - `:root` in the mapping
+	// covers every selector that starts with it
+	const theme_selectors = to_selectors(
+		render_theme_style({
+			name: 'slow',
+			variables: [{ name: 'duration_1', base: '9s', dark: '8s' }]
+		})
+	).filter((selector) => !/^:root(?![\w-])/.test(selector));
+	assert.isAbove(theme_selectors.length, 0, 'the theme renders on sections too');
+	const index = parse_style_css(main_stylesheet_text);
+	const rule = index.rules.find((r) => r.css.includes('prefers-reduced-motion'));
+	assert(rule);
+	const mapping_selectors = to_selectors(rule.css.replace(/\/\*[\s\S]*?\*\//g, ''));
+	assert.includeMembers(mapping_selectors, [':root', ...theme_selectors]);
 });
 
 test('the prefers-contrast mapping sets the preference input and underlines links, as the modifier does', () => {

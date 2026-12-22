@@ -33,11 +33,14 @@ Notes:
 	in utility-only mode) and below fuz.theme (so theme overrides beat them). */
 @layer fuz.preferences {
 	@media (prefers-reduced-motion) {
-		:root {
+		:root,
+		.dark:not(:root),
+		.light:not(:root) {
 			/* setting to `initial` disables animations but allows for fallbacks (see PendingAnimation);
 				`!important` because a theme may set durations and must not re-enable motion the
-				user turned off - in a layer it outranks every `:root` declaration, layered or not,
-				while an element further down can still set its own duration */
+				user turned off - in a layer it outranks every normal declaration on these elements,
+				layered or not, while any other element can still set its own duration. The
+				sections are here because a theme declares its variables on them too */
 			--duration_6: initial !important;
 			--duration_5: initial !important;
 			--duration_4: initial !important;

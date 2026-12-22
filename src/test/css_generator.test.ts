@@ -278,7 +278,7 @@ describe('the OS preference mappings', () => {
 			['prefers-reduced-motion', 'prefers-contrast: more']
 		);
 		assert_css_contains(css, ...ROOT_MAPPINGS, '--link_decoration: underline', '.display\\:flex');
-		assert_css_not_contains(css, ...FORCED_COLORS, '@property', '.dark', '--shade_');
+		assert_css_not_contains(css, ...FORCED_COLORS, '@property', ':root.dark', '--shade_');
 	});
 
 	test('base_css: null with variables: null ships none', async () => {
