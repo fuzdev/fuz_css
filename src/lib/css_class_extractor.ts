@@ -70,9 +70,8 @@ export const has_extraction_data = (data: ExtractionData): boolean =>
 
 /**
  * The full result of extracting from one file. Problems are in `diagnostics`
- * rather than thrown or returned as a `Result`, because part of a file can
- * succeed: an HTML file keeps the rest when a nested script fails to parse. When
- * the file itself fails to parse, everything but `diagnostics` is `null`.
+ * rather than thrown. When the file itself fails to parse, everything but
+ * `diagnostics` is `null`.
  */
 export interface ExtractionResult extends ExtractionData {
 	/** Variable names collected from class attributes. */
@@ -123,7 +122,6 @@ export class SourceIndex {
 	 * @param offset - 0-based
 	 */
 	get_location(offset: number, file: string): SourceLocation {
-		// Binary search for line
 		let low = 0;
 		let high = this.line_starts.length - 1;
 		while (low < high) {
@@ -151,7 +149,6 @@ const add_class_with_location = (
 	}
 };
 
-// Known class utility function names
 const CLASS_UTILITY_FUNCTIONS = new Set([
 	'clsx', // clsx package
 	'cn', // common alias (shadcn/ui convention)
@@ -160,10 +157,9 @@ const CLASS_UTILITY_FUNCTIONS = new Set([
 	'cx' // emotion and other libs
 ]);
 
-// Svelte 5 runes that wrap expressions we should extract from
+/** Svelte 5 runes that wrap expressions we should extract from. */
 const SVELTE_RUNES = new Set(['$derived', '$state']);
 
-// Pattern for variables with class-related names
 const CLASS_NAME_PATTERN = /(class|classes|class_?names?|class_?lists?)$/i;
 
 interface WalkState {
@@ -297,10 +293,8 @@ const extract_from_markup = (source: string, file: string, is_html: boolean): Ex
 
 	const state = create_walk_state(file, source_index, is_html);
 
-	// Extract from @fuz-* comments via AST (Svelte Comment nodes)
 	extract_fuz_comments_from_svelte(ast, state);
 
-	// Walk the template AST
 	walk_template(ast.fragment, state);
 
 	// Walk the script ASTs (instance, module, and HTML inline) including @fuz-* comments
@@ -317,7 +311,7 @@ const extract_from_markup = (source: string, file: string, is_html: boolean): Ex
 	return finalize_extraction_result(state);
 };
 
-// The JavaScript MIME type essences of the MIME Sniffing spec
+/** The JavaScript MIME type essences of the MIME Sniffing spec. */
 const JS_MIME_TYPE_MATCHER =
 	/^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/i;
 
@@ -487,7 +481,6 @@ const parse_fuz_elements_comment = create_fuz_comment_parser('elements');
 const parse_fuz_variables_comment = create_fuz_comment_parser('variables');
 
 const process_fuz_comment = (content: string, location: SourceLocation, state: WalkState): void => {
-	// @fuz-classes
 	const class_list = parse_fuz_classes_comment(content, location, state.diagnostics);
 	if (class_list) {
 		for (const cls of class_list) {
@@ -497,7 +490,6 @@ const process_fuz_comment = (content: string, location: SourceLocation, state: W
 		return;
 	}
 
-	// @fuz-elements
 	const element_list = parse_fuz_elements_comment(content, location, state.diagnostics);
 	if (element_list) {
 		for (const el of element_list) {
@@ -506,7 +498,6 @@ const process_fuz_comment = (content: string, location: SourceLocation, state: W
 		return;
 	}
 
-	// @fuz-variables
 	const variable_list = parse_fuz_variables_comment(content, location, state.diagnostics);
 	if (variable_list) {
 		for (const v of variable_list) {
@@ -537,7 +528,6 @@ const extract_fuz_comments_from_script = (
 	source: string,
 	state: WalkState
 ): void => {
-	// Extract the script source using start/end positions
 	// Svelte AST nodes have start/end but the TypeScript types don't include them
 	const content = script.content as unknown as { start: number; end: number };
 	const script_source = source.slice(content.start, content.end);
@@ -547,7 +537,6 @@ const extract_fuz_comments_from_script = (
 		const parser = Parser.extend(tsPlugin());
 		({ comments } = parse_script((options) => parser.parse(script_source, options), 'module'));
 	} catch {
-		// If parsing fails, we can't extract comments
 		return;
 	}
 
@@ -654,7 +643,7 @@ const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 			process_element_attributes(node.attributes, state);
 			next();
 		},
-		// SvelteElement has dynamic tag, can't statically determine element
+		// The tag isn't added to `elements`. TODO add one that's a literal, like `this="div"`
 		SvelteElement(node, { state, next }) {
 			process_element_attributes(node.attributes, state);
 			next();
@@ -918,7 +907,7 @@ const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void =
 		}
 
 		case 'LogicalExpression': {
-			// && or ||: extract from both sides
+			// &&, ||, or ??: extract from both sides
 			const node = expr as unknown as { left: unknown; right: unknown };
 			extract_from_expression(node.left as AST.SvelteNode, state);
 			extract_from_expression(node.right as AST.SvelteNode, state);
