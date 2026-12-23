@@ -22,8 +22,8 @@ const chip_tone_rules = tone_class_names
 	.join('\n\t\t\t');
 
 /**
- * The builtin composite classes (`CssClassDefinitionBase.composite`), with `mb_flow` and
- * `mt_flow`, which are single-purpose and order with the token classes.
+ * The composites by name. `mb_flow` and `mt_flow` are the exceptions: they are
+ * single-purpose, and order with the token classes.
  *
  * Forced-colors rules nest inside their class's own rule, so a variant with a modifier keeps
  * them conditional.
@@ -153,8 +153,8 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				inside the edge, moving out as a double ring when focused - the base
 				button rules' pattern, restated here since those lose to composites.
 				The band sits inside the border box, so content with less padding
-				than the border width plus the focus outline width (an unpadded
-				li.selectable) has its first glyph partly under it */
+				than the focus outline width (an unpadded li.selectable) has its first
+				glyph partly under it */
 			.selectable:is(.selected, [aria-pressed='true']) {
 				@media (forced-colors: active) {
 					border-color: Highlight;
@@ -235,16 +235,16 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 		`
 	},
 	/*
-	Size composites scale a region up or down on the fuz_css scales. Each variable
-	is offset a fixed number of steps from its `.sized_md` default on the variable's
-	own scale: `.sized_xs` two steps down, `.sized_sm` one down, `.sized_lg` one up,
+	Size composites scale a region up or down on the fuz_css scales. Each variable is
+	offset a fixed number of steps from its `.sized_md` value on the variable's own
+	scale: `.sized_xs` two steps down, `.sized_sm` one down, `.sized_lg` one up,
 	`.sized_xl` two up. `.sized_md` restates the defaults so it works as a cascade
-	reset inside a sized parent. They scale controls and spacing (`--flow_margin`
-	included), but headings and prose keep their own font sizes - only a bare
-	`.heading`, which reads `--font_size`, follows the composite. `.sized_lg` and
-	`.sized_xl` step up the font size ladder, so their sizes follow
-	`--type_scale_ratio`. Each cascades to children, so it works on an
-	individual element or a container.
+	reset inside a sized parent. `--font_size` has no default, so there it takes the
+	body size. The composites scale controls and spacing (`--flow_margin` included),
+	but headings and prose keep their own font sizes - only a bare `.heading`, which
+	reads `--font_size`, follows the composite. `.sized_lg` and `.sized_xl` step up the font
+	size ladder, so their sizes follow `--type_scale_ratio`. Each cascades to
+	children, so it works on an individual element or a container.
 	*/
 	sized_xs: {
 		composite: true,
@@ -311,11 +311,9 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			--flow_margin: var(--space_xl2);
 		`
 	},
-	// flow-aware margin-bottom that responds to `--flow_margin` overrides from size composites
 	mb_flow: {
 		declaration: 'margin-bottom: var(--flow_margin, var(--space_lg));'
 	},
-	// flow-aware margin-top that responds to `--flow_margin` overrides from size composites
 	mt_flow: {
 		declaration: 'margin-top: var(--flow_margin, var(--space_lg));'
 	},
