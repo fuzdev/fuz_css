@@ -1,6 +1,6 @@
 import { test, describe } from 'vitest';
 
-import { extract_from_svelte } from '#lib/css_class_extractor.ts';
+import { extract_from_svelte, extract_from_ts } from '#lib/css_class_extractor.ts';
 
 import { class_names_equal } from './css_class_extractor_test_helpers.ts';
 
@@ -26,6 +26,27 @@ describe('ternary expressions', () => {
 	test.each(ternary_cases)('$name', ({ source, expected }) => {
 		const result = extract_from_svelte(source);
 		class_names_equal(result, expected);
+	});
+});
+
+describe('TypeScript type syntax', () => {
+	const type_syntax_cases: Array<[expression: string, expected: Array<string>]> = [
+		[`'a' as const`, ['a']],
+		[`('a')!`, ['a']],
+		[`'a' satisfies string`, ['a']],
+		[`(cond ? 'a' : 'b') as string`, ['a', 'b']],
+		[`['a', { b: cond }] satisfies ClassValue`, ['a', 'b']]
+	];
+	test.each(type_syntax_cases)('reads through %s', (expression, expected) => {
+		class_names_equal(extract_from_ts(`const x_class = ${expression};`), expected);
+		class_names_equal(
+			extract_from_svelte(`<script lang="ts">let cond;</script><p class={${expression}}></p>`),
+			expected
+		);
+	});
+
+	test('reads through a type assertion in angle brackets', () => {
+		class_names_equal(extract_from_ts(`const x_class = <string>'a';`), ['a']);
 	});
 });
 

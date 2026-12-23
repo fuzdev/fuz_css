@@ -999,3 +999,19 @@ describe('resolve_css', () => {
 		});
 	});
 });
+
+describe('element options in camelCase', () => {
+	const css = 'linearGradient { color: red; }\nb { color: blue; }';
+	test('exclude_elements and additional_elements match a camelCase element', () => {
+		const { style_rule_index, variable_graph } = create_test_fixtures(css, []);
+		const base = { style_rule_index, variable_graph, ...empty_detection() };
+		const excluded = resolve_css({
+			...base,
+			detected_elements: new Set(['lineargradient']),
+			exclude_elements: ['linearGradient']
+		});
+		assert.notInclude(excluded.base_css, 'color: red');
+		const added = resolve_css({ ...base, additional_elements: ['linearGradient'] });
+		assert.include(added.base_css, 'color: red');
+	});
+});

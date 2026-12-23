@@ -1,0 +1,12 @@
+---
+'@fuzdev/fuz_css': patch
+---
+
+fix: the extractor finds classes and elements it missed, so their CSS now ships:
+
+- a variable declared inside an arrow component before the JSX that uses it, like `const X = () => { const foo = 'box'; return <p className={foo} />; }`
+- a class behind type syntax: `'box' as const`, `('box')!`, and `satisfies`
+- each `return` of a function given to `$derived.by` or assigned to a class-named variable, inside an `if` or a loop too
+- `<BUTTON CLASS="box">` in an HTML file
+- a camelCase SVG element like `<linearGradient>`, or one in a `@fuz-elements` hint, whose base rules were left out
+- `additional_elements` and `exclude_elements` match a camelCase element too

@@ -127,6 +127,8 @@ describe('inline scripts in HTML documents', () => {
 			'type="application/json"',
 			'type="application/ld+json"',
 			'type="importmap"',
+			// the spec strips whitespace for the JavaScript MIME types alone
+			'type=" module "',
 			'type="speculationrules"',
 			'type="text/template"',
 			'type="text/x-handlebars-template"',
@@ -170,6 +172,17 @@ describe('inline scripts in HTML documents', () => {
 				extract_from_html(`<script type="application/json">[{"class": "p_md"}]</script><p></p>`)
 			);
 		});
+	});
+
+	test('tag and attribute names are read in any case', () => {
+		const source = '<BUTTON CLASS="p_md">a</BUTTON><Section><iNPUT Class="p_lg"></Section>';
+		const result = extract_from_html(source);
+		class_names_equal(result, ['p_md', 'p_lg']);
+		assert_elements(result, ['button', 'section', 'input'], ['BUTTON', 'Section']);
+		// a capitalized tag in Svelte is a component, and `CLASS` is a prop of its own
+		const component = extract_from_svelte('<BUTTON CLASS="p_md">a</BUTTON>');
+		assert.isNull(component.elements);
+		assert_no_classes(component);
 	});
 
 	test("a component's nested scripts are left alone", () => {

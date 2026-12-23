@@ -78,6 +78,35 @@ describe('variable tracking', () => {
 				name: 'extracts classes from $derived.by rune with expression body',
 				source: svelte_script("const toggleClasses = $derived.by(() => active ? 'on' : 'off');"),
 				expected: ['on', 'off']
+			},
+			{
+				name: 'extracts every return of a $derived.by block, and none of a nested function',
+				source: svelte_script(
+					`const itemClasses = $derived.by(() => {
+	if (a) return 'in-if';
+	switch (b) {
+		case 1: {
+			return 'in-switch';
+		}
+	}
+	for (const c of d) {
+		try {
+			return 'in-try';
+		} catch {}
+	}
+	const label = d.map(() => {
+		return 'nested-arrow';
+	});
+	const g = function () {
+		return 'nested-expression';
+	};
+	function f() {
+		return 'nested-function';
+	}
+	return 'last';
+});`
+				),
+				expected: ['in-if', 'in-switch', 'in-try', 'last']
 			}
 		];
 

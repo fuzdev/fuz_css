@@ -349,6 +349,16 @@ const Component = () => <div className={clsx(classes)} />;
 		class_names_equal(result, ['class-a', 'class-b']);
 	});
 
+	test('tracks a variable declared inside an arrow component, before its use', () => {
+		const source = `
+const Component = () => {
+	const foo = 'my-class';
+	return <div className={foo} />;
+};
+`;
+		class_names_equal(extract_jsx(source), ['my-class']);
+	});
+
 	test('extracts from variable in classList computed key via naming convention (Solid)', () => {
 		const source = `
 const activeClass = 'is-active';

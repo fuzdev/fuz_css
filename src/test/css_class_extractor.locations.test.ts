@@ -4,7 +4,8 @@ import { extract_from_svelte, extract_from_ts, SourceIndex } from '#lib/css_clas
 
 import {
 	assert_class_at_line,
-	assert_class_locations
+	assert_class_locations,
+	create_jsx_extractor
 } from './css_class_extractor_test_helpers.ts';
 import { loc } from './test_helpers.ts';
 
@@ -106,6 +107,48 @@ describe('source location tracking', () => {
 		assert.strictEqual(locations[0]!.line, 1);
 		// 'col-test' starts at column 13: <div class="col-test">
 		assert.strictEqual(locations[0]!.column, 13);
+	});
+});
+
+describe('one location for each place a class is written', () => {
+	const once_cases: Array<[label: string, source: string, column: number]> = [
+		['a tracked variable', `const foo = 'a'; const x = <p className={foo} />;`, 13],
+		['one declared after its use', `const x = <p className={foo} />; const foo = 'a';`, 46],
+		['one with a class-like name', `const x = <p className={a_class} />; const a_class = 'a';`, 54],
+		['a call assigned to a class-like name', `const a_class = clsx('a');`, 22],
+		['a call in an attribute', `const x = <p className={clsx('a')} />;`, 30]
+	];
+	test.each(once_cases)('%s', async (_label, source, column) => {
+		const extract_jsx = await create_jsx_extractor();
+		assert.deepEqual(extract_jsx(source, 'a.tsx').classes?.get('a'), [loc('a.tsx', 1, column)]);
+	});
+
+	test('a tracked variable in Svelte', () => {
+		const result = extract_from_svelte(`<script>const foo = 'a';</script><p class={foo}></p>`, 'f');
+		assert.deepEqual(result.classes?.get('a'), [loc('f', 1, 21)]);
+	});
+
+	test('two places on one line stay two', () => {
+		const result = extract_from_svelte(`<p class="a"></p><p class="a"></p>`, 'f');
+		assert.deepEqual(result.classes?.get('a'), [loc('f', 1, 11), loc('f', 1, 28)]);
+	});
+
+	test('two places in one column stay two', () => {
+		const result = extract_from_svelte(`<p class="a"></p>\n<p class="a"></p>`, 'f');
+		assert.deepEqual(result.classes?.get('a'), [loc('f', 1, 11), loc('f', 2, 11)]);
+	});
+});
+
+describe('hints in a component script', () => {
+	test("locations are the file's, on and after the script tag's line", () => {
+		const source = `<p></p>
+	<script lang="ts">/* @fuz-classes a */ // @fuz-classes b
+		// @fuz-classes c
+	</script>`;
+		const result = extract_from_svelte(source, 'f');
+		assert.deepEqual(result.classes?.get('a'), [loc('f', 2, 20)]);
+		assert.deepEqual(result.classes?.get('b'), [loc('f', 2, 41)]);
+		assert.deepEqual(result.classes?.get('c'), [loc('f', 3, 3)]);
 	});
 });
 

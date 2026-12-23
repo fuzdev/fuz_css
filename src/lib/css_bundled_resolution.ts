@@ -152,7 +152,9 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	const included_elements: Set<string> = new Set();
 
 	// Convert to Sets once for safe re-iteration and O(1) lookup
-	const exclude_elements = raw_exclude_elements ? new Set(raw_exclude_elements) : null;
+	const exclude_elements = raw_exclude_elements
+		? new Set(Array.from(raw_exclude_elements, (e) => e.toLowerCase()))
+		: null;
 	const exclude_variables = raw_exclude_variables ? new Set(raw_exclude_variables) : null;
 
 	// Check if we should include all elements/base CSS
@@ -165,7 +167,7 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	}
 	if (additional_elements && additional_elements !== 'all') {
 		for (const element of additional_elements) {
-			included_elements.add(element);
+			included_elements.add(element.toLowerCase());
 		}
 	}
 	if (exclude_elements) {

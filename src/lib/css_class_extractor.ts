@@ -50,7 +50,7 @@ export interface ExtractionData {
 	 */
 	explicit_classes: Set<string> | null;
 	diagnostics: Array<ExtractionDiagnostic> | null;
-	/** HTML element names, `@fuz-elements` hints included. */
+	/** Element names in lowercase, `@fuz-elements` hints included. */
 	elements: Set<string> | null;
 	/**
 	 * Variables from `@fuz-variables` comments. Generation reports one the theme
@@ -142,7 +142,10 @@ const add_class_with_location = (
 ): void => {
 	const existing = classes.get(class_name);
 	if (existing) {
-		existing.push(location);
+		// More than one visitor can reach the same string, like a `clsx` call in a JSX attribute
+		if (!existing.some((l) => l.line === location.line && l.column === location.column)) {
+			existing.push(location);
+		}
 	} else {
 		classes.set(class_name, [location]);
 	}
@@ -176,6 +179,8 @@ interface WalkState {
 	/** Whether an identifier is added to `tracked_vars`. */
 	in_class_context: boolean;
 	file: string;
+	/** Whether the markup's tag and attribute names are case-insensitive. */
+	is_html: boolean;
 	/** Null for a TS/JS file, where acorn gives each node a line and column. */
 	source_index: SourceIndex | null;
 	diagnostics: Array<ExtractionDiagnostic>;
@@ -183,13 +188,18 @@ interface WalkState {
 	explicit_variables: Set<string>;
 }
 
-const create_walk_state = (file: string, source_index: SourceIndex | null): WalkState => ({
+const create_walk_state = (
+	file: string,
+	source_index: SourceIndex | null,
+	is_html = false
+): WalkState => ({
 	classes: new Map(),
 	explicit_classes: new Set(),
 	tracked_vars: new Set(),
 	class_name_vars: new Map(),
 	in_class_context: false,
 	file,
+	is_html,
 	source_index,
 	diagnostics: [],
 	elements: new Set(),
@@ -262,8 +272,9 @@ export const extract_from_html = (source: string, file = '<unknown>'): Extractio
  * Extracts from Svelte or HTML source.
  *
  * @param is_html - whether to read the inline scripts nested in the markup,
- *   which are ordinary elements to Svelte's parser, and to skip scripts that
- *   aren't JavaScript
+ *   which are ordinary elements to Svelte's parser, to skip scripts that
+ *   aren't JavaScript, and to match `class` in any case and count a capitalized
+ *   tag as an element, not a component
  */
 const extract_from_markup = (source: string, file: string, is_html: boolean): ExtractionResult => {
 	// Svelte's parser removes a byte order mark, so its offsets index the source without one
@@ -284,7 +295,7 @@ const extract_from_markup = (source: string, file: string, is_html: boolean): Ex
 		]);
 	}
 
-	const state = create_walk_state(file, source_index);
+	const state = create_walk_state(file, source_index, is_html);
 
 	// Extract from @fuz-* comments via AST (Svelte Comment nodes)
 	extract_fuz_comments_from_svelte(ast, state);
@@ -293,22 +304,15 @@ const extract_from_markup = (source: string, file: string, is_html: boolean): Ex
 	walk_template(ast.fragment, state);
 
 	// Walk the script ASTs (instance, module, and HTML inline) including @fuz-* comments
-	const scripts: Array<Node> = [];
 	for (const script of [ast.instance, ast.module]) {
 		if (!script || (is_html && !get_inline_script_type(script.attributes))) continue;
 		extract_fuz_comments_from_script(script, source, state);
 		walk_script(script.content, state);
-		scripts.push(script.content as unknown as Node);
 	}
-	if (is_html) scripts.push(...extract_from_inline_scripts(ast.fragment, source, state));
+	if (is_html) extract_from_inline_scripts(ast.fragment, source, state);
 
-	// Second pass over the tracked variables. It adds no new class here, only repeated
-	// locations: the template was walked first, so `walk_script` already extracted them
-	if (state.tracked_vars.size > 0) {
-		for (const script of scripts) {
-			extract_from_tracked_vars_in_script(script, state);
-		}
-	}
+	// The tracked variables need no second pass: the template was walked first, so
+	// `walk_script` already extracted them
 
 	return finalize_extraction_result(state);
 };
@@ -349,15 +353,13 @@ const get_inline_script_type = (
  * document order, their `@fuz-*` comments included. Svelte's parser gives each
  * as an element holding raw text.
  *
- * @returns the AST of each script that parsed, for the tracked variables pass
  * @mutates state - adds what the scripts hold, and a diagnostic for each that failed to parse
  */
 const extract_from_inline_scripts = (
 	fragment: AST.Fragment,
 	source: string,
 	state: WalkState
-): Array<Node> => {
-	const scripts: Array<Node> = [];
+): void => {
 	walk(fragment as AST.SvelteNode, null, {
 		RegularElement(node, { next }) {
 			const text = node.name === 'script' ? node.fragment.nodes[0] : undefined;
@@ -375,7 +377,6 @@ const extract_from_inline_scripts = (
 				);
 				process_script_comments(comments, state);
 				walk_script(ast, state);
-				scripts.push(ast);
 			} catch (err) {
 				state.diagnostics.push(
 					create_parse_failed_diagnostic(
@@ -387,7 +388,6 @@ const extract_from_inline_scripts = (
 			}
 		}
 	});
-	return scripts;
 };
 
 /**
@@ -431,17 +431,21 @@ const parse_script = (
 /**
  * Processes a script's comments for `@fuz-*` annotations.
  *
- * @param line_offset - lines in the file before the source the comments were parsed from
+ * @param origin - where in the file the source the comments were parsed from begins
  */
 const process_script_comments = (
 	comments: Array<ScriptComment>,
 	state: WalkState,
-	line_offset = 0
+	origin: SourceLocation = { file: state.file, line: 1, column: 1 }
 ): void => {
 	for (const { value, start } of comments) {
 		process_fuz_comment(
 			value,
-			{ file: state.file, line: start.line + line_offset, column: start.column + 1 },
+			{
+				file: state.file,
+				line: origin.line + start.line - 1,
+				column: start.column + (start.line === 1 ? origin.column : 1)
+			},
 			state
 		);
 	}
@@ -497,7 +501,7 @@ const process_fuz_comment = (content: string, location: SourceLocation, state: W
 	const element_list = parse_fuz_elements_comment(content, location, state.diagnostics);
 	if (element_list) {
 		for (const el of element_list) {
-			state.elements.add(el);
+			state.elements.add(el.toLowerCase());
 		}
 		return;
 	}
@@ -538,13 +542,6 @@ const extract_fuz_comments_from_script = (
 	const content = script.content as unknown as { start: number; end: number };
 	const script_source = source.slice(content.start, content.end);
 
-	// Calculate the line offset for proper location reporting
-	// Count newlines before the script content starts
-	let line_offset = 0;
-	for (let i = 0; i < content.start; i++) {
-		if (source[i] === '\n') line_offset++;
-	}
-
 	let comments: Array<ScriptComment>;
 	try {
 		const parser = Parser.extend(tsPlugin());
@@ -554,7 +551,7 @@ const extract_fuz_comments_from_script = (
 		return;
 	}
 
-	process_script_comments(comments, state, line_offset);
+	process_script_comments(comments, state, location_from_offset(state, content.start));
 };
 
 /**
@@ -589,7 +586,7 @@ export const extract_from_ts = (
 	walk_script(ast, state);
 
 	// Second pass over the tracked variables, for JSX patterns where className={foo}
-	// comes after const foo = '...'. One declared after its use can be extracted twice
+	// comes after const foo = '...'
 	if (state.tracked_vars.size > 0) {
 		extract_from_tracked_vars_in_script(ast, state);
 	}
@@ -652,7 +649,8 @@ const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 		// Handle regular elements - capture element name
 		RegularElement(node, { state, next }) {
 			// Track HTML element names (not components, not svelte:* elements)
-			state.elements.add(node.name);
+			// Lowercase, as the style rule index has them
+			state.elements.add(node.name.toLowerCase());
 			process_element_attributes(node.attributes, state);
 			next();
 		},
@@ -661,12 +659,13 @@ const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 			process_element_attributes(node.attributes, state);
 			next();
 		},
-		// Components are PascalCase - don't add to elements
+		// Components are PascalCase - don't add to elements, except in HTML, which has none
 		SvelteComponent(node, { state, next }) {
 			process_element_attributes(node.attributes, state);
 			next();
 		},
 		Component(node, { state, next }) {
+			if (state.is_html) state.elements.add(node.name.toLowerCase());
 			process_element_attributes(node.attributes, state);
 			next();
 		},
@@ -711,7 +710,10 @@ const process_element_attributes = (
 ): void => {
 	for (const attr of attributes) {
 		// Handle class attribute
-		if (attr.type === 'Attribute' && attr.name === 'class') {
+		if (
+			attr.type === 'Attribute' &&
+			(state.is_html ? attr.name.toLowerCase() : attr.name) === 'class'
+		) {
 			extract_from_attribute_value(attr.value, state);
 		}
 
@@ -774,7 +776,8 @@ const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void =
 		return { file: state.file, line: 1, column: 1 };
 	};
 
-	switch (expr.type) {
+	// Widened, since Svelte's types leave out the TypeScript nodes its parser gives
+	switch (expr.type as string) {
 		case 'Literal': {
 			// String literal
 			const node = expr as unknown as { value: unknown };
@@ -991,20 +994,27 @@ const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void =
 		}
 
 		case 'BlockStatement': {
-			// Block statement: walk all statements looking for return statements
-			const node = expr as unknown as { body: Array<unknown> };
-			for (const stmt of node.body) {
-				extract_from_expression(stmt as AST.SvelteNode, state);
-			}
+			// Function body: extract from each `return` of its own, at any depth
+			const skip = (): void => {};
+			walk(expr as unknown as Node, null, {
+				ReturnStatement(node) {
+					const { argument } = node as unknown as { argument: unknown };
+					if (argument) extract_from_expression(argument as AST.SvelteNode, state);
+				},
+				ArrowFunctionExpression: skip,
+				FunctionExpression: skip,
+				FunctionDeclaration: skip
+			});
 			break;
 		}
 
-		case 'ReturnStatement': {
-			// Return statement: extract from the argument
-			const node = expr as unknown as { argument: unknown };
-			if (node.argument) {
-				extract_from_expression(node.argument as AST.SvelteNode, state);
-			}
+		case 'TSAsExpression':
+		case 'TSSatisfiesExpression':
+		case 'TSNonNullExpression':
+		case 'TSTypeAssertion': {
+			// Type syntax, which the value passes through unchanged
+			const node = expr as unknown as { expression: unknown };
+			extract_from_expression(node.expression as AST.SvelteNode, state);
 			break;
 		}
 
@@ -1119,7 +1129,7 @@ const walk_script = (ast: unknown, state: WalkState): void => {
 			// Track element names (lowercase = HTML element, PascalCase = component)
 			const tag_name = element.openingElement.name?.name;
 			if (tag_name && /^[a-z]/.test(tag_name)) {
-				state.elements.add(tag_name);
+				state.elements.add(tag_name.toLowerCase());
 			}
 
 			for (const attr of element.openingElement.attributes) {
@@ -1145,12 +1155,10 @@ const walk_script = (ast: unknown, state: WalkState): void => {
 /**
  * Second pass over one script, for a variable declared before the JSX that uses
  * it. `walk_script` had already passed the declaration when it tracked the name.
- * This pass doesn't look inside initializers, so it misses such a variable when
- * it's declared inside `const X = () => {…}`.
  */
 const extract_from_tracked_vars_in_script = (ast: Node, state: WalkState): void => {
 	const find_visitors: Visitors<Node, WalkState> = {
-		VariableDeclarator(node, { state }) {
+		VariableDeclarator(node, { state, next }) {
 			const declarator = node as unknown as { id: { type: string; name: string }; init: unknown };
 			if (
 				declarator.id.type === 'Identifier' &&
@@ -1160,6 +1168,7 @@ const extract_from_tracked_vars_in_script = (ast: Node, state: WalkState): void 
 			) {
 				extract_from_expression(declarator.init as AST.SvelteNode, state);
 			}
+			next();
 		}
 	};
 
