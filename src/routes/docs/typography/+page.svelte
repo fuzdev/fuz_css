@@ -89,13 +89,12 @@
 			These three are the <em>stacks</em>, and each keeps meaning what it says. Body text renders in
 			<code>--font_family</code> (default <code>var(--font_family_sans)</code>), so a theme that
 			wants serif or mono body text retargets it rather than redefining a stack. Headings take
-			<code>--heading_font_family</code> (default <code>var(--font_family_serif)</code>), so "one
-			family everywhere" is deliberately two knobs, and <code>--heading_letter_spacing</code>
-			(default <code>normal</code>) sets their tracking, where an <code>em</code> value follows each
-			heading's size. Headings <code>h1</code> to <code>h3</code> are regular weight and
-			<code>h4</code> to <code>h6</code> bold, the two weights the default heading family ships;
-			<code>--heading_font_weight</code> gives every heading, <code>.heading</code> included, one
-			weight.
+			<code>--heading_font_family</code> (default <code>var(--font_family_serif)</code>), and
+			<code>--heading_letter_spacing</code> (default <code>normal</code>) sets their tracking, where
+			an <code>em</code> value follows each heading's size. Headings <code>h1</code> to
+			<code>h3</code> are regular weight and <code>h4</code> to <code>h6</code> bold, the two
+			weights the default heading family ships; <code>--heading_font_weight</code> gives every
+			heading, <code>.heading</code> included, one weight.
 		</p>
 		<div>
 			{#each font_family_variants as font_family (font_family)}

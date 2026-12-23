@@ -1,9 +1,6 @@
 import type { Theme } from '../variable.ts';
 
-/**
- * The manuscript page. The accent is red, so the negative and caution hues move away from it,
- * and a change to one of the three has to keep them apart.
- */
+/** The manuscript page. */
 export const parchment_theme: Theme = {
 	name: 'parchment',
 	summary:

@@ -1,9 +1,6 @@
 import type { Theme } from '../variable.ts';
 
-/**
- * The photocopied zine, with its structure in line and weight alone. The dark ground stays
- * above `CONTRAST_GROUND_END`, so high contrast still deepens it.
- */
+/** The photocopied zine, with its structure in line and weight alone. */
 export const zine_theme: Theme = {
 	name: 'zine',
 	summary:
@@ -22,9 +19,7 @@ export const zine_theme: Theme = {
 		// line carries the structure: heavier, opaque, high-contrast rules
 		{ name: 'border_width', base: 'var(--border_width_2)' },
 		{ name: 'border_color', base: 'var(--text_60)' },
-		// sharp: one knob zeroes every radius tier
 		{ name: 'radius_scale', base: '0' },
-		// flat: one knob zeroes the whole alpha ramp, button shadows included
 		{ name: 'shadow_alpha_scale', base: '0' },
 		// heavy grotesque headings - the sans stack, because the default serif
 		// stack has no weight past bold for one heading weight to reach
@@ -34,7 +29,6 @@ export const zine_theme: Theme = {
 		{ name: 'heading_letter_spacing', base: '-0.02em' },
 		// headlines shout: the type scale opens up, body text stays where it is
 		{ name: 'type_scale_ratio', base: '1.33' },
-		// links are underlined at rest: ink is the only way to mark one
 		{ name: 'link_decoration', base: 'underline' },
 		// print doesn't ease - the three shortest duration tokens zero out, for
 		// the transitions a consumer times with them, while the longer tiers

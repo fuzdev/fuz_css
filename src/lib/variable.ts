@@ -129,11 +129,6 @@ export const StyleVariable = s.pipe(
 );
 export type StyleVariable = s.Infer<typeof StyleVariable>;
 
-/**
- * A theme's single-scheme stance: a `'light'` or `'dark'` theme renders that
- * one appearance in both color schemes. A theme with both appearances, light
- * and dark from each variable's slots, has no `scheme` at all.
- */
 export const ThemeScheme = s.message(
 	s.literals(['light', 'dark']),
 	"expected 'light' or 'dark', or no scheme for a theme with both"
@@ -156,8 +151,9 @@ export const Theme = s.object({
 	}),
 	variables: s.array(StyleVariable),
 	/**
-	 * The one color scheme the theme is made for, absent for a theme with both. It pins
-	 * `color-scheme`, so form controls and native scrollbars agree.
+	 * The one color scheme the theme is made for, shown whichever scheme the page is in.
+	 * Absent for a theme with both. It pins `color-scheme`, so form controls and native
+	 * scrollbars agree.
 	 *
 	 * Render such a theme through `resolve_theme_stance`. Without it, the variables the
 	 * theme doesn't set still follow the page's scheme.
@@ -179,8 +175,8 @@ const THEME_FIELDS = Object.keys(Theme.def) as Array<keyof Theme>;
  * `scheme_mirror` or an app's UI state. A field that is `undefined` is left out, and
  * `variables` is the same array.
  *
- * It doesn't validate. An object from outside, cast to `Theme` at the call, comes back with
- * whichever wire fields it has, for `parse_theme` to judge. `null` throws.
+ * It doesn't validate. For an object from outside, call it first and then `parse_theme`,
+ * which refuses an unknown key. `null` throws.
  */
 export const to_wire_theme = (theme: Theme): Theme => {
 	const wire: Record<string, unknown> = {};

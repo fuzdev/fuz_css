@@ -60,15 +60,15 @@ const create_theme_waivers = (waivers: ReadonlyArray<string>): ThemeWaivers => {
  *
  * It adds these to `diagnostics`:
  *
- * - `variable_value_uncontained`, an error for each part of the theme left out
+ * - `variable_value_uncontained`, an error for each name or value left out
  *   (`contain_variable`). The lint and the gates see the theme without it, so they don't
- *   report it again.
+ *   report it again. An entry with neither `base` nor `dark` is dropped with no report.
  * - `theme_lint`, each lint issue at the issue's own level
  * - `theme_gate_failed` and `theme_gate_unchecked`, which are warnings because a theme can
  *   knowingly give up a gate
  * - `theme_waiver_unused`, a warning for the waivers that matched nothing. It's withheld when
- *   part of the theme was left out or the schema refused it, since such a theme isn't checked
- *   whole and the waiver may still be needed.
+ *   a name or value was left out or the schema refused the theme, since such a theme isn't
+ *   checked whole and the waiver may still be needed.
  *
  * A theme whose `variables` isn't a list renders none, and the lint reports it.
  *
@@ -92,8 +92,6 @@ export const bake_theme = (
 	const lint = listed ? compiled.lint : lint_theme(theme, { variables });
 	if (diagnostics) {
 		const waivers = create_theme_waivers(theme_waivers);
-		// a theme with a value left out or a shape the schema refuses isn't
-		// checked whole, so a waiver it doesn't match may still be needed
 		if (
 			diagnostics.length !== reported ||
 			lint.some((i) => i.code === 'theme_malformed' || i.code === 'variable_malformed')
@@ -224,13 +222,14 @@ const report_gates = (
 const round_gate_value = (value: number): string => String(Math.round(value * 1000) / 1000);
 
 /**
- * The theme without what `contain_variable` leaves out, which it reports. It's the same
- * reference when nothing is left out.
+ * The theme without what `contain_variable` leaves out, or the same reference when nothing is
+ * left out.
  */
 const contain_theme = (theme: Theme, diagnostics?: Array<GenerationDiagnostic>): Theme => {
 	const contained: Array<StyleVariable> = [];
 	let changed = false;
 	for (const v of theme.variables) {
+		// TODO report an entry with neither slot, which is dropped here before the lint sees it
 		const c = contain_variable(v, diagnostics);
 		if (!c || c !== v) changed = true;
 		if (c) contained.push(c);
@@ -264,11 +263,6 @@ export const apply_theme_variables = (
 	);
 	// a null entry (untyped data) stays, for `build_variable_graph` to report
 	const by_name = new Map(variables.map((v) => [v?.name, v]));
-	// Replacement mirrors the runtime cascade: a base-slot theme value beats
-	// the base default's dark slot by layer order, so it replaces wholesale,
-	// while a dark-only value keeps the default's base slot.
-	// a slot the stylesheet can't hold is dropped before the overlay, as the
-	// runtime renderer drops it, so the default beneath it survives
 	const overlay = (v: StyleVariable): void => {
 		const contained = contain_variable(v);
 		if (contained) by_name.set(v.name, overlay_style_variable(by_name.get(v.name), contained));

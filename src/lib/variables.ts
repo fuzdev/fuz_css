@@ -316,9 +316,6 @@ const button_shadow_hover_slots = button_shadow_slots('sm', '40');
  *
  * The styles also read some variables that aren't here: the contextual hooks (`style_hooks`)
  * and the hook knobs (`theme_knob_hook_names`).
- *
- * `theme.css` lists the variables in this order, which has no effect on the cascade because
- * each name comes once.
  */
 export const default_variables: Array<StyleVariable> = [
 	// hue knobs - OKLCH hue angles; equal lightness/chroma across hues makes rotation safe
@@ -402,11 +399,10 @@ export const default_variables: Array<StyleVariable> = [
 	semantic color intents - meaning-first aliases over the palette letters
 
 	Intent hues retarget what a color communicates without touching the palette:
-	rotating --hue_accent recolors links, focus, selection, and selected states
-	in one move. The letters stay abstract palette slots. Intent stops derive
-	through the same ramps as the palette, so they respond to every curve knob;
-	full stop scales derive per intent, mirroring the palette
-	scales, and tree-shake like everything else - unused stops cost nothing.
+	rotating --hue_accent recolors links, focus, text selection, and selected
+	states in one move. The letters stay abstract palette slots. Intent stops
+	derive through the same ramps as the palette, so they respond to every curve
+	knob; full stop scales derive per intent, mirroring the palette scales.
 
 	*/
 	...intent_variants.map((intent) => ({
@@ -559,7 +555,7 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'font_family_mono', base: 'ui-monospace, monospace' },
 	// the body font, kept apart from the three stacks so retargeting it doesn't
 	// make one of them mean something it isn't; headings read
-	// `heading_font_family` instead, so one family everywhere is two knobs
+	// `heading_font_family` instead
 	{ name: 'font_family', base: 'var(--font_family_sans)', summary: 'the body font' },
 	{ name: 'font_weight', base: '400', summary: 'base body font weight' },
 	{ name: 'heading_font_family', base: 'var(--font_family_serif)' },
@@ -568,16 +564,9 @@ export const default_variables: Array<StyleVariable> = [
 		base: 'normal',
 		summary: 'heading tracking, best in em so it follows each tier'
 	},
-	// `--heading_font_weight` is a hook consumed by `style.css` with per-tier
-	// fallbacks (400 for h1 to h3, 700 for h4 to h6), not a declared variable -
-	// setting it gives every tier and `.heading` one weight; see `knobs.ts`
+	// `heading_font_weight` isn't here: it's a hook knob (`ThemeKnob.hook`)
 
 	/* sizes like font-size */
-	// two orthogonal knobs: `font_size_scale` sets where the ladder starts -
-	// every step, body (`md`) and small text included, so captions keep their
-	// proportion to body text - and `type_scale_ratio` sets how steeply the
-	// steps above `md` climb, so a theme flattens or dramatizes the heading
-	// hierarchy without moving body text
 	{
 		name: 'font_size_scale',
 		base: '1',
@@ -618,7 +607,8 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'link_decoration_hover', base: 'underline' },
 	{ name: 'link_color_selected', base: 'var(--text_color)' },
 	// a translucent accent tint near each scheme's ground, following the accent
-	// intent and every palette knob, and holding body text at AA (`gate_theme`)
+	// hue, `chroma_scale`, and the palette's lightness and chroma curves, and
+	// holding body text at AA (`gate_theme`)
 	{
 		name: 'selection_color',
 		base: render_selection_color_css('light'),
@@ -644,9 +634,6 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'border_color', base: render_border_color_css() },
 	{ name: 'border_style', base: 'solid' },
 	{ name: 'border_width', base: 'var(--border_width_1)' },
-	// These use numbers instead of named size variants because
-	// they more directly map to how I think about border widths.
-	// But maye this could be expanded/rethought.
 	...border_width_variants.map((width) => ({
 		name: `border_width_${width}`,
 		base: `${width}px`

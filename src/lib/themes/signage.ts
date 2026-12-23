@@ -28,7 +28,6 @@ export const signage_theme: Theme = {
 		{ name: 'heading_font_weight', base: '700' },
 		// and bigger: the type scale opens up so headings carry from across a hall
 		{ name: 'type_scale_ratio', base: '1.3' },
-		// thick rules on flat fields
 		{ name: 'border_width', base: 'var(--border_width_2)' },
 		{ name: 'shadow_alpha_scale', base: '0' },
 		// links are underlined at rest, never marked by color alone

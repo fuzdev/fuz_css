@@ -2,8 +2,7 @@ import type { Theme } from '../variable.ts';
 
 /**
  * The working theme, for tools used all day. Spacing and leading are visibly tighter than the
- * base theme's, so the registry's two entries read as two choices. As a registry theme it sets
- * no palette knob (`is_palette_knob`).
+ * base theme's, so the registry's two entries read as two choices.
  */
 export const ledger_theme: Theme = {
 	name: 'ledger',
@@ -19,10 +18,8 @@ export const ledger_theme: Theme = {
 		// decoupled from space_scale - the pin is the theme's own)
 		{ name: 'space_scale', base: '0.85' },
 		{ name: 'line_height_md', base: '1.4' },
-		// restrained shape and depth
 		{ name: 'radius_scale', base: '0.5' },
 		{ name: 'shadow_alpha_scale', base: '0.5' },
-		// one sans family, headings at a single semibold weight
 		{ name: 'heading_font_family', base: 'var(--font_family_sans)' },
 		{ name: 'heading_font_weight', base: '600' },
 		// a flatter type scale: headings label sections, they don't announce them

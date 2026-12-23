@@ -56,10 +56,9 @@ const EXTRACTION_PACKAGES = ['@fuzdev/fuz_css', 'svelte', 'acorn', '@sveltejs/ac
 
 /**
  * Reads a package's version from the nearest `package.json` named `name`, at
- * or above the directory `from`, or `null` when there is none. A
- * `package.json` with another name is passed over, so a nested one (a `"type"`
- * marker in a subdirectory) or a bundling consumer's doesn't stand in for the
- * package.
+ * or above the directory `from`, or `null` when there is none. One with
+ * another name, or none, is passed over, such as a nested `"type"` marker or a
+ * bundling consumer's.
  */
 export const find_package_version = (name: string, from: string): string | null => {
 	let dir = from;
@@ -223,15 +222,13 @@ export const load_cached_extraction = async (
 
 		const cached = JSON.parse(r.value) as CachedExtraction;
 
-		// Invalidate if version mismatch
 		if (cached.v !== to_cache_version()) {
 			return null;
 		}
 
 		return cached;
 	} catch {
-		// Handles: invalid JSON, truncated file
-		// All cases: return null to trigger re-extraction (self-healing)
+		// invalid JSON
 		return null;
 	}
 };

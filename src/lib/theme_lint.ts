@@ -119,6 +119,7 @@ const UNKNOWN_VARIABLE_DETAIL =
 	" - a theme sets fuz_css's variables and those the build configures in `variables`";
 
 /** Length knobs read inside `max()`, where even 0 needs a unit. */
+// TODO add the lengths that reach a sum in `calc()` in `style.css`
 const UNIT_REQUIRED_LENGTHS: ReadonlySet<string> = new Set(['border_radius_min']);
 
 const lint_knob_value = (
@@ -218,9 +219,8 @@ const lint_knob_value = (
 			break;
 		}
 		case 'length': {
-			// freeform past this one check: a bare number is never a length, and
-			// a bare 0 fails where the value lands inside `max()`/`min()`, which
-			// can't compare a unitless 0 against lengths
+			// freeform past this one check, which lets a bare 0 pass outside
+			// UNIT_REQUIRED_LENGTHS
 			if (number !== null && (number !== 0 || UNIT_REQUIRED_LENGTHS.has(knob.name))) {
 				issues.push({
 					level: 'warning',
@@ -330,7 +330,7 @@ export const lint_theme = (
 		}
 		if (!known.has(valid.name)) {
 			// an internal intermediate's public spelling gets the pointer to the
-			// knobs, not a near name, which would be another internal one's
+			// knobs, not a near name
 			let detail: string;
 			if (internal_variable_names.has(`_${valid.name}`)) {
 				detail = ` - the ramp intermediates are internal (--_${valid.name}), so a theme steers the ramps through their knobs and color stops instead`;

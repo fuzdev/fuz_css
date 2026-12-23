@@ -26,9 +26,8 @@ export type ShadowShape = (typeof shadow_variant_prefixes)[number] extends infer
  * Renders one `box-shadow` layer from the shadow tokens, as the value of a variable like
  * `--button_shadow` or `--panel_shadow`. Join several with `, ` to stack them.
  *
- * The color is named outright rather than read from `--shadow_color`, which the shadow color
- * classes set on an element. A `var()` in a theme's variable resolves where the theme
- * declares it, on the root or a `.dark` or `.light` section, not on that element.
+ * The shadow color classes don't recolor it. They set `--shadow_color` on an element, and
+ * this names its color outright.
  *
  * @param alpha - the stop of `--shadow_alpha_NN`, which `--shadow_alpha_scale` multiplies
  */
@@ -38,4 +37,6 @@ export const render_shadow_css = (
 	color: ShadowSemanticValue,
 	alpha: NumericScaleVariant
 ): string =>
+	// reading `--shadow_color` here wouldn't help: a `var()` in a theme's variable resolves where
+	// the theme declares it, on the root or a section, not on the element with the class
 	`var(--${shape}_${size}) color-mix(in oklab, var(--shadow_color_${color}) var(--shadow_alpha_${alpha}), transparent)`;

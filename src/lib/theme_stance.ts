@@ -17,11 +17,10 @@ import { to_theme_stance, type ResolvedTheme } from './theme.ts';
  * with the value of the theme's one scheme as its `base`. A `base` in the `fuz.theme` layer
  * beats the defaults' dark values whatever their specificity, so it holds in both schemes.
  *
- * The mirror depends on the scheme and `variables` alone, not on the theme. The renderer
- * skips the names the theme sets itself.
+ * The renderer skips the names the theme sets itself.
  *
- * @param variables - the set to mirror, which can hold variables with one value too. Defaults
- *   to `scheme_adaptive_variables`. A light mirror leaves out a variable with no `base`.
+ * @param variables - the set to mirror, `scheme_adaptive_variables` by default. A light mirror
+ *   leaves out a variable with no `base`.
  */
 export const compute_scheme_mirror = (
 	scheme: ColorScheme,

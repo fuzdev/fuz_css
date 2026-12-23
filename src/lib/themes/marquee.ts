@@ -4,8 +4,7 @@ import type { Theme } from '../variable.ts';
  * The theater marquee at night. Its color goes past sRGB on purpose, so `gate_theme` reports
  * gamut failures, and a build that bakes it warns with them unless `theme_waivers` lists them.
  *
- * Dark only (`Theme.scheme`). It's the one exemplar that sets a palette knob
- * (`is_palette_knob`), which keeps it out of `default_themes`.
+ * Dark only (`Theme.scheme`).
  */
 export const marquee_theme: Theme = {
 	name: 'marquee',

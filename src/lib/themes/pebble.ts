@@ -2,8 +2,7 @@ import type { Theme } from '../variable.ts';
 import { render_shadow_css } from '../shadow_css.ts';
 
 /**
- * The river pebble. Its structure is depth and softness, with controls that sit raised and
- * press inward.
+ * The river pebble.
  *
  * At the default `--input_height`, a button or field is a pill only while `radius_scale` is at
  * least `space_scale`, because its corner radius and half its height are the same length before
@@ -25,7 +24,7 @@ export const pebble_theme: Theme = {
 		// deeper than the default (the alpha steps below stay under the point
 		// where this scale would saturate them)
 		{ name: 'shadow_alpha_scale', base: '1.3' },
-		// raised controls: a drop shadow at rest that grows on hover and turns
+		// raised buttons: a drop shadow at rest that grows on hover and turns
 		// inward when pressed
 		{
 			name: 'button_shadow',
@@ -49,15 +48,13 @@ export const pebble_theme: Theme = {
 			dark: render_shadow_css('shadow_inset_top', 'sm', 'shroud', '50')
 		},
 		// embedded panels lift a little too, so depth separates surfaces as well
-		// as controls
+		// as buttons
 		{
 			name: 'panel_shadow',
 			base: render_shadow_css('shadow_bottom', 'xs', 'umbra', '20'),
 			dark: render_shadow_css('shadow_bottom', 'sm', 'shroud', '40')
 		},
-		// airy
 		{ name: 'space_scale', base: '1.15' },
-		// one sans family, headings at a single semibold weight
 		{ name: 'heading_font_family', base: 'var(--font_family_sans)' },
 		{ name: 'heading_font_weight', base: '600' }
 	]

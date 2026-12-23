@@ -72,7 +72,8 @@ const BORDER_STYLE_VALUES = [
 /**
  * The kind of value a knob takes, which decides its editor widget and how `lint_theme`
  * checks the value. For a `color`, `font_stack`, `shadow`, or `text` it checks only what the
- * schema does. `text` is for a value that fits no other kind.
+ * schema does, and for a `length` only a missing unit. `text` is for a value that fits no other
+ * kind.
  */
 export type KnobKind =
 	| 'hue' // OKLCH hue angle in degrees
@@ -213,19 +214,12 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		step: 0.001
 	},
 	{
-		// the fraction of the way the ground moves from the theme's own
-		// lightness toward white (light) or near-black (dark) - a ground
-		// already past the end stays put - bending the shade and text curves
-		// with it, and moving the default control border toward a stronger
-		// stop. The domain is 0 to 1, but the safe envelope stops at 0.75:
-		// the gates hold past it in every theme but marquee, whose tinted text
-		// stops leave sRGB just above, but the ground is then within a step of
-		// white or near-black, so the sunken input fill (`input_fill`) stops reading, a
-		// tinted ground loses its cast in light, and every theme's surfaces
-		// converge on the same lightness, for little more text contrast. The
-		// high-contrast modifier sits at
-		// `HIGH_CONTRAST` (0.5), and the OS `prefers-contrast: more` preference
-		// raises the effective value to it
+		// the range stops short of 1, which the value can reach: past 0.75 the
+		// ground is within a step of white or near-black, so the sunken input
+		// fill (`input_fill`) stops reading, a tinted ground loses its cast in
+		// light, and every theme's surfaces converge on one lightness, for
+		// little more text contrast. Marquee's tinted text stops also leave
+		// sRGB just above it
 		name: 'contrast',
 		kind: 'number',
 		axis: 'color',
@@ -306,7 +300,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	},
 	{
 		// the sunken fill of inputs; at an extreme ground it has nowhere to go.
-		// Authored, body text is gated on it
+		// Once a theme sets it, body text is gated on it
 		name: 'input_fill',
 		kind: 'color',
 		axis: 'color',
@@ -315,7 +309,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	{
 		// the embedded `.panel`'s fill, translucent ink by default so panels
 		// stack; an opaque value makes a card (white on a tinted page).
-		// Authored, body, muted, and colored text are gated on it
+		// Once a theme sets it, body, muted, and colored text are gated on it
 		name: 'panel_fill',
 		kind: 'color',
 		axis: 'color',
@@ -447,7 +441,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	},
 	{ name: 'shadow_color_glow', kind: 'color', axis: 'depth', leverage: 'md' },
 	{ name: 'shadow_color_shroud', kind: 'color', axis: 'depth', leverage: 'md' },
-	// the dialog/fullscreen ::backdrop dim
+	// the dim behind a modal dialog
 	{
 		name: 'backdrop_color',
 		kind: 'color',

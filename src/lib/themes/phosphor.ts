@@ -1,11 +1,7 @@
 import type { Theme } from '../variable.ts';
 import { render_shadow_css } from '../shadow_css.ts';
 
-/**
- * The green-phosphor CRT terminal, dark only (`Theme.scheme`). Green is both the neutral and
- * the accent, so the positive hue moves to teal to keep a success from reading as a link.
- * Controls glow where other themes cast shadows.
- */
+/** The green-phosphor CRT terminal, dark only (`Theme.scheme`). */
 export const phosphor_theme: Theme = {
 	name: 'phosphor',
 	summary:
@@ -18,9 +14,9 @@ export const phosphor_theme: Theme = {
 		// the unlit tube face: lifted off black, which keeps room on the sunken
 		// side of the ground for input wells and darker panels
 		{ name: 'shade_lightness_00', base: '0.22' },
-		// links, focus, selection glow phosphor green
 		{ name: 'hue_accent', base: 'var(--hue_b)' },
-		// the accent took the green slot, so positive moves to teal
+		// the accent took the green slot, so positive moves to teal and a
+		// success doesn't read as a link
 		{ name: 'hue_positive', base: 'var(--hue_j)' },
 		// mono type everywhere - headings carry their own family knob, which
 		// defaults to the serif stack, so a terminal has to retarget both
@@ -31,9 +27,8 @@ export const phosphor_theme: Theme = {
 		// marks a title in bold
 		{ name: 'type_scale_ratio', base: '1.15' },
 		{ name: 'heading_font_weight', base: '700' },
-		// sharp: one knob zeroes every radius tier
 		{ name: 'radius_scale', base: '0' },
-		// emissive depth: the shadow colors turn to phosphor light, and controls
+		// emissive depth: the shadow colors turn to phosphor light, and buttons
 		// carry a centered halo that brightens on hover and turns inward when
 		// pressed
 		{ name: 'shadow_color_umbra', base: 'oklch(0.8 0.12 var(--hue_neutral))' },
@@ -42,8 +37,6 @@ export const phosphor_theme: Theme = {
 		{ name: 'button_shadow_hover', base: render_shadow_css('shadow', 'lg', 'glow', '60') },
 		{ name: 'button_shadow_active', base: render_shadow_css('shadow_inset', 'md', 'glow', '50') },
 		// terminal density: spacing and body leading both packed well past ledger's
-		// compact (leading
-		// is deliberately decoupled from space_scale - the pin is the theme's own)
 		{ name: 'space_scale', base: '0.7' },
 		{ name: 'line_height_md', base: '1.25' },
 		// instant: terminal chrome doesn't ease - the three shortest duration
