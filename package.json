@@ -55,7 +55,7 @@
     "@fuzdev/blake3-wasm": "^0.2.1",
     "@fuzdev/fuz_code": "^0.63.0",
     "@fuzdev/fuz_schema": "^0.8.0",
-    "@fuzdev/fuz_ui": "^0.245.0",
+    "@fuzdev/fuz_ui": "^0.246.0",
     "@fuzdev/fuz_util": "^0.89.0",
     "@fuzdev/gro": "^0.248.0",
     "@fuzdev/mdz": "^0.15.0",
