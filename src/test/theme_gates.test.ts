@@ -511,8 +511,8 @@ describe('gate_theme', () => {
 
 describe('the gamut clamp', () => {
 	const gamut_fails = (theme: Theme): Array<string> =>
-		gate_theme(theme).entries
-			.filter((e) => e.gate === 'gamut' && !e.pass)
+		gate_theme(theme)
+			.entries.filter((e) => e.gate === 'gamut' && !e.pass)
 			.map((e) => `${e.scheme} ${e.subject} ${e.value}`);
 
 	test('a theme that moves hues or palette lightness stays in gamut', () => {
@@ -1045,8 +1045,8 @@ describe('high contrast compositions', () => {
 			`${e.scheme} ${e.gate} ${e.subject}`;
 		for (const base of bases) {
 			const own = new Set(
-				gate_theme(base).entries
-					.filter((e) => !e.pass)
+				gate_theme(base)
+					.entries.filter((e) => !e.pass)
 					.map(key)
 			);
 			const at_top = compose_themes(base, {

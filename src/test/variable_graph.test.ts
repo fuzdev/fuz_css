@@ -786,7 +786,10 @@ describe('a repeated name in the configured variables', () => {
 
 	test('renders and gates as its last entry under a stance', () => {
 		const theme: Theme = { name: 't', scheme: 'dark', variables: [] };
-		const graph = build_baked_variable_graph(resolve_variables_option(() => repeated)!, theme);
+		const graph = build_baked_variable_graph(
+			resolve_variables_option(() => repeated)!,
+			theme
+		);
 		const lone = build_baked_variable_graph(default_variables, theme);
 
 		// the earlier entry's dark slot isn't mirrored into the stance

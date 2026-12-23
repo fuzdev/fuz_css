@@ -322,8 +322,8 @@ describe('at-rule contract', () => {
 
 describe('layer rules', () => {
 	const layer_errors = (css: string): Array<string> =>
-		parse_style_css(css).diagnostics
-			.filter((d) => d.code === 'base_css_layer')
+		parse_style_css(css)
+			.diagnostics.filter((d) => d.code === 'base_css_layer')
 			.map((d) => d.message);
 
 	test('a consumer layer order and its blocks are errors that ship as written, in order', () => {
