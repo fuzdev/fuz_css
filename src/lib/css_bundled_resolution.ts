@@ -148,7 +148,7 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		detected_css_variables,
 		utility_variables_used,
 		additional_elements,
-		additional_variables,
+		additional_variables: raw_additional_variables,
 		exclude_elements: raw_exclude_elements,
 		exclude_variables: raw_exclude_variables,
 		explicit_variables,
@@ -167,6 +167,10 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		? new Set(Array.from(raw_exclude_elements, (e) => e.toLowerCase()))
 		: null;
 	const exclude_variables = raw_exclude_variables ? new Set(raw_exclude_variables) : null;
+	const additional_variables =
+		raw_additional_variables && raw_additional_variables !== 'all'
+			? new Set(raw_additional_variables)
+			: raw_additional_variables;
 
 	// Check if we should include all elements/base CSS
 	const include_all_base_css = additional_elements === 'all';

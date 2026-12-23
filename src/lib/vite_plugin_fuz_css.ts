@@ -655,6 +655,8 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 		enforce: 'pre',
 
 		config(user_config) {
+			// `null` turns watching off, and Vite would merge the option below over it
+			if (user_config.server?.watch === null) return null;
 			// the cache is this plugin's own output, a file per extracted source, so the dev
 			// server's watcher skips it - each watched file costs an inotify watch, a budget
 			// shared with every process the user runs. The root resolves as Vite resolves it.

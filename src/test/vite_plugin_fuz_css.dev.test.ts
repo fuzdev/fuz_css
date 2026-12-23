@@ -37,7 +37,7 @@ const create_dev_server = (
 		// middlewareMode avoids binding an http port; `ws: false` avoids the
 		// standalone HMR websocket server (the plugin's evaluation-report
 		// listener registers against Vite's noop hot channel).
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, ...config?.server },
 		optimizeDeps: { noDiscovery: true, ...config?.optimizeDeps },
 		plugins: [vite_plugin_fuz_css({ filter_file: filter_fixture_file, cache_dir, ...options })]
 	});
@@ -364,6 +364,18 @@ describe('vite_plugin_fuz_css dev watcher', { timeout: POLLING_TEST_TIMEOUT }, (
 		} finally {
 			await rm(outside, { recursive: true, force: true });
 		}
+	});
+
+	test('watching stays off for an app that turned it off', async () => {
+		await with_temp_root(
+			{ 'src/page.html': '<div class="p_md"></div>' },
+			async (server) => {
+				assert.isNull(server.config.server.watch);
+				assert(await serves_class(server, 'p_md'));
+			},
+			undefined,
+			{ server: { watch: null } }
+		);
 	});
 
 	test('the cache directory is not watched', async () => {

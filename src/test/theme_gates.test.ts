@@ -396,6 +396,24 @@ describe('gate_theme', () => {
 		);
 	});
 
+	test('an intent folds into a letter whose hue is a whole turn away', () => {
+		const accent_gamut = (hue_a: string, hue_accent: string): Array<string> =>
+			gate_theme({
+				name: 't',
+				variables: [
+					{ name: 'hue_a', base: hue_a },
+					{ name: 'hue_accent', base: hue_accent }
+				]
+			})
+				.entries.filter((e) => e.gate === 'gamut' && e.subject.startsWith('accent_'))
+				.map((e) => e.subject);
+		assert.deepEqual(accent_gamut('0', '360'), []);
+		assert.deepEqual(accent_gamut('360', '0'), []);
+		assert.deepEqual(accent_gamut('-90', '270'), []);
+		assert.include(accent_gamut('0', '181'), 'accent_50');
+		assert.include(accent_gamut('0', '359'), 'accent_50');
+	});
+
 	test('an intent bound to a letter gates at its hue and not its chroma multiplier', () => {
 		const contrast_of = (variables: Theme['variables'], subject: string): number => {
 			const entry = gate_theme({ name: 't', variables }).entries.find(

@@ -358,6 +358,37 @@ describe('modify_selector_group', () => {
 			assert.isNull(result.skipped_modifiers);
 		});
 
+		const inert_cases: Array<[selector: string, expected: string]> = [
+			['[x=".card"] .card', '[x=".card"] .X:hover'],
+			["[x='.card'].card", "[x='.card'].X:hover"],
+			['/* .card */ .card', '/* .card */ .X:hover'],
+			["/* it's */ .card", "/* it's */ .X:hover"],
+			['.a /* ( */.card', '.a /* ( */.X:hover'],
+			['.a:hover/* ( */ > .card', '.a:hover/* ( */ > .X:hover'],
+			['.card/* :hover */', '.X:hover/* :hover */'],
+			['.card:not(.b /* :hover */)', '.X:not(.b /* :hover */):hover'],
+			['.other[x=".card"]', '.other[x=".card"]']
+		];
+
+		test.each(inert_cases)(
+			'the class and the states are not read in a string or a comment: %s',
+			(selector, expected) => {
+				const result = modify_selector_group(selector, 'card', 'X', [':hover'], '');
+				assert.strictEqual(result.selector, expected);
+				assert.isNull(result.skipped_modifiers);
+				assert.strictEqual(modify_single_selector(selector, 'card', 'X', ':hover', ''), expected);
+			}
+		);
+
+		test('a pseudo-element in a comment is not a conflict', () => {
+			const result = modify_selector_group('.card /* ::before */ .b', 'card', 'X', [], '::after');
+			assert.strictEqual(result.selector, '.X /* ::before */ .b');
+			assert.deepEqual(
+				result.skipped_modifiers?.map((s) => s.reason),
+				['pseudo_element_not_last']
+			);
+		});
+
 		test('focus modifier skipped for selector with exact :focus match', () => {
 			const result = modify_selector_group('.btn:focus', 'btn', 'focus\\:btn', [':focus'], '');
 			assert.isNotNull(result.skipped_modifiers);

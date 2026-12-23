@@ -28,7 +28,12 @@ describe('split_selector_list', () => {
 		// Escapes
 		['.a\\,b, .c', ['.a\\,b', '.c']],
 		['.foo[data-x="\\\\"], .bar', ['.foo[data-x="\\\\"]', '.bar']],
-		['.a\\"b, .c', ['.a\\"b', '.c']]
+		['.a\\"b, .c', ['.a\\"b', '.c']],
+
+		// Comments
+		["/* it's */ .a, .b", ["/* it's */ .a", '.b']],
+		['.a /* , ( */, .b', ['.a /* , ( */', '.b']],
+		['.a[x="/*"], .b', ['.a[x="/*"]', '.b']]
 	];
 
 	test.each(cases)('split_selector_list("%s") → %j', (input, expected) => {

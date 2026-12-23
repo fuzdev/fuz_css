@@ -81,6 +81,41 @@ describe('bake_theme lint', () => {
 		assert.strictEqual(diagnostics.length, 1);
 	});
 
+	test('an entry with neither slot is a lint error, and withholds the unused waiver', () => {
+		const diagnostics: Array<GenerationDiagnostic> = [];
+		const theme = {
+			name: 'j',
+			variables: [{ name: 'hue_accent' }, { name: 'not_a_variable', base: '1' }]
+		};
+		const baked = bake_theme(theme, default_variables, diagnostics, ['nothing matches this']);
+		assert.deepEqual(baked.theme.variables, [{ name: 'not_a_variable', base: '1' }]);
+		assert.deepEqual(
+			diagnostics.map((d) => [d.code, d.level, d.message]),
+			[
+				[
+					'theme_lint',
+					'error',
+					'Baked theme "j": invalid variable "hue_accent": must have at least one of base or dark'
+				],
+				['theme_lint', 'error', UNKNOWN_MESSAGE]
+			]
+		);
+	});
+
+	test('a misspelled slot is a lint error', () => {
+		const diagnostics: Array<GenerationDiagnostic> = [];
+		bake_theme(
+			{ name: 'j', variables: [{ name: 'hue_accent', value: '20' }] } as unknown as Theme,
+			default_variables,
+			diagnostics
+		);
+		assert.include(
+			lint(diagnostics).map(([, message]) => message),
+			'Baked theme "j": invalid variable "hue_accent": unknown key "value"'
+		);
+		assert(diagnostics.every((d) => d.code === 'theme_lint' && d.level === 'error'));
+	});
+
 	test('a variables that is not a list is theme_malformed, and nothing is contained', () => {
 		const diagnostics: Array<GenerationDiagnostic> = [];
 		const baked = bake_theme(

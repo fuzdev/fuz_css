@@ -172,6 +172,17 @@ describe('element detection', () => {
 		}
 	});
 
+	test('a svelte:element whose tag is a string literal is detected in lowercase', () => {
+		for (const [tag, expected] of [
+			['"div"', 'div'],
+			["{'div'}", 'div'],
+			['"linearGradient"', 'lineargradient']
+		] as const) {
+			const result = extract_from_svelte(`<svelte:element this=${tag} />`);
+			assert.deepEqual([...(result.elements ?? [])], [expected], tag);
+		}
+	});
+
 	test('classes from svelte:element are still extracted', () => {
 		const source = `
 <script>

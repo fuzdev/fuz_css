@@ -586,6 +586,12 @@ export const theme_gate_role_names: ReadonlyArray<string> = [
 /** The slack for comparing resolved hue angles and chroma multipliers. */
 const NUMERIC_EPSILON = 1e-9;
 
+/** Whether two hue angles in degrees are the same, as `0` and `360` are. */
+const hues_match = (a: number, b: number): boolean => {
+	const distance = Math.abs(a - b) % 360;
+	return Math.min(distance, 360 - distance) < NUMERIC_EPSILON;
+};
+
 const NO_VISITS: ReadonlySet<string> = new Set();
 
 /**
@@ -1081,7 +1087,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 					l.multiplier !== null &&
 					slot.hue !== null &&
 					slot.multiplier !== null &&
-					Math.abs(l.hue - slot.hue) < NUMERIC_EPSILON &&
+					hues_match(l.hue, slot.hue) &&
 					Math.abs(l.multiplier - slot.multiplier) < NUMERIC_EPSILON
 			);
 			for (const stop of numeric_scale_variants) {

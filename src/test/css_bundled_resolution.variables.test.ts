@@ -116,6 +116,25 @@ describe('resolve_css variable resolution', () => {
 			assert.isTrue(result.resolved_variables.has('forced'));
 		});
 
+		test('additional_variables as an iterable that can be read once', () => {
+			const { style_rule_index, variable_graph } = create_test_fixtures(``, [
+				{ name: 'forced', base: 'always' }
+			]);
+
+			const result = resolve_css({
+				style_rule_index,
+				variable_graph,
+				...empty_detection(),
+				additional_variables: ['forced', 'nope'].values()
+			});
+
+			assert.isTrue(result.resolved_variables.has('forced'));
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.identifier]),
+				[['variable_unknown', 'nope']]
+			);
+		});
+
 		test('additional_variables: "all" includes every variable', () => {
 			const { style_rule_index, variable_graph } = create_test_fixtures(``, [
 				{ name: 'palette_a', base: 'blue' },

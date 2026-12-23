@@ -175,7 +175,7 @@ interface WalkState {
 	/** Whether an identifier is added to `tracked_vars`. */
 	in_class_context: boolean;
 	file: string;
-	/** Whether the markup's tag and attribute names are case-insensitive. */
+	/** Whether the markup is HTML, where a capitalized tag is an element, not a component. */
 	is_html: boolean;
 	/** Null for a TS/JS file, where acorn gives each node a line and column. */
 	source_index: SourceIndex | null;
@@ -269,8 +269,8 @@ export const extract_from_html = (source: string, file = '<unknown>'): Extractio
  *
  * @param is_html - whether to read the inline scripts nested in the markup,
  *   which are ordinary elements to Svelte's parser, to skip scripts that
- *   aren't JavaScript, and to match `class` in any case and count a capitalized
- *   tag as an element, not a component
+ *   aren't JavaScript, and to count a capitalized tag as an element, not a
+ *   component
  */
 const extract_from_markup = (source: string, file: string, is_html: boolean): ExtractionResult => {
 	// Svelte's parser removes a byte order mark, so its offsets index the source without one
@@ -640,16 +640,23 @@ const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 			// Track HTML element names (not components, not svelte:* elements)
 			// Lowercase, as the style rule index has them
 			state.elements.add(node.name.toLowerCase());
-			process_element_attributes(node.attributes, state);
+			process_element_attributes(node.attributes, state, true);
 			next();
 		},
-		// The tag isn't added to `elements`. TODO add one that's a literal, like `this="div"`
+		// Only a tag that's a string literal is known here, like `this="div"`
 		SvelteElement(node, { state, next }) {
-			process_element_attributes(node.attributes, state);
+			if (node.tag.type === 'Literal' && typeof node.tag.value === 'string') {
+				state.elements.add(node.tag.value.toLowerCase());
+			}
+			process_element_attributes(node.attributes, state, true);
 			next();
 		},
 		// Components are PascalCase - don't add to elements, except in HTML, which has none
 		SvelteComponent(node, { state, next }) {
+			process_element_attributes(node.attributes, state);
+			next();
+		},
+		SvelteSelf(node, { state, next }) {
 			process_element_attributes(node.attributes, state);
 			next();
 		},
@@ -693,15 +700,20 @@ const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 	walk(fragment as AST.SvelteNode, state, visitors);
 };
 
+/**
+ * @param ignore_case - whether to read `CLASS` as the class attribute, as on an element. On a
+ *   component or a slot it's a prop of its own, except in HTML, where each is an element.
+ */
 const process_element_attributes = (
 	attributes: Array<AST.Attribute | AST.SpreadAttribute | AST.Directive | AST.AttachTag>,
-	state: WalkState
+	state: WalkState,
+	ignore_case = state.is_html
 ): void => {
 	for (const attr of attributes) {
 		// Handle class attribute
 		if (
 			attr.type === 'Attribute' &&
-			(state.is_html ? attr.name.toLowerCase() : attr.name) === 'class'
+			(ignore_case ? attr.name.toLowerCase() : attr.name) === 'class'
 		) {
 			extract_from_attribute_value(attr.value, state);
 		}

@@ -13,8 +13,8 @@ import { merge_repeated_names, overlay_style_variable, type ResolvedTheme } from
 import type { StyleVariable, Theme } from './variable.ts';
 import { compile_theme } from './theme_compile.ts';
 import type { ThemeGateEntry, ThemeGateReport } from './theme_gates.ts';
-import { lint_theme } from './theme_lint.ts';
-import { contain_variable } from './css_containment.ts';
+import { lint_theme, type ThemeLintIssue } from './theme_lint.ts';
+import { contain_variable, css_custom_property_name_is_contained } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
 
 /** How many gate entries or unchecked inputs a diagnostic lists before it counts the rest. */
@@ -62,8 +62,9 @@ const create_theme_waivers = (waivers: ReadonlyArray<string>): ThemeWaivers => {
  *
  * - `variable_value_uncontained`, an error for each name or value left out
  *   (`contain_variable`). The lint and the gates see the theme without it, so they don't
- *   report it again. An entry with neither `base` nor `dark` is dropped with no report.
- * - `theme_lint`, each lint issue at the issue's own level
+ *   report it again.
+ * - `theme_lint`, each lint issue at the issue's own level. An entry with neither `base` nor
+ *   `dark` is one too, though the theme returned leaves it out.
  * - `theme_gate_failed` and `theme_gate_unchecked`, which are warnings because a theme can
  *   knowingly give up a gate
  * - `theme_waiver_unused`, a warning for the waivers that matched nothing. It's withheld when
@@ -89,7 +90,9 @@ export const bake_theme = (
 	const wire = listed ? contain_theme(theme, diagnostics) : { ...theme, variables: [] };
 	const compiled = compile_theme(wire, { variables });
 	const { scheme_mirror, gates } = compiled;
-	const lint = listed ? compiled.lint : lint_theme(theme, { variables });
+	const lint = listed
+		? [...lint_slotless_entries(theme), ...compiled.lint]
+		: lint_theme(theme, { variables });
 	if (diagnostics) {
 		const waivers = create_theme_waivers(theme_waivers);
 		if (
@@ -222,6 +225,20 @@ const report_gates = (
 const round_gate_value = (value: number): string => String(Math.round(value * 1000) / 1000);
 
 /**
+ * The lint's issues for the entries that have a valid name and neither slot. `contain_variable`
+ * drops those with no report, so the lint of the contained theme doesn't see them.
+ */
+const lint_slotless_entries = (theme: Theme): Array<ThemeLintIssue> => {
+	const slotless = theme.variables.filter(
+		(v) =>
+			css_custom_property_name_is_contained(v?.name) && v.base === undefined && v.dark === undefined
+	);
+	if (!slotless.length) return [];
+	// a fault of the theme itself is left to the lint of the contained theme
+	return lint_theme({ name: 'slotless', variables: slotless });
+};
+
+/**
  * The theme without what `contain_variable` leaves out, or the same reference when nothing is
  * left out.
  */
@@ -229,7 +246,6 @@ const contain_theme = (theme: Theme, diagnostics?: Array<GenerationDiagnostic>):
 	const contained: Array<StyleVariable> = [];
 	let changed = false;
 	for (const v of theme.variables) {
-		// TODO report an entry with neither slot, which is dropped here before the lint sees it
 		const c = contain_variable(v, diagnostics);
 		if (!c || c !== v) changed = true;
 		if (c) contained.push(c);

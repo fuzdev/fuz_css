@@ -391,5 +391,11 @@ describe('ruleset_contains_class', () => {
 	test('does not match class name inside attribute value', () => {
 		const result = parse_ruleset('.other[data-class="btn"] { color: red; }');
 		assert.isFalse(ruleset_contains_class(result.rules, 'btn'));
+		assert.isFalse(
+			ruleset_contains_class(parse_ruleset('.other[x=".btn"] { color: red; }').rules, 'btn')
+		);
+		assert.isFalse(
+			ruleset_contains_class(parse_ruleset('.a, /* .btn */ .b { color: red; }').rules, 'btn')
+		);
 	});
 });

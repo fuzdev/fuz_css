@@ -13,7 +13,7 @@ import {
 	type RenderStyleVariablesOptions
 } from '#lib/theme.ts';
 import type { ColorScheme } from '#lib/variable_data.ts';
-import type { StyleVariable, Theme } from '#lib/variable.ts';
+import { parse_theme, type StyleVariable, type Theme } from '#lib/variable.ts';
 import { resolve_theme_stance, compute_scheme_mirror } from '#lib/theme_stance.ts';
 import { scheme_adaptive_variables } from '#lib/scheme_adaptive_variables.ts';
 import { default_variables } from '#lib/variables.ts';
@@ -385,6 +385,38 @@ describe('compose_themes', () => {
 		});
 		const shade = composed.variables.find((v) => v.name === 'shade_lightness_00');
 		assert.deepEqual(shade, { name: 'shade_lightness_00', base: '0.95', dark: '0.1' });
+	});
+
+	test('a name the base or an overlay repeats keeps each slot, in either order', () => {
+		const base_slot = { name: 'text_color', base: '#111' };
+		const dark_slot = { name: 'text_color', dark: '#fff' };
+		const empty: Theme = { name: 'empty', variables: [] };
+		for (const variables of [
+			[base_slot, dark_slot],
+			[dark_slot, base_slot]
+		]) {
+			const repeats: Theme = { name: 'repeats', variables };
+			for (const composed of [compose_themes(repeats, empty), compose_themes(empty, repeats)]) {
+				assert.strictEqual(render_theme_style(composed), render_theme_style(repeats));
+				assert.isNotNull(parse_theme(composed));
+			}
+			// the stanced scheme's value, whichever entry has it
+			const stanced = compose_themes({ ...empty, scheme: 'dark' }, repeats);
+			assert.deepEqual(stanced.variables, [{ name: 'text_color', base: '#fff' }]);
+		}
+	});
+
+	test('a repeated name with one slot composes to that slot alone', () => {
+		const repeats: Theme = {
+			name: 'repeats',
+			variables: [
+				{ name: 'hue_a', base: '20' },
+				{ name: 'hue_a', base: '30' }
+			]
+		};
+		const composed = compose_themes(repeats, { name: 'empty', variables: [] });
+		assert.isNotNull(parse_theme(composed));
+		assert.include(render_theme_style(composed), '--hue_a: 30;');
 	});
 
 	test('a dark-only overlay of a name the base lacks stays dark-only', () => {

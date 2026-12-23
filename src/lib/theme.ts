@@ -203,8 +203,7 @@ export const merge_repeated_names = (
 /**
  * Composes a base theme with overlays, such as `high_contrast_theme`. Later
  * variables replace same-named earlier ones, as `overlay_style_variable` does.
- * Give each theme one entry for a name: a repeated one can lose a slot its
- * earlier entry set, which `render_theme_style` would keep.
+ * A name one theme repeats is merged first (`merge_repeated_names`).
  *
  * The base's `scheme` and `summary` carry through, and the overlays' are
  * ignored. Over a single-scheme base, each overlay variable is reduced to the
@@ -219,10 +218,9 @@ export const merge_repeated_names = (
 export const compose_themes = (base: Theme, ...overlays: Array<Theme>): Theme => {
 	if (!overlays.length) return base;
 	const stance = to_theme_stance(base.scheme);
-	const by_name = new Map<string, StyleVariable>();
-	for (const v of base.variables) by_name.set(v.name, v);
+	const by_name = merge_repeated_names(base.variables);
 	for (const overlay of overlays) {
-		for (const v of overlay.variables) {
+		for (const v of merge_repeated_names(overlay.variables).values()) {
 			if (stance) {
 				// single-slot in the base position, like stanced themes author their own
 				const value = pick_stance_slot(v, stance);

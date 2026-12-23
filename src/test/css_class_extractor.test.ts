@@ -1,4 +1,4 @@
-import { test, describe } from 'vitest';
+import { test, assert, describe } from 'vitest';
 
 import { extract_from_svelte } from '#lib/css_class_extractor.ts';
 
@@ -125,12 +125,35 @@ describe('component attributes', () => {
 			name: 'extracts classes from Component with complex class prop',
 			source: `<Card class={clsx('card', selected && 'border:2px~solid~blue')}></Card>`,
 			expected: ['card', 'border:2px~solid~blue']
+		},
+		{
+			name: 'extracts classes from svelte:self and its children',
+			source: `{#if nested}<svelte:self class="box"><p class="p_md">x</p></svelte:self>{/if}`,
+			expected: ['box', 'p_md']
 		}
 	];
 
 	test.each(component_cases)('$name', ({ source, expected }) => {
 		const result = extract_from_svelte(source);
 		class_names_equal(result, expected);
+	});
+});
+
+describe('class attribute in any case', () => {
+	// Svelte lowercases an HTML element's attribute names, and passes a component's as written
+	const case_cases: Array<[source: string, expected: Array<string> | null]> = [
+		['<p CLASS="p_md">x</p>', ['p_md']],
+		['<p Class={cond && "p_md"}>x</p>', ['p_md']],
+		['<my-element CLASS="p_md" />', ['p_md']],
+		['<svelte:element this={tag} CLASS="p_md" />', ['p_md']],
+		['<Button CLASS="p_md" />', null],
+		['<svelte:component this={Button} CLASS="p_md" />', null],
+		['<slot CLASS="p_md" />', null]
+	];
+
+	test.each(case_cases)('%s', (source, expected) => {
+		const { classes } = extract_from_svelte(source);
+		assert.deepEqual(classes && [...classes.keys()], expected);
 	});
 });
 
