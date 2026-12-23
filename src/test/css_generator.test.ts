@@ -407,6 +407,26 @@ describe('contradictory options fail creation', () => {
 	});
 });
 
+describe('the base_css option', () => {
+	test('the wrong type fails creation', () => {
+		const cases: Array<[base_css: unknown, type: string]> = [
+			[5, 'number'],
+			[false, 'boolean'],
+			[['.a {}'], 'object']
+		];
+		for (const [base_css, type] of cases) {
+			assert.throws(
+				() =>
+					create_css_generator(
+						{ base_css: base_css as never },
+						{ error: () => {}, warn: () => {} }
+					),
+				`The base_css option must be a string, a callback, or null, got ${type}`
+			);
+		}
+	});
+});
+
 describe('the tone classes', () => {
 	test('a button ships every tone class, for one whose name is built at runtime', async () => {
 		const { css, errors } = await render_source(
@@ -573,6 +593,53 @@ describe('class options over the defaults', () => {
 					'class_definitions entry "grid_cols" has a pattern: interpreters go in class_interpreters'
 				);
 			}
+		});
+
+		test('an option of the wrong type fails creation', () => {
+			const cases: Array<[option: unknown, type: string]> = [
+				[5, 'number'],
+				[false, 'boolean'],
+				['p_md', 'string'],
+				[[MY_GAP], 'an array']
+			];
+			for (const [option, type] of cases) {
+				assert.throws(
+					() => create({ class_definitions: option as never }),
+					`The class_definitions option must be an object, a callback, or null, got ${type}`
+				);
+			}
+		});
+
+		test('a malformed entry fails creation, from a record or a callback', () => {
+			const cases: Array<[entry: unknown, problem: string]> = [
+				['gap: 3px;', 'must be a definition object, got string'],
+				[5, 'must be a definition object, got number'],
+				[[MY_GAP], 'must be a definition object, got an array'],
+				[{ declaration: 5 }, 'must have a string declaration, got number'],
+				[{ ruleset: null }, 'must have a string ruleset, got null'],
+				[{ composes: 'p_md' }, 'must have an array of strings for composes'],
+				[{ composes: ['p_md', 5] }, 'must have an array of strings for composes']
+			];
+			for (const [entry, problem] of cases) {
+				const option = { my_gap: entry } as never;
+				for (const class_definitions of [option, () => option]) {
+					assert.throws(
+						() => create({ class_definitions }),
+						`class_definitions entry "my_gap" ${problem}`
+					);
+				}
+			}
+		});
+
+		test('an undefined or null entry removes a default', async () => {
+			const { css, errors } = await render_source(SOURCE, {
+				...UTILITY_ONLY,
+				class_definitions: { p_md: undefined, p_lg: null as never }
+			});
+
+			assert.deepEqual(errors, []);
+			assert.notInclude(css, '.p_md');
+			assert.notInclude(css, '.p_lg');
 		});
 	});
 

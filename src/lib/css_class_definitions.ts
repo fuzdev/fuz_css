@@ -467,44 +467,64 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
  * replaces a built-in definition, the new one keeps its place in the order
  * (`generate_classes_css`).
  *
- * @throws Error if a callback returns something other than an object, or an entry is an interpreter (has a `pattern`)
+ * @throws Error if the option or a callback's result has the wrong type, or an entry is an interpreter (has a `pattern`), isn't an object, or has a `declaration`, `ruleset`, or `composes` of the wrong type
  */
 export const resolve_class_definitions = (
 	option: ClassDefinitionsOption
 ): Record<string, CssClassDefinition | undefined> => {
 	// whatever the merge becomes, the definitions it takes from the consumer
-	// must pass `assert_no_interpreter_entries`
+	// must pass `assert_definition_entries`
 	if (typeof option === 'function') {
 		const result: unknown = option({ ...css_class_definitions });
 		if (typeof result !== 'object' || result === null || Array.isArray(result)) {
 			throw new Error(
-				`The class_definitions callback must return an object of definitions, got ${
-					result === null ? 'null' : Array.isArray(result) ? 'an array' : typeof result
-				}`
+				`The class_definitions callback must return an object of definitions, got ${to_type_label(result)}`
 			);
 		}
 		const definitions = result as Record<string, CssClassDefinition | undefined>;
-		assert_no_interpreter_entries(definitions);
+		assert_definition_entries(definitions);
 		return definitions;
 	}
 	if (option === null) return {};
-	if (!option) return css_class_definitions;
-	assert_no_interpreter_entries(option);
+	if (option === undefined) return css_class_definitions;
+	if (typeof option !== 'object' || Array.isArray(option)) {
+		throw new Error(
+			`The class_definitions option must be an object, a callback, or null, got ${to_type_label(option)}`
+		);
+	}
+	assert_definition_entries(option);
 	return { ...css_class_definitions, ...option };
 };
 
+const to_type_label = (value: unknown): string =>
+	value === null ? 'null' : Array.isArray(value) ? 'an array' : typeof value;
+
 /**
- * Throws for an interpreter among the definitions, where it would never run. The types
- * forbid one, but plain JS or a cast can put it there.
+ * Throws for an interpreter among the definitions, where it would never run, and for an
+ * entry, `declaration`, `ruleset`, or `composes` of the wrong type, which could fail a render
+ * with a bare `TypeError`. The types forbid both, but plain JS or a cast can put one there.
  */
-const assert_no_interpreter_entries = (
-	definitions: Record<string, CssClassDefinition | undefined>
-): void => {
+const assert_definition_entries = (definitions: Record<string, unknown>): void => {
 	for (const [name, definition] of Object.entries(definitions)) {
-		if (typeof definition === 'object' && definition !== null && 'pattern' in definition) {
-			throw new Error(
-				`class_definitions entry "${name}" has a pattern: interpreters go in class_interpreters`
-			);
+		if (definition === undefined || definition === null) continue; // no class by that name
+		const label = `class_definitions entry "${name}"`;
+		if (typeof definition !== 'object' || Array.isArray(definition)) {
+			throw new Error(`${label} must be a definition object, got ${to_type_label(definition)}`);
+		}
+		if ('pattern' in definition) {
+			throw new Error(`${label} has a pattern: interpreters go in class_interpreters`);
+		}
+		const { declaration, ruleset, composes } = definition as Record<string, unknown>;
+		for (const [key, value] of Object.entries({ declaration, ruleset })) {
+			if (value !== undefined && typeof value !== 'string') {
+				throw new Error(`${label} must have a string ${key}, got ${to_type_label(value)}`);
+			}
+		}
+		if (
+			composes !== undefined &&
+			!(Array.isArray(composes) && composes.every((c) => typeof c === 'string'))
+		) {
+			throw new Error(`${label} must have an array of strings for composes`);
 		}
 	}
 };

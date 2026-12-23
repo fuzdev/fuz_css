@@ -22,6 +22,7 @@ import {
 	type Rollup
 } from 'vite';
 import { join } from 'node:path';
+import { assert_rejects } from '@fuzdev/fuz_util/testing.ts';
 
 import {
 	FUZ_CSS_BANNER,
@@ -385,6 +386,46 @@ describe('vite_plugin_fuz_css build output', () => {
 		assert.notInclude(css.source, '\t', 'and indentation');
 		assert.include(css.source, '.p_md{');
 	});
+
+	test.each(['inline', 'raw', 'url'])(
+		'importing the virtual module with ?%s fails the build',
+		async (query) => {
+			const err = await assert_rejects(() =>
+				build_fixture({
+					plugins: [
+						create_variant_plugin(
+							() => `import css from '/__fuz.css?${query}';\nexport const variant_class = css;\n`
+						)
+					]
+				})
+			);
+			assert.include(err.message, `/__fuz.css?${query}`);
+			assert.include(err.message, "import 'virtual:fuz.css' without a query");
+		}
+	);
+
+	test.each(['foo', 'direct'])(
+		'importing the virtual module with ?%s ships its CSS',
+		async (query) => {
+			const result = await build_with_classes(['p_md'], {
+				plugins: [
+					{
+						name: 'test-entry',
+						load(id) {
+							// the only import of the virtual module
+							return id === entry_path
+								? `import '/__fuz.css?${query}';\nimport './app.css';\n`
+								: undefined;
+						}
+					}
+				]
+			});
+			assert_generated_css(assert_single_css(result).source, 'p_md');
+			assert_no_placeholder(result);
+			assert.deepEqual(result.errors, []);
+			assert.deepEqual(result.warnings, []);
+		}
+	);
 
 	test('a plain SSR build with cssCodeSplit: false succeeds silently', async () => {
 		// the single stylesheet is never emitted for an environment without assets

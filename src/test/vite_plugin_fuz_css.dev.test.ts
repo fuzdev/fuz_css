@@ -2,6 +2,7 @@ import { describe, test, assert } from 'vitest';
 import { createServer, normalizePath, type InlineConfig, type ViteDevServer } from 'vite';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 
 import {
@@ -37,7 +38,7 @@ const create_dev_server = (
 		// standalone HMR websocket server (the plugin's evaluation-report
 		// listener registers against Vite's noop hot channel).
 		server: { middlewareMode: true, ws: false },
-		optimizeDeps: { noDiscovery: true },
+		optimizeDeps: { noDiscovery: true, ...config?.optimizeDeps },
 		plugins: [vite_plugin_fuz_css({ filter_file: filter_fixture_file, cache_dir, ...options })]
 	});
 
@@ -320,7 +321,51 @@ describe('vite_plugin_fuz_css dev pre-scan', () => {
 	});
 });
 
-describe('vite_plugin_fuz_css dev watcher', () => {
+describe('vite_plugin_fuz_css pre-scan failures', () => {
+	test('a listed path that is a file does not stop the rest of the scan', async () => {
+		const logs: CapturedLogs = { warnings: [], errors: [] };
+		await with_temp_root(
+			{
+				'index.html': '<body class="pt_xl7"></body>',
+				'src/page.html': '<div class="p_md"></div>',
+				'not_a_dir.html': '<div class="mt_lg"></div>'
+			},
+			async (server) => {
+				assert(await serves_class(server, 'p_md'), 'the directory listed beside it');
+				assert(await serves_class(server, 'pt_xl7'), 'the root index.html');
+				assert(!(await serves_class(server, 'mt_lg')), 'the file itself is not scanned');
+				assert.strictEqual(logs.errors.length, 1);
+				assert.match(logs.errors[0]!, /pre-scan failed: .*not_a_dir\.html/);
+			},
+			{ prescan: ['not_a_dir.html', 'src'] },
+			{ customLogger: create_capturing_logger(logs) }
+		);
+	});
+});
+
+describe('vite_plugin_fuz_css dev watcher', { timeout: POLLING_TEST_TIMEOUT }, () => {
+	test('a pre-scanned directory outside the Vite root is watched', async () => {
+		const outside = normalizePath(await mkdtemp(join(tmpdir(), 'fuz_css_outside_')));
+		try {
+			await writeFile(join(outside, 'page.html'), '<div class="pt_xl7"></div>');
+			await with_temp_root(
+				{ 'src/page.html': '<div class="p_md"></div>' },
+				async (server) => {
+					assert(await serves_class(server, 'pt_xl7'));
+					// chokidar delivers the events here, so wait until it watches the file
+					await wait_for(() => server.watcher.getWatched()[outside]?.includes('page.html'));
+					await writeFile(join(outside, 'page.html'), '<div class="pb_xl7"></div>');
+					await wait_for(() => serves_class(server, 'pb_xl7'));
+					await writeFile(join(outside, 'added.html'), '<div class="mt_lg"></div>');
+					await wait_for(() => serves_class(server, 'mt_lg'));
+				},
+				{ prescan: ['src', outside] }
+			);
+		} finally {
+			await rm(outside, { recursive: true, force: true });
+		}
+	});
+
 	test('the cache directory is not watched', async () => {
 		await with_temp_root(
 			{ 'src/page.html': '<div class="p_md"></div>', [`${cache_dir}/stale.json`]: '{}' },
@@ -540,6 +585,99 @@ describe('vite_plugin_fuz_css pre-bundled dependencies', { timeout: POLLING_TEST
 			},
 			options
 		);
+	});
+
+	// a package that ships `.js` files with sourcemaps to sources it didn't
+	// publish, in an extension the filter rejects
+	const unpublished_cases: Array<[label: string, sources: Array<string>]> = [
+		['names only a rejected file not on disk', ['../../fake_lib/src/index.mts']],
+		['names a rejected file not on disk by URL', ['webpack://fake_lib/src/index.mts']],
+		['names a source without a name', ['']],
+		['names no sources', []]
+	];
+	test.each(unpublished_cases)(
+		'a chunk whose sourcemap %s is extracted as its bundled code',
+		async (_label, map_sources) => {
+			await with_temp_root(
+				{ ...files, [chunk_path + '.map']: to_sourcemap(map_sources) },
+				async (server) => {
+					await server.transformRequest(`/${chunk_path}?v=1d2e7c62`);
+					assert(await serves_class(server, 'mb_xl3'));
+				},
+				options
+			);
+		}
+	);
+
+	test('a chunk whose sources are all rejected and accounted for is not extracted', async () => {
+		await with_temp_root(
+			{
+				...files,
+				[chunk_path + '.map']: to_sourcemap([
+					'../../fake_lib/excluded.js',
+					// a placeholder before Vite 8, then as Vite 8 writes it, from the root and from
+					// a working directory beside it
+					'browser-external:fs',
+					'../../../browser-external:node:fs/promises',
+					'../../../../other/browser-external:fs'
+				])
+			},
+			async (server) => {
+				await server.transformRequest(`/${chunk_path}?v=1d2e7c62`);
+				assert(!(await serves_class(server, 'mb_xl3')), 'the bundle');
+				assert(!(await serves_class(server, 'mt_lg')), 'the rejected source');
+			},
+			options
+		);
+	});
+
+	// The optimizer runs for real here, for its record of each dependency's entry. Before
+	// Vite 8 it writes these sourcemaps itself, from the ones the packages ship.
+	const entry_cases: Array<[label: string, map_sources: (name: string) => Array<string>]> = [
+		['names only an unpublished file', (name) => [`../../${name}/src/index.mts`]],
+		['names no sources', () => []]
+	];
+	describe.each(entry_cases)('a sourcemap that %s', (_label, map_sources) => {
+		test.each([
+			['client', 'deps'],
+			['ssr', 'deps_ssr']
+		])('counts only for an entry that filter_file accepts, in %s', async (name, deps_dir) => {
+			const include = ['js-lib', 'mjs-lib', 'excluded-lib'];
+			const to_package = (main: string): string =>
+				JSON.stringify({ version: '1.0.0', type: 'module', main });
+			await with_temp_root(
+				{
+					'package.json': '{}',
+					'node_modules/js-lib/package.json': to_package('index.js'),
+					'node_modules/js-lib/index.js': "export const a_class = 'mb_xl3';\n",
+					'node_modules/mjs-lib/package.json': to_package('index.mjs'),
+					'node_modules/mjs-lib/index.mjs': "export const b_class = 'pt_xl7';\n",
+					'node_modules/excluded-lib/package.json': to_package('index.js'),
+					'node_modules/excluded-lib/index.js': "export const c_class = 'pb_xl7';\n"
+				},
+				async (server, root) => {
+					const environment = server.environments[name]!;
+					const dir = `node_modules/.vite/${deps_dir}`;
+					for (const dep of include) {
+						// written after the server starts
+						await wait_for(() => existsSync(join(root, dir, `${dep}.js.map`)));
+						await writeFile(join(root, dir, `${dep}.js.map`), to_sourcemap(map_sources(dep)));
+						await environment.transformRequest(`/${dir}/${dep}.js`);
+					}
+					assert(await serves_class(server, 'mb_xl3'), 'a build extracts the shipped file');
+					assert(!(await serves_class(server, 'pt_xl7')), 'rejected by extension');
+					assert(!(await serves_class(server, 'pb_xl7')), 'rejected by path');
+				},
+				{
+					filter_file: (path) => path.endsWith('.js') && !path.includes('/excluded-lib/'),
+					prescan: false
+				},
+				{
+					optimizeDeps: { include },
+					environments: { ssr: { optimizeDeps: { noDiscovery: true, include } } }
+				}
+			);
+		});
 	});
 
 	test('a chunk with no sourcemap is extracted as its bundled code', async () => {

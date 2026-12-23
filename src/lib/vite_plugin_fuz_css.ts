@@ -114,13 +114,32 @@ const to_evaluated_report = (hash: string): string =>
 const OPTIMIZED_DEPS_DIR = 'deps';
 
 /**
- * The files a sourcemap was generated from, as normalized absolute paths, or
- * `null` when the text isn't JSON with a `sources` array.
+ * A sourcemap source that is a bundler's name for something with no file, like
+ * `browser-external:fs`. Vite 8 writes it as a path relative to the chunk, by way of the
+ * working directory (`../../../browser-external:fs`, `../../../../other/browser-external:fs`).
+ * A URL isn't one, since it can name a source the package didn't publish
+ * (`webpack://pkg/src/a.ts`).
+ */
+const PSEUDO_SOURCE_MATCHER = /^(?![^/\\]*:\/\/)(?:.*\/)?(?:\0|[^/\\]*:)/;
+
+interface SourcemapSource {
+	/** The source's normalized absolute path, which is no real path for a URL or a pseudo-source. */
+	id: string;
+	/** Whether it matches `PSEUDO_SOURCE_MATCHER`. */
+	pseudo: boolean;
+}
+
+/**
+ * The files a sourcemap was generated from, or `null` when the text isn't JSON with a
+ * `sources` array.
  *
  * @param map_text - the sourcemap's JSON text
  * @param map_dir - the directory holding the sourcemap, which relative sources resolve against
  */
-const parse_sourcemap_sources = (map_text: string, map_dir: string): Array<string> | null => {
+const parse_sourcemap_sources = (
+	map_text: string,
+	map_dir: string
+): Array<SourcemapSource> | null => {
 	let map: { sources?: unknown; sourceRoot?: unknown } | null;
 	try {
 		map = JSON.parse(map_text);
@@ -129,10 +148,14 @@ const parse_sourcemap_sources = (map_text: string, map_dir: string): Array<strin
 	}
 	if (!Array.isArray(map?.sources)) return null;
 	const source_root = typeof map.sourceRoot === 'string' ? map.sourceRoot : '';
-	const sources: Array<string> = [];
+	const sources: Array<SourcemapSource> = [];
 	for (const source of map.sources) {
 		if (typeof source !== 'string') continue;
-		sources.push(normalizePath(isAbsolute(source) ? source : join(map_dir, source_root, source)));
+		const absolute = isAbsolute(source);
+		sources.push({
+			id: normalizePath(absolute ? source : join(map_dir, source_root, source)),
+			pseudo: !absolute && PSEUDO_SOURCE_MATCHER.test(source)
+		});
 	}
 	return sources;
 };
@@ -183,10 +206,9 @@ export interface VitePluginFuzCssOptions extends CssGeneratorBaseOptions {
 	 * the new CSS on its next reload.
 	 *
 	 * A scanned file is extracted again when it changes, and a new one when it's
-	 * added, whether or not a module imports it. That needs Vite to watch the file. By
-	 * default it doesn't watch `node_modules`, and outside its root it watches a source
-	 * file only once a module imports it. Other changes there go unseen until the server
-	 * restarts.
+	 * added, whether or not a module imports it. That needs Vite to watch the file, and it
+	 * skips some, such as those in `node_modules` and what `server.watch.ignored` matches.
+	 * Changes to those go unseen until the server restarts.
 	 *
 	 * A build has no scan and extracts only the modules it transforms, so a style can
 	 * work in dev and be missing from a build, or the reverse. To ship it in both, name
@@ -517,38 +539,57 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 	 *
 	 * The chunk's own code holds less than those files. Its `//` hints are gone, and a
 	 * Svelte component arrives compiled, with its static `class` attributes inside
-	 * template strings that the extractor doesn't read. So the chunk is extracted
-	 * only when its sourcemap can't be read, or names a file that `filter_file` accepts
-	 * but that can't be read, along with whatever sources were read. When `filter_file`
-	 * rejects every source, neither they nor the chunk are extracted.
+	 * template strings that the extractor doesn't read. So the chunk is extracted, along
+	 * with whatever sources were read, only when its sources aren't all accounted for:
+	 *
+	 * - its sourcemap can't be read
+	 * - a source that `filter_file` accepts can't be read
+	 * - its sourcemap lists no sources, or a source that `filter_file` rejects can't be
+	 *   read, apart from a bundler's placeholder like `browser-external:fs`. This counts
+	 *   only when `filter_file` accepts `entry`, or there is none.
 	 *
 	 * Before Vite 8, the pre-bundler follows a package's own sourcemaps, which can name
-	 * sources the package didn't publish. The chunk can then add classes that a build
-	 * leaves out, when `filter_file` rejects the files the package ships.
+	 * sources the package didn't publish. A build extracts the files the package ships, so
+	 * `entry` is checked in their place. The chunk can still add classes that a build leaves
+	 * out, since it can also bundle files that `filter_file` rejects.
 	 *
 	 * The sourcemap's `sourcesContent` isn't used for a missing file, because it can
 	 * hold unpublished source, which a build never extracts.
 	 *
 	 * @param id - the chunk's normalized absolute path
+	 * @param entry - the dependency's file that the chunk was bundled from, or `undefined`
+	 * for a chunk that isn't an entry, such as one that dependencies share or load lazily
 	 */
-	const ingest_optimized_dep = async (id: string, code: string): Promise<void> => {
+	const ingest_optimized_dep = async (
+		id: string,
+		code: string,
+		entry: string | undefined
+	): Promise<void> => {
 		const map = await deps.read_text({ path: id + '.map' });
 		const sources = map.ok ? parse_sourcemap_sources(map.value, dirname(id)) : null;
+		const chunk_accepted = filter_file(id, vite_root);
+		const entry_accepted =
+			chunk_accepted && (entry === undefined || filter_file(normalizePath(entry), vite_root));
 		// whether the sources fall short of the chunk - unknown, or not all readable
-		let sources_incomplete = sources === null;
+		let sources_incomplete = sources === null || (sources.length === 0 && entry_accepted);
 		if (sources !== null) {
-			const source_ids = sources.filter((source) => filter_file(source, vite_root));
-			await each_concurrent(source_ids, PRESCAN_CONCURRENCY, async (source_id) => {
+			await each_concurrent(sources, PRESCAN_CONCURRENCY, async (source) => {
 				// isolated per file, like the pre-scan: a throw here would otherwise
 				// fail the dependency's transform
 				try {
-					if (!(await ingest_file_from_disk(source_id))) sources_incomplete = true;
+					if (filter_file(source.id, vite_root)) {
+						if (!(await ingest_file_from_disk(source.id))) sources_incomplete = true;
+					} else if (entry_accepted && !sources_incomplete && !source.pseudo) {
+						// read only to learn whether it can be
+						const r = await deps.read_text({ path: source.id });
+						if (!r.ok) sources_incomplete = true;
+					}
 				} catch (error) {
-					log_error(`[fuz_css] failed to extract ${source_id}: ${error}`);
+					log_error(`[fuz_css] failed to extract ${source.id}: ${error}`);
 				}
 			});
 		}
-		if (sources_incomplete && filter_file(id, vite_root)) await ingest(id, code);
+		if (sources_incomplete && chunk_accepted) await ingest(id, code);
 	};
 
 	/**
@@ -569,12 +610,18 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 		const started = performance.now();
 		const found = await Promise.all(
 			prescan_dirs.map(async (dir) => {
-				const r = await deps.search_files({
-					dir,
-					file_filter: (id) => filter_file(id, vite_root)
-				});
-				if (!r.ok) throw new Error(r.message);
-				return r.value;
+				// isolated per directory, so one that can't be searched doesn't stop the rest
+				try {
+					const r = await deps.search_files({
+						dir,
+						file_filter: (id) => filter_file(id, vite_root)
+					});
+					if (!r.ok) throw new Error(r.message);
+					return r.value;
+				} catch (error) {
+					log_error(`[fuz_css] pre-scan failed: ${error}`);
+					return [];
+				}
 			})
 		);
 		// Normalize to Vite's posix-style ids so pre-scan entries share keys
@@ -648,6 +695,9 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 					const dir = normalizePath(isAbsolute(root) ? root : join(vite_root, root));
 					return dir.endsWith('/') ? dir : dir + '/';
 				});
+				// Vite watches its root, but not a directory outside it
+				const outside_dirs = prescan_dirs.filter((dir) => !dir.startsWith(vite_root));
+				if (outside_dirs.length > 0) dev_server.watcher.add(outside_dirs);
 				prescan_root_html = normalizePath(join(vite_root, PRESCAN_ROOT_HTML));
 				prescan_promise = run_prescan().catch((error) => {
 					log_error(`[fuz_css] pre-scan failed: ${error}`);
@@ -714,6 +764,15 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 			if (id.split('?', 1)[0] !== RESOLVED_VIRTUAL_ID) {
 				return undefined;
 			}
+			// A build puts the CSS in the stylesheet that holds the placeholder. With
+			// `?inline` the module is a JS string instead, which can ship the placeholder,
+			// and with `?raw` or `?url` its CSS would be parsed as JS.
+			if (!is_dev && /[?&](?:inline|raw|url)\b/.test(id)) {
+				throw new Error(
+					`virtual:fuz.css can't be imported as "${id}" in a build, where its CSS isn't known` +
+						` until every module is transformed - import 'virtual:fuz.css' without a query`
+				);
+			}
 			loaded_virtual_ids.add(id); // bare + each query variant, for HMR invalidation
 			// Ensure the generator is ready (started eagerly in dev, lazily here
 			// in build); in dev also wait for the pre-scan so the first CSS served
@@ -758,7 +817,15 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 			// file's other ingests don't (`/node_modules/pkg/index.js?v=<hash>`)
 			const file_id = to_extraction_id(id);
 			if (optimized_deps_prefix !== null && file_id.startsWith(optimized_deps_prefix)) {
-				await ingest_optimized_dep(file_id, code);
+				// each environment's optimizer has metadata of its own
+				const optimized =
+					this.environment.mode === 'dev'
+						? this.environment.depsOptimizer?.metadata.optimized
+						: undefined;
+				const entry = Object.values(optimized ?? {}).find(
+					(dep) => normalizePath(dep.file) === file_id
+				)?.src;
+				await ingest_optimized_dep(file_id, code, entry);
 				return null;
 			}
 			// Skip non-matching files, and the generated CSS itself - its

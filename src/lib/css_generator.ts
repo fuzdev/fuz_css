@@ -88,12 +88,17 @@ const assert_theme_waivers = (theme_waivers: unknown): void => {
 };
 
 /**
- * Throws for an `imported` or `theme_waivers` value of the wrong shape, then
+ * Throws for a `base_css`, `imported`, or `theme_waivers` value of the wrong shape, then
  * for some options that another one leaves without effect. Checked in order, so
  * the first contradiction is the one named.
  */
 const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
 	const { imported, base_css, variables, theme } = options;
+	if (base_css != null && typeof base_css !== 'string' && typeof base_css !== 'function') {
+		throw new Error(
+			`The base_css option must be a string, a callback, or null, got ${typeof base_css}`
+		);
+	}
 	if (imported !== undefined && !IMPORTED_VALUES.has(imported)) {
 		const unknown_value: unknown = imported;
 		throw new Error(

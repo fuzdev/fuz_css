@@ -2,9 +2,9 @@ import { describe, test, assert, beforeEach, afterEach } from 'vitest';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 
-import { default_fs_search_deps, fs_classify_error } from '#lib/deps_defaults.ts';
+import { default_fs_deps, default_fs_search_deps, fs_classify_error } from '#lib/deps_defaults.ts';
 
 describe('fs_classify_error', () => {
 	const cases = [
@@ -26,6 +26,42 @@ describe('fs_classify_error', () => {
 		assert.strictEqual(fs_classify_error(new Error('plain')).kind, 'io_error');
 		assert.strictEqual(fs_classify_error('a string').kind, 'io_error');
 		assert.strictEqual(fs_classify_error(null).kind, 'io_error');
+	});
+});
+
+describe('default_fs_deps.write_text_atomic', () => {
+	let root: string;
+
+	beforeEach(async () => {
+		root = await mkdtemp(join(tmpdir(), 'fuz_css_write_text_'));
+	});
+
+	afterEach(async () => {
+		await rm(root, { recursive: true, force: true });
+	});
+
+	test('concurrent writes of one path all succeed and leave one of the texts', async () => {
+		const path = join(root, 'sub/a.json');
+		const contents = Array.from({ length: 50 }, (_, i) => `content ${i}`);
+		const results = await Promise.all(
+			contents.map((content) => default_fs_deps.write_text_atomic({ path, content }))
+		);
+		assert.deepEqual(
+			results.filter((r) => !r.ok),
+			[]
+		);
+		assert.include(contents, await readFile(path, 'utf8'));
+		assert.deepEqual(await readdir(join(root, 'sub')), ['a.json']);
+	});
+
+	test('a failed rename leaves no temp file', async () => {
+		// a file can't be renamed over a directory
+		const path = join(root, 'taken');
+		await mkdir(path);
+		const r = await default_fs_deps.write_text_atomic({ path, content: 'a' });
+		assert(!r.ok);
+		assert.strictEqual(r.kind, 'io_error');
+		assert.deepEqual(await readdir(root), ['taken']);
 	});
 });
 

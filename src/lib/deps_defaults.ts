@@ -8,6 +8,7 @@
 
 import { readFile, readdir, writeFile, mkdir, unlink, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { randomUUID } from 'node:crypto';
 
 import type { Result } from '@fuzdev/fuz_util/result.ts';
 import { to_error_message } from '@fuzdev/fuz_util/error.ts';
@@ -82,12 +83,17 @@ export const default_fs_deps: FsDeps = {
 
 	write_text_atomic: async ({ path, content }) => {
 		return wrap_void(async () => {
-			// Atomic write: temp file + rename. The name is only unique per process and
-			// millisecond, so two writes of one path in the same millisecond can fail
+			// Atomic write: temp file + rename. Each write needs a temp file of its own, or
+			// one of two concurrent writes renames the other's away
 			await mkdir(dirname(path), { recursive: true });
-			const temp_path = path + '.tmp.' + process.pid + '.' + Date.now();
-			await writeFile(temp_path, content);
-			await rename(temp_path, path);
+			const temp_path = path + '.tmp.' + randomUUID();
+			try {
+				await writeFile(temp_path, content);
+				await rename(temp_path, path);
+			} catch (error) {
+				await unlink(temp_path).catch(() => {}); // the write's own error is the one to report
+				throw error;
+			}
 		});
 	},
 
