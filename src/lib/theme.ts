@@ -178,6 +178,30 @@ export const overlay_style_variable = (
 		: overlay;
 
 /**
+ * A theme's variables by name, with a repeated name merged slot by slot: each slot from the
+ * last entry that has one, at the name's first position. `render_theme_style` renders the
+ * same, except that what it drops still counts here, such as a value `css_containment.ts`
+ * refuses. An entry without a string name (untyped data) is left out.
+ *
+ * @internal
+ */
+export const merge_repeated_names = (
+	variables: ReadonlyArray<StyleVariable>
+): Map<string, StyleVariable> => {
+	const merged: Map<string, StyleVariable> = new Map();
+	for (const v of variables) {
+		const name: unknown = v?.name;
+		if (typeof name !== 'string') continue;
+		const earlier = merged.get(name);
+		merged.set(
+			name,
+			earlier ? { ...v, base: v.base ?? earlier.base, dark: v.dark ?? earlier.dark } : v
+		);
+	}
+	return merged;
+};
+
+/**
  * Composes a base theme with overlays, such as `high_contrast_theme`. Later
  * variables replace same-named earlier ones, as `overlay_style_variable` does.
  *

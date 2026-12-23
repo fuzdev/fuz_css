@@ -8,12 +8,17 @@
 import * as s from '@fuzdev/fuz_schema/schema.ts';
 
 import { INTERNAL_VARIABLE_NAME_MATCHER, Theme, type StyleVariable } from './variable.ts';
-import { overlay_style_variable, to_theme_stance } from './theme.ts';
+import { merge_repeated_names, overlay_style_variable, to_theme_stance } from './theme.ts';
 import { contain_variable } from './css_containment.ts';
 import { default_variables } from './variables.ts';
 import { theme_knob_by_name, theme_knob_hook_names, type ThemeKnob } from './knobs.ts';
 import { style_hook_by_name } from './style_hooks.ts';
-import { palette_variants, intent_variants, color_scheme_variants } from './variable_data.ts';
+import {
+	palette_variants,
+	intent_variants,
+	color_scheme_variants,
+	type ColorScheme
+} from './variable_data.ts';
 import { CSS_NUMBER_PATTERN, LIGHTNESS_KNOBS } from './ramps.ts';
 import { find_similar_variable_name } from './css_variable_utils.ts';
 import {
@@ -282,9 +287,8 @@ export interface LintThemeOptions {
 	 * The variable set that the theme overlays, when it isn't the defaults, such as a build's
 	 * configured `variables`. A theme may then set the set's public names too.
 	 *
-	 * Of the checks that compare values, `endpoint_base_only` reads the set's values, and
-	 * `accent_on_status_hue` doesn't: a hue that the set changes is read at its default, and
-	 * one that references a variable of the set isn't checked.
+	 * `endpoint_base_only` and `accent_on_status_hue`, which compare values, read the set's
+	 * beneath the theme's own.
 	 */
 	variables?: Array<StyleVariable>;
 }
@@ -364,8 +368,16 @@ export const lint_theme = (
 			issues.push(...lint_knob_value(knob, valid.dark, valid.name, 'dark'));
 		}
 	}
-	issues.push(...lint_ramp_endpoints(parsed.value, options.variables));
-	issues.push(...lint_accent_separation(parsed.value));
+	const configured = to_configured_by_name(options.variables);
+	const own = merge_repeated_names(parsed.value.variables);
+	// over the configured set, so a value resolves to what a build renders
+	const folded = new Map(configured);
+	for (const [name, v] of own) {
+		folded.set(name, overlay_style_variable(configured.get(name), v));
+	}
+	const resolver = new ThemeResolver({ ...parsed.value, variables: [...folded.values()] });
+	if (!stance) issues.push(...lint_ramp_endpoints(own, configured, resolver));
+	issues.push(...lint_accent_separation(resolver, stance));
 	return issues;
 };
 
@@ -381,24 +393,18 @@ const RAMP_ENDPOINT_NAMES: ReadonlySet<string> = new Set(
 );
 
 /**
- * The `endpoint_base_only` check. A single-scheme theme is exempt, since a base alone is how
- * it's authored.
+ * The `endpoint_base_only` check. Skip it for a single-scheme theme, since a base alone is
+ * how it's authored.
+ *
+ * @param own - the theme's variables, from `merge_repeated_names`
+ * @param resolver - over the theme's variables and the configured ones beneath them
  */
 const lint_ramp_endpoints = (
-	theme: Theme,
-	variables: Array<StyleVariable> | undefined
+	own: ReadonlyMap<string, StyleVariable>,
+	configured: ReadonlyMap<string, StyleVariable>,
+	resolver: ThemeResolver
 ): Array<ThemeLintIssue> => {
-	if (to_theme_stance(theme.scheme)) return [];
 	const issues: Array<ThemeLintIssue> = [];
-	const configured = to_configured_by_name(variables);
-	const own = merge_repeated_names(theme.variables);
-	// over the configured set, so a base that references one of its variables
-	// resolves to what a build renders
-	const folded = new Map(configured);
-	for (const [name, v] of own) {
-		folded.set(name, overlay_style_variable(configured.get(name), v));
-	}
-	const resolver = new ThemeResolver({ ...theme, variables: [...folded.values()] });
 	for (const [name, v] of own) {
 		if (!RAMP_ENDPOINT_NAMES.has(name) || v.dark !== undefined) continue;
 		// a base that references a variable with a value per scheme follows it,
@@ -435,16 +441,6 @@ const to_configured_by_name = (
 	return configured;
 };
 
-/** A theme's variables by name, a repeated name merged slot by slot as it renders. */
-const merge_repeated_names = (variables: Array<StyleVariable>): Map<string, StyleVariable> => {
-	const merged: Map<string, StyleVariable> = new Map();
-	for (const { name, base, dark } of variables) {
-		const earlier = merged.get(name);
-		merged.set(name, { name, base: base ?? earlier?.base, dark: dark ?? earlier?.dark });
-	}
-	return merged;
-};
-
 /**
  * How far in degrees the accent hue has to sit from each status hue before `lint_theme` stops
  * warning. At the chroma links and labels render at, 12 degrees reads as one color with a
@@ -459,12 +455,15 @@ export const ACCENT_STATUS_HUE_SEPARATION = 20;
  * every stop, so an accent that lands on a status hue makes links, focus, and selection
  * indistinguishable from that status. A hue that doesn't resolve to a number is skipped. Each
  * status is reported once, for the first scheme it collides in.
+ *
+ * @param resolver - over the theme's variables and the configured ones beneath them
  */
-const lint_accent_separation = (theme: Theme): Array<ThemeLintIssue> => {
+const lint_accent_separation = (
+	resolver: ThemeResolver,
+	stance: ColorScheme | null
+): Array<ThemeLintIssue> => {
 	const issues: Array<ThemeLintIssue> = [];
-	const resolver = new ThemeResolver(theme);
 	// a stanced theme renders one appearance, so name that scheme alone
-	const stance = to_theme_stance(theme.scheme);
 	const schemes = stance ? [stance] : color_scheme_variants;
 	// the schemes where two intents at one hue can't be told apart by mistake:
 	// a grayscale palette has no hue to collide, and a palette collapsed onto

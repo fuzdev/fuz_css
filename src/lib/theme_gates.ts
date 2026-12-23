@@ -195,10 +195,7 @@ export interface ThemeGateEntry {
  * finite value, or an authored color the gates can't read (`gate_theme`).
  */
 export interface ThemeUncheckedEntry {
-	/**
-	 * The variable at fault. When a knob references something with no number, such as
-	 * an undefined name, it's the name referenced.
-	 */
+	/** The variable at fault. */
 	variable: string;
 	value: string;
 	reason: string;
@@ -326,9 +323,13 @@ interface GateSlot {
 	hue_name: string;
 	/** The letter's own chroma multiplier's name, `null` for an intent. */
 	multiplier_name: string | null;
-	hue: number;
-	/** The letter's own chroma multiplier, always 1 for an intent, which has none. */
-	multiplier: number;
+	/** `null` when it doesn't resolve, which leaves only the stops the theme authors. */
+	hue: number | null;
+	/**
+	 * The letter's own chroma multiplier, `null` when it doesn't resolve, and always 1 for
+	 * an intent, which has none.
+	 */
+	multiplier: number | null;
 }
 
 /** A color a gate reads: unclamped gamma-encoded sRGB and alpha in [0, 1]. */
@@ -378,7 +379,7 @@ const REASON_COLOR_ALPHA =
 	'authored color is translucent where the gates read an opaque color, so they are skipped';
 
 const REASON_INK_AUTHORED =
-	'authored overlay color is not one the gates evaluate, so the tone text gates on it are skipped';
+	'authored overlay color is not one the gates evaluate, so the text gates on it are skipped';
 
 // the color variables named by a stop or an extreme, which `gate_theme` derives
 const PALETTE_STOP_MATCHER = new RegExp(
@@ -590,8 +591,8 @@ const NO_VISITS: ReadonlySet<string> = new Set();
 /**
  * Runs the gamut, monotonicity, and contrast gates against a theme, with the
  * defaults for what it doesn't set. A gate that fails is a failing entry, and an
- * input the gates can't evaluate is in `unchecked`. Neither throws. A theme that
- * doesn't fit its type can, such as one with a number for a value.
+ * input the gates can't evaluate is in `unchecked`. Neither throws. A theme whose
+ * `variables` isn't an array does, and so does a chain of thousands of `var()` references.
  *
  * A color the theme authors, whether a stop (`palette_a_50`), an overlay
  * (`ink_10`), or a role (`link_color`), is measured as authored in these forms:
@@ -605,9 +606,7 @@ const NO_VISITS: ReadonlySet<string> = new Set();
  * - for `border_color` and `selection_color`, exactly the default value
  *
  * Any other form is unchecked, and so is a translucent color where the gates need an
- * opaque one, as for `palette_a_50`. A color no gate reads isn't reported. A letter
- * whose hue or chroma multiplier can't be read has none of its stops measured, authored
- * ones included. The same goes for an intent whose hue can't be read.
+ * opaque one, as for `palette_a_50`. A color no gate reads isn't reported.
  *
  * Some of what the default styles paint isn't gated, such as:
  *
@@ -728,24 +727,27 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		return authored.rgb;
 	};
 
-	/** A palette letter's resolved slot, or `null` when an input doesn't resolve. */
-	const letter_slot = (letter: PaletteVariant, scheme: ColorScheme): GateSlot | null => {
+	const letter_slot = (letter: PaletteVariant, scheme: ColorScheme): GateSlot => {
 		const hue_name = `hue_${letter}`;
 		const multiplier_name = `palette_${letter}_chroma_scale`;
-		const hue = num(hue_name, scheme);
-		const multiplier = num(multiplier_name, scheme);
-		return hue === null || multiplier === null
-			? null
-			: { name: `palette_${letter}`, hue_name, multiplier_name, hue, multiplier };
+		return {
+			name: `palette_${letter}`,
+			hue_name,
+			multiplier_name,
+			hue: num(hue_name, scheme),
+			multiplier: num(multiplier_name, scheme)
+		};
 	};
 
-	/** An intent's resolved slot, or `null` when its hue, the one input, doesn't resolve. */
-	const intent_slot = (intent: IntentVariant, scheme: ColorScheme): GateSlot | null => {
+	const intent_slot = (intent: IntentVariant, scheme: ColorScheme): GateSlot => {
 		const hue_name = `hue_${intent}`;
-		const hue = num(hue_name, scheme);
-		return hue === null
-			? null
-			: { name: intent, hue_name, multiplier_name: null, hue, multiplier: 1 };
+		return {
+			name: intent,
+			hue_name,
+			multiplier_name: null,
+			hue: num(hue_name, scheme),
+			multiplier: 1
+		};
 	};
 
 	/** Derives a slot's color at a stop from the resolved knobs. */
@@ -838,7 +840,6 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			const slot = letter_match
 				? letter_slot(slot_match[1] as PaletteVariant, scheme)
 				: intent_slot(slot_match[1] as IntentVariant, scheme);
-			if (!slot) return null;
 			const stop = slot_match[2] as NumericScaleVariant;
 			return opaque(slot_color(slot, stop, scheme, visited));
 		}
@@ -895,7 +896,6 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 					: color_scheme_variants.find((s) => value === SELECTION_DEFAULTS[s]);
 			if (slot === undefined) return authored_color(name, scheme, visited);
 			const accent = intent_slot('accent', scheme);
-			if (!accent) return null;
 			const { stop, alpha } = SELECTION_COLOR[slot];
 			const rgb = derived_color(scheme, derive_slot_color(accent, stop));
 			return rgb && { rgb, alpha: alpha / 100 };
@@ -1063,7 +1063,6 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		const letter_slots: Array<GateSlot> = [];
 		for (const letter of palette_variants) {
 			const slot = letter_slot(letter, scheme);
-			if (!slot) continue;
 			letter_slots.push(slot);
 			for (const stop of numeric_scale_variants) {
 				const color = slot_color(slot, stop, scheme);
@@ -1075,10 +1074,13 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		const intent_slots: Array<GateSlot> = [];
 		for (const intent of intent_variants) {
 			const slot = intent_slot(intent, scheme);
-			if (!slot) continue;
 			intent_slots.push(slot);
 			const matches = letter_slots.filter(
 				(l) =>
+					l.hue !== null &&
+					l.multiplier !== null &&
+					slot.hue !== null &&
+					slot.multiplier !== null &&
 					Math.abs(l.hue - slot.hue) < NUMERIC_EPSILON &&
 					Math.abs(l.multiplier - slot.multiplier) < NUMERIC_EPSILON
 			);

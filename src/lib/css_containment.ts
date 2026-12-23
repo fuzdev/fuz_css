@@ -104,8 +104,9 @@ export const contain_variable = (
 	v: StyleVariable,
 	diagnostics?: Array<GenerationDiagnostic>
 ): StyleVariable | null => {
-	// untyped data can carry a variable with no name, which reports as ''
-	const name = typeof v.name === 'string' ? v.name : '';
+	// untyped data can carry a null entry or one with no name, which reports as ''
+	const given: unknown = v?.name;
+	const name = typeof given === 'string' ? given : '';
 	const report = (detail: string, left_out: string): void => {
 		diagnostics?.push({
 			phase: 'generation',
@@ -129,7 +130,7 @@ export const contain_variable = (
 		}
 		return undefined;
 	};
-	if (!css_custom_property_name_is_contained(v.name)) {
+	if (!css_custom_property_name_is_contained(given)) {
 		report('has a name that is not a plain identifier', 'it');
 		return null;
 	}

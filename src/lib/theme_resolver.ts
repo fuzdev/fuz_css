@@ -24,7 +24,7 @@
  */
 
 import { compute_scheme_mirror } from './theme_stance.ts';
-import { to_theme_stance } from './theme.ts';
+import { merge_repeated_names, to_theme_stance } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import {
 	CSS_NUMBER_PATTERN,
@@ -97,6 +97,21 @@ const INTENT_HUE_DEFAULT_BINDING: ReadonlyMap<string, string> = new Map(
 export const REASON_NOT_FINITE =
 	'value gives no finite number to measure, so the gates reading it are skipped';
 
+const REASON_NO_DEFAULT = 'no numeric default for variable';
+const REASON_REFERENCE =
+	'value references a variable with no number, so the gates reading it are skipped';
+/** Stands for the value of a variable the theme doesn't set, in a failure. */
+const DEFAULT_VALUE_TEXT = '(default)';
+
+/** A slot's value as text. One that isn't a string (untyped data) reads as its JSON. */
+const to_value_text = (value: unknown): string =>
+	typeof value === 'string'
+		? value
+		: typeof value === 'object'
+			? JSON.stringify(value)
+			: // eslint-disable-next-line @typescript-eslint/no-base-to-string
+				String(value); // never an object here
+
 const CSS_NUMBER_MATCHER = new RegExp(`^${CSS_NUMBER_PATTERN}$`, 'u');
 
 /**
@@ -137,10 +152,8 @@ export const SCALED_VAR_MATCHER = new RegExp(
 );
 
 /**
- * Resolves the variables of one theme to numbers, by the rules in the module comment.
- *
- * When the theme repeats a name, only the last entry is read. That can differ from what
- * renders, because the renderer keeps an earlier entry's slot where the last one has none.
+ * Resolves the variables of one theme to numbers, by the rules in the module comment. A
+ * name the theme repeats is read slot by slot (`merge_repeated_names`).
  */
 export class ThemeResolver {
 	readonly #by_name: Map<string, StyleVariable>;
@@ -158,11 +171,10 @@ export class ThemeResolver {
 		this.#is_probe = is_probe;
 		// a theme can't set an intermediate, and the renderer drops one it carries,
 		// as it drops an entry with no name (untyped data)
-		this.#by_name = new Map(
-			theme.variables
-				.filter((v) => typeof v.name === 'string' && !v.name.startsWith('_'))
-				.map((v) => [v.name, v])
-		);
+		this.#by_name = merge_repeated_names(theme.variables);
+		for (const name of this.#by_name.keys()) {
+			if (name.startsWith('_')) this.#by_name.delete(name);
+		}
 		this.#authored_names = new Set(this.#by_name.keys());
 		// a single-scheme stance resolves through the renderer's mirror, so both
 		// schemes see the stanced values, which aren't author pins - minus its
@@ -184,10 +196,13 @@ export class ThemeResolver {
 
 	/**
 	 * The theme's own value for `name` in `scheme`, untrimmed, or `undefined` when it sets
-	 * none there. Dark falls back to `base`, and light has no fallback.
+	 * none there. Dark falls back to `base`, and light has no fallback. A value that isn't a
+	 * string (untyped data) comes as its JSON.
 	 */
 	authored(name: string, scheme: ColorScheme): string | undefined {
-		return this.#authored_names.has(name) ? this.#slot_value(name, scheme) : undefined;
+		if (!this.#authored_names.has(name)) return undefined;
+		const value = this.#slot_value(name, scheme);
+		return value === undefined ? undefined : to_value_text(value);
 	}
 
 	/**
@@ -198,8 +213,10 @@ export class ThemeResolver {
 	 * - exactly `var(--x)`, resolved the same way
 	 * - exactly `calc(var(--x) * <number>)`
 	 *
-	 * Any other form fails, and so does a reference cycle. When a derived number comes out
-	 * `NaN`, the failure names the variable the theme sets that causes it.
+	 * Any other form fails, and so does a reference cycle. A reference to a variable with
+	 * neither a value the theme sets for `scheme` nor a numeric default fails under the
+	 * variable holding the reference. When a derived number comes out `NaN`, the failure names
+	 * the variable the theme sets that causes it.
 	 */
 	resolve(name: string, scheme: ColorScheme): Resolved {
 		const key = `${scheme}|${name}`;
@@ -236,7 +253,7 @@ export class ThemeResolver {
 			}
 			variable = names[low] ?? '';
 		}
-		const value = this.authored(variable, scheme)?.trim() ?? '(default)';
+		const value = this.authored(variable, scheme)?.trim() ?? DEFAULT_VALUE_TEXT;
 		return { ok: false, variable, value, reason: REASON_NOT_FINITE };
 	}
 
@@ -254,12 +271,13 @@ export class ThemeResolver {
 
 	/**
 	 * The value set for `scheme`, by the theme or the mirror. Dark falls back to `base`, as
-	 * the cascade in `render_theme_style` does.
+	 * the cascade in `render_theme_style` does. It can be any type in untyped data, where a
+	 * `null` counts as unset.
 	 */
-	#slot_value(name: string, scheme: ColorScheme): string | undefined {
+	#slot_value(name: string, scheme: ColorScheme): unknown {
 		const v = this.#by_name.get(name);
 		if (!v) return undefined;
-		return scheme === 'light' ? v.base : (v.dark ?? v.base);
+		return (scheme === 'light' ? v.base : (v.dark ?? v.base)) ?? undefined;
 	}
 
 	#resolve(name: string, scheme: ColorScheme, visited: Set<string>): Resolved {
@@ -282,8 +300,16 @@ export class ThemeResolver {
 			: derived;
 	}
 
-	#parse(name: string, value: string, scheme: ColorScheme, visited: Set<string>): Resolved {
-		const trimmed = value.trim();
+	#parse(name: string, value: unknown, scheme: ColorScheme, visited: Set<string>): Resolved {
+		const trimmed = to_value_text(value).trim();
+		const unrecognized: Resolved = {
+			ok: false,
+			variable: name,
+			value: trimmed,
+			reason: 'unrecognized value expression'
+		};
+		// the renderer drops a value that isn't a string, so a JSON number is no number here
+		if (typeof value !== 'string') return unrecognized;
 		const finite = (n: number): Resolved =>
 			Number.isFinite(n)
 				? { ok: true, value: n }
@@ -292,16 +318,27 @@ export class ThemeResolver {
 		const n = parse_css_number(trimmed);
 		if (n !== null) return finite(n);
 		// exactly var(--x) - recurse through the same merge
+		const reference = (referenced: string): Resolved => {
+			const r = this.#resolve(referenced, scheme, visited);
+			if (r.ok || r.variable !== referenced) return r;
+			// a variable with no number is the referring variable's mistake, one
+			// the mirror supplies included, and a bad value the theme sets is at
+			// fault under its own name
+			const mirrored = this.#by_name.has(referenced) && !this.pinned(referenced);
+			return mirrored || r.reason === REASON_NO_DEFAULT
+				? { ok: false, variable: name, value: trimmed, reason: REASON_REFERENCE }
+				: r;
+		};
 		const var_match = VAR_MATCHER.exec(trimmed);
-		if (var_match) return this.#resolve(var_match[1]!, scheme, visited);
+		if (var_match) return reference(var_match[1]!);
 		// calc(var(--x) * k) - a scaled reference, resolved then multiplied
 		const scaled_match = SCALED_VAR_MATCHER.exec(trimmed);
 		if (scaled_match) {
-			const inner = this.#resolve(scaled_match[1]!, scheme, visited);
+			const inner = reference(scaled_match[1]!);
 			if (!inner.ok) return inner;
 			return finite(inner.value * Number(scaled_match[2]));
 		}
-		return { ok: false, variable: name, value: trimmed, reason: 'unrecognized value expression' };
+		return unrecognized;
 	}
 
 	#resolve_default(name: string, scheme: ColorScheme, visited: Set<string>): Resolved {
@@ -513,8 +550,8 @@ export class ThemeResolver {
 		return {
 			ok: false,
 			variable: name,
-			value: '(default)',
-			reason: 'no numeric default for variable'
+			value: DEFAULT_VALUE_TEXT,
+			reason: REASON_NO_DEFAULT
 		};
 	}
 

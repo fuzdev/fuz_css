@@ -9,7 +9,7 @@
  * @module
  */
 
-import { overlay_style_variable, type ResolvedTheme } from './theme.ts';
+import { merge_repeated_names, overlay_style_variable, type ResolvedTheme } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import { compile_theme } from './theme_compile.ts';
 import type { ThemeGateEntry, ThemeGateReport } from './theme_gates.ts';
@@ -232,7 +232,7 @@ const contain_theme = (theme: Theme, diagnostics?: Array<GenerationDiagnostic>):
 	let changed = false;
 	for (const v of theme.variables) {
 		const c = contain_variable(v, diagnostics);
-		if (c !== v) changed = true;
+		if (!c || c !== v) changed = true;
 		if (c) contained.push(c);
 	}
 	return changed ? { ...theme, variables: contained } : theme;
@@ -256,12 +256,14 @@ export const apply_theme_variables = (
 ): Array<StyleVariable> => {
 	if (!theme) return variables;
 	// contained first, so a nameless entry (untyped data) never reaches the name check
-	const own = theme.theme.variables.flatMap((v) => {
-		const contained = contain_variable(v);
-		return contained && !contained.name.startsWith('_') ? [contained] : [];
-	});
-	const shadowed = new Set(own.map((v) => v.name));
-	const by_name = new Map(variables.map((v) => [v.name, v]));
+	const own = merge_repeated_names(
+		theme.theme.variables.flatMap((v) => {
+			const contained = contain_variable(v);
+			return contained && !contained.name.startsWith('_') ? [contained] : [];
+		})
+	);
+	// a null entry (untyped data) stays, for `build_variable_graph` to report
+	const by_name = new Map(variables.map((v) => [v?.name, v]));
 	// Replacement mirrors the runtime cascade: a base-slot theme value beats
 	// the base default's dark slot by layer order, so it replaces wholesale,
 	// while a dark-only value keeps the default's base slot.
@@ -271,7 +273,7 @@ export const apply_theme_variables = (
 		const contained = contain_variable(v);
 		if (contained) by_name.set(v.name, overlay_style_variable(by_name.get(v.name), contained));
 	};
-	for (const v of theme.scheme_mirror ?? []) if (!shadowed.has(v.name)) overlay(v);
-	for (const v of own) overlay(v);
+	for (const v of theme.scheme_mirror ?? []) if (!own.has(v.name)) overlay(v);
+	for (const v of own.values()) overlay(v);
 	return [...by_name.values()];
 };

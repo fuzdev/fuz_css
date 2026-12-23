@@ -2,7 +2,8 @@ import { test, assert, describe } from 'vitest';
 
 import { gate_theme } from '#lib/theme_gates.ts';
 import { create_theme_resolver } from '#lib/theme_resolver.ts';
-import type { Theme } from '#lib/variable.ts';
+import { compile_theme } from '#lib/theme_compile.ts';
+import type { StyleVariable, Theme } from '#lib/variable.ts';
 import { base_theme } from '#lib/themes/base.ts';
 import { marquee_theme } from '#lib/themes/marquee.ts';
 import type { ColorScheme } from '#lib/variable_data.ts';
@@ -259,6 +260,106 @@ describe('ramp intermediates', () => {
 		const resolver = create_theme_resolver(theme);
 		assert.strictEqual(resolver.resolve('hue_a', 'light'), 20);
 		assert.isTrue(gate_theme(theme).entries.length > 0);
+	});
+
+	test('a value that is no string is unchecked, not thrown on or read as a number', () => {
+		// untyped data, like a theme loaded from JSON
+		for (const [name, value, text] of [
+			['hue_a', 5, '5'],
+			['hue_a', ['5'], '["5"]'],
+			['text_color', 5, '5'],
+			['palette_a_50', { a: 1 }, '{"a":1}'],
+			['border_color', true, 'true'],
+			['selection_color', 5, '5'],
+			['ink_10', 5, '5']
+		] as const) {
+			const theme = { name: 't', variables: [{ name, base: value }] } as unknown as Theme;
+			assert.deepEqual(
+				gate_theme(theme).unchecked.map((u) => [u.variable, u.value]),
+				[[name, text]],
+				name
+			);
+			assert.isFalse(compile_theme(theme).gates.complete, name);
+		}
+	});
+
+	test('a null entry or slot is ignored, as the renderer drops it', () => {
+		const theme = {
+			name: 't',
+			variables: [null, { name: 'hue_a', base: null }, { name: 'text_color', dark: null }]
+		} as unknown as Theme;
+		assert.deepEqual(gate_theme(theme), gate_theme({ name: 't', variables: [] }));
+	});
+
+	test('a repeated name resolves slot by slot, as it renders', () => {
+		const repeated: Array<StyleVariable> = [
+			{ name: 'hue_a', dark: '20' },
+			{ name: 'hue_a', base: '10' }
+		];
+		for (const variables of [repeated, repeated.toReversed()]) {
+			const resolver = create_theme_resolver({ name: 't', variables });
+			assert.strictEqual(resolver.resolve('hue_a', 'light'), 10);
+			assert.strictEqual(resolver.resolve('hue_a', 'dark'), 20);
+		}
+	});
+
+	test('a repeated name is gated as one entry with both slots', () => {
+		const both = gate_theme({
+			name: 't',
+			variables: [{ name: 'text_color', base: '#eee', dark: '#fff' }]
+		});
+		assert.isFalse(both.passed);
+		assert.deepEqual(
+			gate_theme({
+				name: 't',
+				variables: [
+					{ name: 'text_color', base: '#eee' },
+					{ name: 'text_color', dark: '#fff' }
+				]
+			}),
+			both
+		);
+	});
+
+	test('a knob referencing a variable with no number is unchecked under its own name', () => {
+		for (const value of ['var(--space_md)', 'var(--nope)', 'calc(var(--nope) * 2)']) {
+			const { unchecked } = gate_theme({ name: 't', variables: [{ name: 'hue_a', base: value }] });
+			assert.deepEqual(
+				unchecked.map((u) => [u.variable, u.value, u.reason]),
+				[
+					[
+						'hue_a',
+						value,
+						'value references a variable with no number, so the gates reading it are skipped'
+					]
+				]
+			);
+		}
+		// a value it reaches that can't be read is reported under the variable that holds it
+		const chain = gate_theme({
+			name: 't',
+			variables: [
+				{ name: 'hue_a', base: 'var(--brand)' },
+				{ name: 'brand', base: 'var(--nope)' }
+			]
+		});
+		assert.deepEqual(
+			chain.unchecked.map((u) => [u.variable, u.value]),
+			[['brand', 'var(--nope)']]
+		);
+	});
+
+	test('a knob referencing a mirrored default with no number is unchecked under its own name', () => {
+		for (const scheme of ['light', 'dark'] as const) {
+			for (const value of ['var(--shadow_alpha_30)', 'var(--ink_00)']) {
+				const theme: Theme = { name: 't', variables: [{ name: 'hue_a', base: value }] };
+				assert.deepEqual(
+					gate_theme({ ...theme, scheme }).unchecked,
+					gate_theme(theme).unchecked,
+					`${scheme} ${value}`
+				);
+			}
+		}
 	});
 
 	test('an unset intermediate derives from the knobs', () => {

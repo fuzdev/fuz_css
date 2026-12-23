@@ -1,7 +1,7 @@
 import { test, assert, describe } from 'vitest';
 
 import { apply_theme_variables, bake_theme } from '#lib/theme_bake.ts';
-import { build_baked_variable_graph } from '#lib/variable_graph.ts';
+import { build_baked_variable_graph, resolve_variables_option } from '#lib/variable_graph.ts';
 import type { StyleVariable, Theme } from '#lib/variable.ts';
 import type { GenerationDiagnostic } from '#lib/diagnostics.ts';
 import { scheme_adaptive_variables } from '#lib/scheme_adaptive_variables.ts';
@@ -211,9 +211,53 @@ describe('apply_theme_variables slot semantics', () => {
 		});
 		assert.deepEqual(result, [{ name: 'shade_00', base: '#fff', dark: '#111' }]);
 	});
+
+	test('a name the theme repeats keeps each slot, in either order', () => {
+		const repeated: Array<StyleVariable> = [
+			{ name: 'text_color', dark: 'var(--brand_dark)' },
+			{ name: 'text_color', base: '#111' }
+		];
+		for (const variables of [repeated, repeated.toReversed()]) {
+			const applied = apply_theme_variables(default_variables, { theme: { name: 't', variables } });
+			const text_color = applied.find((v) => v.name === 'text_color')!;
+			assert.strictEqual(text_color.base, '#111');
+			assert.strictEqual(text_color.dark, 'var(--brand_dark)');
+		}
+	});
 });
 
 describe('bake_theme', () => {
+	test('a null entry is reported, not thrown on', () => {
+		const diagnostics: Array<GenerationDiagnostic> = [];
+		const baked = bake_theme(
+			{ name: 'j', variables: [null, { name: 'hue_a', base: '250' }] } as unknown as Theme,
+			default_variables,
+			diagnostics
+		);
+		assert.deepEqual(baked.theme.variables, [{ name: 'hue_a', base: '250' }]);
+		assert.deepEqual(
+			diagnostics.map((d) => [d.code, d.level]),
+			[['variable_value_uncontained', 'error']]
+		);
+	});
+
+	test('a null configured variable is reported, not thrown on', () => {
+		const variables = resolve_variables_option([null] as unknown as Array<StyleVariable>)!;
+		for (const theme of [
+			null,
+			{ name: 'j', variables: [] },
+			{ name: 'j', scheme: 'dark', variables: [] }
+		] satisfies Array<Theme | null>) {
+			const graph = build_baked_variable_graph(variables, theme, true);
+			assert.deepEqual(
+				graph.diagnostics.map((d) => [d.code, d.level]),
+				[['variable_value_uncontained', 'error']],
+				theme?.scheme
+			);
+			assert.strictEqual(graph.variables.size, default_variables.length);
+		}
+	});
+
 	test('a stanced theme mirrors the configured variables, not the defaults', () => {
 		const adaptive = scheme_adaptive_variables.find((v) => v.name === 'shade_lightness_00')!;
 		const custom: StyleVariable = { name: adaptive.name, base: '0.97', dark: '0.11' };

@@ -642,7 +642,7 @@ describe('authored ink overlays', () => {
 			[
 				[
 					'ink_10',
-					'authored overlay color is not one the gates evaluate, so the tone text gates on it are skipped'
+					'authored overlay color is not one the gates evaluate, so the text gates on it are skipped'
 				]
 			]
 		);
@@ -1149,5 +1149,48 @@ describe('variables no gate reads', () => {
 		assert.deepEqual(report, base_report);
 		assert.isTrue(report.passed);
 		assert.isTrue(report.complete);
+	});
+});
+
+describe('authored stops whose scale has an unreadable input', () => {
+	test("an authored stop is measured when its scale's hue or chroma multiplier can't be read", () => {
+		for (const [stop, input] of [
+			['palette_a_50', { name: 'hue_a', base: '30deg' }],
+			['palette_a_50', { name: 'palette_a_chroma_scale', base: 'min(1, 2)' }],
+			['accent_50', { name: 'hue_accent', base: '30deg' }]
+		] as const) {
+			const report = check(input, { name: stop, base: '#fff' });
+			// white on the light ground fails, and on the dark one passes
+			assert.include(
+				report.failures.map((e) => `${e.scheme} ${e.subject}`),
+				`light ${stop} vs shade_00`,
+				input.name
+			);
+			assert.isDefined(find_entry(report, 'gamut', 'light', stop));
+			// the stops derived from the input stay unmeasured, and it's listed once
+			assert.isUndefined(find_entry(report, 'gamut', 'light', stop.replace('50', '40')));
+			assert.deepEqual(
+				report.unchecked.map((u) => [u.variable, u.value]),
+				[[input.name, input.base]]
+			);
+		}
+	});
+
+	test("a role pointing at an authored stop is measured when the stop's hue or chroma multiplier can't be read", () => {
+		for (const input of [
+			{ name: 'hue_a', base: '30deg' },
+			{ name: 'palette_a_chroma_scale', base: 'min(1, 2)' }
+		]) {
+			const report = check(
+				input,
+				{ name: 'palette_a_50', base: '#fff' },
+				{ name: 'text_color', base: 'var(--palette_a_50)' }
+			);
+			assert.strictEqual(
+				find_entry(report, 'contrast', 'light', 'text_color on shade_00')?.pass,
+				false,
+				input.name
+			);
+		}
 	});
 });

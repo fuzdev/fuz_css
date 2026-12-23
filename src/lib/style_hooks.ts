@@ -54,7 +54,7 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 		read_by: ['headings', '.heading', 'button', "input[type='checkbox']::before", '.chip'],
 		fallbacks: ['inherit', 'var(--font_size_xl3)', 'revert-layer'],
 		summary:
-			"the size context's font size, which headings, buttons, chips, and the checkbox mark read in place of their own"
+			"the size context's font size, which buttons, chips, the checkbox mark, and a bare .heading read in place of their own - h1 to h6 set it themselves"
 	},
 	{
 		name: 'icon_size',
@@ -128,7 +128,7 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 		read_by: ['button', '.selectable'],
 		fallbacks: ['var(--shade_50)', 'var(--shade_70)'],
 		summary:
-			"the color a button's and a .selectable's fills mix from (tinted at rest, solid when selected) - the button rule sets it to tone_60 for a tone class"
+			"the color a button's and a .selectable's fills mix from (a tint at rest, and when selected solid on a button and a stronger tint on a .selectable) - the button rule sets it to tone_60 for a tone class"
 	},
 	{
 		name: 'button_fill',

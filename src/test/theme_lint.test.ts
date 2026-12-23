@@ -534,6 +534,48 @@ describe('lint_theme', () => {
 		assert.include(warnings[0], 'hue_positive in dark');
 	});
 
+	test('the separation lint reads the configured set beneath the theme', () => {
+		const lint_over = (theme: Theme, ...variables: Array<StyleVariable>): Array<string> =>
+			lint_theme(theme, { variables })
+				.filter((i) => i.code === 'accent_on_status_hue')
+				.map((i) => i.message);
+		const empty: Theme = { name: 't', variables: [] };
+		// red turned blue, beside the default accent
+		const collides = { name: 'hue_c', base: '250' };
+		const expected = separation_warnings({ name: 't', variables: [collides] });
+		assert.lengthOf(expected, 1);
+		assert.deepEqual(lint_over(empty, collides), expected);
+		// the theme's own value wins over the set's
+		const apart = { name: 'hue_c', base: String(PALETTE_HUES.c) };
+		assert.deepEqual(lint_over({ name: 't', variables: [apart] }, collides), []);
+		// a reference to a variable of the set resolves
+		const red = String(PALETTE_HUES.c);
+		const on_red = separation_warnings({
+			name: 't',
+			variables: [{ name: 'hue_accent', base: red }]
+		});
+		assert.isAbove(on_red.length, 0);
+		assert.deepEqual(
+			lint_over(
+				{ name: 't', variables: [{ name: 'hue_accent', base: 'var(--brand_hue)' }] },
+				{ name: 'brand_hue', base: red }
+			),
+			on_red
+		);
+	});
+
+	test('the separation lint reads a repeated name slot by slot', () => {
+		const repeated: Array<StyleVariable> = [
+			{ name: 'hue_accent', dark: String(PALETTE_HUES.c) },
+			{ name: 'hue_accent', base: '250' }
+		];
+		for (const variables of [repeated, repeated.toReversed()]) {
+			const warnings = separation_warnings({ name: 't', variables });
+			assert.isAbove(warnings.length, 0);
+			assert.isTrue(warnings.every((w) => w.includes(' in dark ')));
+		}
+	});
+
 	test('no shipped theme puts its accent on a status hue', () => {
 		for (const theme of shipped_base_themes) {
 			assert.deepEqual(separation_warnings(theme), [], theme.name);

@@ -304,7 +304,7 @@
 					<small>(values the gates can't evaluate)</small>
 				</summary>
 				<ul class="unstyled">
-					{#each editor.gates.unchecked as u (u.variable + u.value)}
+					{#each editor.gates.unchecked as u (u.variable + u.value + u.reason)}
 						<li><code>{u.variable}</code>: {u.value} <small>({u.reason})</small></li>
 					{/each}
 				</ul>

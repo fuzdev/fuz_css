@@ -2,7 +2,7 @@ import { test, assert, describe } from 'vitest';
 
 import { gate_theme } from '#lib/theme_gates.ts';
 import { compile_theme } from '#lib/theme_compile.ts';
-import type { Theme } from '#lib/variable.ts';
+import type { StyleVariable, Theme } from '#lib/variable.ts';
 import { render_theme_style } from '#lib/theme.ts';
 import { compute_scheme_mirror } from '#lib/theme_stance.ts';
 import { lint_theme } from '#lib/theme_lint.ts';
@@ -115,6 +115,39 @@ describe('compile_theme over configured variables', () => {
 			compile_theme(base_theme, { variables }).gates,
 			compile_theme(base_theme).gates
 		);
+	});
+
+	test('a name the theme repeats folds slot by slot, as it renders', () => {
+		const variables = configure({ name: 'chroma_scale', base: '0.9' });
+		const gates = (...own: Theme['variables']) =>
+			compile_theme({ name: 't', variables: own }, { variables }).gates;
+		const both = gates({ name: 'text_color', base: '#eee', dark: '#fff' });
+		assert.isFalse(both.passed);
+		assert.deepEqual(
+			gates({ name: 'text_color', base: '#eee' }, { name: 'text_color', dark: '#fff' }),
+			both
+		);
+	});
+
+	test('a slot the theme leaves out as null keeps the configured value beneath it', () => {
+		const variables = configure({ name: 'text_color', base: '#eee', dark: '#111' });
+		const gates = (...own: Array<unknown>) =>
+			compile_theme({ name: 't', variables: own } as Theme, { variables }).gates;
+		const configured = gates();
+		assert.isFalse(configured.passed);
+		assert.deepEqual(gates({ name: 'text_color', base: null }), configured);
+		assert.deepEqual(gates({ name: 'text_color' }), configured);
+		const dark_only = gates({ name: 'text_color', dark: '#fff' });
+		assert.isFalse(dark_only.passed);
+		assert.deepEqual(gates({ name: 'text_color', base: null, dark: '#fff' }), dark_only);
+	});
+
+	test('a null configured variable is ignored', () => {
+		const variables = [...default_variables, null] as Array<StyleVariable>;
+		for (const theme of [base_theme, create_monochrome_theme(145)]) {
+			const compiled = compile_theme(theme, { variables });
+			assert.deepEqual(compiled, compile_theme(theme, { variables: default_variables }));
+		}
 	});
 
 	test('a configured role is gated at what renders', () => {
