@@ -24,6 +24,7 @@ import {
 	has_extracted_modifiers,
 	type ExtractedModifiers
 } from './css_literal.ts';
+import { strip_css_comments } from './css_variable_utils.ts';
 
 /**
  * The pseudo-element modifiers whose names are also CSS properties. It stands in for
@@ -100,13 +101,14 @@ export interface CssClassResolutionContext {
  *
  * An interpreter that fails ends the search. So do modifiers that are out of order or in
  * conflict, unless the last one read is a pseudo-element whose name is also a property's,
- * as in `before:marker:none`. That name is then tried as the property.
+ * as in `before:marker:none`. That name is then tried as the property, except when a class
+ * follows it, as in `before:marker:p_md`.
  */
 export const resolve_class_name = (
 	class_name: string,
 	ctx: CssClassResolutionContext
 ): ResolveClassNameResult => {
-	const static_definition = ctx.class_definitions[class_name];
+	const static_definition = get_class_definition(class_name, ctx);
 	if (static_definition) {
 		return {
 			ok: true,
@@ -132,14 +134,16 @@ export const resolve_class_name = (
 			const extracted = extract_and_validate_modifiers(segments.slice(0, k), class_name);
 			if (!extracted.ok) {
 				// a pseudo-element's name can also be a property's (`marker` in
-				// `before:marker:none`), so back off once to read it as the base;
+				// `before:marker:none`), so back off once to read it as the base,
+				// unless what follows is a class (`before:marker:p_md`);
 				// otherwise the modifiers are out of order or in conflict, and backing
 				// off would only reread a modifier as part of the base
 				const segment = segments[k - 1]!;
 				if (
 					grammar_error ||
 					get_modifier(segment)?.type !== 'pseudo-element' ||
-					!(ctx.css_properties ?? PSEUDO_ELEMENT_PROPERTY_NAMES).has(segment)
+					!(ctx.css_properties ?? PSEUDO_ELEMENT_PROPERTY_NAMES).has(segment) ||
+					is_class(segments.slice(k).join(':'), ctx)
 				) {
 					return { ok: false, diagnostics: [grammar_error ?? extracted.error], malformed: true };
 				}
@@ -172,6 +176,13 @@ export const resolve_class_name = (
 	return { ok: false, diagnostics: [], malformed: false };
 };
 
+/** The registry's own entry, so `constructor` doesn't find the one on `Object.prototype`. */
+const get_class_definition = (
+	name: string,
+	ctx: CssClassResolutionContext
+): CssClassDefinition | undefined =>
+	Object.hasOwn(ctx.class_definitions, name) ? ctx.class_definitions[name] : undefined;
+
 /**
  * The definition of a name without its modifiers, `FAILED` when an interpreter failed
  * it, or null when nothing claims it.
@@ -183,7 +194,7 @@ const resolve_base_class = (
 	ctx: CssClassResolutionContext,
 	diagnostics: Array<InterpreterDiagnostic>
 ): { definition: CssClassDefinition; from_interpreter: boolean } | typeof FAILED | null => {
-	const static_definition = ctx.class_definitions[base_class_name];
+	const static_definition = get_class_definition(base_class_name, ctx);
 	if (static_definition) return { definition: static_definition, from_interpreter: false };
 	for (const interpreter of ctx.interpreters) {
 		const matched = base_class_name.match(to_match_pattern(interpreter.pattern));
@@ -242,6 +253,12 @@ const resolve_base_class = (
 	return null;
 };
 
+/** Whether the registry has the name or an interpreter returns a definition for it. */
+const is_class = (name: string, ctx: CssClassResolutionContext): boolean => {
+	const base = resolve_base_class(name, ctx, []);
+	return base !== null && base !== FAILED;
+};
+
 const is_thenable = (value: unknown): value is PromiseLike<unknown> =>
 	typeof value === 'object' &&
 	value !== null &&
@@ -265,6 +282,20 @@ const is_interpret_result = (value: unknown): value is CssClassInterpretResult =
 export type ResolveComposesResult =
 	| { ok: true; declaration: string; warnings: Array<InterpreterDiagnostic> | null }
 	| { ok: false; error: InterpreterDiagnostic };
+
+/**
+ * Joins declaration blocks, adding a semicolon after each but the last, unless it already
+ * ends in one, comments aside. A block ending in `}` gets one too, since that can be the end
+ * of a custom property's value (`--x: {a: b}`).
+ */
+const join_declarations = (blocks: Array<string>): string =>
+	blocks
+		.map((block, i) =>
+			i === blocks.length - 1 || strip_css_comments(block).trimEnd().endsWith(';')
+				? block
+				: `${block};`
+		)
+		.join(' ');
 
 /**
  * How many levels deep `composes` may nest. The `composes` of the class being resolved is
@@ -301,7 +332,7 @@ export const resolve_class_definition = (
 		if ('declaration' in def) {
 			const trimmed = def.declaration?.trim();
 			if (trimmed) {
-				combined = combined ? `${combined} ${trimmed}` : trimmed;
+				combined = combined ? join_declarations([combined, trimmed]) : trimmed;
 			} else if (def.declaration !== undefined) {
 				// Warn about empty declaration
 				warnings = result.warnings ? [...result.warnings] : [];
@@ -442,7 +473,7 @@ export const resolve_composes = (
 		const def = resolved.definition;
 
 		// Ruleset not allowed in composes
-		if (def.ruleset) {
+		if (def.ruleset !== undefined) {
 			return {
 				ok: false,
 				error: {
@@ -512,5 +543,5 @@ export const resolve_composes = (
 		}
 	}
 
-	return { ok: true, declaration: declarations.join(' '), warnings };
+	return { ok: true, declaration: join_declarations(declarations), warnings };
 };

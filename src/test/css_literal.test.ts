@@ -207,17 +207,26 @@ describe('format_css_value', () => {
 });
 
 describe('check_calc_expression', () => {
-	test.each([['calc(100%-20px)'], ['calc(50%+10px)'], ['calc(100vh-4rem)']])(
-		'warns about "%s"',
-		(input) => {
-			assert.isNotNull(check_calc_expression(input));
-		}
-	);
+	test.each([
+		['calc(100%-20px)'],
+		['calc(50%+10px)'],
+		['calc(100vh-4rem)'],
+		['calc(1.5em-2px)'],
+		['calc(2*-.5px-3px)'],
+		['calc(1em-5px)'],
+		['calc(1e-5px-3px)']
+	])('warns about "%s"', (input) => {
+		assert.isNotNull(check_calc_expression(input));
+	});
 
 	test.each([
 		['calc(100% - 20px)', 'proper spaces'],
 		['calc(100%*2)', 'multiplication needs no spaces'],
 		['calc(100%/2)', 'division needs no spaces'],
+		['calc(var(--gap-1-2) * 2)', 'digits in a name'],
+		['calc(var(--é1-2) * 2)', 'digits in a non-ASCII name'],
+		['calc(1e-5px)', 'an exponent'],
+		['calc(10E+15px)', 'an exponent'],
 		['100%', 'not calc'],
 		['flex', 'not calc']
 	])('does not warn about "%s" (%s)', (input) => {

@@ -188,6 +188,25 @@ describe('resolve_composes', () => {
 		});
 	});
 
+	test('an entry with an empty ruleset is refused as any ruleset is', () => {
+		const definitions: Record<string, CssClassDefinition> = {
+			blank: { ruleset: '' },
+			p_lg: BASE_DEFS.p_lg!
+		};
+		const result = resolve_composes(['p_lg', 'blank'], composes_options(definitions));
+		assert.ok(!result.ok);
+		assert.strictEqual(result.error.code, 'class_composes_ruleset');
+	});
+
+	test.each(['constructor', 'toString', '__proto__'])(
+		'an entry named like a member of Object.prototype is unknown: %s',
+		(name) => {
+			const result = resolve_composes([name], composes_options(BASE_DEFS));
+			assert.ok(!result.ok);
+			assert.strictEqual(result.error.code, 'class_composes_unknown');
+		}
+	);
+
 	describe('empty composes array', () => {
 		test('handles empty composes array', () => {
 			const result = resolve_composes([], composes_options({}));
@@ -362,6 +381,36 @@ describe('resolve_composes', () => {
 			const result = resolve_composes(['a', 'b'], composes_options(definitions));
 			assert_resolved_declaration(result, 'color: red; padding: 10px;');
 		});
+
+		const join_cases: Array<[label: string, first: string, expected: string]> = [
+			['no semicolon', 'color: red', 'color: red; top: 0;'],
+			['a semicolon', 'color: red;', 'color: red; top: 0;'],
+			['a nested rule', '&:hover { color: red }', '&:hover { color: red }; top: 0;'],
+			['a braced value', '--x: {a: b}', '--x: {a: b}; top: 0;'],
+			['a comment after a semicolon', 'color: red; /* note */', 'color: red; /* note */ top: 0;'],
+			['a comment after a value', 'color: red /* a; */', 'color: red /* a; */; top: 0;']
+		];
+		test.each(join_cases)(
+			'a declaration ending in %s stays apart from the next',
+			(_label, first, expected) => {
+				const definitions: Record<string, CssClassDefinition> = {
+					a: { declaration: first },
+					b: { declaration: 'top: 0;' }
+				};
+				assert_resolved_declaration(
+					resolve_composes(['a', 'b'], composes_options(definitions)),
+					expected
+				);
+				assert_resolved_declaration(
+					resolve_class_definition(
+						{ composes: ['a'], declaration: 'top: 0;' },
+						'card',
+						resolution_context(definitions)
+					),
+					expected
+				);
+			}
+		);
 
 		test('trims whitespace-only declarations and warns', () => {
 			const definitions: Record<string, CssClassDefinition> = {

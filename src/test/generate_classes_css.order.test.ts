@@ -1,7 +1,7 @@
 import { test, describe, assert } from 'vitest';
 
 import { generate_classes_css } from '#lib/css_class_generation.ts';
-import { css_class_definitions } from '#lib/css_class_definitions.ts';
+import { css_class_definitions, type CssClassInterpreter } from '#lib/css_class_definitions.ts';
 import { css_class_interpreters } from '#lib/css_class_interpreters.ts';
 import { extract_css_classes } from '#lib/css_class_extractor.ts';
 import { assert_css_order } from './test_helpers.ts';
@@ -59,6 +59,17 @@ describe('generate_classes_css emission order', () => {
 	test('a width that cannot be compared statically comes after the comparable ones', () => {
 		const css = generate(['min-width(calc(100vw~-~20px)):p_md', '2xl:p_sm']);
 		assert_css_order(css, '(width >= 96rem)', 'calc(100vw - 20px)');
+	});
+
+	test('a zero min-width comes before the wider ones', () => {
+		const css = generate(['min-width(0):p_md', 'sm:p_sm']);
+		assert_css_order(css, '(width >= 0)', '(width >= 40rem)');
+	});
+
+	test('widths that cannot be compared statically order by code units', () => {
+		// a locale's collation can put `-` before `+`
+		const css = generate(['min-width(calc(10vw~-~1px)):p_md', 'min-width(calc(10vw~+~1px)):p_sm']);
+		assert_css_order(css, 'calc(10vw + 1px)', 'calc(10vw - 1px)');
 	});
 
 	test('feature queries come after width queries', () => {
@@ -477,6 +488,56 @@ describe('generate_classes_css modifier resolution', () => {
 			':where(:root.dark) .dark\\:before\\:marker\\:none::before { marker: none; }'
 		);
 	});
+
+	test('a class after two pseudo-elements fails the grammar, though one is also a property', () => {
+		const class_names = ['before:marker:p_md', 'before:cue:p_md', 'before:marker:y-1'];
+		const interpreter: CssClassInterpreter = {
+			pattern: /^y-(\d)$/,
+			interpret: (m) => ({ ok: true, definition: { declaration: `top: ${m[1]}px;` } })
+		};
+		const result = generate_classes_css({
+			class_names,
+			class_definitions: css_class_definitions,
+			interpreters: [interpreter, ...css_class_interpreters],
+			css_properties: null,
+			explicit_classes: new Set(class_names)
+		});
+		assert.strictEqual(result.css, '');
+		assert.deepEqual(
+			result.diagnostics.map((d) => [d.code, d.level, d.identifier]),
+			class_names.map((name) => ['class_modifier_conflict', 'error', name])
+		);
+	});
+
+	test('a value with a colon after two pseudo-elements is no class', () => {
+		const class_name = 'before:marker:url(http://x)';
+		const result = generate_classes_css({
+			class_names: [class_name],
+			class_definitions: css_class_definitions,
+			interpreters: css_class_interpreters,
+			css_properties: null,
+			explicit_classes: new Set([class_name])
+		});
+		assert.deepEqual(result.diagnostics, []);
+		assert.include(result.css, '::before { marker: url(http://x); }');
+	});
+
+	test.each(['constructor', 'hover:toString'])(
+		'an explicit class named like a member of Object.prototype is unresolved: %s',
+		(class_name) => {
+			const result = generate_classes_css({
+				class_names: [class_name],
+				class_definitions: css_class_definitions,
+				interpreters: [],
+				css_properties: null,
+				explicit_classes: new Set([class_name])
+			});
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.identifier]),
+				[['class_unresolved', class_name]]
+			);
+		}
+	);
 
 	test.each(['before:after:x', 'marker:before:none'])(
 		'%s still fails the grammar without a property set',

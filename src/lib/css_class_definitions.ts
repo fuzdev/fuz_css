@@ -77,11 +77,7 @@ export interface CssClassDefinitionComposition extends CssClassDefinitionBase {
 
 /** A class with its own declarations, and optionally those of other classes. */
 export interface CssClassDefinitionDeclaration extends CssClassDefinitionBase {
-	/**
-	 * One or more CSS declarations. End the last one with a semicolon. `composes` joins
-	 * declarations with only a space between, so a missing semicolon can silently break a
-	 * class that composes this one.
-	 */
+	/** One or more CSS declarations. The last one's semicolon is optional. */
 	declaration: string;
 	/**
 	 * Classes whose declarations go before `declaration`, which wins over them. Entries

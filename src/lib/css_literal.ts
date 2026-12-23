@@ -152,9 +152,11 @@ const IMPORTANT_SUFFIX_MATCHER = / !important$/;
 
 /**
  * Matches a number in a `calc()` that runs into a `+` or `-` and another digit, with no
- * spaces between. It's a heuristic, so it can miss one or flag a valid value.
+ * spaces between. Digits in a name (`--gap-1-2`) and the sign of an exponent (`1e-5px`)
+ * don't count. It's a heuristic, so it can miss one or flag a valid value.
  */
-const CALC_MISSING_SPACE_PATTERN = /calc\([^)]*\d+[%a-z]*[+-]\d/i;
+const CALC_MISSING_SPACE_PATTERN =
+	/calc\([^)]*(?<![-\w\u{80}-\u{10FFFF}])[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+|(?!e[+-]?\d))[%a-z]*[+-]\d/iu;
 
 /**
  * A warning message for a value whose `calc()` seems to lack the spaces CSS requires
