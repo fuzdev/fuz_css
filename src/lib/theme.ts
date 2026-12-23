@@ -82,8 +82,7 @@ export const render_color_scheme_rules = (
  * The selectors that put a section of a page in a color scheme: the root's
  * scheme classes on any other element. The stylesheet re-declares only its
  * scheme-dependent variables on a section (`render_scheme_section_css`), which
- * inherits the rest from the page. A theme's own variables render there too,
- * scheme-dependent or not.
+ * inherits the rest from the page.
  */
 export const COLOR_SCHEME_SECTIONS: Readonly<Record<ColorScheme, string>> = {
 	dark: '.dark:not(:root)',
@@ -204,6 +203,8 @@ export const merge_repeated_names = (
 /**
  * Composes a base theme with overlays, such as `high_contrast_theme`. Later
  * variables replace same-named earlier ones, as `overlay_style_variable` does.
+ * Give each theme one entry for a name: a repeated one can lose a slot its
+ * earlier entry set, which `render_theme_style` would keep.
  *
  * The base's `scheme` and `summary` carry through, and the overlays' are
  * ignored. Over a single-scheme base, each overlay variable is reduced to the
@@ -277,8 +278,8 @@ export const render_theme_style = (
 /**
  * Renders a baked theme as `render_theme_style` does, but unlayered, on the root
  * and the sections of `section_schemes`. Those must be the schemes whose
- * sections the stylesheet declares its defaults on: an overlay on any other
- * would make half a section of it.
+ * sections the stylesheet declares its defaults on. On any other, a section
+ * would get the theme's values without the scheme's defaults.
  *
  * @internal
  */
@@ -327,13 +328,13 @@ export const render_style_variables = (
 	options: RenderStyleVariablesOptions = {}
 ): string => render_variables(to_array(variables), null, options, to_section_schemes(options));
 
-// the schemes whose sections the `sections` option renders on: both or neither
+/** The schemes whose sections the `sections` option renders on: both or neither. */
 const to_section_schemes = (options: unknown): ReadonlyArray<ColorScheme> =>
 	((options ?? {}) as Unchecked<RenderStyleVariablesOptions>).sections === false
 		? []
 		: color_scheme_variants;
 
-// a dotted layer name, as `@layer` takes one
+/** A dotted layer name, as `@layer` takes one. */
 const LAYER_NAME_MATCHER = /^[a-z_][a-z0-9_-]*(?:\.[a-z_][a-z0-9_-]*)*$/iu;
 
 const render_variables = (
@@ -385,12 +386,12 @@ ${blocks}
 }`;
 };
 
-// a type's properties before anything has checked them
+/** A type's properties before anything has checked them. */
 type Unchecked<T> = { [K in keyof T]?: unknown };
 
 const to_array = (value: unknown): Array<unknown> => (Array.isArray(value) ? value : []);
 
-// an entry's name when it's a string, read as unchecked data
+/** An entry's name when it's a string, read as unchecked data. */
 const to_entry_name = (entry: unknown): string | undefined => {
 	const name =
 		typeof entry === 'object' && entry !== null
@@ -399,9 +400,11 @@ const to_entry_name = (entry: unknown): string | undefined => {
 	return typeof name === 'string' ? name : undefined;
 };
 
-// one variable's declaration for a scheme slot, or '' when the slot is blank
-// or can't be rendered without escaping its declaration - a theme may be
-// untrusted data that skipped the schema, and this is where it becomes CSS
+/**
+ * One variable's declaration for a scheme slot, or `''` when the slot is blank
+ * or can't be rendered without escaping its declaration. A theme may be
+ * untrusted data that skipped the schema, and this is where it becomes CSS.
+ */
 const render_theme_variable = (variable: unknown, dark: boolean, comments: boolean): string => {
 	const { name, base, dark: dark_slot, summary } = (variable ?? {}) as Unchecked<StyleVariable>;
 	const value = dark ? dark_slot : base;

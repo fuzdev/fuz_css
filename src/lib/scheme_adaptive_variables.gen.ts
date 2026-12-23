@@ -3,13 +3,9 @@ import type { Gen } from '@fuzdev/gro';
 import { default_variables } from './variables.ts';
 
 /**
- * Generates `scheme_adaptive_variables.ts`, the literal twin of the
- * scheme-adaptive (dual-slot) subset of `default_variables`.
- *
- * The subset is emitted as literals rather than imported so `theme_stance.ts`
- * carries no dependency on `variables.ts` - the emitter calls there defeat
- * tree-shaking, so importing any part of it pulls the whole derived variable
- * set into the consumer's bundle.
+ * Generates `scheme_adaptive_variables.ts`. Its entries are literals so that
+ * `theme_stance.ts` doesn't import `variables.ts`, whose emitter calls defeat
+ * tree-shaking and would put the whole variable set in a consumer's bundle.
  *
  * @nodocs
  */

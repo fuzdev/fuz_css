@@ -286,7 +286,7 @@ Definitions are in `variables.ts`, variants in `variable_data.ts`.
   it for the shade and text stops, not for the more strongly tinted borders,
   which clip first.
 - **Contrast floors** in the CSS hold `text_50` and stop 60 of every hue
-  readable on a theme's ground, within the limits `CONTRAST_FLOORS` lists.
+  readable on a theme's ground, within limits (`CONTRAST_FLOORS`).
   **One contrast knob**, `--contrast`, moves the ground toward an end and
   bends the neutral curves; the effective contrast is the larger of it and
   the OS preference (`prefers-contrast: more`), so no theme silences the OS.

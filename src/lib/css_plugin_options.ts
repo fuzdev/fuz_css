@@ -153,11 +153,11 @@ export interface CssOutputOptions {
 	 *   ship, so the theme follows them. For a `style.css` the app imports itself,
 	 *   use `imported: 'base'`.
 	 *
-	 * The generator does the layering. By default, styles added here go in the
-	 * `fuz.base` cascade layer, which is below themes, utility classes, and unlayered
-	 * styles, so put an override that must win in your own stylesheet. `@import`,
-	 * `@namespace`, and `@layer` rules are errors, apart from the top-level `@layer`
-	 * rules the default stylesheet uses.
+	 * Styles added here go in the `fuz.base` cascade layer, and the contents of a
+	 * top-level `@layer fuz.preferences` block go in that one. Both are below themes,
+	 * utility classes, and unlayered styles, so put an override that must win in your
+	 * own stylesheet. `@import`, `@namespace`, and `@layer` rules are errors, apart
+	 * from the top-level `@layer` rules the default stylesheet uses.
 	 *
 	 * Most rules ship only when an element or class they target is in use, and a
 	 * top-level `@media` rule ships whole or not at all. Some rules always ship, such
@@ -273,7 +273,9 @@ export interface CssOutputOptions {
 	 * - a lint warning's `ThemeLintCode`, which accepts every warning with that
 	 *   code
 	 *
-	 * A lint error and an input the gates can't evaluate can't be waived.
+	 * An entry that matches nothing is reported as a `theme_waiver_unused` warning,
+	 * unless part of the theme was refused, since it then isn't checked whole. A lint
+	 * error and an input the gates can't evaluate can't be waived.
 	 *
 	 * @example
 	 * ```ts
