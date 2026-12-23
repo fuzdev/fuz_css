@@ -80,8 +80,9 @@ export interface ResolveVariablesResult {
 	variables: Set<string>;
 	/**
 	 * The variables where dependency cycles closed, each once: the one the walk came back to,
-	 * not every variable on the cycle. Base and dark references are followed together, so a cycle that
-	 * neither scheme has alone is listed too.
+	 * not every variable on the cycle. The two schemes are walked separately, light first, and a
+	 * cycle through the same variables in both is listed for light alone. In dark, a variable with
+	 * no `dark` value has its `base` one.
 	 */
 	cycles: Array<string>;
 	/** The names in `variables` that the graph lacks. */
@@ -102,65 +103,75 @@ export const resolve_variables_transitive = (
 	excluded?: ReadonlySet<string>
 ): ResolveVariablesResult => {
 	const resolved: Set<string> = new Set();
-	const cycles: Array<string> = [];
 	const missing: Set<string> = new Set();
 	const excluded_reached: Set<string> = new Set();
-	const reported_cycles: Set<string> = new Set();
 
-	// DFS with path tracking for cycle detection
-	// `path` tracks the current call stack to detect back-edges (cycles)
-	const resolve = (name: string, path: Set<string>): void => {
+	const resolve = (name: string, requested: boolean): void => {
 		if (excluded?.has(name)) {
 			// a request for one is dropped silently - only a dependency dangles
-			if (path.size > 0) excluded_reached.add(name);
+			if (!requested) excluded_reached.add(name);
 			return;
 		}
-
-		// Check for cycles FIRST - if we're revisiting a node in the current path, it's a cycle
-		if (path.has(name)) {
-			// Only report each cycle once
-			if (!reported_cycles.has(name)) {
-				cycles.push(name);
-				reported_cycles.add(name);
-			}
-			return;
-		}
-
-		// Skip if already fully resolved (from a different path)
-		if (resolved.has(name)) {
-			return;
-		}
-
-		// Add to path (current traversal stack)
-		path.add(name);
-
-		const info = graph.variables.get(name);
-		if (info) {
-			// Recursively resolve all dependencies BEFORE marking as resolved
-			for (const dep of info.base_deps) {
-				resolve(dep, path);
-			}
-			for (const dep of info.dark_deps) {
-				resolve(dep, path);
-			}
-		} else {
-			// Variable not found in graph - track as missing
-			missing.add(name);
-		}
-
-		// Mark as resolved AFTER processing dependencies
+		if (resolved.has(name)) return;
 		resolved.add(name);
 
-		// Remove from path (backtrack)
-		path.delete(name);
+		const info = graph.variables.get(name);
+		if (!info) {
+			missing.add(name);
+			return;
+		}
+		for (const dep of info.base_deps) resolve(dep, false);
+		for (const dep of info.dark_deps) resolve(dep, false);
 	};
 
-	// Start resolution from each initial variable
-	for (const name of initial_variables) {
-		resolve(name, new Set());
+	for (const name of initial_variables) resolve(name, true);
+
+	return {
+		variables: resolved,
+		cycles: find_cycles(graph, resolved),
+		missing,
+		excluded: excluded_reached
+	};
+};
+
+/**
+ * Finds what `ResolveVariablesResult.cycles` lists, by a depth-first search in each scheme.
+ *
+ * @param names - the variables to search from, in order, which the search never leaves
+ */
+const find_cycles = (graph: VariableDependencyGraph, names: ReadonlySet<string>): Array<string> => {
+	const cycles: Set<string> = new Set();
+	/** The members of each light cycle, sorted and joined, so that dark doesn't repeat it. */
+	const light_cycles: Set<string> = new Set();
+
+	for (const scheme of ['light', 'dark'] as const) {
+		const visited: Set<string> = new Set();
+		// the names from the start of the walk to the current one
+		const path: Set<string> = new Set();
+
+		const visit = (name: string): void => {
+			if (path.has(name)) {
+				const on_path = [...path];
+				const members = on_path.slice(on_path.indexOf(name)).sort().join();
+				if (scheme === 'light') light_cycles.add(members);
+				else if (light_cycles.has(members)) return;
+				cycles.add(name);
+				return;
+			}
+			if (visited.has(name) || !names.has(name)) return;
+			visited.add(name);
+			const info = graph.variables.get(name);
+			if (!info) return;
+			path.add(name);
+			const is_dark = scheme === 'dark' && info.dark_value !== undefined;
+			for (const dep of is_dark ? info.dark_deps : info.base_deps) visit(dep);
+			path.delete(name);
+		};
+
+		for (const name of names) visit(name);
 	}
 
-	return { variables: resolved, cycles, missing, excluded: excluded_reached };
+	return [...cycles];
 };
 
 /**

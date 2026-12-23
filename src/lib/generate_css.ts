@@ -198,8 +198,7 @@ export interface GenerateCssOptions {
 
 /**
  * Applies `additional_classes` and `exclude_classes` to the detected classes. An
- * additional class counts as explicit, and has null locations even when it's also
- * detected.
+ * additional class counts as explicit, and has null locations unless it's also detected.
  */
 export const to_class_inputs = (
 	options: Pick<
@@ -228,7 +227,7 @@ export const to_class_inputs = (
 		for (const c of additional_classes) {
 			if (exclude?.has(c)) continue;
 			all.add(c);
-			with_locations.set(c, null);
+			with_locations.set(c, all_classes_with_locations.get(c) ?? null);
 			(explicit ??= new Set()).add(c);
 		}
 	}
@@ -314,17 +313,10 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 
 	let css: string;
 	if (resources) {
-		// a source reference counts only when the theme defines the name, while
-		// `@fuz-variables` are all added so they ship: `resolve_css` only checks
-		// its `explicit_variables`
+		// a source reference counts only when the theme defines the name
 		const detected: Set<string> = new Set();
 		for (const v of detected_css_variables) {
 			if (resources.variable_graph.variables.has(v)) detected.add(v);
-		}
-		if (explicit_variables) {
-			for (const v of explicit_variables) {
-				detected.add(v);
-			}
 		}
 
 		const resolution = resolve_css({

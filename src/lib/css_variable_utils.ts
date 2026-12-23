@@ -15,16 +15,20 @@
 
 import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
 
-/** Matches a `var()` reference up to the end of its name, which it captures without the `--`. */
-const CSS_VARIABLE_PATTERN = /var\(\s*--([a-zA-Z_][a-zA-Z0-9_-]*)/g;
+/**
+ * Matches a `var(` or `style(` up to the end of the variable's name, which it captures without
+ * the `--`. Whitespace and comments can come before the name.
+ */
+const CSS_VARIABLE_PATTERN =
+	/(?:var|style)\((?:\s|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/)*--([a-zA-Z_][a-zA-Z0-9_-]*)/gi;
 
 /**
- * The names a string references with `var()`, without the `--`. The references in a
- * fallback count too.
+ * The names a string references with `var()` or a `style()` query, without the `--`. The
+ * references in a fallback count too.
  *
  * Any name a `Theme` can set is read whole. Other names that the `variables` option accepts
- * can be missed or cut short, such as `--Δx` and `--aé`. Some ways to write the reference are
- * missed, such as `VAR(--a)` or a comment before the name.
+ * can be missed or cut short, such as `--Δx` and `--aé`. A `style()` query is read only when
+ * the name comes first in it, so `style((--a) and (--b))` is missed.
  *
  * @example
  * ```ts
@@ -40,14 +44,17 @@ export const extract_css_variables = (css: string): Set<string> => {
 };
 
 /**
- * Matches what `CSS_VARIABLE_PATTERN` does, and also captures the `,` or `)` after the
- * name. A `,` means the reference has a fallback.
+ * Matches a `var()` reference with no comments in it, and captures its name and the `,` or `)`
+ * after the name. A `,` means the reference has a fallback.
  */
-const CSS_VARIABLE_REFERENCE_PATTERN = /var\(\s*--([a-zA-Z_][a-zA-Z0-9_-]*)\s*([,)])?/g;
+const CSS_VARIABLE_REFERENCE_PATTERN = /var\(\s*--([a-zA-Z_][a-zA-Z0-9_-]*)\s*([,)])?/gi;
 
 /**
  * The names a string references with no fallback, without the `--`. `var(--a, 1px)`
  * requires nothing, and `var(--a, var(--b))` requires `b`, whether or not `a` is defined.
+ * A `style()` query requires nothing, because it can ask about an undefined variable.
+ *
+ * @param css - with its comments removed (`strip_css_comments`)
  */
 export const extract_required_css_variables = (css: string): Set<string> => {
 	const variables: Set<string> = new Set();
@@ -58,14 +65,17 @@ export const extract_required_css_variables = (css: string): Set<string> => {
 };
 
 /**
- * Matches a `--name:` at the start of the text, or after a `{`, a `}`, a `;`, or
- * whitespace, and captures the name. The `}` is for a declaration after a nested rule. A
- * name right after a parenthesis is a query, as in `@container style(--a: 1)`, and doesn't
- * match.
+ * Matches a `--name:` at the start of the text, or after a `{`, a `}`, or a `;`, and
+ * captures the name. The `}` is for a declaration after a nested rule. A name
+ * after a parenthesis is a query, as in `@container style(--a: 1)`, and doesn't match.
  */
-const CSS_VARIABLE_DECLARATION_PATTERN = /(?:^|[{};\s])--([a-zA-Z_][a-zA-Z0-9_-]*)\s*:/g;
+const CSS_VARIABLE_DECLARATION_PATTERN = /(?:^|[{};])\s*--([a-zA-Z_][a-zA-Z0-9_-]*)\s*:/g;
 
-/** The custom properties a CSS string declares, at any depth, without the `--`. */
+/**
+ * The custom properties a CSS string declares, at any depth, without the `--`.
+ *
+ * @param css - with its comments removed (`strip_css_comments`)
+ */
 export const extract_declared_css_variables = (css: string): Set<string> => {
 	const variables: Set<string> = new Set();
 	for (const match of css.matchAll(CSS_VARIABLE_DECLARATION_PATTERN)) {

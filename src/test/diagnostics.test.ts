@@ -308,6 +308,15 @@ describe('create_diagnostic_dispatcher', () => {
 		assert.throws(() => throwing.dispatch([error('b')]), CssGenerationError);
 	});
 
+	test('logs errors before throwing on warnings, once while they persist', () => {
+		const { logged, dispatch } = create('throw', 'log');
+		assert.throws(() => dispatch([warning('a'), error('b')]), /1 warning:/);
+		assert.deepEqual(logged, [`error ${format_diagnostic(error('b'))}`]);
+		assert.throws(() => dispatch([warning('a'), error('b')]), /1 warning:/);
+		dispatch([error('b')]);
+		assert.strictEqual(logged.length, 1);
+	});
+
 	test('logs warnings before throwing on errors', () => {
 		const { logged, dispatch } = create('log', 'throw');
 		assert.throws(() => dispatch([warning('a'), error('b')]), CssGenerationError);

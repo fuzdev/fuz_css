@@ -70,22 +70,23 @@ export interface StyleRuleBase {
 	 * The CSS variables referenced anywhere in the rule's text, without the `--`:
 	 * nested rules, fallbacks, and comments included.
 	 *
-	 * They're found by a text search (`extract_css_variables`), which misses some
-	 * spellings, such as `VAR(--x)`. The theme then leaves the variable out unless
-	 * something else references it.
+	 * They're found by a text search (`extract_css_variables`), which can miss one. The
+	 * theme then leaves the variable out unless something else references it.
 	 */
 	variables_used: Set<string>;
 	/**
 	 * The variables that something outside the rule must define: the ones referenced
-	 * with no fallback, outside comments, and declared nowhere in the rule's text. A
-	 * declaration in a nested rule counts as the rule's own, even where the reference
-	 * can't see it.
+	 * with no fallback, outside comments, and declared neither in the same rule nor in one
+	 * it's nested in. A nested rule with a bare `&` in its selector list counts as part of the
+	 * rule around it. A top-level at-rule requires nothing that is declared anywhere in its
+	 * text.
 	 */
 	variables_required: Set<string>;
 	/**
-	 * The custom properties taken as defined for the whole document: all that a style
-	 * rule declares, in its nested rules too, when a selector in its list is exactly
-	 * `:root`, `:host`, `html`, `body`, or `*`. Empty for every other rule.
+	 * The custom properties taken as defined for the whole document: the ones a style
+	 * rule declares, in its nested at-rules too, when a selector in its list is exactly
+	 * `:root`, `:host`, `html`, `body`, or `*`. The ones in its nested style rules count only
+	 * where a selector in the list is a bare `&`. Empty for every other rule.
 	 */
 	variables_defined: Set<string>;
 	/** The rule's index in `StyleRuleIndex.rules`, which is in source order. */
@@ -362,30 +363,95 @@ export const parse_style_css = (css: string, line_offset = 0): StyleRuleIndex =>
  */
 const DOCUMENT_SELECTORS: ReadonlySet<string> = new Set([':root', ':host', 'html', 'body', '*']);
 
+/** Whether a nested rule has a bare `&` in its selector list, which matches the parent's own elements. */
+const has_bare_nesting_selector = (rule: AST.CSS.Rule, css: string): boolean =>
+	split_selector_list(strip_css_comments(css.slice(rule.prelude.start, rule.prelude.end))).some(
+		(selector) => selector.trim() === '&'
+	);
+
 /**
- * The three variable sets of a rule. `variables_used` is read from the raw text,
- * since a variable that only a comment names does no harm in the theme. The other
- * two feed a diagnostic, so they're read with the comments removed.
- *
- * @param selector_css - the selector list of a top-level style rule, or null for an at-rule
+ * Collects the style rules nested in a block, through its at-rules but not inside each
+ * other. A rule with a bare `&` is read as part of the block, and isn't collected.
  */
-const extract_rule_variables = (
-	rule_css: string,
-	selector_css: string | null
-): Pick<StyleRuleBase, 'variables_used' | 'variables_required' | 'variables_defined'> => {
-	const text = strip_css_comments(rule_css);
-	const declared = extract_declared_css_variables(text);
-	const variables_required = extract_required_css_variables(text);
-	for (const v of declared) variables_required.delete(v);
-	const defines_for_document =
-		selector_css !== null &&
-		split_selector_list(strip_css_comments(selector_css)).some((selector) =>
-			DOCUMENT_SELECTORS.has(selector.trim().toLowerCase())
-		);
+const collect_nested_rules = (
+	block: AST.CSS.Block,
+	css: string,
+	found: Array<AST.CSS.Rule>
+): void => {
+	for (const child of block.children) {
+		if (child.type === 'Rule' && !has_bare_nesting_selector(child, css)) found.push(child);
+		else if (child.type !== 'Declaration' && child.block) {
+			collect_nested_rules(child.block, css, found);
+		}
+	}
+};
+
+/**
+ * Reads what a rule requires, a nested style rule at a time, so that a declaration counts
+ * only for its own rule and the ones nested in it.
+ *
+ * @param inherited - what the rules around this one declare
+ * @returns what the rule declares outside its nested style rules, with `inherited` added
+ * @mutates `required` - adds what the rule and its nested ones require
+ */
+const collect_required_variables = (
+	rule: AST.CSS.Rule,
+	css: string,
+	inherited: ReadonlySet<string>,
+	required: Set<string>
+): Set<string> => {
+	const nested: Array<AST.CSS.Rule> = [];
+	collect_nested_rules(rule.block, css, nested);
+	let own_css = '';
+	let kept_from = rule.start;
+	for (const child of nested) {
+		own_css += css.slice(kept_from, child.start) + ' ';
+		kept_from = child.end;
+	}
+	own_css = strip_css_comments(own_css + css.slice(kept_from, rule.end));
+
+	const in_scope = inherited.union(extract_declared_css_variables(own_css));
+	for (const v of extract_required_css_variables(own_css)) {
+		if (!in_scope.has(v)) required.add(v);
+	}
+	for (const child of nested) collect_required_variables(child, css, in_scope, required);
+	return in_scope;
+};
+
+type RuleVariables = Pick<
+	StyleRuleBase,
+	'variables_used' | 'variables_required' | 'variables_defined'
+>;
+
+/**
+ * The variable sets of a top-level style rule. `variables_used` is read from the raw
+ * text, since a variable that only a comment names does no harm in the theme. The others
+ * feed a diagnostic, so they're read with the comments removed.
+ */
+const extract_style_rule_variables = (rule: AST.CSS.Rule, css: string): RuleVariables => {
+	const variables_required: Set<string> = new Set();
+	const declared = collect_required_variables(rule, css, new Set(), variables_required);
+	const selector_css = strip_css_comments(css.slice(rule.prelude.start, rule.prelude.end));
+	const defines_for_document = split_selector_list(selector_css).some((selector) =>
+		DOCUMENT_SELECTORS.has(selector.trim().toLowerCase())
+	);
 	return {
-		variables_used: extract_css_variables(rule_css),
+		variables_used: extract_css_variables(css.slice(rule.start, rule.end)),
 		variables_required,
 		variables_defined: defines_for_document ? declared : new Set()
+	};
+};
+
+/** The variable sets of a top-level at-rule, which defines nothing for the document. */
+const extract_atrule_variables = (atrule: AST.CSS.Atrule, css: string): RuleVariables => {
+	const atrule_css = css.slice(atrule.start, atrule.end);
+	const text = strip_css_comments(atrule_css);
+	return {
+		variables_used: extract_css_variables(atrule_css),
+		variables_required: extract_required_css_variables(text).difference(
+			extract_declared_css_variables(text)
+		),
+		variables_defined: new Set()
 	};
 };
 
@@ -399,7 +465,6 @@ const extract_style_rule = (
 	const elements: Set<string> = new Set();
 	const classes: Set<string> = new Set();
 
-	const selector_css = css.slice(rule.prelude.start, rule.prelude.end);
 	const scan = scan_selector_list(rule.prelude, css, elements, classes);
 	// a rule with a selector the index can't match could be dropped though the
 	// project uses it, so it must always ship
@@ -409,8 +474,7 @@ const extract_style_rule = (
 		css: rule_css,
 		elements,
 		classes,
-		// from the whole rule, nested rules included
-		...extract_rule_variables(rule_css, selector_css),
+		...extract_style_rule_variables(rule, css),
 		order,
 		layer
 	};
@@ -470,7 +534,7 @@ const extract_atrule = (
 ): StyleRule => {
 	const rule_css = css.slice(atrule.start, atrule.end);
 	// the whole text, so references at any nesting depth are tracked
-	const variables = extract_rule_variables(rule_css, null);
+	const variables = extract_atrule_variables(atrule, css);
 
 	if (!is_conditional_group(atrule)) {
 		// detection can't tell whether `@keyframes`, `@font-face`, `@property`

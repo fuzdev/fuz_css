@@ -455,6 +455,38 @@ describe('parse_style_css', () => {
 			);
 		});
 
+		test('a comment before the name inside var() hides nothing', () => {
+			assert.deepEqual(sets('p { width: var(/* c */ --distance_xl); }'), {
+				used: ['distance_xl'],
+				required: ['distance_xl'],
+				defined: []
+			});
+		});
+
+		test.each([
+			['a nested rule', ':root { .a { --x: 1 } color: var(--x) }', ['x'], []],
+			[
+				'a rule nested in a nested at-rule',
+				'p { @media print { a { --x: 1 } } top: var(--x) }',
+				['x'],
+				[]
+			],
+			['a sibling nested rule', 'p { a { --x: 1 } b { top: var(--x) } }', ['x'], []],
+			['the nested rule itself', 'p { a { --x: 1; top: var(--x) } }', [], []],
+			['the rule, for a nested one', ':root { a { top: var(--x) } --x: 1 }', [], ['x']],
+			[
+				'the rule, in a nested at-rule',
+				':root { @media print { --x: 1 } top: var(--x) }',
+				[],
+				['x']
+			]
+		])('a reference sees what %s declares only in scope', (_label, css, required, defined) => {
+			const result = sets(css);
+			assert.deepEqual(result.used, ['x']);
+			assert.deepEqual(result.required, required);
+			assert.deepEqual(result.defined, defined);
+		});
+
 		test('a comment opener inside an unquoted url() hides nothing', () => {
 			assert.deepEqual(sets('p { background: url(//x/*.png); margin: var(--space_xl7); }'), {
 				used: ['space_xl7'],

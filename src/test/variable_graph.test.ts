@@ -461,6 +461,52 @@ describe('resolve_variables_transitive', () => {
 			assert.deepEqual(result.cycles, ['a']);
 		});
 
+		const cycle_cases: Array<[string, Array<StyleVariable>, Array<string>]> = [
+			[
+				'none when each scheme breaks it',
+				[
+					{ name: 'aa', base: 'var(--bb)', dark: '#111' },
+					{ name: 'bb', base: '#222', dark: 'var(--aa)' }
+				],
+				[]
+			],
+			[
+				'one through a base value that dark falls back to',
+				[
+					{ name: 'aa', base: 'var(--bb)' },
+					{ name: 'bb', base: '#222', dark: 'var(--aa)' }
+				],
+				['aa']
+			],
+			[
+				'one that both schemes have, entered at different variables',
+				[
+					{ name: 'top', base: 'var(--aa)', dark: 'var(--bb)' },
+					{ name: 'aa', base: 'var(--bb)' },
+					{ name: 'bb', base: 'var(--aa)' }
+				],
+				['aa']
+			],
+			[
+				'one in each scheme',
+				[
+					{ name: 'top', base: 'var(--aa)', dark: 'var(--bb)' },
+					{ name: 'aa', base: 'var(--aa)', dark: '1' },
+					{ name: 'bb', base: '1', dark: 'var(--bb)' }
+				],
+				['aa', 'bb']
+			]
+		];
+		test.each(cycle_cases)(
+			'cycles are read a scheme at a time: %s',
+			(_name, variables, expected) => {
+				const graph = build_variable_graph(variables);
+				const result = resolve_variables_transitive(graph, [variables[0]!.name]);
+				assert.deepEqual(result.cycles, expected);
+				assert.strictEqual(result.variables.size, variables.length);
+			}
+		);
+
 		test('self-reference in both base and dark triggers cycle warning', () => {
 			const variables: Array<StyleVariable> = [
 				{ name: 'x', base: 'var(--x, 1)', dark: 'var(--x, 2)' }

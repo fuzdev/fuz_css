@@ -59,9 +59,9 @@ export interface SourceLocation {
  *
  * Variables:
  * - `variable_unknown` - a hinted (`@fuz-variables`) or listed (`additional_variables`) variable that names no theme variable
- * - `variable_misspelled` - an undefined name close to a theme variable's, in a `var()` of a base rule in use, a generated class, or a shipped variable. One elsewhere in the scanned source isn't reported.
+ * - `variable_misspelled` - an undefined name close to a theme variable's, referenced by a base rule in use, a generated class, or a shipped variable. One that a base rule in use declares isn't reported, and neither is one elsewhere in the scanned source.
  * - `variable_excluded_referenced` - an excluded variable that shipped styles, shipped variables, or the scanned source still reference
- * - `variable_cycle` - a cycle among variables' references to each other. The `base` and `dark` values are followed together, so a cycle that neither scheme has alone is reported too.
+ * - `variable_cycle` - a cycle among variables' references to each other, in the light or the dark scheme
  * - `variable_value_uncontained` - a theme or configured variable, or one of its values, left out because the value is blank or could escape its declaration, or the name isn't a plain identifier
  *
  * Base styles:
@@ -253,12 +253,11 @@ export interface DiagnosticDispatchOptions {
  * level as `options` says: logged to `sink`, thrown in a `CssGenerationError`, or, for
  * warnings, ignored.
  *
- * Warnings are handled first. When they throw, the errors aren't logged and aren't in the
- * thrown error.
+ * One level is logged before the other throws. When both are set to throw and both have
+ * diagnostics, only the warnings are in the thrown error, and the errors aren't reported.
  *
- * A message isn't logged again if the last dispatch that didn't throw for warnings logged
- * it. A render reports on every file, so without this a dev server would repeat them all on
- * each edit.
+ * A message isn't logged again if it was in the last dispatch too. A render reports on every
+ * file, so without this a dev server would repeat them all on each edit.
  *
  * @internal
  */
@@ -271,20 +270,17 @@ export const create_diagnostic_dispatcher = (
 	return (diagnostics) => {
 		const errors = diagnostics.filter((d) => d.level === 'error');
 		const warnings = diagnostics.filter((d) => d.level === 'warning');
-		if (warnings.length > 0 && on_warning === 'throw') throw new CssGenerationError(warnings);
 		const next_logged: Set<string> = new Set();
 		const log = (d: Diagnostic, write: (message: string) => void): void => {
 			const message = format_diagnostic(d);
 			next_logged.add(message);
 			if (!logged.has(message)) write(message);
 		};
-		// warnings are logged before errors throw, so a failing render still shows them
+		// everything is logged before either level throws, so a failing render still shows it
 		if (on_warning === 'log') for (const w of warnings) log(w, sink.warn);
-		if (errors.length > 0 && on_error === 'throw') {
-			logged = next_logged;
-			throw new CssGenerationError(errors);
-		}
-		for (const e of errors) log(e, sink.error);
+		if (on_error === 'log') for (const e of errors) log(e, sink.error);
 		logged = next_logged;
+		if (on_warning === 'throw' && warnings.length > 0) throw new CssGenerationError(warnings);
+		if (on_error === 'throw' && errors.length > 0) throw new CssGenerationError(errors);
 	};
 };

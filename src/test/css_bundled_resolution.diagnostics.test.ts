@@ -109,6 +109,31 @@ describe('resolve_css diagnostics', () => {
 			assert.strictEqual(result.diagnostics.length, 0);
 		});
 
+		test.each([
+			['the same rule', '.card { --space_mdd: 1px; padding: var(--space_mdd); }', []],
+			['another rule', ':root { --space_mdd: 1px; }\n.card { padding: var(--space_mdd); }', []],
+			[
+				'a comment',
+				'.card { /* a; --space_mdd: 1px; */ padding: var(--space_mdd); }',
+				['space_mdd']
+			],
+			[
+				'a rule that does not ship',
+				'.other { --space_mdd: 1px; }\n.card { padding: var(--space_mdd); }',
+				['space_mdd']
+			]
+		])('a near name declared in %s', (_label, css, expected) => {
+			const result = resolve_css({
+				...create_test_fixtures(css, [{ name: 'space_md', base: '16px' }]),
+				...empty_detection(),
+				detected_classes: new Set(['card'])
+			});
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.identifier]),
+				expected.map((name) => ['variable_misspelled', name])
+			);
+		});
+
 		test('no diagnostics when all exist', () => {
 			const { style_rule_index, variable_graph } = create_test_fixtures(``, [
 				{ name: 'color', base: 'blue' },

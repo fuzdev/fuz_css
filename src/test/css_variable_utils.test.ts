@@ -107,11 +107,27 @@ describe('extract_css_variables', () => {
 		assert.deepEqual(result, new Set(['_private']));
 	});
 
-	test('case-sensitive: VAR() uppercase not matched (CSS is case-insensitive)', () => {
-		// Bug: CSS function names are case-insensitive per spec
-		// VAR(--name) is valid CSS but won't be detected
-		assert.deepEqual(extract_css_variables('color: VAR(--primary);'), new Set());
-		assert.deepEqual(extract_css_variables('color: Var(--primary);'), new Set());
+	test('matches the function name in any case, as CSS does, and keeps the case of the variable', () => {
+		assert.deepEqual(extract_css_variables('color: VAR(--primary);'), new Set(['primary']));
+		assert.deepEqual(extract_css_variables('color: Var(--Primary);'), new Set(['Primary']));
+	});
+
+	test.each([
+		['var(/* c */ --a)', ['a']],
+		['var( /* c */ /* ** / */\n--a)', ['a']],
+		['var(/***/--a)', ['a']],
+		['var(/* --a */)', []],
+		['var(/* unterminated --a)', []]
+	])('reads past comments before the name: %s', (css, expected) => {
+		assert.deepEqual([...extract_css_variables(css)], expected);
+	});
+
+	test.each([
+		['@container style(--a: 1) { p { top: 0 } }', ['a']],
+		['@container card STYLE( --a ) { p { top: 0 } }', ['a']],
+		['@container style(display: grid) { p { top: 0 } }', []]
+	])('extracts the variable a style query names: %s', (css, expected) => {
+		assert.deepEqual([...extract_css_variables(css)], expected);
 	});
 
 	test('handles whitespace inside var()', () => {
@@ -161,6 +177,8 @@ describe('extract_required_css_variables', () => {
 		['var(--a, var(--b, var(--c)))', ['c']],
 		['calc(var(--a) * var(--b, 2))', ['a']],
 		['var(--a) var(--a, 1px)', ['a']],
+		['VAR(--a)', ['a']],
+		['@container style(--a: 1) { p { top: 0 } }', []],
 		['1px solid red', []]
 	])('%s', (css, expected) => {
 		assert.deepEqual([...extract_required_css_variables(css)], expected);
@@ -177,6 +195,9 @@ describe('extract_declared_css_variables', () => {
 		['p{a{top:0}--after_nested:1px}', ['after_nested']],
 		['a { color: var(--a); }', []],
 		['@container style(--a: 1) { p { --b: 2 } }', ['b']],
+		['@container style( --a: 1) { p { --b: 2 } }', ['b']],
+		['@supports ( --a: 1 ) { p { --b: 2 } }', ['b']],
+		['a { color: red;  --after_space: 1 }', ['after_space']],
 		['@property --a { syntax: "*"; inherits: false; }', []]
 	])('%s', (css, expected) => {
 		assert.deepEqual([...extract_declared_css_variables(css)], expected);

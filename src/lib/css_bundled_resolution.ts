@@ -23,6 +23,7 @@ import {
 	get_all_variable_names,
 	find_similar_variable
 } from './variable_graph.ts';
+import { extract_declared_css_variables, strip_css_comments } from './css_variable_utils.ts';
 import { FUZ_BAKED_THEME_LAYER, FUZ_LAYER_ORDER_STATEMENT } from './theme.ts';
 import { color_scheme_variants, type ColorScheme } from './variable_data.ts';
 import { render_variable_registrations } from './variable_registration.ts';
@@ -89,9 +90,8 @@ export interface CssResolutionOptions {
 	exclude_elements?: Iterable<string>;
 	exclude_variables?: Iterable<string>;
 	/**
-	 * The variables named in `@fuz-variables` hints. They're only checked here: one the
-	 * theme lacks is the error `variable_unknown`, unless it's excluded. For them to ship,
-	 * put them in `detected_css_variables` too.
+	 * The variables named in `@fuz-variables` hints, which ship whether or not they're
+	 * referenced. One the theme lacks is the error `variable_unknown`, unless it's excluded.
 	 */
 	explicit_variables?: Set<string> | null;
 	/**
@@ -117,6 +117,19 @@ export interface CssResolutionOptions {
 	 */
 	include_theme?: boolean;
 }
+
+/** The custom properties the included rules declare, at any depth and whatever their selector. */
+const collect_declared_variables = (
+	index: StyleRuleIndex,
+	included_rule_indices: Set<number>
+): Set<string> => {
+	const declared: Set<string> = new Set();
+	for (const i of included_rule_indices) {
+		const css = strip_css_comments(index.rules[i]!.css);
+		for (const v of extract_declared_css_variables(css)) declared.add(v);
+	}
+	return declared;
+};
 
 /**
  * Resolves which base rules and theme variables ship, and renders them.
@@ -257,7 +270,8 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	// Step 3: Collect all variables from multiple sources
 	const all_variables: Set<string> = new Set();
 	// Subset of `all_variables` actually referenced by shipped CSS (matched rules, generated
-	// classes, utilities, source `var()`), as opposed to force-included via additional_variables.
+	// classes, utilities, source `var()`), as opposed to force-included via a hint or
+	// additional_variables.
 	// Excluding a referenced variable dangles its references; excluding a force-included-only one
 	// is a harmless override. Tracking them apart keeps the exclude warning precise.
 	const referenced_variables: Set<string> = new Set();
@@ -282,7 +296,12 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		referenced_variables.add(v);
 	}
 
-	// d) User-specified additional_variables (or all if 'all')
+	// d) Hinted variables, and user-specified additional_variables (or all if 'all')
+	if (explicit_variables) {
+		for (const v of explicit_variables) {
+			all_variables.add(v);
+		}
+	}
 	if (include_all_variables) {
 		for (const v of get_all_variable_names(variable_graph)) {
 			all_variables.add(v);
@@ -338,12 +357,16 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	}
 
 	// Add typo warnings for missing variables that look like misspelled theme variables
-	// User-defined variables (not similar to any theme variable) are silently ignored
+	// User-defined variables (not similar to any theme variable, or declared by an
+	// included rule) are silently ignored
+	let rule_declared: Set<string> | null = null;
 	for (const name of resolution.missing) {
 		// a hinted or listed name was already reported as unknown
 		if (unknown_variables.has(name)) continue;
 		const similar = find_similar_variable(variable_graph, name);
 		if (similar) {
+			rule_declared ??= collect_declared_variables(style_rule_index, included_rule_indices);
+			if (rule_declared.has(name)) continue;
 			diagnostics.push({
 				phase: 'generation',
 				code: 'variable_misspelled',

@@ -178,7 +178,7 @@ describe('generate_css', () => {
 			assert.isNull(unresolved[0]!.locations);
 		});
 
-		test('merges explicit_variables into the detected set', () => {
+		test('ships explicit_variables that nothing references', () => {
 			const { style_rule_index, variable_graph } = create_test_fixtures(
 				'button { color: red; }',
 				VARIABLES
@@ -215,6 +215,26 @@ describe('generate_css', () => {
 			const error = result.diagnostics.find((d) => d.level === 'error');
 			assert.ok(error, 'expected an error diagnostic from resolve_css');
 			assert.include(error.message, '@fuz-variables');
+		});
+
+		test.each([
+			['hinted alone', [], 0],
+			['hinted and referenced', ['text_max'], 1]
+		])('an excluded variable %s', (_label, detected_css_variables, count) => {
+			const result = generate_css(
+				make_options({
+					include_theme: true,
+					explicit_variables: new Set(['text_max']),
+					detected_css_variables,
+					exclude_variables: ['text_max'],
+					resources: create_test_fixtures('', [{ name: 'text_max', base: 'black' }])
+				})
+			);
+			assert_css_not_contains(result.css, '--text_max');
+			assert.strictEqual(
+				result.diagnostics.filter((d) => d.code === 'variable_excluded_referenced').length,
+				count
+			);
 		});
 
 		test('does not mutate the caller-supplied detected_css_variables set', () => {
@@ -527,6 +547,30 @@ describe('generate_css', () => {
 				expected: ['--text_color']
 			},
 			{
+				name: 'a name declared at the root only by a nested rule',
+				base_css: ':root { .a { --text_color: red; } }\nbutton { color: var(--text_color); }',
+				variables: [],
+				expected: ['--text_color']
+			},
+			{
+				name: 'a name a bare & declares',
+				base_css: 'button { & { --text_color: red; } color: var(--text_color); }',
+				variables: [],
+				expected: null
+			},
+			{
+				name: 'a name a compound & declares',
+				base_css: 'button { &:hover { --text_color: red; } color: var(--text_color); }',
+				variables: [],
+				expected: ['--text_color']
+			},
+			{
+				name: 'a name declared by a bare & beside a comment',
+				base_css: 'button { & /* c */, a { --text_color: red; } color: var(--text_color); }',
+				variables: [],
+				expected: null
+			},
+			{
 				name: 'names listed in exclude_variables',
 				base_css: BASE_CSS,
 				variables: [],
@@ -685,6 +729,17 @@ describe('to_class_inputs', () => {
 		}).all_classes_with_locations;
 		assert.isNull(result.get('included'));
 		assert.deepEqual(result.get('extracted'), [loc]);
+	});
+
+	test('an additional class that is also detected keeps its locations', () => {
+		const loc: SourceLocation = { file: 'test.svelte', line: 1, column: 1 };
+		const { all_classes_with_locations } = to_class_inputs({
+			all_classes: new Set(['both']),
+			all_classes_with_locations: new Map([['both', [loc]]]),
+			explicit_classes: null,
+			additional_classes: ['both']
+		});
+		assert.deepEqual(all_classes_with_locations.get('both'), [loc]);
 	});
 
 	test('additional_classes are included in explicit_classes', () => {
