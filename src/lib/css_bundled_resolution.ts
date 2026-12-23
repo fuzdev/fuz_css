@@ -51,8 +51,9 @@ export interface CssResolutionResult {
 	/** CSS for the OS user-preference mappings, destined for `fuz.preferences` */
 	preferences_css: string;
 	/**
-	 * The names of the variables in use or added by `additional_variables`, and of all they
-	 * depend on, without the excluded ones. A name the theme doesn't define is here too, with nothing in `theme_css`.
+	 * The names of the variables in use, hinted, or added by `additional_variables`, and of
+	 * all they depend on, without the excluded ones and what only those depend on. A name
+	 * the theme doesn't define is here too, with nothing in `theme_css`.
 	 */
 	resolved_variables: Set<string>;
 	/** Indexes into `StyleRuleIndex.rules`. */
@@ -155,9 +156,6 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		include_theme = true
 	} = options;
 
-	// the stylesheet's own parse diagnostics (constructs it contains that
-	// don't belong in a base stylesheet) and the theme values the graph left
-	// out surface with every resolution of them
 	const diagnostics: Array<GenerationDiagnostic> = [
 		...style_rule_index.diagnostics,
 		...variable_graph.diagnostics
@@ -200,11 +198,8 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 			if (rule.is_core && rule.layer === 'fuz.preferences') included_rule_indices.add(i);
 		}
 	} else if (include_all_base_css) {
-		// every rule, but for the ones in the output only for an excluded
-		// element - the test a detected element set gets, with every element
-		// but the excluded ones and every class detected: a rule stays while it
-		// always ships, targets a class, or targets an element that is kept (a
-		// rule that does neither names only excluded elements)
+		// every rule but those that target only excluded elements: a rule stays when it
+		// always ships, targets a class, or targets an element that isn't excluded
 		included_rule_indices = new Set();
 		for (let i = 0; i < style_rule_index.rules.length; i++) {
 			const rule = style_rule_index.rules[i]!;
@@ -226,11 +221,7 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		);
 	}
 
-	// Step 2b: An element no rule targets is a no-op, hinted or listed alike:
-	// element names are the platform's, and the index knows only the ones it
-	// styles, so it can't tell a typo from a real element left unstyled
-
-	// Step 2c: Error for a hinted (@fuz-variables) or listed
+	// Step 2b: Error for a hinted (@fuz-variables) or listed
 	// (additional_variables) variable the theme doesn't define - the graph
 	// has every name the theme defines, so an unknown one is a typo
 	const unknown_variables: Set<string> = new Set();
@@ -315,9 +306,7 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 	// e) Resolve transitive variable dependencies, leaving out excluded variables
 	// and what only they depend on. Warn when an excluded variable is referenced
 	// by shipped CSS or depended on by a shipped variable - its `var()` would
-	// resolve to nothing unless something else defines it. Force-included-only
-	// variables and unknown (non-theme) names are dropped silently, since
-	// neither leaves a dangling reference.
+	// resolve to nothing unless something else defines it.
 	const resolution = resolve_variables_transitive(
 		variable_graph,
 		all_variables,
@@ -377,7 +366,6 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 				locations: null
 			});
 		}
-		// Variables not similar to any theme variable are assumed to be user-defined
 	}
 
 	// Step 4: Generate theme CSS
@@ -480,10 +468,7 @@ export const render_bundled_css = (
 		parts.push(`@layer fuz.base {\n${result.base_css}\n}`);
 	}
 
-	// OS user-preference mappings, above the defaults and below themes: the
-	// base stylesheet's own rules, so they ship with it - an imported
-	// `style.css` carries its own - or the root-level ones alone with a
-	// theme in effect and no base styles
+	// OS user-preference mappings, above the defaults and below themes
 	if (include_preferences && result.preferences_css) {
 		parts.push('/* User-Preference Mappings */');
 		parts.push(`@layer fuz.preferences {\n${result.preferences_css}\n}`);

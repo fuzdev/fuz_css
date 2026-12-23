@@ -100,9 +100,8 @@ export interface CssClassResolutionContext {
  * property.
  *
  * An interpreter that fails ends the search. So do modifiers that are out of order or in
- * conflict, unless the last one read is a pseudo-element whose name is also a property's,
- * as in `before:marker:none`. That name is then tried as the property, except when a class
- * follows it, as in `before:marker:p_md`.
+ * conflict, though `before:marker:none` still resolves, because `marker` is also a
+ * property.
  */
 export const resolve_class_name = (
 	class_name: string,

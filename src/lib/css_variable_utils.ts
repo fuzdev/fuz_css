@@ -52,7 +52,7 @@ const CSS_VARIABLE_REFERENCE_PATTERN = /var\(\s*--([a-zA-Z_][a-zA-Z0-9_-]*)\s*([
 /**
  * The names a string references with no fallback, without the `--`. `var(--a, 1px)`
  * requires nothing, and `var(--a, var(--b))` requires `b`, whether or not `a` is defined.
- * A `style()` query requires nothing, because it can ask about an undefined variable.
+ * The name a `style()` query asks about isn't required, because it can be undefined.
  *
  * @param css - with its comments removed (`strip_css_comments`)
  */

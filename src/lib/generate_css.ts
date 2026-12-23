@@ -29,7 +29,7 @@ import { default_variables } from './variables.ts';
 
 /**
  * The names of the default variables. A reference to any other name that the configured
- * variables lack isn't reported, because it may be the app's own.
+ * variables lack draws no `base_css_variables_undefined`, because it may be the app's own.
  */
 const default_variable_names: ReadonlySet<string> = new Set(default_variables.map((v) => v.name));
 
@@ -301,9 +301,7 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 
 	const diagnostics: Array<Diagnostic> = [...extraction_diagnostics, ...utility_result.diagnostics];
 
-	// base_css: null leaves no rules to ship or to read variables for, but
-	// the root-level OS preference mappings, which set the inputs of a theme
-	// in effect, bundled or imported - `theme.css` has none of its own
+	// `theme.css` has no preference mappings of its own, so an imported theme needs them too
 	const base_rules =
 		include_base || imported === 'base' || imported === 'all'
 			? 'matched'
@@ -355,10 +353,6 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 						include_theme,
 						include_base,
 						include_preferences: include_base || base_rules === 'preferences',
-						// the theme's own overlay re-renders into the baked sublayer of
-						// fuz.theme so it outranks the fuz.preferences OS mappings and pins
-						// color-scheme for a stance, like the runtime path renders the same
-						// theme, while a runtime theme still wins over it
 						theme_overlay_css:
 							include_theme && resources.variable_graph.theme
 								? render_theme_overlay(resources.variable_graph.theme, resolution)

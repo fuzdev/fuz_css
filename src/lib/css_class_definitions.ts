@@ -93,10 +93,10 @@ export interface CssClassDefinitionRuleset extends CssClassDefinitionBase {
 	 * CSS rules whose selectors name the class: `.card { ... } .card > * { ... }`. They
 	 * render as written for the class on its own.
 	 *
-	 * For a modified class (`hover:card`), `modify_ruleset` rewrites the selectors. Escape
-	 * the class's name in them as `CSS.escape` does (`.w-1\/2`). An at-rule such as `@media`
-	 * must be nested inside the rule it applies to, because one around a rule is dropped, and
-	 * that isn't reported.
+	 * Escape the class's name in the selectors as `CSS.escape` does (`.w-1\/2`). Nest an
+	 * at-rule such as `@media` inside the rule it applies to. For a modified class
+	 * (`hover:card`), `modify_ruleset` rewrites the selectors and drops an at-rule around a
+	 * rule, so the rule applies without that condition. The drop isn't reported.
 	 */
 	ruleset: string;
 	composes?: never;
@@ -114,8 +114,10 @@ export type CssClassDefinition =
 /**
  * What a `CssClassInterpreter` returns for a class it recognizes. A definition renders
  * like one in the registry. With a failure, the class renders nothing and `message` is
- * reported under `code`. The default code, `class_interpreter`, is an error. Both end the search, so an
- * interpreter returns null for a class that isn't its own.
+ * reported under `code`, by default `class_interpreter`. It's an error, except that a code
+ * in `FOREIGN_SHAPE_CODES` can be a warning.
+ *
+ * Both results end the search, so an interpreter returns null for a class that isn't its own.
  */
 export type CssClassInterpretResult =
 	| { ok: true; definition: CssClassDefinition }
@@ -301,7 +303,7 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 		'border_color'
 	),
 	// Border colors using palette hue + intensity (sets both property and contextual variable);
-	// the letter alone implies the palette - the alpha-ramp family is `border_color_NN`
+	// `border_color_NN` is the alpha-ramp family
 	...generate_classes(
 		(letter: string, intensity: string) => ({
 			name: `border_${letter}_${intensity}`,
@@ -330,7 +332,7 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 		'outline_shade'
 	),
 	// Outline colors using palette hue + intensity (sets both property and contextual variable);
-	// the letter alone implies the palette - the shade family is `outline_shade_NN`
+	// `outline_shade_NN` is the shade family
 	...generate_classes(
 		(letter: string, intensity: string) => ({
 			name: `outline_${letter}_${intensity}`,
@@ -398,7 +400,7 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 		shadow_alpha_variants
 	),
 	// Shadow colors using palette hue + intensity (sets contextual variable only);
-	// the letter alone implies the palette - semantic colors are `shadow_color_umbra` etc.
+	// semantic colors are `shadow_color_umbra` etc.
 	...generate_classes(
 		(letter: string, intensity: string) => ({
 			name: `shadow_${letter}_${intensity}`,
@@ -463,7 +465,7 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
  * replaces a built-in definition, the new one keeps its place in the order
  * (`generate_classes_css`).
  *
- * @throws Error if the option or a callback's result has the wrong type, or an entry is an interpreter (has a `pattern`), isn't an object, or has a `declaration`, `ruleset`, or `composes` of the wrong type
+ * @throws Error if the option, a callback's result, or an entry has the wrong type, or an entry is an interpreter
  */
 export const resolve_class_definitions = (
 	option: ClassDefinitionsOption

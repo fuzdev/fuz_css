@@ -30,7 +30,7 @@ export interface SourceLocation {
  * - `hint_colon` - an `@fuz-*:` comment hint carries an unnecessary colon
  *
  * Classes:
- * - `class_unresolved` - a hinted or listed class that nothing defines, interprets, or the base styles in effect target
+ * - `class_unresolved` - a hinted or listed class that no definition, interpreter, or base rule in effect claims
  * - `class_literal_syntax` - a class with a colon but no `property:value` form, like `bg-[url(a:b)]`, whose colon is in parentheses
  * - `class_property_unknown` - a CSS literal naming a property that doesn't exist, which is also how a mistyped modifier on a token class reads (`hovr:p_md`)
  * - `class_value_uncontained` - a CSS literal value that could end its declaration or rule
@@ -59,7 +59,7 @@ export interface SourceLocation {
  *
  * Variables:
  * - `variable_unknown` - a hinted (`@fuz-variables`) or listed (`additional_variables`) variable that names no theme variable
- * - `variable_misspelled` - an undefined name close to a theme variable's, referenced by a base rule in use, a generated class, or a shipped variable. One that a base rule in use declares isn't reported, and neither is one elsewhere in the scanned source.
+ * - `variable_misspelled` - an undefined name close to a theme variable's, referenced by a base rule in use, a generated class, or a shipped variable. One that a base rule in use declares isn't reported. Neither is one that only the scanned source references.
  * - `variable_excluded_referenced` - an excluded variable that shipped styles, shipped variables, or the scanned source still reference
  * - `variable_cycle` - a cycle among variables' references to each other, in the light or the dark scheme
  * - `variable_value_uncontained` - a theme or configured variable, or one of its values, left out because the value is blank or could escape its declaration, or the name isn't a plain identifier
@@ -140,8 +140,8 @@ export interface GenerationDiagnostic extends BaseDiagnostic {
 	 */
 	identifier: string;
 	/**
-	 * Where the class is used. It's `null` for a class listed in `additional_classes`,
-	 * even one that is also used, and for a diagnostic about anything but a class.
+	 * Where the class is used. It's `null` for a class that is only listed in
+	 * `additional_classes`, and for a diagnostic about anything but a class.
 	 */
 	locations: Array<SourceLocation> | null;
 }

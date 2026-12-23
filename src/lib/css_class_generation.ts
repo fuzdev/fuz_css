@@ -243,10 +243,10 @@ export interface GenerateClassesCssOptions {
  * are downgraded too, through `malformed`.
  */
 const FOREIGN_SHAPE_CODES: ReadonlySet<DiagnosticCode> = new Set([
-	'class_literal_syntax',
+	'class_literal_syntax', // bg-[url(a:b)]
 	'class_property_unknown',
-	'class_modifier_unknown',
-	'class_value_uncontained'
+	'class_modifier_unknown', // has-[:checked]:flex
+	'class_value_uncontained' // an unclosed quote or bracket
 ]);
 
 /**
@@ -295,14 +295,7 @@ export const generate_classes_css = (
 		const locations = class_locations?.get(class_name) ?? null;
 		const resolved = resolve_class_name(class_name, ctx);
 
-		// convert the resolution diagnostics, naming the full class. A class
-		// nobody asked for by name may belong to another CSS system, so an
-		// unknown property or modifier (Tailwind's arbitrary variants like
-		// `has-[:checked]:`), misordered modifiers (Tailwind takes them in any
-		// order), a colon only in brackets (`bg-[url(a:b)]`), or a value the
-		// literal interpreter won't contain (an unclosed quote or bracket) only
-		// warn for it; other errors - an interpreter reporting a broken
-		// definition - stay errors
+		// convert the resolution diagnostics, naming the full class
 		const is_explicit = explicit_classes?.has(class_name) ?? false;
 		for (const diag of resolved.diagnostics) {
 			const is_foreign_shape =
@@ -404,7 +397,7 @@ export type CssClassRuleBody =
 
 /**
  * The rule a resolved class renders, or null when it renders nothing. The reason is
- * reported, except for an empty `composes` with no `declaration`.
+ * reported, unless it's only that there is no `declaration`, its own or through `composes`.
  */
 const to_class_rule = (
 	class_name: string,
@@ -415,8 +408,6 @@ const to_class_rule = (
 ): CssClassRule | null => {
 	const { definition, base_class_name, modifiers, from_interpreter } = resolved;
 	const escaped = escape_css_selector(class_name);
-	// a ruleset or a non-empty `composes` makes a composite by default, and a
-	// lone declaration is single-purpose however many properties it sets
 	const composite =
 		definition.composite ??
 		(definition.ruleset !== undefined ||
