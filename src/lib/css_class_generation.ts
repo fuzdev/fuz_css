@@ -81,7 +81,7 @@ export const escape_css_selector = (name: string): string => {
 };
 
 /**
- * The ranks of the shorthands that the hyphen count of `to_property_rank` gets wrong,
+ * Ranks for shorthands that the hyphen count of `to_property_rank` gets wrong,
  * because a property they set has no more hyphens than they do. Each is below the ranks of
  * all the properties it sets, and more than half a step above any shorthand that sets it,
  * since `to_declaration_rank` can take off half a step. A shorthand like this that's
@@ -113,10 +113,26 @@ const SHORTHAND_RANKS: Record<string, number> = {
 	'scroll-padding-block': 1.75, // scroll-padding-top, scroll-padding-bottom
 	'scroll-padding-inline': 1.75, // scroll-padding-left, scroll-padding-right
 	'contain-intrinsic-size': 1, // contain-intrinsic-width, contain-intrinsic-height
-	'corner-block-start-shape': 2, // corner-start-start-shape, corner-start-end-shape
-	'corner-block-end-shape': 2, // corner-end-start-shape, corner-end-end-shape
-	'corner-inline-start-shape': 2, // corner-start-start-shape, corner-end-start-shape
-	'corner-inline-end-shape': 2, // corner-start-end-shape, corner-end-end-shape
+	'text-spacing': 0, // text-autospace, text-spacing-trim
+	'vertical-align': 0, // alignment-baseline, baseline-shift, baseline-source
+	'item-flow': 0, // item-direction, item-wrap, item-pack, item-tolerance
+	'line-clamp': -1, // max-lines, block-ellipsis, continue
+	'overflow-clip-margin-block': 2.75, // overflow-clip-margin-top, overflow-clip-margin-bottom
+	'overflow-clip-margin-inline': 2.75, // overflow-clip-margin-left, overflow-clip-margin-right
+	'border-block-clip': 1.75, // border-top-clip, border-bottom-clip
+	'border-inline-clip': 1.75, // border-left-clip, border-right-clip
+	'border-block-start-radius': 2.75, // border-top-left-radius, border-top-right-radius
+	'border-block-end-radius': 2.75, // border-bottom-left-radius, border-bottom-right-radius
+	'border-inline-start-radius': 2.75, // border-top-left-radius, border-bottom-left-radius
+	'border-inline-end-radius': 2.75, // border-top-right-radius, border-bottom-right-radius
+	'corner-block-start': 1.75, // corner-top-left, corner-top-right
+	'corner-block-end': 1.75, // corner-bottom-left, corner-bottom-right
+	'corner-inline-start': 1.75, // corner-top-left, corner-bottom-left
+	'corner-inline-end': 1.75, // corner-top-right, corner-bottom-right
+	'corner-block-start-shape': 2.75, // corner-start-start-shape, corner-start-end-shape
+	'corner-block-end-shape': 2.75, // corner-end-start-shape, corner-end-end-shape
+	'corner-inline-start-shape': 2.75, // corner-start-start-shape, corner-end-start-shape
+	'corner-inline-end-shape': 2.75, // corner-start-end-shape, corner-end-end-shape
 	'place-content': 0, // align-content, justify-content
 	'place-items': 0, // align-items, justify-items
 	'place-self': 0, // align-self, justify-self
@@ -128,7 +144,8 @@ const SHORTHAND_RANKS: Record<string, number> = {
 	'grid-column-gap': 0.75, // column-gap
 	'page-break-after': 0, // break-after
 	'page-break-before': 0, // break-before
-	'page-break-inside': 0 // break-inside
+	'page-break-inside': 0, // break-inside
+	'glyph-orientation-vertical': 0 // text-orientation
 };
 
 /**
