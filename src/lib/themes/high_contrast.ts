@@ -2,8 +2,8 @@ import type { Theme } from '../variable.ts';
 import { HIGH_CONTRAST } from '../ramps.ts';
 
 /**
- * A modifier that strengthens any theme it's composed over (`compose_themes`), by setting its
- * `--contrast` knob to `HIGH_CONTRAST`.
+ * A modifier to compose over any theme (`compose_themes`). It sets the `--contrast` knob to
+ * `HIGH_CONTRAST`, and underlines links.
  *
  * Composition is last-wins, so it replaces the theme's own `contrast`, even a higher one. The
  * OS `prefers-contrast: more` preference has an input of its own, and only raises contrast.

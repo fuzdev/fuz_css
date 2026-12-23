@@ -164,8 +164,8 @@ export class ThemeResolver {
 	readonly #probes: Array<ThemeResolver> = [];
 
 	/**
-	 * @param is_probe - set for the resolvers `not_finite` tests with, whose own failures
-	 *   name no variable
+	 * @param is_probe - set for the resolvers `not_finite` tests with, whose own
+	 *   `not_finite` failures name no variable
 	 */
 	constructor(theme: Theme, is_probe = false) {
 		this.#is_probe = is_probe;

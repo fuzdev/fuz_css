@@ -21,10 +21,6 @@ import { create_diagnostic_dispatcher, type DiagnosticSink } from './diagnostics
 import type { CssGeneratorBaseOptions, ImportedOption } from './css_plugin_options.ts';
 import { default_variables } from './variables.ts';
 
-/**
- * What one render reads: the classes extracted so far and the `var()` names
- * scanned from source.
- */
 export interface CssRenderInput {
 	css_classes: CssClasses;
 	/**

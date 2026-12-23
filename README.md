@@ -108,7 +108,7 @@ When the defaults don't cover something, reach for a class:
 - **Utilities are generated from what you use**, found by parsing your source
   rather than matching it with a regex.
 - **Four class types:** token classes map to design variables (`p_md`, `color_a_50`),
-  keyword classes are CSS keywords that name their property (`flex`, `sticky`, `uppercase`),
+  keyword classes are CSS value keywords (`flex`, `sticky`, `uppercase`),
   composites bundle properties (`row`, `box`, `panel`),
   and literals are CSS itself in `property:value` form (`justify-content:center`, `margin:0~auto`),
   with modifiers like `md:` and `hover:`.

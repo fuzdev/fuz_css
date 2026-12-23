@@ -1,6 +1,6 @@
 /**
  * Fixture classes that show the Vite plugin extracting from `node_modules`, where the example
- * apps import them from. This isn't API.
+ * apps import them from.
  *
  * The names cover the suffixes `CLASS_NAME_PATTERN` in `css_class_extractor.ts` matches, in
  * camelCase and snake_case, so don't normalize them.

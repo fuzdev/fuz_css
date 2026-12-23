@@ -81,8 +81,7 @@ export interface ResolveVariablesResult {
 	/**
 	 * The variables where dependency cycles closed, each once: the one the walk came back to,
 	 * not every variable on the cycle. The two schemes are walked separately, light first, and a
-	 * cycle through the same variables in both is listed for light alone. In dark, a variable with
-	 * no `dark` value has its `base` one.
+	 * cycle through the same variables in both is listed for light alone.
 	 */
 	cycles: Array<string>;
 	/** The names in `variables` that the graph lacks. */

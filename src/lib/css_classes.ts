@@ -10,9 +10,8 @@ import type { SourceLocation, ExtractionDiagnostic } from './diagnostics.ts';
 import type { ExtractionData } from './css_class_extractor.ts';
 
 /**
- * What each source file extracted, and the union over all of them. Results are kept per
- * file, so one file's can be replaced or removed. The `additional_classes` and
- * `exclude_classes` options apply later, in `generate_css`.
+ * What each source file extracted, and the union over all of them. The `additional_classes`
+ * and `exclude_classes` options apply later, in `generate_css`.
  */
 export class CssClasses {
 	#all: Set<string> = new Set();
@@ -56,7 +55,6 @@ export class CssClasses {
 		if (data.diagnostics) {
 			this.#diagnostics_by_id.set(id, data.diagnostics);
 		} else {
-			// Clear any old diagnostics for this file
 			this.#diagnostics_by_id.delete(id);
 		}
 		if (data.elements) {
@@ -149,7 +147,6 @@ export class CssClasses {
 		this.#all_elements.clear();
 		this.#explicit_variables = null;
 
-		// Aggregate from all files
 		for (const classes of this.#by_id.values()) {
 			for (const [cls, locations] of classes) {
 				this.#all.add(cls);
@@ -162,21 +159,18 @@ export class CssClasses {
 			}
 		}
 
-		// Aggregate explicit classes from all files
 		for (const explicit of this.#explicit_by_id.values()) {
 			for (const cls of explicit) {
 				(this.#explicit ??= new Set()).add(cls);
 			}
 		}
 
-		// Aggregate elements from all files
 		for (const elements of this.#elements_by_id.values()) {
 			for (const element of elements) {
 				this.#all_elements.add(element);
 			}
 		}
 
-		// Aggregate explicit variables from all files
 		for (const explicit_variables of this.#explicit_variables_by_id.values()) {
 			for (const variable of explicit_variables) {
 				(this.#explicit_variables ??= new Set()).add(variable);

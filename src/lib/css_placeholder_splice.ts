@@ -49,9 +49,7 @@ const INERT_RE =
  * is split at the placeholder, so declarations before it stay before the generated CSS, and
  * those after it stay after.
  *
- * @param source - the bundled stylesheet
- * @param generated_css - the CSS to write at the placeholder
- * @returns `source` with the CSS in place of the placeholder, or `null` when no placeholder sits inside a rule
+ * @returns `source` with the CSS in place of the placeholder, or `null` when it finds no rule holding one
  */
 export const splice_css_at_placeholder = (source: string, generated_css: string): string | null => {
 	// the structure is searched in a copy with comments, strings, and url
@@ -91,9 +89,7 @@ export const splice_css_at_placeholder = (source: string, generated_css: string)
  * placeholder and strips any others. Two entries' CSS merged into one asset,
  * or a pipeline that copied the placeholder rule, leave more than one.
  *
- * @param source - the bundled stylesheet
- * @param generated_css - the CSS to write at the first placeholder
- * @returns the finished stylesheet, or `null` when it holds no placeholder
+ * @returns the finished stylesheet, or `null` when it finds no rule holding a placeholder
  */
 export const splice_css_into_asset = (source: string, generated_css: string): string | null => {
 	let spliced = splice_css_at_placeholder(source, generated_css);

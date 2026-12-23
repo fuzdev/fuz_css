@@ -1,11 +1,12 @@
 /**
- * Keyword classes: a CSS value keyword as a bare class name, setting the one
- * property it belongs to (`.flex` is `display: flex`, `.sticky` is
- * `position: sticky`). The CSS spec is the namespace - a keyword earns a class
- * when no other mainstream property shares it, so it identifies its property
- * alone (`flex`, `sticky`, `uppercase`, `pixelated`), while a shared keyword (`center`,
- * `nowrap`, `none`) stays a `property:value` literal. Hyphenated names are
- * the spec's own words (`inline-flex`, `line-through`), never concatenations.
+ * Keyword classes: a CSS value keyword as a bare class name (`.flex` is
+ * `display: flex`, `.sticky` is `position: sticky`). The CSS spec is the
+ * namespace - a keyword earns a class when it reads as one property on its
+ * own (`flex`, `sticky`, `uppercase`, `pixelated`), even if a less common use
+ * shares it, as `table-layout` does `fixed`. One with no single reading
+ * (`center`, `nowrap`, `none`) stays a `property:value` literal. Hyphenated
+ * names are the spec's own words (`inline-flex`, `line-through`), never
+ * concatenations.
  *
  * Each is a single-purpose declaration ordered by its property's rank like a
  * token class, so `md:flex` and `hover:underline` work as any class does.
@@ -70,8 +71,7 @@ export const css_class_keywords: Record<string, CssClassDefinitionDeclaration> =
 	...to_keyword_classes('font-weight', font_weight_keywords),
 	...to_keyword_classes('text-decoration-line', text_decoration_line_keywords),
 	...to_keyword_classes('image-rendering', image_rendering_keywords),
-	// mirrors the HTML attribute, for the modifiers the attribute can't take
-	// (`max-md:hidden`, `print:hidden`); late, so it beats a `display:*`
-	// literal it ties with while a media query still outranks it
+	// for the modifiers the attribute can't take (`max-md:hidden`, `print:hidden`);
+	// a `display:*` literal in a media query still outranks it
 	hidden: { declaration: 'display: none;', late: true }
 };

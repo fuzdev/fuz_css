@@ -32,21 +32,12 @@ export type ClassTemplateFn<T1 = string, T2 = string, T3 = string> = (
  *
  * @example
  * ```ts
- * // Simple list
- * generate_classes(
- *   (v) => ({ name: `width_atmost_${v}`, css: `width: 100%; max-width: var(--distance_${v});` }),
- *   distance_variants
- * )
- * ```
- *
- * @example
- * ```ts
- * // Two dimensions (multiplicative)
  * generate_classes(
  *   (dir, size) => ({ name: `m${dir}_${size}`, css: `margin-${dir}: ${size};` }),
  *   ['top', 'bottom'],
- *   ['0', '1px', '2px']
+ *   ['0', '1px']
  * )
+ * // => classes mtop_0, mtop_1px, mbottom_0, mbottom_1px
  * ```
  */
 export const generate_classes = <T1 = string, T2 = string, T3 = string>(
@@ -188,7 +179,8 @@ export const generate_border_radius_corners = (
 };
 
 /**
- * Makes the shadow shape classes, for each kind of shadow at each size.
+ * Makes the shadow shape classes at each size: `shadow_*`, `shadow_top_*`, `shadow_bottom_*`,
+ * and the inset form of each, such as `shadow_inset_top_*`.
  *
  * @param alpha_mapping - the `--shadow_alpha_*` stop each size uses by default, like `'50'`, needed for every size
  */

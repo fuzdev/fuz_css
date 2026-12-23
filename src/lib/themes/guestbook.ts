@@ -14,11 +14,11 @@ export const guestbook_theme: Theme = {
 		// the desktop, not the page: the ground steps off the extreme in both
 		// schemes
 		{ name: 'shade_lightness_00', base: '0.923', dark: '0.24' },
-		// text is tuned for a white page by default; on a gray ground the mid
-		// stops wash, so the ramp pulls harder toward its ends
+		// text is tuned for the default page; on a gray ground the mid stops wash,
+		// so a lower curve moves them toward `text_100`
 		{ name: 'text_lightness_curve', base: '0.76', dark: '0.67' },
-		// the palette is tuned for a white page too, so by day its mid stops step
-		// down; the dark slot restates the default, which `base` alone would replace
+		// the palette is tuned for the default page too, so by day its mid stops
+		// step down; the dark slot restates the default, which `base` alone would replace
 		{ name: 'palette_lightness_curve', base: '1', dark: '0.76' },
 		// one family for everything, headings included by default
 		{ name: 'font_family', base: 'var(--font_family_serif)' },
@@ -38,7 +38,7 @@ export const guestbook_theme: Theme = {
 		// from space_scale, so the body leading pin is the theme's own)
 		{ name: 'space_scale', base: '0.9' },
 		{ name: 'line_height_md', base: '1.45' },
-		// links are underlined at rest, not on hover
+		// links are underlined at rest, not only on hover
 		{ name: 'link_decoration', base: 'underline' },
 		// the era's dotted focus rectangle, kept at the default width - at 1px
 		// the dots blur into the bevel and the ring stops reading

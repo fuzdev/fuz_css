@@ -97,7 +97,6 @@ export class CssExtractionState {
 	 * The cache write is fire-and-forget unless `await_cache_write` is set, so a caller bounding
 	 * its concurrency can cover the writes too.
 	 *
-	 * @param id - the file's extraction id
 	 * @param options - `epoch` is one the caller claimed with `claim_epoch` before its own await
 	 * @returns whether an extraction was recorded, false for unchanged content or a superseded ingest
 	 */

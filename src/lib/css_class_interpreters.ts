@@ -15,12 +15,9 @@ import {
 } from './css_literal.ts';
 
 /**
- * Resolves CSS literals such as `display:flex`, and fails a name that looks like one but
- * doesn't parse. Returns null for a name not shaped like `a:b`, and for a literal that has a
- * modifier, like `marker:color:red`.
- *
- * Modifiers are stripped before an interpreter runs (`CssClassInterpreter`), so
- * `hover:opacity:80%` arrives as `opacity:80%`.
+ * Resolves a CSS literal such as `display:flex`, and fails any other name shaped like `a:b`,
+ * such as one with an unknown property. Returns null for a name of another shape, and for a
+ * literal offered with its modifier, like `marker:color:red` (`CssClassInterpreter`).
  */
 export const css_literal_interpreter: CssClassInterpreter = {
 	pattern: /^.+:.+$/,

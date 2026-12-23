@@ -222,8 +222,8 @@ ignored.
   `mt_flow` live there too, but they are single-purpose and order with the
   token classes.
 - **Keyword classes** (`css_class_keywords.ts`): a CSS value keyword that
-  names its property alone (`flex` is `display: flex`). The CSS spec is the
-  namespace: a keyword shared across properties (`center`, `none`) stays a
+  reads as one property on its own (`flex` is `display: flex`). The CSS spec is
+  the namespace: a keyword with no single reading (`center`, `none`) stays a
   literal. `hidden` mirrors the HTML attribute and orders late. An
   unmodified single-purpose class beats a modified composite, so
   `hidden md:row` stays hidden at every width; the docs teach

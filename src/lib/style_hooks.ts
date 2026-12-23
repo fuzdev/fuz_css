@@ -2,11 +2,10 @@
  * The style hook catalog: the custom properties the base styles and classes read that aren't in
  * `default_variables`.
  *
- * Set a hook on an element to change what the rules reading it render there, and in its
- * subtree except where a rule on the reading element declares the hook itself, which is always so
- * for a `local` hook. The `sized_*` composites set `--flow_margin` and
- * `--font_size` this way. A hook has no `:root` default. A read carries a `var()` fallback, or
- * sits where a rule on the same element declares the hook (`local`).
+ * Set a hook on an element to change the rules that read it, there and in its subtree. The
+ * `sized_*` composites set `--flow_margin` and `--font_size` this way. Where a rule on the
+ * reading element declares the hook itself, that value wins over an inherited one, which is
+ * always so for a `local` hook.
  *
  * `lint_theme` warns on a theme that sets a hook. A theme's values render on its root, where a
  * `local` hook never sees them, and any other hook retunes every reader at once with no gate
@@ -41,7 +40,8 @@ export interface StyleHook {
 }
 
 export const style_hooks: ReadonlyArray<StyleHook> = [
-	// flow and size context, set by the sized_* composites for their subtree
+	// flow and size context, which the sized_* composites set for their subtree, all but
+	// menuitem_min_height
 	{
 		name: 'flow_margin',
 		read_by: ['block elements', 'headings', 'hr', 'li', '.mb_flow', '.mt_flow'],

@@ -37,7 +37,7 @@ export interface CreateBundledResourcesOptions {
 	/**
 	 * The variable set, resolved from the `variables` option (`resolve_variables_option`).
 	 *
-	 * @default `default_variables`
+	 * @default default_variables
 	 */
 	variables?: Array<StyleVariable>;
 	/** The theme to bake into the variables (`bake_theme`). */

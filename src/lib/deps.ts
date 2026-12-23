@@ -19,10 +19,7 @@ export type FsError =
 
 /** Reads, writes, and removals of single files. */
 export interface FsDeps {
-	/**
-	 * Reads a text file.
-	 * Returns a `not_found` error if the file doesn't exist.
-	 */
+	/** Reads a text file. Returns a `not_found` error if the file doesn't exist. */
 	read_text: (options: { path: string }) => Promise<Result<{ value: string }, FsError>>;
 
 	/**
@@ -34,10 +31,7 @@ export interface FsDeps {
 		content: string;
 	}) => Promise<Result<object, FsError>>;
 
-	/**
-	 * Removes a file. Returns a `not_found` error if the file doesn't exist -
-	 * callers that want `rm -f` semantics should ignore that kind explicitly.
-	 */
+	/** Removes a file. Returns a `not_found` error if the file doesn't exist. */
 	unlink: (options: { path: string }) => Promise<Result<object, FsError>>;
 }
 
@@ -52,13 +46,11 @@ export interface FsSearchDeps {
 	 * `file_filter`. A symlink isn't followed: it counts as a file, whatever
 	 * it points to. A missing directory, including a subdirectory removed
 	 * during the search, makes the whole result empty rather than an error.
-	 * A throwing `file_filter` comes back as an error result classified by its
-	 * `code` (`io_error` with none), and one with `ENOENT` reads as a missing
-	 * directory.
+	 * A throwing `file_filter` comes back as an error result, except that one
+	 * with the code `ENOENT` reads as a missing directory.
 	 *
 	 * @param options.dir - the absolute directory to search, its trailing slash optional
 	 * @param options.file_filter - receives each file's absolute `id`, which is included when it returns `true`
-	 * @returns each included file's absolute path as `id`
 	 */
 	search_files: (options: {
 		dir: string;

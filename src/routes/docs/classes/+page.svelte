@@ -720,11 +720,12 @@ vite_plugin_fuz_css({
 		<TomeSection>
 			<TomeSectionHeader text="Keyword classes" tag="h3" />
 			<p>
-				A CSS value keyword that names its property on its own works as a bare class:
-				<code>flex</code> is <code>display: flex</code>, <code>sticky</code> is
-				<code>position: sticky</code>. The CSS spec is the namespace - a keyword gets a class when
-				no other mainstream property shares it, so a shared keyword like <code>center</code>,
-				<code>nowrap</code>, or <code>none</code> stays a <a href="#Literal-classes">literal</a>
+				A CSS value keyword can work as a bare class: <code>flex</code> is
+				<code>display: flex</code>, <code>sticky</code> is <code>position: sticky</code>. The CSS
+				spec is the namespace - a keyword gets a class when it reads as one property on its own,
+				even if a less common use shares it, as <code>table-layout</code> does <code>fixed</code>.
+				One with no single reading, like <code>center</code>, <code>nowrap</code>, or
+				<code>none</code>, stays a <a href="#Literal-classes">literal</a>
 				(<code>align-items:center</code>). Hyphenated names are CSS's own words
 				(<code>inline-flex</code>, <code>line-through</code>), while multi-word names fuz_css coins
 				join with underscores (<code>p_md</code>, <code>icon_button</code>).
@@ -864,8 +865,8 @@ vite_plugin_fuz_css({
 			<p>A named class earns its place by exactly one of:</p>
 			<ul>
 				<li>
-					the <a href="#Keyword-classes">keyword</a> gate - a value keyword no other property shares
-					(<code>flex</code>, <code>sticky</code>)
+					the <a href="#Keyword-classes">keyword</a> gate - a value keyword that reads as one
+					property on its own (<code>flex</code>, <code>sticky</code>)
 				</li>
 				<li>
 					bundling declarations - a <a href="#Composite-classes">composite</a>

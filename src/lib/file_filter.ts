@@ -26,7 +26,6 @@ const TEST_DIRECTORY_MATCHER = /(?:^|\/)(?:test|tests|__tests__|__mocks__)\//u;
  *
  * @param path - an absolute file id, or an already relative path
  * @param root - the project root, with or without a trailing slash; `''` for none
- * @returns the package-relative, root-relative, or unchanged path
  */
 export const to_filter_scope = (path: string, root: string): string => {
 	const nm = path.lastIndexOf(NODE_MODULES_SEGMENT);
@@ -51,13 +50,14 @@ export const to_filter_scope = (path: string, root: string): string => {
 export const is_css_file = (path: string): boolean => path.endsWith('.css');
 
 /**
- * The default file filter. It takes the extensions `CssExtractionOptions.filter_file` lists, and
- * skips a CSS id with a query.
+ * The default file filter. It takes `.svelte`, `.html`, `.ts`, `.js`, `.tsx`, `.jsx`, and
+ * `.css` files, and skips a CSS id with a query.
  *
  * It skips a file with `.test.`, `.spec.`, or `.gen.` anywhere in its path, or inside a
  * `test/`, `tests/`, `__tests__/`, or `__mocks__/` directory. The path is the one inside the
  * project or the dependency's package (`to_filter_scope`), so a project checked out under a
- * `test/` directory still extracts.
+ * `test/` directory still extracts. A file outside both, such as a linked package's, is
+ * judged on its whole path.
  */
 export const filter_file_default: FileFilter = (path, root) => {
 	const scoped = to_filter_scope(path, root);
