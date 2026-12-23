@@ -255,6 +255,11 @@ describe('parse_ruleset at-rules', () => {
 });
 
 describe('is_single_selector_ruleset', () => {
+	test('returns true for a name whose escape ends in a space', () => {
+		const result = parse_ruleset('.\\31  { color: red; }');
+		assert.isTrue(is_single_selector_ruleset(result.rules, '\\31 '));
+	});
+
 	test('returns true for single simple selector', () => {
 		const result = parse_ruleset('.box { display: flex; }');
 		assert.isTrue(is_single_selector_ruleset(result.rules, 'box'));
@@ -311,6 +316,11 @@ describe('ruleset_contains_class', () => {
 
 	test('returns false for partial class name match (prefix)', () => {
 		const result = parse_ruleset('.clickable_extended { cursor: pointer; }');
+		assert.isFalse(ruleset_contains_class(result.rules, 'clickable'));
+	});
+
+	test('returns false for a longer class name that continues with an escape', () => {
+		const result = parse_ruleset('.clickable\\:x { cursor: pointer; }');
 		assert.isFalse(ruleset_contains_class(result.rules, 'clickable'));
 	});
 

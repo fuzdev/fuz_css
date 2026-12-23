@@ -316,7 +316,12 @@ describe('generate_classes_css', () => {
 
 		test('the literal interpreter keeps the codes that only warn for an implicit class', () => {
 			const css_properties = new Set(['color', 'content']);
-			const class_names = ['hover:bg-blue-500', 'colr:red', 'content:"ab'];
+			const class_names = [
+				'hover:bg-blue-500',
+				'colr:red',
+				'content:"ab',
+				'bg-[url(https://x.dev/a.png)]'
+			];
 			const run = (explicit: boolean) =>
 				generate_classes_css({
 					class_names,
@@ -329,12 +334,14 @@ describe('generate_classes_css', () => {
 			assert.deepEqual(run(false), [
 				['class_property_unknown', 'warning', 'hover:bg-blue-500'],
 				['class_property_unknown', 'warning', 'colr:red'],
-				['class_value_uncontained', 'warning', 'content:"ab']
+				['class_value_uncontained', 'warning', 'content:"ab'],
+				['class_literal_syntax', 'warning', 'bg-[url(https://x.dev/a.png)]']
 			]);
 			assert.deepEqual(run(true), [
 				['class_property_unknown', 'error', 'hover:bg-blue-500'],
 				['class_property_unknown', 'error', 'colr:red'],
-				['class_value_uncontained', 'error', 'content:"ab']
+				['class_value_uncontained', 'error', 'content:"ab'],
+				['class_literal_syntax', 'error', 'bg-[url(https://x.dev/a.png)]']
 			]);
 		});
 
@@ -1603,6 +1610,46 @@ describe('to_property_rank', () => {
 		assert.isBelow(to_property_rank('flex-flow'), to_property_rank('flex-direction'));
 		assert.isBelow(to_property_rank('grid-area'), to_property_rank('grid-row'));
 		assert.isBelow(to_property_rank('gap'), to_property_rank('row-gap'));
+	});
+
+	// each comes before the next
+	test.each([
+		['inset', 'inset-inline', 'left'],
+		['inset', 'inset-block', 'top'],
+		['margin', 'margin-inline', 'margin-left'],
+		['margin', 'margin-block', 'margin-top'],
+		['padding', 'padding-inline', 'padding-left'],
+		['padding', 'padding-block', 'padding-top'],
+		['border', 'border-inline', 'border-left'],
+		['border', 'border-block', 'border-top'],
+		['border-color', 'border-inline-color', 'border-left-color'],
+		['border-color', 'border-block-color', 'border-top-color'],
+		['border-style', 'border-inline-style', 'border-left-style'],
+		['border-style', 'border-block-style', 'border-top-style'],
+		['border-width', 'border-inline-width', 'border-left-width'],
+		['border-width', 'border-block-width', 'border-top-width'],
+		['border-inline', 'border-inline-start', 'border-left-width'],
+		['border-inline', 'border-inline-end', 'border-right-width'],
+		['border-block', 'border-block-start', 'border-top-width'],
+		['border-block', 'border-block-end', 'border-bottom-width'],
+		['scroll-margin', 'scroll-margin-inline', 'scroll-margin-left'],
+		['scroll-margin', 'scroll-margin-block', 'scroll-margin-top'],
+		['scroll-padding', 'scroll-padding-inline', 'scroll-padding-left'],
+		['scroll-padding', 'scroll-padding-block', 'scroll-padding-top'],
+		['grid-gap', 'grid-row-gap', 'row-gap'],
+		['gap', 'grid-column-gap', 'column-gap'],
+		['page-break-after', 'break-after'],
+		['page-break-before', 'break-before'],
+		['page-break-inside', 'break-inside'],
+		['corner-shape', 'corner-block-start-shape', 'corner-start-start-shape'],
+		['corner-shape', 'corner-block-end-shape', 'corner-end-start-shape'],
+		['corner-shape', 'corner-inline-start-shape', 'corner-end-start-shape'],
+		['corner-shape', 'corner-inline-end-shape', 'corner-end-end-shape'],
+		['-webkit-flex-flow', '-webkit-flex-direction']
+	])('ranks a shorthand below what it sets: %s', (...properties) => {
+		for (let i = 1; i < properties.length; i++) {
+			assert.isBelow(to_property_rank(properties[i - 1]!), to_property_rank(properties[i]!));
+		}
 	});
 
 	test('ignores a vendor prefix', () => {

@@ -38,7 +38,7 @@ export interface SourceLocation {
  * - `class_modifier_unknown` - a segment before a CSS literal's property that names no modifier (`hovr:color:red`)
  * - `class_modifier_order` - modifiers out of their required order
  * - `class_modifier_conflict` - two modifiers that can't combine, like two media modifiers
- * - `class_modifier_skipped` - a modifier left off a ruleset rule that already carries it or a pseudo-element
+ * - `class_modifier_skipped` - a modifier left off a ruleset rule that already has it or can't take it
  * - `class_declaration_empty` - a class definition with an empty `declaration`
  * - `class_ruleset_empty` - a class definition with an empty `ruleset`
  * - `class_ruleset_invalid` - a `ruleset` that fails to parse

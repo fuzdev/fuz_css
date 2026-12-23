@@ -13,6 +13,8 @@
 import { escape_regexp } from '@fuzdev/fuz_util/regexp.ts';
 import { parseCss, type AST } from 'svelte/compiler';
 
+import { strip_css_comments } from './css_variable_utils.ts';
+
 //
 // Parsing
 //
@@ -123,12 +125,25 @@ export const is_single_selector_ruleset = (
 	if (rules.length !== 1) return false;
 
 	const rule = rules[0]!;
-	const expected_selector = `.${escaped_class_name}`;
+	const expected_selector = `.${escaped_class_name}`.trimEnd();
 
 	// Normalize whitespace in selector for comparison
 	const normalized_selector = rule.selector.trim();
 
 	return normalized_selector === expected_selector;
+};
+
+/**
+ * Matches the class in a selector. Neither a longer name (`.card_x`, `.card\:x`) nor an
+ * escaped dot inside another name (`.x\.card`) counts.
+ */
+const to_class_pattern = (escaped_class_name: string): RegExp => {
+	const name = escape_regexp(escaped_class_name.trimEnd());
+	// a hex escape's space can be missing, since selectors are trimmed
+	const terminator = escaped_class_name.endsWith(' ') ? '(?:\\s|(?!\\s))' : '';
+	return new RegExp(
+		`(?<=(?<!\\\\)(?:\\\\\\\\)*)\\.${name}${terminator}(?![\\w\\-\\\\]|[^\\x00-\\x7f])`
+	);
 };
 
 /**
@@ -141,8 +156,7 @@ export const ruleset_contains_class = (
 	rules: Array<ParsedRule>,
 	escaped_class_name: string
 ): boolean => {
-	// match .class_name but not .class_name_foo
-	const pattern = new RegExp(`\\.${escape_regexp(escaped_class_name)}(?![\\w-])`);
+	const pattern = to_class_pattern(escaped_class_name);
 	return rules.some((rule) => pattern.test(rule.selector));
 };
 
@@ -150,14 +164,17 @@ export const ruleset_contains_class = (
 // Selector Modification
 //
 
-/**
- * A modifier left off one selector, which already has that state or a pseudo-element. The
- * selector still renders, without that modifier.
- */
+/** A modifier left off one selector. The selector still renders, without that modifier. */
 export interface SkippedModifierInfo {
 	/** The one selector as written, not the list it's in. */
 	selector: string;
-	reason: 'pseudo_element_conflict' | 'state_conflict';
+	/**
+	 * - `state_conflict` - the class's compound selector already has the state
+	 * - `pseudo_element_conflict` - the selector already has a pseudo-element
+	 * - `pseudo_element_not_last` - more of the selector follows the class's compound
+	 *   selector, as in `.card .icon`, and a pseudo-element is only valid at the end
+	 */
+	reason: 'state_conflict' | 'pseudo_element_conflict' | 'pseudo_element_not_last';
 	/** The modifier left off, as CSS (`:hover`, `::before`). */
 	conflicting_modifier: string;
 }
@@ -169,39 +186,78 @@ export interface ModifiedSelectorGroupResult {
 	skipped_modifiers: Array<SkippedModifierInfo> | null;
 }
 
-/** The position after the run of ASCII word characters and hyphens at `start`. */
+const IDENTIFIER_PATTERN = /(?:[\w-]|[\x80-\uffff]|\\(?:[0-9a-fA-F]{1,6}\s?|[^]))*/y;
+
+/** The position after the name at `start`, or `start` when there's none. Escapes are part of it. */
 const skip_identifier = (selector: string, start: number): number => {
-	let pos = start;
-	while (pos < selector.length && /[\w-]/.test(selector[pos]!)) {
-		pos++;
-	}
-	return pos;
+	IDENTIFIER_PATTERN.lastIndex = start;
+	return IDENTIFIER_PATTERN.test(selector) ? IDENTIFIER_PATTERN.lastIndex : start;
 };
 
-/**
- * Matches the pseudo-elements CSS still accepts with a single colon, from CSS2. It isn't
- * anchored, so it finds one anywhere in the text, `::before` included.
- */
+/** The position after the quoted string that opens at `start`. */
+const skip_string = (selector: string, start: number): number => {
+	const quote = selector[start];
+	let pos = start + 1;
+	while (pos < selector.length && selector[pos] !== quote) {
+		pos += selector[pos] === '\\' ? 2 : 1;
+	}
+	return Math.min(pos + 1, selector.length);
+};
+
+/** The position after the bracket that closes the `(` or `[` at `start`. */
+const skip_brackets = (selector: string, start: number): number => {
+	let pos = start;
+	let depth = 0;
+	while (pos < selector.length) {
+		const char = selector[pos]!;
+		if (char === '"' || char === "'") {
+			pos = skip_string(selector, pos);
+			continue;
+		}
+		if (char === '\\') {
+			pos += 2;
+			continue;
+		}
+		pos++;
+		if (char === '(' || char === '[') depth++;
+		else if ((char === ')' || char === ']') && --depth === 0) return pos;
+	}
+	return selector.length;
+};
+
+/** Matches the pseudo-elements CSS still accepts with a single colon, from CSS2. */
 const CSS2_PSEUDO_ELEMENTS = /:(before|after|first-letter|first-line)(?![\w-])/;
 
+const CSS2_PSEUDO_ELEMENT_START = new RegExp(`^${CSS2_PSEUDO_ELEMENTS.source}`);
+
+/** The selector without its escapes and quoted strings, where a `:` is only text. */
+const strip_selector_text = (selector: string): string =>
+	selector.replace(/\\[^]|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'/g, '');
+
 const selector_has_pseudo_element = (selector: string): boolean => {
-	return selector.includes('::') || CSS2_PSEUDO_ELEMENTS.test(selector);
+	const stripped = strip_selector_text(selector);
+	return stripped.includes('::') || CSS2_PSEUDO_ELEMENTS.test(stripped);
 };
 
 /**
- * Whether a selector has a state such as `:hover` anywhere in it: on any element it names
- * (`.card .link:hover`), and inside a function (`:not(:hover)`).
+ * Whether a compound selector has a state such as `:hover`, inside a function too
+ * (`:not(:hover)`), except `:has()`, whose states are on other elements.
  */
-const selector_has_state = (selector: string, state: string): boolean => {
+const compound_has_state = (compound: string, state: string): boolean => {
 	// Match the state exactly, not when followed by word characters or hyphens
 	// e.g., `:focus` matches `:focus` and `:focus)` but not `:focus-within`
 	const pattern = new RegExp(escape_regexp(state) + '(?![\\w-])');
-	return pattern.test(selector);
+	let text = strip_selector_text(compound);
+	let has_start: number;
+	while ((has_start = text.search(/:has\(/i)) !== -1) {
+		text = text.slice(0, has_start) + text.slice(skip_brackets(text, has_start + 4));
+	}
+	return pattern.test(text);
 };
 
 /**
- * Splits a selector list at its commas, except those inside parentheses, brackets, or a
- * quoted string, and trims each selector.
+ * Splits a selector list at its commas, except those escaped or inside parentheses,
+ * brackets, or a quoted string, and trims each selector.
  *
  * @example
  * ```ts
@@ -217,10 +273,11 @@ export const split_selector_list = (selector_group: string): Array<string> => {
 
 	for (let i = 0; i < selector_group.length; i++) {
 		const char = selector_group[i]!;
-		const prev_char = i > 0 ? selector_group[i - 1] : '';
 
-		// Handle string boundaries (but not escaped quotes)
-		if ((char === '"' || char === "'") && prev_char !== '\\') {
+		if (char === '\\') {
+			// An escape - keep the next character with it, whatever it is
+			current += char + (selector_group[++i] ?? '');
+		} else if (char === '"' || char === "'") {
 			if (in_string === null) {
 				in_string = char;
 			} else if (in_string === char) {
@@ -265,65 +322,21 @@ export const split_selector_list = (selector_group: string): Array<string> => {
  * @param class_pos - the position of the class's `.`
  */
 export const find_compound_end = (selector: string, class_pos: number): number => {
-	let pos = class_pos + 1; // Skip the dot
-	pos = skip_identifier(selector, pos); // Skip the class name
+	let pos = skip_identifier(selector, class_pos + 1);
 
 	// Continue scanning while we see parts of the same compound selector
 	while (pos < selector.length) {
 		const char = selector[pos]!;
 
-		if (char === '.') {
-			// Another class - skip it
-			pos++;
-			pos = skip_identifier(selector, pos);
-		} else if (char === '#') {
-			// ID selector - skip it
-			pos++;
-			pos = skip_identifier(selector, pos);
+		if (char === '.' || char === '#') {
+			pos = skip_identifier(selector, pos + 1);
 		} else if (char === '[') {
-			// Attribute selector - find matching ], respecting quoted strings
-			pos++; // Skip [
-			let in_string: '"' | "'" | null = null;
-			while (pos < selector.length) {
-				const c = selector[pos]!;
-				const prev = pos > 0 ? selector[pos - 1] : '';
-				if ((c === '"' || c === "'") && prev !== '\\') {
-					if (in_string === null) {
-						in_string = c;
-					} else if (in_string === c) {
-						in_string = null;
-					}
-				} else if (c === ']' && in_string === null) {
-					pos++; // Skip ]
-					break;
-				}
-				pos++;
-			}
+			pos = skip_brackets(selector, pos);
 		} else if (char === ':') {
-			// Pseudo-class or pseudo-element
-			if (selector[pos + 1] === ':') {
-				// CSS3 pseudo-element (::before) - stop here (state comes before pseudo-element)
-				break;
-			}
-			// Check for CSS2 pseudo-elements (:before, :after, :first-letter, :first-line)
-			const rest = selector.slice(pos);
-			if (CSS2_PSEUDO_ELEMENTS.test(rest)) {
-				// CSS2 pseudo-element - stop here
-				break;
-			}
-			// Pseudo-class - skip it (including functional ones like :not())
-			pos++; // Skip :
-			pos = skip_identifier(selector, pos);
-			if (pos < selector.length && selector[pos] === '(') {
-				// Functional pseudo-class - find matching )
-				let paren_depth = 1;
-				pos++;
-				while (pos < selector.length && paren_depth > 0) {
-					if (selector[pos] === '(') paren_depth++;
-					else if (selector[pos] === ')') paren_depth--;
-					pos++;
-				}
-			}
+			// a state comes before a pseudo-element, `::before` or CSS2's `:before`
+			if (selector[pos + 1] === ':' || CSS2_PSEUDO_ELEMENT_START.test(selector.slice(pos))) break;
+			pos = skip_identifier(selector, pos + 1);
+			if (selector[pos] === '(') pos = skip_brackets(selector, pos);
 		} else {
 			// Hit whitespace, combinator, or something else - compound ends here
 			break;
@@ -334,12 +347,43 @@ export const find_compound_end = (selector: string, class_pos: number): number =
 };
 
 /**
+ * The start of the compound selector that holds the class at `class_pos`. For a class
+ * inside a function, that's the compound in the function's argument.
+ */
+const find_compound_start = (selector: string, class_pos: number): number => {
+	const outer_starts: Array<number> = [];
+	let start = 0;
+	let pos = 0;
+	while (pos < class_pos) {
+		const char = selector[pos]!;
+		if (char === '\\') {
+			pos = skip_identifier(selector, pos);
+		} else if (char === '"' || char === "'") {
+			pos = skip_string(selector, pos);
+		} else if (char === '[') {
+			pos = skip_brackets(selector, pos);
+		} else {
+			pos++;
+			if (char === '(') {
+				outer_starts.push(start);
+				start = pos;
+			} else if (char === ')') {
+				start = outer_starts.pop() ?? 0;
+			} else if (/[\s>+~,|]/.test(char)) {
+				start = pos;
+			}
+		}
+	}
+	return start;
+};
+
+/**
  * Renames the first occurrence of a class in one selector, and adds states and a
  * pseudo-element to the compound selector that holds it. A selector without the class
  * returns unchanged.
  *
  * @param selector - one selector, not a list
- * @param original_class - as in `modify_ruleset`
+ * @param original_class_escaped - as in `modify_ruleset`
  * @param new_class_escaped - from `escape_css_selector`
  * @param state_css - every state to add, joined (`:focus:hover`), or `''`
  * @param pseudo_element_css - the pseudo-element to add (`::before`), or `''`
@@ -355,14 +399,13 @@ export const find_compound_end = (selector: string, class_pos: number): number =
  */
 export const modify_single_selector = (
 	selector: string,
-	original_class: string,
+	original_class_escaped: string,
 	new_class_escaped: string,
 	state_css: string,
 	pseudo_element_css: string
 ): string => {
 	// Find the target class (must match the class name exactly, not as part of another class)
-	const class_pattern = new RegExp(`\\.${escape_regexp(original_class)}(?![\\w-])`);
-	const match = class_pattern.exec(selector);
+	const match = to_class_pattern(original_class_escaped).exec(selector);
 	if (!match) return selector; // Class not in this selector
 
 	const class_pos = match.index;
@@ -372,47 +415,47 @@ export const modify_single_selector = (
 
 	// Build the modified selector
 	// Insert state and pseudo-element at compound_end (before any existing pseudo-element)
-	const suffix = state_css + pseudo_element_css;
-	let result = selector.slice(0, compound_end) + suffix + selector.slice(compound_end);
-
-	// Replace the class name with the new escaped name
-	result = result.replace(class_pattern, `.${new_class_escaped}`);
-
-	return result;
+	return (
+		selector.slice(0, class_pos) +
+		`.${new_class_escaped}` +
+		selector.slice(class_pos + match[0].length, compound_end) +
+		state_css +
+		pseudo_element_css +
+		selector.slice(compound_end)
+	);
 };
 
 /**
- * Applies `modify_single_selector` to each selector of a list. A selector that already has
- * one of the states, or any pseudo-element when one is being added, goes without that
- * modifier, and the others in the list still get it.
+ * Applies `modify_single_selector` to each selector of a list. A selector goes without a
+ * modifier it can't take (`SkippedModifierInfo.reason`), and the others in the list still
+ * get it. One without the class has nothing skipped.
  *
  * @param states_to_add - one state to an entry (`[':focus', ':hover']`)
  */
 export const modify_selector_group = (
 	selector_group: string,
-	original_class: string,
+	original_class_escaped: string,
 	new_class_escaped: string,
 	states_to_add: Array<string>,
 	pseudo_element_css: string
 ): ModifiedSelectorGroupResult => {
 	const selectors = split_selector_list(selector_group);
 	let skipped_modifiers: Array<SkippedModifierInfo> | null = null;
-	const adding_pseudo_element = pseudo_element_css !== '';
+	const class_pattern = to_class_pattern(original_class_escaped);
 
 	const modified_selectors = selectors.map((selector) => {
-		const trimmed = selector.trim();
+		const match = class_pattern.exec(selector);
+		if (!match) return selector;
 
-		// Check pseudo-element conflict for this specific selector
-		const has_pseudo_element_conflict =
-			adding_pseudo_element && selector_has_pseudo_element(trimmed);
+		const compound_end = find_compound_end(selector, match.index);
+		const compound = selector.slice(find_compound_start(selector, match.index), compound_end);
 
-		// Check state conflicts for this specific selector - filter to non-conflicting states
+		// Filter to the states the compound doesn't have
 		const non_conflicting_states: Array<string> = [];
 		for (const state of states_to_add) {
-			if (selector_has_state(trimmed, state)) {
-				// Record the skip for this specific selector
+			if (compound_has_state(compound, state)) {
 				(skipped_modifiers ??= []).push({
-					selector: trimmed,
+					selector,
 					reason: 'state_conflict',
 					conflicting_modifier: state
 				});
@@ -421,22 +464,26 @@ export const modify_selector_group = (
 			}
 		}
 
-		// Record pseudo-element skip for this specific selector
-		if (has_pseudo_element_conflict) {
+		// Only the end of a selector takes a pseudo-element
+		const skip_pseudo_element =
+			pseudo_element_css !== '' && strip_css_comments(selector.slice(compound_end)).trim() !== '';
+		if (skip_pseudo_element) {
 			(skipped_modifiers ??= []).push({
-				selector: trimmed,
-				reason: 'pseudo_element_conflict',
+				selector,
+				reason: selector_has_pseudo_element(selector)
+					? 'pseudo_element_conflict'
+					: 'pseudo_element_not_last',
 				conflicting_modifier: pseudo_element_css
 			});
 		}
 
 		// Build effective modifiers for this selector
 		const effective_state_css = non_conflicting_states.join('');
-		const effective_pseudo_element_css = has_pseudo_element_conflict ? '' : pseudo_element_css;
+		const effective_pseudo_element_css = skip_pseudo_element ? '' : pseudo_element_css;
 
 		return modify_single_selector(
-			trimmed,
-			original_class,
+			selector,
+			original_class_escaped,
 			new_class_escaped,
 			effective_state_css,
 			effective_pseudo_element_css
@@ -462,9 +509,8 @@ export interface ModifiedRulesetResult {
  * pseudo-element (`modify_selector_group`), and the others come back unchanged. Media and
  * color-scheme modifiers are left to the caller.
  *
- * @param original_class - the class the ruleset is written for. It and the other names in
- * the ruleset's selectors must be ASCII and need no CSS escape (`card`, not `w-1/2`), or a
- * selector can come out wrong.
+ * @param original_class_escaped - the class the ruleset is written for, from
+ * `escape_css_selector`
  * @param new_class_escaped - the modified class name, from `escape_css_selector`
  * @param states_to_add - one state to an entry (`[':focus', ':hover']`)
  * @param pseudo_element_css - the pseudo-element to add (`::before`), or `''`
@@ -472,7 +518,7 @@ export interface ModifiedRulesetResult {
  */
 export const modify_ruleset = (
 	ruleset: string,
-	original_class: string,
+	original_class_escaped: string,
 	new_class_escaped: string,
 	states_to_add: Array<string>,
 	pseudo_element_css: string
@@ -482,7 +528,7 @@ export const modify_ruleset = (
 	for (const rule of parse_ruleset(ruleset).rules) {
 		const result = modify_selector_group(
 			rule.selector,
-			original_class,
+			original_class_escaped,
 			new_class_escaped,
 			states_to_add,
 			pseudo_element_css

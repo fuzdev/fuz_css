@@ -81,6 +81,32 @@ describe('generate_classes_css emission order', () => {
 		assert_css_order(css, '.md\\:p_md', '.md\\:pl_lg');
 	});
 
+	test('a logical shorthand comes before a physical longhand', () => {
+		assert_css_order(generate(['inset-inline:0', 'left:5px']), '.inset-inline\\:0', '.left\\:5px');
+		assert_css_order(generate(['margin-inline:0', 'ml_lg']), '.margin-inline\\:0', '.ml_lg');
+		assert_css_order(generate(['mx_md', 'margin-inline:0']), '.mx_md', '.margin-inline\\:0');
+	});
+
+	test('a border shorthand literal comes before a longhand definition', () => {
+		const css = generate_classes_css({
+			class_names: ['bl', 'border-inline:0'],
+			class_definitions: { bl: { declaration: 'border-left: 1px solid;' } },
+			interpreters: css_class_interpreters,
+			css_properties: null
+		}).css;
+		assert_css_order(css, '.border-inline\\:0', '.bl');
+	});
+
+	test('a comment in a declaration does not hide its property from the order', () => {
+		const css = generate_classes_css({
+			class_names: ['indent', 'padding:0'],
+			class_definitions: { indent: { declaration: '/* a; b: c */ padding-left: 1px;' } },
+			interpreters: css_class_interpreters,
+			css_properties: null
+		}).css;
+		assert_css_order(css, '.padding\\:0', '.indent');
+	});
+
 	test('states order by LVFHA within a property rank', () => {
 		const css = generate(['active:color_a_70', 'hover:color_a_60', 'focus:color_a_50']);
 		assert_css_order(css, '.focus\\:', '.hover\\:', '.active\\:');

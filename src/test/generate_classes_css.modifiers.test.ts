@@ -795,5 +795,68 @@ describe('generate_classes_css modifiers', () => {
 			assert.include(focus_warning.message, '.clickable:focus-visible');
 			assert.include(focus_warning.message, 'redundancy');
 		});
+
+		const generate_card = (class_name: string, ruleset: string) =>
+			generate_classes_css({
+				class_names: [class_name],
+				class_definitions: { card: { ruleset } },
+				interpreters: [],
+				css_properties: null
+			});
+
+		test('a pseudo-element is left off a rule that styles a descendant', () => {
+			const result = generate_card(
+				'hover:before:card',
+				'.card { color: red; } .card .icon { color: blue; }'
+			);
+			assert_css_contains(
+				result.css,
+				'.hover\\:before\\:card:hover::before { color: red; }',
+				'.hover\\:before\\:card:hover .icon { color: blue; }'
+			);
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.level, d.message]),
+				[
+					[
+						'class_modifier_skipped',
+						'warning',
+						'Rule ".card .icon" continues past the class, where "::before" isn\'t valid; modifier was not applied'
+					]
+				]
+			);
+		});
+
+		test('a selector without the class draws no warning', () => {
+			const result = generate_card('hover:card', '.card, .other:hover { color: red; }');
+			assert_css_contains(result.css, '.hover\\:card:hover,\n.other:hover');
+			assert.deepEqual(result.diagnostics, []);
+		});
+	});
+
+	test('a ruleset class whose name needs escapes takes modifiers', () => {
+		const result = generate_classes_css({
+			class_names: ['hover:w-1/2'],
+			class_definitions: {
+				'w-1/2': { ruleset: '.w-1\\/2 { width: 50%; } .w-1\\/2 > * { width: 100%; }' }
+			},
+			interpreters: [],
+			css_properties: null
+		});
+		assert_css_contains(
+			result.css,
+			'.hover\\:w-1\\/2:hover { width: 50%; }',
+			'.hover\\:w-1\\/2:hover > * { width: 100%; }'
+		);
+		assert.deepEqual(result.diagnostics, []);
+	});
+
+	test('a ruleset class whose escape ends in a space takes modifiers', () => {
+		const { css } = generate_classes_css({
+			class_names: ['hover:1'],
+			class_definitions: { '1': { ruleset: '.\\31  { color: red; }' } },
+			interpreters: [],
+			css_properties: null
+		});
+		assert_css_contains(css, '.hover\\:1:hover { color: red; }');
 	});
 });

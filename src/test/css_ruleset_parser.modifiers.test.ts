@@ -244,7 +244,19 @@ describe('modify_single_selector', () => {
 			'',
 			'.hover\\:foo:hover:first-letter',
 			'CSS2 :first-letter'
-		]
+		],
+
+		// Escaped and non-ASCII names
+		['.w-1\\/2', 'w-1\\/2', 'X', ':hover', '', '.X:hover', 'escaped class'],
+		['.a.é', 'a', 'X', ':hover', '', '.X.é:hover', 'non-ASCII class after'],
+		['.aé .a', 'a', 'X', ':hover', '', '.aé .X:hover', 'longer non-ASCII class'],
+		['.a\\:b .a', 'a', 'X', ':hover', '', '.a\\:b .X:hover', 'longer escaped class'],
+		['.b\\.a .a', 'a', 'X', ':hover', '', '.b\\.a .X:hover', 'escaped dot'],
+		['.a\\\\.b', 'b', 'X', ':hover', '', '.a\\\\.X:hover', 'dot after an escaped backslash'],
+		['.\\31', '\\31 ', 'X', ':hover', '', '.X:hover', 'hex escape without its space'],
+		['.\\31 .a', '\\31 ', 'X', ':hover', '', '.X.a:hover', 'hex escape in a compound'],
+		['.\\31  .a', '\\31 ', 'X', ':hover', '', '.X:hover .a', 'hex escape before a descendant'],
+		['.\\31 a .\\31 ', '\\31 ', 'X', ':hover', '', '.\\31 a .X:hover', 'longer hex-escaped class']
 	];
 
 	test.each(cases)(
@@ -415,6 +427,53 @@ describe('modify_selector_group', () => {
 			assert.lengthOf(result.skipped_modifiers, 1);
 			assert.strictEqual(result.skipped_modifiers[0]!.conflicting_modifier, ':hover');
 		});
+
+		// [selector, expected, skipped reasons]
+		const cases: Array<[string, string, Array<string>]> = [
+			['.card .link:hover', '.X:hover .link:hover', []],
+			['.box:hover .card', '.box:hover .X:hover', []],
+			['.box:hover>.card', '.box:hover>.X:hover', []],
+			['.box:not(:hover) .card', '.box:not(:hover) .X:hover', []],
+			[':is(.card, .x:hover)', ':is(.X:hover, .x:hover)', []],
+			['.card.md\\:hover', '.X.md\\:hover:hover', []],
+			['.card[title=":hover"]', '.X[title=":hover"]:hover', []],
+			['.other:hover', '.other:hover', []],
+			['.card:has(.b:hover)', '.X:has(.b:hover):hover', []],
+			['.card:has(:is(.b, .c):hover).d', '.X:has(:is(.b, .c):hover).d:hover', []],
+			['.card:has(.b):hover', '.X:has(.b):hover', ['state_conflict']],
+			['a:hover.card .link', 'a:hover.X .link', ['state_conflict']],
+			[':hover.b\\ c.card', ':hover.b\\ c.X', ['state_conflict']],
+			[':hover:lang("(").card', ':hover:lang("(").X', ['state_conflict']],
+			[':hover[title=x i].card', ':hover[title=x i].X', ['state_conflict']],
+			[':is(.a, .b):hover.card', ':is(.a, .b):hover.X', ['state_conflict']]
+		];
+		test.each(cases)('reads the state on the compound of the class alone: %s', (...args) => {
+			const [selector, expected, reasons] = args;
+			const result = modify_selector_group(selector, 'card', 'X', [':hover'], '');
+			assert.strictEqual(result.selector, expected);
+			assert.deepEqual(result.skipped_modifiers?.map((s) => s.reason) ?? [], reasons);
+		});
+
+		const pseudo_element_cases: Array<[string, string, Array<string>]> = [
+			['.box .card', '.box .X::before', []],
+			['.card /* a */', '.X::before /* a */', []],
+			['.card[title="::"]', '.X[title="::"]::before', []],
+			['.card.x\\:before', '.X.x\\:before::before', []],
+			['.other::before', '.other::before', []],
+			['.card .icon', '.X .icon', ['pseudo_element_not_last']],
+			['.card > *', '.X > *', ['pseudo_element_not_last']],
+			['.card.x\\:before .icon', '.X.x\\:before .icon', ['pseudo_element_not_last']],
+			[':where(.card)', ':where(.X)', ['pseudo_element_not_last']],
+			['.card .icon::after', '.X .icon::after', ['pseudo_element_conflict']]
+		];
+		test.each(pseudo_element_cases)(
+			'adds a pseudo-element only at the end of the selector: %s',
+			(selector, expected, reasons) => {
+				const result = modify_selector_group(selector, 'card', 'X', [], '::before');
+				assert.strictEqual(result.selector, expected);
+				assert.deepEqual(result.skipped_modifiers?.map((s) => s.reason) ?? [], reasons);
+			}
+		);
 
 		test('handles pseudo-element conflict per-selector', () => {
 			const result = modify_selector_group(

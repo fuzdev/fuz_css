@@ -201,8 +201,7 @@ it (`selected`, `palette_a`), which the hint ships when base styles do. An
 implicitly detected class that resolves to nothing is skipped silently,
 unless it's shaped like a literal or a modified class (`hover:bg-blue-500`),
 which warns, since it may belong to another CSS framework. A literal whose
-value could end its declaration warns (an error when hinted or listed), and
-one the interpreter finds broken always errors.
+value could end its declaration warns too (an error when hinted or listed).
 
 **CSS variables** are detected by a regex scan of `var(--name` in source
 files (catching props like `size="var(--icon_size_xs)"`), and in CSS files,

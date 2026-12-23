@@ -34,7 +34,7 @@ import {
 import type { CssClassDefinition, CssClassInterpreter } from './css_class_definitions.ts';
 import { compare_media_modifiers, type ModifierDefinition } from './modifiers.ts';
 import type { ExtractedModifiers } from './css_literal.ts';
-import { extract_css_variables } from './css_variable_utils.ts';
+import { extract_css_variables, strip_css_comments } from './css_variable_utils.ts';
 import { render_color_scheme_rules } from './theme.ts';
 import type { ColorScheme } from './variable_data.ts';
 
@@ -82,19 +82,53 @@ export const escape_css_selector = (name: string): string => {
 
 /**
  * The ranks of the shorthands that the hyphen count of `to_property_rank` gets wrong,
- * because a property they set has no more hyphens than they do. Each is below the ranks of all
- * the properties it sets. A shorthand like this that's missing here can be emitted after
- * one of those and override it.
+ * because a property they set has no more hyphens than they do. Each is below the ranks of
+ * all the properties it sets, and more than half a step above any shorthand that sets it,
+ * since `to_declaration_rank` can take off half a step. A shorthand like this that's
+ * missing here can be emitted after one of the properties it sets and override it.
  */
 const SHORTHAND_RANKS: Record<string, number> = {
 	all: -2, // every property
 	inset: -1, // top, right, bottom, left
+	'inset-block': -0.25, // top, bottom
+	'inset-inline': -0.25, // left, right
+	'margin-block': 0.75, // margin-top, margin-bottom
+	'margin-inline': 0.75, // margin-left, margin-right
+	'padding-block': 0.75, // padding-top, padding-bottom
+	'padding-inline': 0.75, // padding-left, padding-right
+	'border-block': 0.75, // border-top, border-bottom
+	'border-inline': 0.75, // border-left, border-right
+	'border-block-color': 1.75, // border-top-color, border-bottom-color
+	'border-block-style': 1.75, // border-top-style, border-bottom-style
+	'border-block-width': 1.75, // border-top-width, border-bottom-width
+	'border-inline-color': 1.75, // border-left-color, border-right-color
+	'border-inline-style': 1.75, // border-left-style, border-right-style
+	'border-inline-width': 1.75, // border-left-width, border-right-width
+	'border-block-start': 1.75, // border-top-color, border-top-style, border-top-width
+	'border-block-end': 1.75, // border-bottom-color, border-bottom-style, border-bottom-width
+	'border-inline-start': 1.75, // border-left-color, border-left-style, border-left-width
+	'border-inline-end': 1.75, // border-right-color, border-right-style, border-right-width
+	'scroll-margin-block': 1.75, // scroll-margin-top, scroll-margin-bottom
+	'scroll-margin-inline': 1.75, // scroll-margin-left, scroll-margin-right
+	'scroll-padding-block': 1.75, // scroll-padding-top, scroll-padding-bottom
+	'scroll-padding-inline': 1.75, // scroll-padding-left, scroll-padding-right
 	'contain-intrinsic-size': 1, // contain-intrinsic-width, contain-intrinsic-height
+	'corner-block-start-shape': 2, // corner-start-start-shape, corner-start-end-shape
+	'corner-block-end-shape': 2, // corner-end-start-shape, corner-end-end-shape
+	'corner-inline-start-shape': 2, // corner-start-start-shape, corner-end-start-shape
+	'corner-inline-end-shape': 2, // corner-start-end-shape, corner-end-end-shape
 	'place-content': 0, // align-content, justify-content
 	'place-items': 0, // align-items, justify-items
 	'place-self': 0, // align-self, justify-self
 	'flex-flow': 0, // flex-direction, flex-wrap
-	'grid-area': 0 // grid-row, grid-column
+	'grid-area': 0, // grid-row, grid-column
+	// legacy names
+	'grid-gap': 0, // row-gap, column-gap
+	'grid-row-gap': 0.75, // row-gap
+	'grid-column-gap': 0.75, // column-gap
+	'page-break-after': 0, // break-after
+	'page-break-before': 0, // break-before
+	'page-break-inside': 0 // break-inside
 };
 
 /**
@@ -114,9 +148,9 @@ const SHORTHAND_RANKS: Record<string, number> = {
  */
 export const to_property_rank = (property: string): number => {
 	if (property.startsWith('--')) return 0;
-	const known = SHORTHAND_RANKS[property];
-	if (known !== undefined) return known;
 	const unprefixed = property.startsWith('-') ? property.replace(/^-[a-z]+-/, '') : property;
+	const known = SHORTHAND_RANKS[unprefixed];
+	if (known !== undefined) return known;
 	let depth = 0;
 	for (const char of unprefixed) if (char === '-') depth++;
 	return depth;
@@ -135,7 +169,7 @@ const DECLARED_PROPERTY_PATTERN = /(?:^|;)\s*(-{0,2}[a-zA-Z][\w-]*)\s*:/g;
 const to_declaration_rank = (declaration: string): number => {
 	let rank: number | null = null;
 	const properties: Set<string> = new Set();
-	for (const match of declaration.matchAll(DECLARED_PROPERTY_PATTERN)) {
+	for (const match of strip_css_comments(declaration).matchAll(DECLARED_PROPERTY_PATTERN)) {
 		const property = match[1]!.toLowerCase();
 		if (property.startsWith('--')) continue;
 		properties.add(property);
@@ -192,6 +226,7 @@ export interface GenerateClassesCssOptions {
  * are downgraded too, through `malformed`.
  */
 const FOREIGN_SHAPE_CODES: ReadonlySet<DiagnosticCode> = new Set([
+	'class_literal_syntax',
 	'class_property_unknown',
 	'class_modifier_unknown',
 	'class_value_uncontained'
@@ -247,9 +282,10 @@ export const generate_classes_css = (
 		// nobody asked for by name may belong to another CSS system, so an
 		// unknown property or modifier (Tailwind's arbitrary variants like
 		// `has-[:checked]:`), misordered modifiers (Tailwind takes them in any
-		// order), or a value the literal interpreter won't contain (an unclosed
-		// quote or bracket) only warn for it; other errors - an interpreter
-		// reporting a broken definition - stay errors
+		// order), a colon only in brackets (`bg-[url(a:b)]`), or a value the
+		// literal interpreter won't contain (an unclosed quote or bracket) only
+		// warn for it; other errors - an interpreter reporting a broken
+		// definition - stay errors
 		const is_explicit = explicit_classes?.has(class_name) ?? false;
 		for (const diag of resolved.diagnostics) {
 			const is_foreign_shape =
@@ -434,7 +470,7 @@ const to_class_rule = (
 		}
 		const { rules, skipped_modifiers } = modify_ruleset(
 			definition.ruleset,
-			base_class_name,
+			escaped_base,
 			escaped,
 			modifiers.states.map((s) => s.css),
 			modifiers.pseudo_element?.css ?? ''
@@ -477,15 +513,26 @@ const to_class_rule = (
 	};
 };
 
-const to_skipped_diagnostic = (skipped: SkippedModifierInfo): BaseDiagnostic => ({
-	code: 'class_modifier_skipped',
-	level: 'warning',
-	message:
-		skipped.reason === 'pseudo_element_conflict'
-			? `Rule "${skipped.selector}" already contains a pseudo-element; "${skipped.conflicting_modifier}" modifier was not applied`
-			: `Rule "${skipped.selector}" already contains "${skipped.conflicting_modifier}"; modifier was not applied to avoid redundancy`,
-	suggestion: `The rule is included with just the class renamed`
-});
+const to_skipped_diagnostic = (skipped: SkippedModifierInfo): BaseDiagnostic => {
+	const { selector, reason, conflicting_modifier } = skipped;
+	if (reason === 'pseudo_element_not_last') {
+		return {
+			code: 'class_modifier_skipped',
+			level: 'warning',
+			message: `Rule "${selector}" continues past the class, where "${conflicting_modifier}" isn't valid; modifier was not applied`,
+			suggestion: `The rule is included without that modifier`
+		};
+	}
+	return {
+		code: 'class_modifier_skipped',
+		level: 'warning',
+		message:
+			reason === 'pseudo_element_conflict'
+				? `Rule "${selector}" already contains a pseudo-element; "${conflicting_modifier}" modifier was not applied`
+				: `Rule "${selector}" already contains "${conflicting_modifier}"; modifier was not applied to avoid redundancy`,
+		suggestion: `The rule is included with just the class renamed`
+	};
+};
 
 const to_rule_body_css = (body: CssClassRuleBody): string => {
 	switch (body.type) {

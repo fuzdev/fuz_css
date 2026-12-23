@@ -23,7 +23,12 @@ describe('split_selector_list', () => {
 		[".foo[data-x='a,b'], .bar", [".foo[data-x='a,b']", '.bar']],
 		['.foo[data-x=value], .bar', ['.foo[data-x=value]', '.bar']],
 		['.foo[data-x="a\\"b,c"], .bar', ['.foo[data-x="a\\"b,c"]', '.bar']],
-		['.foo[data-x="a"]:not(.b), .bar', ['.foo[data-x="a"]:not(.b)', '.bar']]
+		['.foo[data-x="a"]:not(.b), .bar', ['.foo[data-x="a"]:not(.b)', '.bar']],
+
+		// Escapes
+		['.a\\,b, .c', ['.a\\,b', '.c']],
+		['.foo[data-x="\\\\"], .bar', ['.foo[data-x="\\\\"]', '.bar']],
+		['.a\\"b, .c', ['.a\\"b', '.c']]
 	];
 
 	test.each(cases)('split_selector_list("%s") → %j', (input, expected) => {
@@ -52,6 +57,17 @@ describe('find_compound_end', () => {
 		['.foo[data-x="]"]', 0, 16, 'attribute with ] in quoted value'],
 		[".foo[data-x=']']", 0, 16, 'attribute with ] in single-quoted value'],
 		['.foo[data-x="\\""]', 0, 17, 'attribute with escaped quote'],
+		['.foo[data-x="\\\\"].bar', 0, 21, 'attribute with escaped backslash'],
+		['.foo:not([x=")"]).bar', 0, 21, 'quoted ) inside a function'],
+		['.foo:not(.a\\)).bar', 0, 18, 'escaped ) inside a function'],
+
+		// Names
+		['.w-1\\/2.a', 0, 9, 'escaped class'],
+		['.\\32 xl.a', 0, 9, 'hex escape ending in a space'],
+		['.a.é', 0, 4, 'non-ASCII class'],
+		['.a\\:before.b', 0, 12, 'escaped colon before a CSS2 pseudo-element name'],
+		['.foo:hover:before', 0, 10, 'state before a CSS2 pseudo-element'],
+		['.foo:not(:hover).bar:before', 0, 20, 'class before a CSS2 pseudo-element'],
 
 		// Misc
 		['.foo123', 0, 7, 'class with numbers'],
