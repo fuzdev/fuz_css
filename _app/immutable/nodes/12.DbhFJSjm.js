@@ -1,0 +1,1 @@
+export{t as component}from"../chunks/CV2X7-Oi.js";

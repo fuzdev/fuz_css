@@ -1,0 +1,11 @@
+import{Dt as e,Et as t,V as n,W as r,ct as i,dt as a,lt as o,z as s}from"./D9lcR8Zk.js";import{t as c}from"./DjFknJdh.js";import{t as l}from"./CPMQ0iCr.js";var u=n(`<aside>fuz_css sets the root font size to <code>62.5%</code>, so <code>1rem</code> is 10px at the
+	browser's default 16px. Body text is <code>1.6rem</code>. It's a percentage, so it still follows
+	the reader's browser font size setting.</aside> <p>Every <code>rem</code> length on the page is measured against that root, including ones that come
+	from elsewhere: a third-party component sized for a 16px <code>rem</code> renders at 62.5% of what
+	its author intended. Size your own lengths with the <!>, and check any <code>rem</code>-based CSS
+	you bring in. A <code>@media</code> query is the exception, since its <code>rem</code> is the
+	browser's initial font size: the <code>sm:</code> breakpoint's <code>40rem</code> is 640px.</p> <p>Coming from Tailwind, whose spacing scale assumes a 16px <code>rem</code> (<code>p-4</code> is <code>1rem</code>, 16px): here 16px is <code>1.6rem</code>, and the spacing tokens carry the scale
+	(<code>p_xl</code> is 16px at the defaults). A pasted Tailwind <code>rem</code> length comes out
+	at 62.5% of its size.</p> <!>`,1);function d(n){var d=u(),f=a(o(d),2),p=a(i(f),5);l(p,{slug:`variables`,children:(e,n)=>{t();var i=r(`style variables`);s(e,i)},$$slots:{default:!0}}),t(11),e(f);var m=a(f,4);c(m,{lang:`css`,dangerous_raw_html:`<span class="token_comment">/* with fuz_css's root, 1rem is 10px */</span>
+<span class="token_selector">.card</span> <span class="token_punctuation">{</span> <span class="token_property">padding</span><span class="token_punctuation">:</span> <span class="token_number">1rem</span><span class="token_punctuation">;</span> <span class="token_punctuation">}</span>               <span class="token_comment">/* 10px, not 16px */</span>
+<span class="token_selector">.card</span> <span class="token_punctuation">{</span> <span class="token_property">padding</span><span class="token_punctuation">:</span> <span class="token_function">var</span><span class="token_punctuation">(</span>--space_xl<span class="token_punctuation">);</span> <span class="token_punctuation">}</span>    <span class="token_comment">/* 16px, on the spacing scale */</span>`}),s(n,d)}export{d as t};

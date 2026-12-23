@@ -1,0 +1,1 @@
+import{at as e}from"./D9lcR8Zk.js";import{u as t}from"./C_K4cL2t.js";import{t as n}from"./Cqozn7y-.js";var r=r=>{let i=t.get();e(()=>{n(),i().theme,r()})};export{r as t};

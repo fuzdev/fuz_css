@@ -1,0 +1,1 @@
+export{t as component}from"../chunks/CTKFJP-6.js";

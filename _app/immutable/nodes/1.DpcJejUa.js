@@ -1,0 +1,1 @@
+import{F as e,St as t,V as n,dt as r,it as i,lt as a,ut as o,xt as s,z as c}from"../chunks/D9lcR8Zk.js";import{t as l}from"../chunks/N79betL_.js";import"../chunks/5kW6t1fr.js";var u=n(`<h1> </h1> <p> </p>`,1);function d(n,d){t(d,!0);var f=u(),p=a(f),m=o(p,!0),h=r(p,2),g=o(h,!0);i(()=>{e(m,l.status),e(g,l.error?.message)}),c(n,f),s()}export{d as component};

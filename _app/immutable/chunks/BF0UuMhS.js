@@ -1,0 +1,10 @@
+import{Dt as e,Et as t,St as n,V as r,ct as i,dt as a,it as o,lt as s,p as c,xt as l,z as u}from"./D9lcR8Zk.js";import{a as d}from"./N79betL_.js";import"./BVLt7ix4.js";import{t as f}from"./BwrFu391.js";var p=r(`fuz_css is in early alpha with breaking changes ahead. Your input and feedback is appreciated in
+	the <a href="https://github.com/fuzdev/fuz_css/issues">issues</a> for bugs and <a href="https://github.com/fuzdev/fuz_css/discussions">discussions</a> for everything else.`,1),m=r(`<p>fuz_css is a semantic-first CSS framework and design system. Semantic HTML looks finished with
+	zero classes: headings, links, buttons, forms, tables, and callouts come styled, and block
+	elements space themselves.</p> <p><a>Themes</a> are a handful of knobs, not a stylesheet. Hues,
+	lightness curves, and scales re-derive every color and size in plain CSS, which also keeps text
+	readable on whatever ground a theme picks. Try the <a>theme editor</a>, and <a>check your own themes</a> for contrast and
+	color gamut with the same functions the shipped ones are tested with.</p> <p>The <a>Vite plugin</a> generates one stylesheet with the theme
+	variables, base styles, and <a>utility classes</a> your code uses,
+	for Svelte, React, Preact, Solid, and plain HTML. Without a build step, link the package's two
+	plain stylesheets. For companion Svelte components see <a href="https://ui.fuz.dev/">fuz_ui</a>.</p> <p>More at the <a>docs</a> and <a href="https://github.com/fuzdev/fuz_css">repo</a>.</p> <!>`,1);function h(r,h){n(h,!0);var g=m(),_=a(s(g),2),v=i(_),y=a(v,2),b=a(y,2);t(),e(_);var x=a(_,2),S=a(i(x)),C=a(S,2);t(3),e(x);var w=a(x,2),T=a(i(w));t(3),e(w);var E=a(w,2);f(E,{children:(e,n)=>{t();var r=p();t(4),u(e,r)},$$slots:{default:!0}}),o((e,t,n,r,i,a)=>{c(v,`href`,e),c(y,`href`,`${t??``}#Theme-editor`),c(b,`href`,`${n??``}#Checking-a-theme`),c(S,`href`,r),c(C,`href`,i),c(T,`href`,a)},[()=>d(`/docs/themes`),()=>d(`/docs/themes`),()=>d(`/docs/themes`),()=>d(`/docs/setup`),()=>d(`/docs/classes`),()=>d(`/docs`)]),u(r,g),l()}export{h as t};
