@@ -445,7 +445,8 @@ describe('modify_selector_group', () => {
 			[':hover.b\\ c.card', ':hover.b\\ c.X', ['state_conflict']],
 			[':hover:lang("(").card', ':hover:lang("(").X', ['state_conflict']],
 			[':hover[title=x i].card', ':hover[title=x i].X', ['state_conflict']],
-			[':is(.a, .b):hover.card', ':is(.a, .b):hover.X', ['state_conflict']]
+			[':is(.a, .b):hover.card', ':is(.a, .b):hover.X', ['state_conflict']],
+			['.box:hover :is(.a, .b).card', '.box:hover :is(.a, .b).X:hover', []]
 		];
 		test.each(cases)('reads the state on the compound of the class alone: %s', (...args) => {
 			const [selector, expected, reasons] = args;
