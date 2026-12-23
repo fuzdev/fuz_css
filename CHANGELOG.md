@@ -1,5 +1,39 @@
 # @fuzdev/fuz_css
 
+## 0.89.0
+
+### Minor Changes
+
+- Update dependencies (BREAKING CHANGES) ([77e33a2](https://github.com/fuzdev/fuz_css/commit/77e33a2))
+  
+  Breaking dependency changes:
+  - @fuzdev/fuz_util: 0.87.0 → 0.89.0 (minor)
+- feat: selected text is easier to read in dark, and `gate_theme` measures it, so a build can print warnings it didn't: ([f909eea](https://github.com/fuzdev/fuz_css/commit/f909eea))
+  
+  - The dark default of `--selection_color` is the accent's stop 40 at 50% opacity, where it was stop 80 at 40%, so the highlight is a deeper tint and light text stands out on it. The light default is unchanged. To choose your own, set `selection_color` in the theme with a `dark` value.
+  - Body text is held to 4.5:1 on `selection_color`, the default or the theme's own, as `text_80 on selection_color` (`text_color on selection_color` when the theme sets that role), with a translucent color measured over `shade_00`. The threshold is `GATE_TEXT_SELECTION`. Links and muted text aren't measured on it. A color in a form the gates can't read, such as `color-mix()`, is a `theme_gate_unchecked` warning.
+- feat: `gate_theme` measures more of what the default styles paint, so a build can print warnings it didn't: ([a73b456](https://github.com/fuzdev/fuz_css/commit/a73b456))
+  
+  - The neutral button's label, `text_70`, is held to 4.5:1 on its rest, hover, and active fills, as `text_70 on button fill`, `text_70 on active button fill`, `text_70 hovered on hover button fill`, and `text_70 hovered on active button fill`.
+  - A `panel_fill` that a theme or the configured `variables` set is a ground for body text (7:1), muted text (4.5:1, or 7:1 at high contrast), and the stop 60 of every letter and intent (4.5:1, or 6:1 at high contrast), such as `text_80 on panel_fill`. An `input_fill` is one for body text, as `text_80 on input_fill`. A translucent fill is measured over `shade_00`. A white card needs a `dark` value, since a `base` alone holds in dark too, under light text. A fill in a form the gates can't read, such as `color-mix()`, is a `theme_gate_unchecked` warning.
+  - `transparent` reads as a color. A role that a gate measures over its ground, like `border_color: transparent`, fails at 1:1 where it was `unchecked`, and `theme_waivers` accepts the failure, which it couldn't as `unchecked`.
+- fix: a `gate_theme` report's `passed`, `failures`, and `unchecked` agree about what was measured, so a build can print warnings it didn't: ([2624c1d](https://github.com/fuzdev/fuz_css/commit/2624c1d))
+  
+  - A knob or color that leaves no finite number to measure, such as `palette_lightness_curve: 0` or `chroma_scale: 1e400`, is one `unchecked` input under the variable the theme sets, so the report isn't `complete`. It was a list of failures measured as `NaN`. The build warning moves from `theme_gate_failed` to `theme_gate_unchecked`, which `theme_waivers` can't accept, so remove a waiver that named one.
+  - A single-scheme theme reports its own scheme alone, so `entries` no longer repeats each measurement for the other. When a `dark` value the theme sets makes the two schemes measure differently, the report covers both, and `failures` lists the other scheme's too: `passed` was `false` there with `failures` empty and no warning. To render one appearance, move a dark theme's value to `base`, or drop it from a light one.
+  - A role that references a variable holding no color, like `text_color: var(--hue_a)`, is `unchecked` under the role whether or not the theme sets `hue_a`.
+- break: the superseded theme names are removed, and `render_theme_style` reads a stance mirror only from a resolved theme, which fuz_ui 0.245.0 and later are ready for: ([ed9e26e](https://github.com/fuzdev/fuz_css/commit/ed9e26e))
+  
+  - `color_schemes` in `theme.ts` - use `color_scheme_preferences`, the same array
+  - `DEFAULT_THEME` in `themes.ts` - use `default_themes[0]`, or `base_theme` from `themes/base.ts` for the theme of the shipped defaults
+  - `contrast_modifiers` and its type `ContrastModifiers` in `themes.ts` - use `high_contrast_theme` from `themes/high_contrast.ts`, in place of `contrast_modifiers.high`
+  - `RenderThemeStyleOptions` in `theme.ts` - use `RenderStyleVariablesOptions`, which both render functions take
+  - the `scheme_mirror` option of `render_theme_style`, now ignored, so a single-scheme theme passed with one renders without its mirror - pass the resolved theme first: `render_theme_style(resolved)`, or `render_theme_style({...resolved, theme: composed})` for a theme composed after resolving, where it was `render_theme_style(theme, resolved)`
+
+### Patch Changes
+
+- fix: a theme's durations no longer re-enable motion inside a `.dark` or `.light` section when the user prefers reduced motion. A duration your own CSS sets on a section, or on an element around one, is cleared there too, as on the root: set it on the element that animates ([d2479df](https://github.com/fuzdev/fuz_css/commit/d2479df))
+
 ## 0.88.0
 
 ### Minor Changes
