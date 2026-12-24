@@ -154,7 +154,8 @@ import 'virtual:fuz.css';`}
 		<TomeSectionHeader text="TypeScript" />
 		<p>
 			Declare the virtual module once, in a dedicated declaration file like
-			<code>src/fuz_css.d.ts</code> (not a SvelteKit <code>app.d.ts</code>, which is a module):
+			<code>src/fuz_css.d.ts</code> (not the <code>app.d.ts</code> SvelteKit creates, which its
+			<code>export {'{}'}</code> makes a module):
 		</p>
 		<Code
 			lang="ts"
