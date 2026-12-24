@@ -39,23 +39,21 @@ CI runs more than a local `gro check` does:
 Modules are in ./src/lib/. The owning module's TSDoc holds the detail behind
 each decision here: read it before changing one.
 
-| Working on | Read |
-| --- | --- |
-| an element's default styles, `.unstyled`, ARIA states | `style.css`, from its header |
-| a default variable | `variables.ts`, with the variants and value tables in `variable_data.ts`; then run `gro gen` |
-| how the colors derive | `ramps.ts`: most formulas exist twice, as CSS and as a numeric twin, so change both |
-| what a theme can set, or an element | `knobs.ts` for a theme, `style_hooks.ts` for an element |
-| the `Theme` schema, or rendering a theme | `variable.ts`, `theme.ts`, and `theme_stance.ts` for a single-scheme theme |
-| untrusted text that ends up in a stylesheet | `css_containment.ts` |
-| checking a theme | `theme_lint.ts`, `theme_gates.ts`, and `theme_compile.ts`, which runs both; `theme_bake.ts` for what a build reports |
-| what counts as a use in source, `@fuz-*` hints | `css_class_extractor.ts`, and `css_variable_utils.ts` for `var()` references |
-| what a class name renders | `css_class_definitions.ts` (token classes), `css_class_composites.ts`, `css_class_keywords.ts`, `css_literal.ts`, `modifiers.ts` |
-| which class wins | `generate_classes_css` in `css_class_generation.ts` |
-| what ships in the bundle | `resolve_css` in `css_bundled_resolution.ts`, which `generate_css.ts` calls; `style_rule_parser.ts` for base rules and `variable_graph.ts` for variables |
-| the Vite plugin | `vite_plugin_fuz_css.ts` for dev, `vite_plugin_fuz_css_build.ts` for a build, `css_generator.ts` for the core under both |
-| a plugin option | `css_plugin_options.ts` |
-| a diagnostic | `DiagnosticCode` in `diagnostics.ts` |
-| how a feature is used | its page in ./src/routes/docs/, listed in [tomes.ts](src/routes/docs/tomes.ts) |
+- **An element's default styles, `.unstyled`, ARIA states**: `style.css`, from its header
+- **A default variable**: `variables.ts`, with the variants and value tables in `variable_data.ts`; then run `gro gen`
+- **How the colors derive**: `ramps.ts`: most formulas exist twice, as CSS and as a numeric twin, so change both
+- **What a theme can set, or an element**: `knobs.ts` for a theme, `style_hooks.ts` for an element
+- **The `Theme` schema, or rendering a theme**: `variable.ts`, `theme.ts`, and `theme_stance.ts` for a single-scheme theme
+- **Untrusted text that ends up in a stylesheet**: `css_containment.ts`
+- **Checking a theme**: `theme_lint.ts`, `theme_gates.ts`, and `theme_compile.ts`, which runs both; `theme_bake.ts` for what a build reports
+- **What counts as a use in source, `@fuz-*` hints**: `css_class_extractor.ts`, and `css_variable_utils.ts` for `var()` references
+- **What a class name renders**: `css_class_definitions.ts` (token classes), `css_class_composites.ts`, `css_class_keywords.ts`, `css_literal.ts`, `modifiers.ts`
+- **Which class wins**: `generate_classes_css` in `css_class_generation.ts`
+- **What ships in the bundle**: `resolve_css` in `css_bundled_resolution.ts`, which `generate_css.ts` calls; `style_rule_parser.ts` for base rules and `variable_graph.ts` for variables
+- **The Vite plugin**: `vite_plugin_fuz_css.ts` for dev, `vite_plugin_fuz_css_build.ts` for a build, `css_generator.ts` for the core under both
+- **A plugin option**: `css_plugin_options.ts`
+- **A diagnostic**: `DiagnosticCode` in `diagnostics.ts`
+- **How a feature is used**: its page in ./src/routes/docs/, listed in [tomes.ts](src/routes/docs/tomes.ts)
 
 For UI components (themes, color scheme controls), see
 [`fuz_ui`](../fuz_ui/CLAUDE.md).
