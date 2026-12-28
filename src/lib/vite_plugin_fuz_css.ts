@@ -19,9 +19,9 @@
  * replaces. Each build environment's CSS comes from the modules in its own graph,
  * so a client build doesn't carry a class that only server code uses.
  *
- * A build runs the generated CSS through PostCSS or Lightning CSS, as configured,
- * but skips two things that dev applies to it: other plugins' `transform` hooks,
- * and Vite's rewriting of `url()`, which adds `base` to a public file's URL.
+ * A build processes the generated CSS as Vite does any stylesheet: PostCSS or
+ * Lightning CSS, as configured, and the rewriting of `url()`. It skips the
+ * `transform` hooks of other plugins, which dev applies.
  *
  * @module
  */
@@ -114,32 +114,13 @@ const to_evaluated_report = (hash: string): string =>
 const OPTIMIZED_DEPS_DIR = 'deps';
 
 /**
- * A sourcemap source that is a bundler's name for something with no file, like
- * `browser-external:fs`. Vite 8 writes it as a path relative to the chunk, by way of the
- * working directory (`../../../browser-external:fs`, `../../../../other/browser-external:fs`).
- * A URL isn't one, since it can name a source the package didn't publish
- * (`webpack://pkg/src/a.ts`).
- */
-const PSEUDO_SOURCE_MATCHER = /^(?![^/\\]*:\/\/)(?:.*\/)?(?:\0|[^/\\]*:)/;
-
-interface SourcemapSource {
-	/** The source's normalized absolute path, which is no real path for a URL or a pseudo-source. */
-	id: string;
-	/** Whether it matches `PSEUDO_SOURCE_MATCHER`. */
-	pseudo: boolean;
-}
-
-/**
- * The files a sourcemap was generated from, or `null` when the text isn't JSON with a
- * `sources` array.
+ * The files a sourcemap was generated from, as normalized absolute paths, or `null` when
+ * the text isn't JSON with a `sources` array.
  *
  * @param map_text - the sourcemap's JSON text
  * @param map_dir - the directory holding the sourcemap, which relative sources resolve against
  */
-const parse_sourcemap_sources = (
-	map_text: string,
-	map_dir: string
-): Array<SourcemapSource> | null => {
+const parse_sourcemap_sources = (map_text: string, map_dir: string): Array<string> | null => {
 	let map: { sources?: unknown; sourceRoot?: unknown } | null;
 	try {
 		map = JSON.parse(map_text);
@@ -148,14 +129,10 @@ const parse_sourcemap_sources = (
 	}
 	if (!Array.isArray(map?.sources)) return null;
 	const source_root = typeof map.sourceRoot === 'string' ? map.sourceRoot : '';
-	const sources: Array<SourcemapSource> = [];
+	const sources: Array<string> = [];
 	for (const source of map.sources) {
 		if (typeof source !== 'string') continue;
-		const absolute = isAbsolute(source);
-		sources.push({
-			id: normalizePath(absolute ? source : join(map_dir, source_root, source)),
-			pseudo: !absolute && PSEUDO_SOURCE_MATCHER.test(source)
-		});
+		sources.push(normalizePath(isAbsolute(source) ? source : join(map_dir, source_root, source)));
 	}
 	return sources;
 };
@@ -539,57 +516,31 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 	 *
 	 * The chunk's own code holds less than those files. Its `//` hints are gone, and a
 	 * Svelte component arrives compiled, with its static `class` attributes inside
-	 * template strings that the extractor doesn't read. So the chunk is extracted, along
-	 * with whatever sources were read, only when its sources aren't all accounted for:
-	 *
-	 * - its sourcemap can't be read
-	 * - a source that `filter_file` accepts can't be read
-	 * - its sourcemap lists no sources, or a source that `filter_file` rejects can't be
-	 *   read, apart from a bundler's placeholder like `browser-external:fs`. This counts
-	 *   only when `filter_file` accepts `entry`, or there is none.
-	 *
-	 * Before Vite 8, the pre-bundler follows a package's own sourcemaps, which can name
-	 * sources the package didn't publish. A build extracts the files the package ships, so
-	 * `entry` is checked in their place. The chunk can still add classes that a build leaves
-	 * out, since it can also bundle files that `filter_file` rejects.
-	 *
-	 * The sourcemap's `sourcesContent` isn't used for a missing file, because it can
-	 * hold unpublished source, which a build never extracts.
+	 * template strings that the extractor doesn't read. So the chunk is extracted only when
+	 * its sourcemap can't be read, or names a file that `filter_file` accepts but that can't
+	 * be read, along with whatever sources were read. When `filter_file` rejects every
+	 * source, neither they nor the chunk are extracted.
 	 *
 	 * @param id - the chunk's normalized absolute path
-	 * @param entry - the dependency's file that the chunk was bundled from, or `undefined`
-	 * for a chunk that isn't an entry, such as one that dependencies share or load lazily
 	 */
-	const ingest_optimized_dep = async (
-		id: string,
-		code: string,
-		entry: string | undefined
-	): Promise<void> => {
+	const ingest_optimized_dep = async (id: string, code: string): Promise<void> => {
 		const map = await deps.read_text({ path: id + '.map' });
 		const sources = map.ok ? parse_sourcemap_sources(map.value, dirname(id)) : null;
-		const chunk_accepted = filter_file(id, vite_root);
-		const entry_accepted =
-			chunk_accepted && (entry === undefined || filter_file(normalizePath(entry), vite_root));
 		// whether the sources fall short of the chunk - unknown, or not all readable
-		let sources_incomplete = sources === null || (sources.length === 0 && entry_accepted);
+		let sources_incomplete = sources === null;
 		if (sources !== null) {
-			await each_concurrent(sources, PRESCAN_CONCURRENCY, async (source) => {
+			const source_ids = sources.filter((source) => filter_file(source, vite_root));
+			await each_concurrent(source_ids, PRESCAN_CONCURRENCY, async (source_id) => {
 				// isolated per file, like the pre-scan: a throw here would otherwise
 				// fail the dependency's transform
 				try {
-					if (filter_file(source.id, vite_root)) {
-						if (!(await ingest_file_from_disk(source.id))) sources_incomplete = true;
-					} else if (entry_accepted && !sources_incomplete && !source.pseudo) {
-						// read only to learn whether it can be
-						const r = await deps.read_text({ path: source.id });
-						if (!r.ok) sources_incomplete = true;
-					}
+					if (!(await ingest_file_from_disk(source_id))) sources_incomplete = true;
 				} catch (error) {
-					log_error(`[fuz_css] failed to extract ${source.id}: ${error}`);
+					log_error(`[fuz_css] failed to extract ${source_id}: ${error}`);
 				}
 			});
 		}
-		if (sources_incomplete && chunk_accepted) await ingest(id, code);
+		if (sources_incomplete && filter_file(id, vite_root)) await ingest(id, code);
 	};
 
 	/**
@@ -819,15 +770,7 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 			// file's other ingests don't (`/node_modules/pkg/index.js?v=<hash>`)
 			const file_id = to_extraction_id(id);
 			if (optimized_deps_prefix !== null && file_id.startsWith(optimized_deps_prefix)) {
-				// each environment's optimizer has metadata of its own
-				const optimized =
-					this.environment.mode === 'dev'
-						? this.environment.depsOptimizer?.metadata.optimized
-						: undefined;
-				const entry = Object.values(optimized ?? {}).find(
-					(dep) => normalizePath(dep.file) === file_id
-				)?.src;
-				await ingest_optimized_dep(file_id, code, entry);
+				await ingest_optimized_dep(file_id, code);
 				return null;
 			}
 			// Skip non-matching files, and the generated CSS itself - its

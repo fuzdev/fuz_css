@@ -5,12 +5,15 @@
  *
  * `renderChunk` renders the CSS, runs it through Vite's CSS pipeline, and restates
  * the virtual module's text with the result before Vite builds the stylesheet
- * from it. So the generated CSS is minified like the rest, counts toward the
- * stylesheet's content hash, and sits where import order put the module.
+ * from it. So the generated CSS is minified like the rest, its `url()`s are
+ * rewritten and their assets emitted, it counts toward the stylesheet's content
+ * hash, and it sits where import order put the module.
  *
- * Restating calls the `transform` of Vite's `vite:css-post` plugin, a reach into
- * Vite's internals. When that fails, the build warns once and `generateBundle`
- * splices the CSS in at the placeholder instead, unprocessed.
+ * Processing and restating call the `transform` hooks of Vite's `vite:css` and
+ * `vite:css-post` plugins, a reach into Vite's internals. The build warns when one
+ * fails. Without the first, the CSS is processed but its `url()`s aren't rewritten.
+ * Without the second, `generateBundle` splices the CSS in at the placeholder,
+ * unprocessed.
  *
  * @internal
  *
@@ -23,13 +26,20 @@ import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 import { FUZ_CSS_PLACEHOLDER, splice_css_into_asset } from './css_placeholder_splice.ts';
 
 /**
+ * Name of the Vite core plugin that processes each CSS module: PostCSS or
+ * Lightning CSS, and the rewriting of `url()`. The public `preprocessCSS` does
+ * all of it but the rewriting.
+ */
+const VITE_CSS_PLUGIN_NAME = 'vite:css';
+
+/**
  * Name of the Vite core plugin that holds each CSS module's build-time text
  * and emits the stylesheets. Its `transform` is how a CSS module's text is
  * set, which the generated CSS is restated through.
  */
 const VITE_CSS_POST_PLUGIN_NAME = 'vite:css-post';
 
-/** The part of `vite:css-post`'s `transform` handler the restatement calls. */
+/** The part of a Vite CSS plugin's `transform` handler that the restatement calls. */
 type CssModuleTransform = (this: Rollup.PluginContext, css: string, id: string) => unknown;
 
 /** One build's generated CSS, rendered once and shared by the hooks that need it. */
@@ -76,6 +86,20 @@ export interface FuzCssBuildPasses {
 	plugin: Plugin;
 }
 
+/**
+ * Names the generated CSS in an error of Vite's CSS pipeline, which points at the virtual
+ * module, and carries its position so the bundler prints it.
+ */
+const to_rejected_css_error = (error: unknown): Error => {
+	const wrapped: Error & { loc?: unknown } = new Error(
+		`[fuz_css] Vite's CSS pipeline rejected the generated CSS: ${to_error_message(error)}`,
+		{ cause: error }
+	);
+	const loc = (error as { loc?: unknown } | null | undefined)?.loc;
+	if (loc !== undefined) wrapped.loc = loc;
+	return wrapped;
+};
+
 export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBuildPasses => {
 	const { virtual_id, loaded_virtual_ids, render, log_warn, log_error } = options;
 
@@ -86,8 +110,8 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 	 * once. A watch rebuild renders again, since its transforms may have changed the
 	 * classes.
 	 *
-	 * Rollup runs one build phase for all of a build's outputs, so they share a
-	 * render. Rolldown (Vite 8+) reruns `buildStart` and the transforms for each.
+	 * The bundler reruns `buildStart` and the transforms for each of a build's outputs, so
+	 * each output renders its own.
 	 *
 	 * Keyed by environment because one plugin instance can serve several whose
 	 * builds overlap.
@@ -99,6 +123,11 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 	 * it would repeat for every output and every watch rebuild.
 	 */
 	let warned_fallback = false;
+	/**
+	 * The reason last logged for leaving the CSS's URLs as written, or null once they're
+	 * rewritten. Every output repeats a reason, but a watch rebuild can bring a new one.
+	 */
+	let warned_urls_reason: string | null = null;
 
 	/**
 	 * The build's generated CSS for the environment building in `context`, rendered
@@ -127,6 +156,68 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 		);
 	};
 
+	/** Warns that the generated CSS's URLs aren't rewritten, unless the last warning gave the same reason. */
+	const warn_urls = (reason: string): void => {
+		if (warned_urls_reason === reason) return;
+		warned_urls_reason = reason;
+		log_warn(
+			`[fuz_css] could not rewrite the URLs in virtual:fuz.css (${reason}). The generated CSS is` +
+				` complete, but every url() in it ships as written, without \`base\` or an asset's hashed` +
+				` name.`
+		);
+	};
+
+	/** The `transform` handler of one of Vite's CSS plugins, or `null`, after calling `warn`, when there is none to call. */
+	const find_css_transform = (
+		context: Rollup.PluginContext,
+		plugin_name: string,
+		warn: (reason: string) => void
+	): CssModuleTransform | null => {
+		let handler: unknown;
+		try {
+			const plugin = context.environment.plugins.find((p) => p.name === plugin_name);
+			handler = (plugin?.transform as { handler?: unknown } | undefined)?.handler;
+		} catch (error) {
+			warn(`finding its transform threw: ${to_error_message(error)}`);
+			return null;
+		}
+		if (typeof handler !== 'function') {
+			warn(`no callable ${plugin_name} transform`);
+			return null;
+		}
+		return handler as CssModuleTransform;
+	};
+
+	/**
+	 * Processes the generated CSS as Vite does a stylesheet, or without the rewriting of
+	 * `url()`, and with a warning, when Vite's own plugin can't.
+	 *
+	 * @throws Error when Vite's CSS pipeline rejects the generated CSS, as a PostCSS plugin of the project's can
+	 */
+	const process_css = async (context: Rollup.PluginContext, css: string): Promise<string> => {
+		const transform = find_css_transform(context, VITE_CSS_PLUGIN_NAME, warn_urls);
+		let failure: string | null = null;
+		if (transform) {
+			try {
+				const { code } = (await transform.call(context, css, virtual_id)) as { code: string };
+				warned_urls_reason = null;
+				return code;
+			} catch (error) {
+				failure = `processing it threw: ${to_error_message(error)}`;
+			}
+		}
+		// The public API runs the same pipeline without the plugin and leaves each `url()`
+		// alone. So what it accepts failed over a URL, or in the internal call.
+		let code: string;
+		try {
+			({ code } = await preprocessCSS(css, virtual_id, context.environment.config));
+		} catch (error) {
+			throw to_rejected_css_error(error);
+		}
+		if (failure) warn_urls(failure);
+		return code;
+	};
+
 	/**
 	 * Restates the virtual module's build-time text with the generated CSS,
 	 * processed by Vite's CSS pipeline.
@@ -141,43 +232,14 @@ export const create_build_passes = (options: FuzCssBuildPassesOptions): FuzCssBu
 	 * @throws Error when Vite's CSS pipeline rejects the generated CSS, as a PostCSS plugin of the project's can
 	 */
 	const restate_css = async (context: Rollup.PluginContext, css: string): Promise<boolean> => {
-		let handler: unknown;
+		// The `renderChunk` context stands in for the transform one that both handlers
+		// are typed against. It has the hooks' environment and can emit assets, and
+		// anything else a handler comes to need from the real one throws into a catch.
+		const processed = await process_css(context, css);
+		const set_css = find_css_transform(context, VITE_CSS_POST_PLUGIN_NAME, warn_fallback);
+		if (!set_css) return false;
 		try {
-			const hook = context.environment.plugins.find((p) => p.name === VITE_CSS_POST_PLUGIN_NAME)
-				?.transform as unknown;
-			// a hook is either the handler or an object holding it
-			handler =
-				typeof hook === 'object' && hook !== null ? (hook as { handler?: unknown }).handler : hook;
-		} catch (error) {
-			warn_fallback(`finding its transform threw: ${to_error_message(error)}`);
-			return false;
-		}
-		if (typeof handler !== 'function') {
-			warn_fallback(`no callable ${VITE_CSS_POST_PLUGIN_NAME} transform`);
-			return false;
-		}
-		let processed: Awaited<ReturnType<typeof preprocessCSS>>;
-		try {
-			processed = await preprocessCSS(css, virtual_id, context.environment.config);
-		} catch (error) {
-			// name the generated CSS, since the error points at the virtual module,
-			// and carry its position so the bundler prints it
-			const wrapped: Error & { loc?: unknown; frame?: unknown } = new Error(
-				`[fuz_css] Vite's CSS pipeline rejected the generated CSS: ${to_error_message(error)}`,
-				{ cause: error }
-			);
-			if (typeof error === 'object' && error !== null) {
-				const { loc, frame } = error as { loc?: unknown; frame?: unknown };
-				if (loc !== undefined) wrapped.loc = loc;
-				if (frame !== undefined) wrapped.frame = frame;
-			}
-			throw wrapped;
-		}
-		try {
-			// The handler's build path never touches its context; the render
-			// context stands in for the transform one it's typed against, and
-			// anything it comes to need from the real one throws into the catch.
-			await (handler as CssModuleTransform).call(context, processed.code, virtual_id);
+			await set_css.call(context, processed, virtual_id);
 			return true;
 		} catch (error) {
 			warn_fallback(`restating it threw: ${to_error_message(error)}`);

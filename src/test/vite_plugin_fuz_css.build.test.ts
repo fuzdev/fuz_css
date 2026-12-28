@@ -42,6 +42,7 @@ import {
 
 const entry_path = join(fixture_root, 'src/main.ts');
 const variant_path = join(fixture_root, 'src/variant.ts');
+const app_css_path = join(fixture_root, 'src/app.css');
 
 const cache_dir = use_suite_cache_dir(fixture_root, '.fuz/build_test');
 
@@ -54,17 +55,23 @@ interface FixtureOptions {
 	plugins?: Array<Plugin>;
 	build?: InlineConfig['build'];
 	css?: InlineConfig['css'];
+	base?: string;
+	/** @default false */
+	publicDir?: InlineConfig['publicDir'];
 }
 
 interface FixtureBuild extends FixtureLogs {
 	css: Array<Rollup.OutputAsset & { source: string }>;
 	chunks: Array<Rollup.OutputChunk>;
+	/** The filenames of the emitted files that are neither a stylesheet nor a chunk. */
+	assets: Array<string>;
 }
 
 const create_fixture_config = (options: FixtureOptions, logs: FixtureLogs): InlineConfig => ({
 	root: fixture_root,
 	configFile: false,
-	publicDir: false,
+	base: options.base,
+	publicDir: options.publicDir ?? false,
 	customLogger: create_capturing_logger(logs),
 	plugins: [
 		vite_plugin_fuz_css({
@@ -94,7 +101,10 @@ const to_fixture_build = (
 			(f): f is Rollup.OutputAsset & { source: string } =>
 				f.type === 'asset' && f.fileName.endsWith('.css') && typeof f.source === 'string'
 		),
-		chunks: files.filter((f) => f.type === 'chunk')
+		chunks: files.filter((f) => f.type === 'chunk'),
+		assets: files.flatMap((f) =>
+			f.type === 'asset' && !f.fileName.endsWith('.css') ? [f.fileName] : []
+		)
 	};
 };
 
@@ -205,51 +215,47 @@ const postcss_drop_placeholder = create_postcss_config('test-drop-placeholder', 
 
 type CssModuleHandler = (this: unknown, css: string, id: string) => unknown;
 
-// the restatement is the virtual module's second transform, with the generated
+// the restatement is the virtual module's second pass through each transform, with the generated
 // CSS where the first one had the placeholder
 const is_restatement = (css: string, id: string): boolean =>
 	id === '/__fuz.css' && !css.includes(FUZ_CSS_PLACEHOLDER);
 
+/** The Vite plugins the placeholder is restated through: the first processes the CSS, the second keeps it. */
+type CssPluginName = 'vite:css' | 'vite:css-post';
+
 /**
- * Interferes with `vite:css-post`, the Vite plugin the placeholder is
- * restated through, to stand in for a Vite version whose internals differ:
+ * Interferes with one of the Vite plugins the placeholder is restated through, to
+ * stand in for a Vite version whose internals differ:
  *
  * - `'throw'` - its transform throws for the restated placeholder
  * - `'ignore'` - its transform accepts the restated placeholder and drops it
  * - `'rename'` - the plugin is there under another name, so it isn't found
- * - `'function'` - its transform hook is a bare function, not `{handler}`
  */
-const create_css_post_interference = (
-	mode: 'throw' | 'ignore' | 'rename' | 'function'
+const create_css_interference = (
+	plugin_name: CssPluginName,
+	mode: 'throw' | 'ignore' | 'rename'
 ): Plugin => ({
-	name: 'test-css-post-interference',
+	name: 'test-css-interference',
 	configResolved(config) {
-		const css_post = config.plugins.find((p) => p.name === 'vite:css-post') as
-			{ name: string; transform: { handler: CssModuleHandler } | CssModuleHandler } | undefined;
-		assert(css_post, 'vite:css-post exists');
-		assert(typeof css_post.transform === 'object', 'vite:css-post transform is an object hook');
-		const { handler } = css_post.transform;
+		const plugin = config.plugins.find((p) => p.name === plugin_name) as
+			{ name: string; transform: { handler: CssModuleHandler } } | undefined;
+		assert(plugin, `${plugin_name} exists`);
+		const { handler } = plugin.transform;
 		switch (mode) {
 			case 'throw':
-				css_post.transform.handler = function (css, id) {
+				plugin.transform.handler = function (css, id) {
 					if (is_restatement(css, id)) throw new Error('synthetic failure');
 					return handler.call(this, css, id);
 				};
 				break;
 			case 'ignore':
-				css_post.transform.handler = function (css, id) {
+				plugin.transform.handler = function (css, id) {
 					if (is_restatement(css, id)) return null;
 					return handler.call(this, css, id);
 				};
 				break;
 			case 'rename':
-				css_post.name = 'vite:css-post-renamed';
-				break;
-			case 'function':
-				// a bare function has no hook filter, so apply the one that matters
-				css_post.transform = function (css, id) {
-					return id.endsWith('.css') ? handler.call(this, css, id) : null;
-				};
+				plugin.name = `${plugin_name}-renamed`;
 				break;
 		}
 	}
@@ -570,7 +576,7 @@ describe('vite_plugin_fuz_css build through a CSS pipeline', () => {
 	test('without the restatement, a placeholder the pipeline removed falls back to appending', async () => {
 		const result = await build_with_classes(['p_md'], {
 			css: postcss_drop_placeholder,
-			plugins: [create_css_post_interference('rename')]
+			plugins: [create_css_interference('vite:css-post', 'rename')]
 		});
 		const css = assert_single_css(result);
 		assert.include(css.source, FUZ_CSS_BANNER);
@@ -611,6 +617,163 @@ describe('vite_plugin_fuz_css build through a CSS pipeline', () => {
 		const { loc } = plugin_error as Error & { loc?: { line?: unknown } };
 		assert.deepEqual(loc, (plugin_error.cause as Error & { loc?: unknown }).loc);
 		assert.isAbove(Number(loc?.line), 0, 'the position names a line');
+	});
+});
+
+describe('vite_plugin_fuz_css build urls', () => {
+	const URL_CSS = [
+		'a { background: url("/public.svg"); mask: url("/src/asset.svg#part"); }',
+		'p { background-image: image-set(url("/src/asset.svg") 1x, url("/public.svg") 2x); }',
+		'@media print { p { background: url("/missing.svg"), url("https://fuz.dev/logo.svg"); } }'
+	].join('\n');
+
+	/** Builds with `URL_CSS` as the generated base styles and again as the app's own stylesheet. */
+	const build_with_urls = (options: FixtureOptions = {}): Promise<FixtureBuild> =>
+		build_fixture({
+			base: '/app/',
+			publicDir: 'public',
+			...options,
+			plugin_options: {
+				base_css: () => URL_CSS,
+				variables: null,
+				additional_elements: 'all'
+			},
+			plugins: [
+				{
+					name: 'test-app-css',
+					load: (id) => (id === app_css_path ? `${APP_RULE} { top: 0; }\n${URL_CSS}` : undefined)
+				}
+			],
+			// minified, an `image-set()` is written twice
+			build: { assetsInlineLimit: 0, cssMinify: false, ...options.build }
+		});
+
+	/** The `url()`s of a stylesheet, before and after the start of the app's own part of it. */
+	const extract_urls = (source: string): { generated: Array<string>; app: Array<string> } => {
+		const app_start = source.indexOf(APP_RULE);
+		assert.isAbove(app_start, 0);
+		const extract = (css: string): Array<string> =>
+			Array.from(css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g), (match) => match[1]!);
+		return {
+			generated: extract(source.slice(0, app_start)),
+			app: extract(source.slice(app_start))
+		};
+	};
+
+	test('a public file gets the base, and a source file is emitted as an asset', async () => {
+		const result = await build_with_urls();
+		const [asset, ...others] = result.assets;
+		assert.deepEqual(others, []);
+		assert.match(asset!, /^assets\/asset-[\w-]+\.svg$/);
+		assert.deepEqual(extract_urls(assert_single_css(result).source).generated, [
+			'/app/public.svg',
+			`/app/${asset}#part`,
+			`/app/${asset}`,
+			'/app/public.svg',
+			'/missing.svg',
+			'https://fuz.dev/logo.svg'
+		]);
+		assert.deepEqual(result.errors, []);
+	});
+
+	const output: Array<Rollup.OutputOptions> = [{ format: 'es' }, { format: 'cjs' }];
+	const cases: Array<[label: string, options: FixtureOptions, stylesheets: number]> = [
+		['a code-split build', {}, 1],
+		['cssCodeSplit: false', { build: { cssCodeSplit: false } }, 1],
+		['a relative base', { base: './' }, 1],
+		['Lightning CSS', { css: { transformer: 'lightningcss' } }, 1],
+		['two outputs', { build: { rolldownOptions: { input: entry_path, output } } }, 2]
+	];
+	test.each(cases)(
+		"match those of the app's own stylesheet: %s",
+		async (_label, options, stylesheets) => {
+			const result = await build_with_urls(options);
+			assert.lengthOf(result.css, stylesheets);
+			assert.lengthOf(result.assets, stylesheets);
+			for (const { source } of result.css) {
+				const { generated, app } = extract_urls(source);
+				assert.isNotEmpty(app);
+				assert.deepEqual(generated, app);
+			}
+			assert.deepEqual(result.errors, []);
+		}
+	);
+});
+
+describe('vite_plugin_fuz_css build urls that Vite rejects', () => {
+	const REASON = 'processing it threw: ';
+	const build_with_url = (classes: Array<string>, options: FixtureOptions): Promise<FixtureBuild> =>
+		build_with_classes(classes, {
+			base: '/app/',
+			publicDir: 'public',
+			...options,
+			plugin_options: {
+				base_css: (css) =>
+					`${css}\nbody { background: url("/public.svg"); mask: url(HTTP://x.dev/a.svg); }`
+			}
+		});
+
+	test.each<[label: string, options: FixtureOptions, stylesheets: number]>([
+		['PostCSS', {}, 1],
+		['Lightning CSS', { css: { transformer: 'lightningcss' } }, 1],
+		[
+			'two outputs',
+			{
+				build: {
+					rolldownOptions: { input: entry_path, output: [{ format: 'es' }, { format: 'cjs' }] }
+				}
+			},
+			2
+		]
+	])(
+		'every url ships as written, in CSS that is processed and hashed: %s',
+		async (_label, options, stylesheets) => {
+			const a = await build_with_url(['p_md'], options);
+			const b = await build_with_url(['p_lg'], options);
+			assert.lengthOf(a.css, stylesheets);
+			for (const { source } of a.css) {
+				assert_generated_css(source, 'p_md');
+				assert.notInclude(source, FUZ_CSS_BANNER, 'the CSS is minified');
+				assert.match(source, /url\("?\/public\.svg"?\)/);
+				assert.match(source, /url\("?HTTP:\/\/x\.dev\/a\.svg"?\)/);
+			}
+			assert_no_placeholder(a);
+			assert.notStrictEqual(a.css[0]!.fileName, b.css[0]!.fileName);
+			assert.deepEqual(a.errors, []);
+			assert.lengthOf(a.warnings, 1);
+			assert.include(a.warnings[0], `could not rewrite the URLs in virtual:fuz.css (${REASON}`);
+			assert.include(a.warnings[0], 'x.dev/a.svg');
+		}
+	);
+
+	test('a watch rebuild warns again only for a different url', async () => {
+		let source = '';
+		const logs: FixtureLogs = { warnings: [], errors: [] };
+		const to_definition = (url: string) => ({ ruleset: `.x, .y { background: url(${url}); }` });
+		// one plugin instance over several builds, as in a watch
+		const plugin = vite_plugin_fuz_css({
+			filter_file: filter_fixture_file,
+			cache_dir,
+			class_definitions: {
+				bad_a: to_definition('HTTP://x.dev/a.svg'),
+				bad_b: to_definition('HTTP://x.dev/b.svg')
+			},
+			on_error: 'log',
+			on_warning: 'ignore'
+		});
+		const rebuild = async (class_name: string): Promise<number> => {
+			source = `// @fuz-classes ${class_name}\nexport const variant_class = '';`;
+			await build({
+				...create_fixture_config({}, logs),
+				plugins: [plugin, create_variant_plugin(() => source)]
+			});
+			return logs.warnings.length;
+		};
+		assert.strictEqual(await rebuild('bad_a'), 1);
+		assert.strictEqual(await rebuild('bad_a'), 1);
+		assert.strictEqual(await rebuild('bad_b'), 2);
+		assert.strictEqual(await rebuild('p_md'), 2);
+		assert.strictEqual(await rebuild('bad_b'), 3);
 	});
 });
 
@@ -655,9 +818,8 @@ describe('vite_plugin_fuz_css build render lifetime', () => {
 	});
 
 	test('one render per build pass of a multi-output build', async () => {
-		// Rollup runs the build phase once and generates every output from it,
-		// while Rolldown (Vite 8+) reruns `buildStart` and the transforms for each
-		// output - either way a pass's `renderChunk` and `generateBundle` share one render
+		// the bundler reruns `buildStart` and the transforms for each output, and
+		// a pass's `renderChunk` and `generateBundle` share one render
 		const counter = create_render_counter();
 		let build_passes = 0;
 		const result = await build_fixture({
@@ -969,12 +1131,14 @@ describe('vite_plugin_fuz_css build without the restatement', () => {
 	};
 
 	for (const [mode, reason] of [
-		['throw', 'synthetic failure'],
+		['throw', 'restating it threw: synthetic failure'],
 		['ignore', "didn't reach"],
-		['rename', 'no callable']
+		['rename', 'no callable vite:css-post transform']
 	] as const) {
 		test(`falls back to splicing and warns once (${mode})`, async () => {
-			const options: FixtureOptions = { plugins: [create_css_post_interference(mode)] };
+			const options: FixtureOptions = {
+				plugins: [create_css_interference('vite:css-post', mode)]
+			};
 			const a = await build_with_classes(['p_md'], options);
 			const b = await build_with_classes(['p_lg'], options);
 			const css_a = assert_single_css(a);
@@ -995,7 +1159,7 @@ describe('vite_plugin_fuz_css build without the restatement', () => {
 
 	test('warns once across the outputs of a build', async () => {
 		const result = await build_with_classes(['p_md'], {
-			plugins: [create_css_post_interference('throw')],
+			plugins: [create_css_interference('vite:css-post', 'throw')],
 			build: {
 				rolldownOptions: { input: entry_path, output: [{ format: 'es' }, { format: 'cjs' }] }
 			}
@@ -1005,16 +1169,24 @@ describe('vite_plugin_fuz_css build without the restatement', () => {
 		assert_no_placeholder(result);
 	});
 
-	test('restates through a transform hook that is a bare function', async () => {
-		const options: FixtureOptions = { plugins: [create_css_post_interference('function')] };
-		const a = await build_with_classes(['p_md'], options);
-		const b = await build_with_classes(['p_lg'], options);
-		const css_a = assert_single_css(a);
-		const css_b = assert_single_css(b);
-		assert_generated_css(css_a.source, 'p_md');
-		assert.notStrictEqual(css_a.fileName, css_b.fileName);
-		assert_no_placeholder(a);
-		assert.deepEqual(a.warnings, []);
-		assert.deepEqual(a.errors, []);
-	});
+	test.each([
+		['throw', 'processing it threw: synthetic failure'],
+		['ignore', 'processing it threw: '],
+		['rename', 'no callable vite:css transform']
+	] as const)(
+		"restates the CSS without rewriting its urls when Vite's processing can't be called (%s)",
+		async (mode, reason) => {
+			const options: FixtureOptions = { plugins: [create_css_interference('vite:css', mode)] };
+			const a = await build_with_classes(['p_md'], options);
+			const b = await build_with_classes(['p_lg'], options);
+			const css_a = assert_single_css(a);
+			assert_generated_css(css_a.source, 'p_md');
+			assert_no_placeholder(a);
+			assert.notInclude(css_a.source, FUZ_CSS_BANNER, 'the CSS is minified');
+			assert.notStrictEqual(css_a.fileName, assert_single_css(b).fileName);
+			assert.lengthOf(a.warnings, 1);
+			assert.include(a.warnings[0], `could not rewrite the URLs in virtual:fuz.css (${reason}`);
+			assert.deepEqual(a.errors, []);
+		}
+	);
 });

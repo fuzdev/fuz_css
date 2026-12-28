@@ -193,7 +193,7 @@ import 'virtual:fuz.css';`}
 	<TomeSection>
 		<TomeSectionHeader text="Plugin options" />
 		<p>
-			The plugin needs Vite 6 or later. It extracts classes from files as Vite processes them,
+			The plugin needs Vite 8 or later. It extracts classes from files as Vite processes them,
 			including from <code>node_modules</code> dependencies, and in dev it pre-scans your sources
 			and the root <code>index.html</code> at startup so the first CSS served covers them. List it
 			after any plugin that rewrites CSS in its <code>transform</code> hook.

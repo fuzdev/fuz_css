@@ -2,7 +2,6 @@ import { describe, test, assert } from 'vitest';
 import { createServer, normalizePath, type InlineConfig, type ViteDevServer } from 'vite';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 
 import {
@@ -560,7 +559,7 @@ describe('vite_plugin_fuz_css pre-bundled dependencies', { timeout: POLLING_TEST
 		'../../fake_lib/index.js',
 		'../../fake_lib/Widget.svelte',
 		'../../fake_lib/excluded.js',
-		'browser-external:fs'
+		'../../../browser-external:fs'
 	];
 	const to_sourcemap = (sources: Array<string>): string =>
 		JSON.stringify({ version: 3, sources, mappings: '' });
@@ -584,8 +583,6 @@ describe('vite_plugin_fuz_css pre-bundled dependencies', { timeout: POLLING_TEST
 	});
 
 	test('a chunk whose sourcemap names a file not on disk is extracted too', async () => {
-		// the shape of a package that ships compiled files with sourcemaps of
-		// its own, pointing at sources it didn't publish
 		await with_temp_root(
 			{ ...files, [chunk_path + '.map']: to_sourcemap([...sources, '../../fake_lib/src/a.js']) },
 			async (server) => {
@@ -599,37 +596,14 @@ describe('vite_plugin_fuz_css pre-bundled dependencies', { timeout: POLLING_TEST
 		);
 	});
 
-	// a package that ships `.js` files with sourcemaps to sources it didn't
-	// publish, in an extension the filter rejects
-	const unpublished_cases: Array<[label: string, sources: Array<string>]> = [
-		['names only a rejected file not on disk', ['../../fake_lib/src/index.mts']],
-		['names a rejected file not on disk by URL', ['webpack://fake_lib/src/index.mts']],
-		['names a source without a name', ['']],
-		['names no sources', []]
-	];
-	test.each(unpublished_cases)(
-		'a chunk whose sourcemap %s is extracted as its bundled code',
-		async (_label, map_sources) => {
-			await with_temp_root(
-				{ ...files, [chunk_path + '.map']: to_sourcemap(map_sources) },
-				async (server) => {
-					await server.transformRequest(`/${chunk_path}?v=1d2e7c62`);
-					assert(await serves_class(server, 'mb_xl3'));
-				},
-				options
-			);
-		}
-	);
-
-	test('a chunk whose sources are all rejected and accounted for is not extracted', async () => {
+	test('a chunk whose sources are all rejected is not extracted', async () => {
 		await with_temp_root(
 			{
 				...files,
 				[chunk_path + '.map']: to_sourcemap([
 					'../../fake_lib/excluded.js',
-					// a placeholder before Vite 8, then as Vite 8 writes it, from the root and from
-					// a working directory beside it
-					'browser-external:fs',
+					// Vite's name for a module with no file, from the root and from a working
+					// directory beside it
 					'../../../browser-external:node:fs/promises',
 					'../../../../other/browser-external:fs'
 				])
@@ -641,55 +615,6 @@ describe('vite_plugin_fuz_css pre-bundled dependencies', { timeout: POLLING_TEST
 			},
 			options
 		);
-	});
-
-	// The optimizer runs for real here, for its record of each dependency's entry. Before
-	// Vite 8 it writes these sourcemaps itself, from the ones the packages ship.
-	const entry_cases: Array<[label: string, map_sources: (name: string) => Array<string>]> = [
-		['names only an unpublished file', (name) => [`../../${name}/src/index.mts`]],
-		['names no sources', () => []]
-	];
-	describe.each(entry_cases)('a sourcemap that %s', (_label, map_sources) => {
-		test.each([
-			['client', 'deps'],
-			['ssr', 'deps_ssr']
-		])('counts only for an entry that filter_file accepts, in %s', async (name, deps_dir) => {
-			const include = ['js-lib', 'mjs-lib', 'excluded-lib'];
-			const to_package = (main: string): string =>
-				JSON.stringify({ version: '1.0.0', type: 'module', main });
-			await with_temp_root(
-				{
-					'package.json': '{}',
-					'node_modules/js-lib/package.json': to_package('index.js'),
-					'node_modules/js-lib/index.js': "export const a_class = 'mb_xl3';\n",
-					'node_modules/mjs-lib/package.json': to_package('index.mjs'),
-					'node_modules/mjs-lib/index.mjs': "export const b_class = 'pt_xl7';\n",
-					'node_modules/excluded-lib/package.json': to_package('index.js'),
-					'node_modules/excluded-lib/index.js': "export const c_class = 'pb_xl7';\n"
-				},
-				async (server, root) => {
-					const environment = server.environments[name]!;
-					const dir = `node_modules/.vite/${deps_dir}`;
-					for (const dep of include) {
-						// written after the server starts
-						await wait_for(() => existsSync(join(root, dir, `${dep}.js.map`)));
-						await writeFile(join(root, dir, `${dep}.js.map`), to_sourcemap(map_sources(dep)));
-						await environment.transformRequest(`/${dir}/${dep}.js`);
-					}
-					assert(await serves_class(server, 'mb_xl3'), 'a build extracts the shipped file');
-					assert(!(await serves_class(server, 'pt_xl7')), 'rejected by extension');
-					assert(!(await serves_class(server, 'pb_xl7')), 'rejected by path');
-				},
-				{
-					filter_file: (path) => path.endsWith('.js') && !path.includes('/excluded-lib/'),
-					prescan: false
-				},
-				{
-					optimizeDeps: { include },
-					environments: { ssr: { optimizeDeps: { noDiscovery: true, include } } }
-				}
-			);
-		});
 	});
 
 	test('a chunk with no sourcemap is extracted as its bundled code', async () => {
@@ -772,6 +697,36 @@ describe('vite_plugin_fuz_css serve plugins', () => {
 		} finally {
 			await server.close();
 		}
+	});
+});
+
+describe('vite_plugin_fuz_css in a bundling dev server', { timeout: POLLING_TEST_TIMEOUT }, () => {
+	test('the bundle holds the generated CSS, and its diagnostics are logged once', async () => {
+		const logs: CapturedLogs = { warnings: [], errors: [] };
+		await with_temp_root(
+			{
+				'index.html': '<script type="module" src="/src/main.ts"></script>',
+				'src/main.ts':
+					"import 'virtual:fuz.css';\n// @fuz-classes not_a_class\nexport const main_class = 'p_md';\n"
+			},
+			async (server) => {
+				const { client } = server.environments;
+				// a server in middleware mode doesn't start the bundler itself
+				await client.listen(server);
+				const files = client.bundledDev!.memoryFiles;
+				const js = await wait_for(() => {
+					if (logs.errors.some((error) => error.includes('Build error'))) return '';
+					const file = files.get('assets/index.js');
+					return file && String(file.source);
+				});
+				assert.include(js, '.p_md', logs.errors.join('\n'));
+				assert.lengthOf(logs.errors, 1);
+				assert.include(logs.errors[0], 'not_a_class');
+				assert.deepEqual(logs.warnings, []);
+			},
+			{ filter_file: (path) => path.endsWith('main.ts'), on_error: 'log' },
+			{ experimental: { bundledDev: true }, customLogger: create_capturing_logger(logs) }
+		);
 	});
 });
 
