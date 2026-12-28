@@ -177,7 +177,7 @@
 		<p>
 			A <code>dialog</code> or <code>[popover]</code> keeps the browser's <code>margin: auto</code>,
 			inside a stack too, so a modal or a popover with no placement of its own opens in the center
-			of the viewport. Any margin you set replaces it.
+			of the viewport. A margin you set replaces it, on the sides you set.
 		</p>
 	</TomeSection>
 
@@ -208,7 +208,8 @@
 				<code>aria-disabled="true"</code> or <code>disabled</code> on a <code>.menuitem</code>,
 				<code>.selectable</code>, or <code>.clickable</code> drops the pointer cursor and the hover
 				change, and a <code>.clickable</code>'s focus change. A <code>.menuitem</code> also takes
-				<code>--text_disabled</code>, unless it's a button, which dims as any disabled button does.
+				<code>--text_disabled</code>, unless it's a button with its default styles, which dims as
+				any disabled button does.
 			</li>
 			<li>
 				a <code>label</code> wrapping an <code>input</code>, <code>textarea</code>, or

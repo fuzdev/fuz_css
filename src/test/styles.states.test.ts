@@ -414,6 +414,11 @@ describe('composite anchors and disabled composites', () => {
 			transform('<button class="clickable" data-focus-visible></button>'),
 			'--clickable_transform_focus'
 		);
+		// a press shows over the focus that comes with it
+		assert.include(
+			transform('<button class="clickable" data-focus-visible data-active></button>'),
+			'--clickable_transform_active'
+		);
 	});
 
 	test('a disabled composite takes the default cursor and no hover change', () => {
@@ -701,6 +706,15 @@ describe('form controls', () => {
 		assert.strictEqual(mark.declarations.get('font-size'), box.declarations.get('width'));
 	});
 
+	test('a checkbox and a radio drop their padding, whatever a `sized_*` class on them sets', () => {
+		for (const type of ['checkbox', 'radio']) {
+			const box = base_rules.find(
+				(r) => r.selector === `:where(input[type='${type}']:not(.unstyled))`
+			);
+			assert.strictEqual(box?.declarations.get('padding'), '0', type);
+		}
+	});
+
 	test('the select chevron draws on single selects only', () => {
 		const rule = find_rule(base_rules, '--select_arrow_size', '0.35em');
 		assert.isTrue(matches(rule, '<select></select>'));
@@ -900,6 +914,11 @@ describe('forced colors', () => {
 			const focused = resolve(`<${tag} aria-invalid="true" data-focus-visible></${tag}>`);
 			assert_focused(focused, tag);
 			assert.isFalse(focused.has('outline-offset'), tag);
+			assert.isFalse(invalid.has('outline-color'), tag);
+			for (const attrs of ['disabled', 'aria-disabled="true"']) {
+				const html = `<${tag} aria-invalid="true" ${attrs}></${tag}>`;
+				assert.strictEqual(resolve(html).get('outline-color'), 'GrayText', html);
+			}
 			for (const html of [
 				`<${tag}></${tag}>`,
 				`<${tag} aria-invalid="false"></${tag}>`,

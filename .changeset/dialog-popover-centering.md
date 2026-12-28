@@ -1,5 +1,9 @@
 ---
-'@fuzdev/fuz_css': patch
+'@fuzdev/fuz_css': minor
 ---
 
-fix: a modal `<dialog>` and a `[popover]` with no margin of their own open centered, as the browser places them, not at the top left. The rule is `margin: auto` at zero specificity, so any margin you set replaces it. A popover you place with only `top` and `left` also needs `margin: 0`, or `right: auto` and `bottom: auto`
+break: a `<dialog>` and a `[popover]` get the browser's `margin: auto` back, so one with no placement of its own opens centered, not at the top left
+
+- one placed by only some insets, such as `top` and `left` (`anchor()` included), now centers in the space left. Give it `margin: 0`, or set the opposite insets to `auto`
+- the rule has zero specificity, so a margin you set replaces it, on the sides you set
+- a dialog opened with `show()` centers horizontally

@@ -451,6 +451,7 @@ test('the placeholder holds AA on a default field', () => {
 		rule?.css ?? ''
 	)?.[1];
 	assert.ok(percent);
+	assert.include(rule!.css, 'opacity: 1;');
 	const over = (color: RgbUnit, alpha: number, ground: RgbUnit): RgbUnit =>
 		color.map((c, i) => c * alpha + ground[i]! * (1 - alpha)) as RgbUnit;
 	for (const [scheme, paper] of [

@@ -118,6 +118,14 @@ Notes:
 			outline: var(--outline_width_focus) dashed CanvasText;
 			outline-offset: calc(-1 * (var(--border_width) + var(--outline_width_focus)));
 		}
+		:where(
+			:is(input, textarea, select):not(.unstyled)[aria-invalid='true']:is(
+				:disabled,
+				[aria-disabled='true']
+			):not(:focus-visible)
+		) {
+			outline-color: GrayText;
+		}
 	}
 	@media (forced-colors: active) {
 		/* Highlight marks selection alone, so the focus ring takes the text color
@@ -607,7 +615,7 @@ so for consistent visuals we opt to include no active state */
 		min-width: var(--input_height_compact);
 		min-height: var(--input_height_compact);
 		border-radius: var(--border_radius, var(--border_radius_xs));
-		--input_padding_x: 0;
+		padding: 0; /* not through `--input_padding_x`, which a `sized_*` class here would set */
 		--checkbox_content: var(--checkbox_content_empty, '');
 	}
 	:where(input[type='checkbox']:not(.unstyled):checked) {
@@ -634,7 +642,7 @@ so for consistent visuals we opt to include no active state */
 		border-radius: 50%;
 		min-width: var(--input_height_compact);
 		min-height: var(--input_height_compact);
-		--input_padding_x: 0;
+		padding: 0; /* as the checkbox's */
 	}
 	:where(input[type='radio']:not(.unstyled):checked)::before {
 		content: '';
