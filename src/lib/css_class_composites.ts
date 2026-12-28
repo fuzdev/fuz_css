@@ -24,9 +24,6 @@ const chip_tone_rules = tone_class_names
 /**
  * The composites by name. `mb_flow` and `mt_flow` are the exceptions: they are
  * single-purpose, and order with the token classes.
- *
- * Forced-colors rules nest inside their class's own rule, so a variant with a modifier keeps
- * them conditional.
  */
 export const css_class_composites: Record<string, CssClassDefinition | undefined> = {
 	box: {

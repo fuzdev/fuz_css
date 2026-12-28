@@ -101,6 +101,198 @@ describe('modify_ruleset', () => {
 		assert_css_contains(result.css, '.hover\\:chip:hover', 'a.hover\\:chip:hover');
 	});
 
+	describe('nested rules', () => {
+		const cases: Array<[label: string, ruleset: string, expected: Array<string>]> = [
+			[
+				'`&` is the parent selector at the start',
+				'.card { a: 0; & a, &.x { b: 0; } &.card { c: 0; } }',
+				['.X:hover { a: 0; }', '.X:hover a,\n.X.x:hover { b: 0; }', '.X.X:hover { c: 0; }']
+			],
+			[
+				'and is implied when missing',
+				'.card { a, > b { c: 0; } }',
+				['.X:hover a,\n.X:hover > b { c: 0; }']
+			],
+			[
+				'any other `&` is wrapped',
+				'.card { & + & { a: 0; } + & { b: 0; } .y & { c: 0; } }',
+				[
+					'.X + :is(.X):hover { a: 0; }',
+					'.X + :is(.X):hover { b: 0; }',
+					'.y :is(.X):hover { c: 0; }'
+				]
+			],
+			[
+				'a class on the styled element of a nested selector takes the modifiers',
+				'.card, .x { & + .card { a: 0; } }',
+				['.X + .X:hover,\n.x + .X:hover { a: 0; }']
+			],
+			[
+				'a class added to a descendant',
+				'.card .x { &.card { a: 0; } }',
+				['.X .x.X:hover { a: 0; }']
+			],
+			[
+				'every combination of a parent list',
+				'.card, .x { & + & { a: 0; } }',
+				['.X + :is(.X):hover,\n.X:hover + :is(.x),\n.x + :is(.X):hover,\n.x + :is(.x) { a: 0; }']
+			],
+			[
+				'the whole parent list in a function',
+				'.x, .y { .card:not(&) { a: 0; } }',
+				['.X:not(:is(.x, .y)):hover { a: 0; }']
+			],
+			[
+				'declarations after a nested rule keep their place',
+				'.card { a: 0; .y { b: 0; } /* c */ d: 0; /* e */ .z { f: 0; } /* g */ }',
+				[
+					'.X:hover { a: 0; }',
+					'.X:hover .y { b: 0; }',
+					'.X:hover { /* c */ d: 0; /* e */ }',
+					'.X:hover .z { f: 0; }'
+				]
+			],
+			['a rule with nothing left is dropped', '.card { a { b: 0; } }', ['.X:hover a { b: 0; }']],
+			['a rule with nothing in it stays', '.card { }', ['.X:hover {  }']],
+			[
+				'at any depth',
+				'.card { .y { .card { a: 0; & a { b: 0; } } c: 0; } }',
+				['.X .y .X:hover { a: 0; }', '.X .y .X:hover a { b: 0; }', '.X:hover .y { c: 0; }']
+			],
+			[
+				'in a rule without the class',
+				'.list { a: 0; > .card { b: 0; } }',
+				['.list { a: 0; }', '.list > .X:hover { b: 0; }']
+			],
+			[
+				'an at-rule that holds only declarations stays in the rule',
+				'.card { a: 0; @media print { b: 0; } c: 0; }',
+				['.X:hover { a: 0; @media print { b: 0; } c: 0; }']
+			],
+			[
+				'`@scope` stays in the rule, since `&` in its block is the root',
+				'.card { @scope (&) { & a { b: 0; } } }',
+				['.X:hover { @scope (&) { & a { b: 0; } } }']
+			],
+			[
+				'`&` with no rule around it is kept',
+				'& > .card { &:focus { a: 0; } }',
+				['& > .X:focus:hover { a: 0; }']
+			],
+			[
+				'`&` in a string, an escape, or a comment is text',
+				'.card /* & */, .x { /* & */ &[a="&"] { b: 0; } .\\& { c: 0; } a /* & */, b { d: 0; } }',
+				[
+					'.X[a="&"]:hover,\n.x[a="&"] { b: 0; }',
+					'.X:hover .\\&,\n.x .\\& { c: 0; }',
+					'.X:hover a,\n.x a,\n.X:hover b,\n.x b { d: 0; }'
+				]
+			],
+			[
+				'a name joined to `&` stays invalid',
+				'.card { &__y { a: 0; } }',
+				[':is(.X):hover__y { a: 0; }']
+			],
+			[
+				'`&` still matches nothing for a parent with a pseudo-element',
+				'.card, .card::before { a { b: 0; } }',
+				['.X:hover a,\n:is(.X::before):hover a { b: 0; }']
+			]
+		];
+		test.each(cases)('%s', (_label, ruleset, expected) => {
+			const result = modify(ruleset, 'card', 'X', ':hover', '');
+			assert.strictEqual(result.css, expected.join('\n') + '\n');
+			assert.isNull(result.skipped_modifiers);
+		});
+
+		test('a rule nested in an `@scope` can still match outside the scope', () => {
+			const { rules } = modify_ruleset(
+				'@scope (.p) { .card { a: 0; .big & { b: 0; } } & > .card, :scope .card { a { c: 0; } } }',
+				'card',
+				'X',
+				[],
+				''
+			);
+			assert.deepEqual(
+				rules.map((r) => r.selector),
+				['.X', '.big :is(:where(:scope) .X)', '& > .X a,\n:scope .X a']
+			);
+		});
+
+		test('nested at-rules go around the rules written out of them', () => {
+			const { rules } = modify_ruleset(
+				'.card { top: 0; @layer { a: 0; .y { b: 0; } @media print { .z { c: 0; } } } @layer { .y { d: 0; } } }',
+				'card',
+				'X',
+				[':hover'],
+				''
+			);
+			assert.deepEqual(
+				rules.map((r) => [...r.groups.map((g) => g.prelude), r.selector, r.declarations]),
+				[
+					['.X:hover', 'top: 0;'],
+					['@layer', '.X:hover', 'a: 0;'],
+					['@layer', '.X:hover .y', 'b: 0;'],
+					['@layer', '@media print', '.X:hover .z', 'c: 0;'],
+					['@layer', '.X:hover .y', 'd: 0;']
+				]
+			);
+			// one block's rules share its object, and another block's don't
+			assert.strictEqual(rules[1]!.groups[0], rules[3]!.groups[0]);
+			assert.notStrictEqual(rules[1]!.groups[0], rules[4]!.groups[0]);
+		});
+
+		test('a state that the nested selector already has is skipped', () => {
+			const { css, skipped_modifiers } = modify(
+				'.card { &:not(:hover) { a: 0; } }',
+				'card',
+				'X',
+				':hover',
+				''
+			);
+			assert.strictEqual(css, '.X:not(:hover) { a: 0; }\n');
+			assert.deepEqual(skipped_modifiers, [
+				{ selector: '.card:not(:hover)', reason: 'state_conflict', conflicting_modifier: ':hover' }
+			]);
+		});
+
+		test('reports a skip once for each written selector', () => {
+			const { css, skipped_modifiers } = modify(
+				'.card:hover { a: 0; b { c: 0; } d: 0; }',
+				'card',
+				'X',
+				':hover',
+				''
+			);
+			assert.strictEqual(css, '.X:hover { a: 0; }\n.X:hover b { c: 0; }\n.X:hover { d: 0; }\n');
+			assert.deepEqual(
+				skipped_modifiers?.map((s) => s.selector),
+				['.card:hover', '.card:hover b']
+			);
+		});
+
+		test('a pseudo-element goes on the element that a nested selector styles', () => {
+			const { css, skipped_modifiers } = modify(
+				'.card { &[data-s], &:hover { a: 0; } & + .card { b: 0; } .icon { c: 0; } }',
+				'card',
+				'X',
+				'',
+				'::before'
+			);
+			assert.strictEqual(
+				css,
+				'.X[data-s]::before,\n.X:hover::before { a: 0; }\n.X + .X::before { b: 0; }\n.X .icon { c: 0; }\n'
+			);
+			assert.deepEqual(skipped_modifiers, [
+				{
+					selector: '.card .icon',
+					reason: 'pseudo_element_not_last',
+					conflicting_modifier: '::before'
+				}
+			]);
+		});
+	});
+
 	describe('CSS2 single-colon pseudo-elements', () => {
 		test('detects CSS2 :before as pseudo-element conflict', () => {
 			const ruleset = `

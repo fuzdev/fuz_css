@@ -23,6 +23,7 @@ import {
 	ruleset_contains_class,
 	modify_ruleset,
 	split_selector_list,
+	type ModifiedRulesetResult,
 	type SkippedModifierInfo
 } from './css_ruleset_parser.ts';
 import {
@@ -387,13 +388,15 @@ export interface CssClassRule {
 /**
  * What a class rule renders: a declaration block on the class selector, a
  * set of rules with their selectors already rewritten for the class and its
- * state and pseudo-element modifiers, or an unmodified ruleset as written
- * (which may hold at-rules of its own).
+ * state and pseudo-element modifiers, or an unmodified ruleset as written.
+ *
+ * A ruleset's `at_rules` are the ones that hold no style rule (`ParsedRuleset.at_rules`),
+ * like `@keyframes`. An unmodified ruleset has them in its `css` too.
  */
 export type CssClassRuleBody =
 	| { type: 'declaration'; selector: string; declaration: string }
-	| { type: 'rules'; rules: Array<{ selector: string; declarations: string }> }
-	| { type: 'verbatim'; css: string };
+	| { type: 'rules'; rules: ModifiedRulesetResult['rules']; at_rules: Array<string> }
+	| { type: 'verbatim'; css: string; at_rules: Array<string> };
 
 /**
  * The rule a resolved class renders, or null when it renders nothing. The reason is
@@ -449,10 +452,10 @@ const to_class_rule = (
 				suggestion: `Ensure at least one selector uses ".${base_class_name}" so the class works when applied`
 			});
 		}
-		const without_comments = definition.ruleset.replace(/\/\*[\s\S]*?\*\//g, '').trim();
 		if (
 			!from_interpreter &&
-			!without_comments.startsWith('@') &&
+			!parsed.at_rules.length &&
+			!parsed.rules[0]?.groups.length &&
 			is_single_selector_ruleset(parsed.rules, escaped_base)
 		) {
 			report({
@@ -473,10 +476,14 @@ const to_class_rule = (
 				rank: composite ? definition_index : 0,
 				definition_index,
 				late,
-				body: { type: 'verbatim', css: definition.ruleset.trim() }
+				body: {
+					type: 'verbatim',
+					css: definition.ruleset.trim(),
+					at_rules: parsed.at_rules
+				}
 			};
 		}
-		const { rules, skipped_modifiers } = modify_ruleset(
+		const { rules, at_rules, skipped_modifiers } = modify_ruleset(
 			definition.ruleset,
 			escaped_base,
 			escaped,
@@ -493,7 +500,7 @@ const to_class_rule = (
 			rank: composite ? definition_index : 0,
 			definition_index,
 			late,
-			body: { type: 'rules', rules }
+			body: { type: 'rules', rules, at_rules }
 		};
 	}
 
@@ -547,7 +554,10 @@ const to_rule_body_css = (body: CssClassRuleBody): string => {
 		case 'declaration':
 			return body.declaration;
 		case 'rules':
-			return body.rules.map((r) => r.declarations).join('\n');
+			return [
+				...body.rules.flatMap((r) => [...r.groups.map((g) => g.prelude), r.declarations]),
+				...body.at_rules
+			].join('\n');
 		case 'verbatim':
 			return body.css;
 	}
@@ -578,9 +588,27 @@ const compare_class_rules = (a: CssClassRule, b: CssClassRule): number =>
 	a.definition_index - b.definition_index ||
 	(a.class_name < b.class_name ? -1 : a.class_name > b.class_name ? 1 : 0);
 
-/** Renders sorted rules, grouping each run that shares a color scheme and media query. */
+/**
+ * The at-rules of the modified rulesets, each once, without the ones that an unmodified
+ * ruleset renders.
+ */
+const collect_modified_at_rules = (rules: Array<CssClassRule>): Array<string> => {
+	const modified: Set<string> = new Set();
+	const unmodified: Set<string> = new Set();
+	for (const { body } of rules) {
+		if (body.type === 'declaration') continue;
+		const at_rules = body.type === 'rules' ? modified : unmodified;
+		for (const at_rule of body.at_rules) at_rules.add(at_rule);
+	}
+	return Array.from(modified.difference(unmodified));
+};
+
+/**
+ * Renders sorted rules, grouping each run that shares a color scheme and media query. The
+ * at-rules of modified rulesets come first, outside the modifiers' own conditions.
+ */
 const render_class_rules = (rules: Array<CssClassRule>): string => {
-	const blocks: Array<string> = [];
+	const blocks = collect_modified_at_rules(rules);
 	let i = 0;
 	while (i < rules.length) {
 		const { ancestor, media } = rules[i]!.modifiers;
@@ -611,7 +639,37 @@ const render_rule_group = (
 		);
 	}
 	const css = rules.map((rule) => render_class_rule(rule, '')).join('\n');
-	return media ? `@media ${media.css} {\n${css.replace(/^(?=.)/gm, '\t')}\n}` : css;
+	return media ? `@media ${media.css} {\n${indent_css(css)}\n}` : css;
+};
+
+const indent_css = (css: string): string => css.replace(/^(?=.)/gm, '\t');
+
+/** Renders a modified ruleset's rules in their groups, from the group at `depth` inward. */
+const render_ruleset_rules = (
+	rules: ModifiedRulesetResult['rules'],
+	selector_prefix: string,
+	depth: number
+): string => {
+	const blocks: Array<string> = [];
+	let i = 0;
+	while (i < rules.length) {
+		const rule = rules[i]!;
+		const group = rule.groups[depth];
+		if (!group) {
+			const selector = split_selector_list(rule.selector)
+				.map((s) => selector_prefix + s)
+				.join(',\n');
+			blocks.push(`${selector} { ${rule.declarations} }`);
+			i++;
+			continue;
+		}
+		let j = i + 1;
+		while (j < rules.length && rules[j]!.groups[depth] === group) j++;
+		const css = render_ruleset_rules(rules.slice(i, j), selector_prefix, depth + 1);
+		blocks.push(`${group.prelude} {\n${indent_css(css)}\n}`);
+		i = j;
+	}
+	return blocks.join('\n');
 };
 
 const render_class_rule = (rule: CssClassRule, selector_prefix: string): string => {
@@ -620,14 +678,7 @@ const render_class_rule = (rule: CssClassRule, selector_prefix: string): string 
 		case 'declaration':
 			return `${selector_prefix}${body.selector} { ${body.declaration} }`;
 		case 'rules':
-			return body.rules
-				.map(
-					(r) =>
-						`${split_selector_list(r.selector)
-							.map((s) => selector_prefix + s.trim())
-							.join(',\n')} { ${r.declarations} }`
-				)
-				.join('\n');
+			return render_ruleset_rules(body.rules, selector_prefix, 0);
 		case 'verbatim':
 			return body.css;
 	}

@@ -93,10 +93,11 @@ export interface CssClassDefinitionRuleset extends CssClassDefinitionBase {
 	 * CSS rules whose selectors name the class: `.card { ... } .card > * { ... }`. They
 	 * render as written for the class on its own.
 	 *
-	 * Escape the class's name in the selectors as `CSS.escape` does (`.w-1\/2`). Nest an
-	 * at-rule such as `@media` inside the rule it applies to. For a modified class
-	 * (`hover:card`), `modify_ruleset` rewrites the selectors and drops an at-rule around a
-	 * rule, so the rule applies without that condition. The drop isn't reported.
+	 * Escape the class's name in the selectors as `CSS.escape` does (`.w-1\/2`). For a
+	 * modified class (`hover:card`), `modify_ruleset` rewrites the selectors and keeps the
+	 * at-rules around them as written, so a class in the prelude of `@scope (.card)` isn't
+	 * renamed. An at-rule that holds no style rule, like `@keyframes`, renders once for the
+	 * class and all its modified ones.
 	 */
 	ruleset: string;
 	composes?: never;

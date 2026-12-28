@@ -184,15 +184,23 @@ describe('modify_single_selector', () => {
 			'underscores and numbers'
 		],
 
-		// Multiple occurrences - only first instance is modified
-		['.foo.foo', 'foo', 'hover\\:foo', ':hover', '', '.hover\\:foo.foo:hover', 'duplicate class'],
+		// Multiple occurrences - each is renamed, and the last takes the modifiers
+		[
+			'.foo.foo',
+			'foo',
+			'hover\\:foo',
+			':hover',
+			'',
+			'.hover\\:foo.hover\\:foo:hover',
+			'duplicate class'
+		],
 		[
 			'.foo .content .foo',
 			'foo',
 			'hover\\:foo',
 			':hover',
 			'',
-			'.hover\\:foo:hover .content .foo',
+			'.hover\\:foo .content .hover\\:foo:hover',
 			'class twice - descendant'
 		],
 		[
@@ -201,8 +209,35 @@ describe('modify_single_selector', () => {
 			'hover\\:foo',
 			':hover',
 			'',
-			'.hover\\:foo.bar.foo:hover',
+			'.hover\\:foo.bar.hover\\:foo:hover',
 			'class twice - compound'
+		],
+		[
+			'.card + .card',
+			'card',
+			'hover\\:card',
+			':hover',
+			'::before',
+			'.hover\\:card + .hover\\:card:hover::before',
+			'two compounds'
+		],
+		[
+			'.card.card:not(.card.x) .card_x .card',
+			'card',
+			'hover\\:card',
+			':hover',
+			'',
+			'.hover\\:card.hover\\:card:not(.hover\\:card.x) .card_x .hover\\:card:hover',
+			'one compound, a function, and a longer name'
+		],
+		[
+			'.list:has(.card) > .card[x=".card"]',
+			'card',
+			'hover\\:card',
+			':hover',
+			'',
+			'.list:has(.hover\\:card) > .hover\\:card[x=".card"]:hover',
+			'in a function first, and in a string'
 		],
 
 		// ::part() and ::slotted() pseudo-elements
@@ -268,6 +303,79 @@ describe('modify_single_selector', () => {
 			);
 		}
 	);
+});
+
+describe('the occurrence that takes the state', () => {
+	const cases: Array<[selector: string, expected: string]> = [
+		// the last compound that has the class itself, which is the element being styled
+		['.card + .card', '.X + .X:hover'],
+		['.card > .icon + .card', '.X > .icon + .X:hover'],
+		['.card .card .icon', '.X .X:hover .icon'],
+		['.card + .card::after', '.X + .X:hover::after'],
+		['.card + .card, .card, .x', '.X + .X:hover,\n.X:hover,\n.x'],
+		// not one in a function that matches without it
+		[':not(.card) .card', ':not(.X) .X:hover'],
+		['.card:not(.card.x)', '.X:not(.X.x):hover'],
+		['.card a:not(.card)', '.X:hover a:not(.X)'],
+		['.card:has(.card)', '.X:has(.X):hover'],
+		['.card > .x:has(.card)', '.X:hover > .x:has(.X)'],
+		['.card + :is(.card, .x)', '.X:hover + :is(.X, .x)'],
+		// `:is()` and `:where()` count when every selector in them ends in the class
+		['.card + :where(.card)', '.X + :where(.X):hover'],
+		[':is(.card, .x > .card) a', ':is(.X, .x > .X):hover a'],
+		[':IS(:where(.card), b.card)', ':IS(:where(.X), b.X):hover'],
+		// a class only in functions takes it there, in each selector that has the class
+		[':is(.card, .x)', ':is(.X:hover, .x)'],
+		[':is(.card .x, .card.y, .z)', ':is(.X:hover .x, .X.y:hover, .z)'],
+		['.x:has(.card + .card, .y)', '.x:has(.X + .X:hover, .y)'],
+		[':nth-child(2n + 1 of .card)', ':nth-child(2n + 1 of .X:hover)'],
+		['.x:not(.card)', '.x:not(.X:hover)'],
+		['.x:has(.card) a:not(.card)', '.x:has(.X:hover) a:not(.X)'],
+		[':is(.card, .x):not(.card.y)', ':is(.X:hover, .x):not(.X.y)'],
+		[':is(.card, .x):is(.card, .y)', ':is(.X:hover, .x):is(.X:hover, .y)']
+	];
+
+	test.each(cases)('%s', (selector, expected) => {
+		const result = modify_selector_group(selector, 'card', 'X', [':hover'], '');
+		assert.strictEqual(result.selector, expected);
+		assert.isNull(result.skipped_modifiers);
+	});
+
+	test('a state conflicts only with the compound that takes it', () => {
+		assert.deepEqual(modify_selector_group('.card:hover + .card', 'card', 'X', [':hover'], ''), {
+			selector: '.X:hover + .X:hover',
+			skipped_modifiers: null
+		});
+		assert.deepEqual(modify_selector_group('.card + .card:hover', 'card', 'X', [':hover'], ''), {
+			selector: '.X + .X:hover',
+			skipped_modifiers: [
+				{
+					selector: '.card + .card:hover',
+					reason: 'state_conflict',
+					conflicting_modifier: ':hover'
+				}
+			]
+		});
+	});
+
+	test('a pseudo-element goes on the same compound, and never in a function', () => {
+		const modify = (selector: string) =>
+			modify_selector_group(selector, 'card', 'X', [], '::before');
+		assert.deepEqual(modify('.card + .card, :where(.card)'), {
+			selector: '.X + .X::before,\n:where(.X)::before',
+			skipped_modifiers: null
+		});
+		assert.deepEqual(modify(':is(.card, .x)'), {
+			selector: ':is(.X, .x)',
+			skipped_modifiers: [
+				{
+					selector: ':is(.card, .x)',
+					reason: 'pseudo_element_not_last',
+					conflicting_modifier: '::before'
+				}
+			]
+		});
+	});
 });
 
 describe('modify_selector_group', () => {
@@ -495,7 +603,8 @@ describe('modify_selector_group', () => {
 			['.card .icon', '.X .icon', ['pseudo_element_not_last']],
 			['.card > *', '.X > *', ['pseudo_element_not_last']],
 			['.card.x\\:before .icon', '.X.x\\:before .icon', ['pseudo_element_not_last']],
-			[':where(.card)', ':where(.X)', ['pseudo_element_not_last']],
+			[':where(.card)', ':where(.X)::before', []],
+			['.x:has(.card)', '.x:has(.X)', ['pseudo_element_not_last']],
 			['.card .icon::after', '.X .icon::after', ['pseudo_element_conflict']]
 		];
 		test.each(pseudo_element_cases)(

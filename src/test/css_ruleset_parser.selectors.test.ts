@@ -79,7 +79,8 @@ describe('find_compound_end', () => {
 		['.foo-bar-baz', 0, 12, 'class with hyphens'],
 		['.foo#bar', 0, 8, 'ID selector after class'],
 		['#bar.foo', 4, 8, 'class after ID selector'],
-		['', 0, 1, 'empty selector'],
+		['', 0, 0, 'empty selector'],
+		['a:where(.foo) .b', 1, 13, 'a pseudo-class'],
 		['.btn:hover:focus', 0, 16, 'multiple pseudo-classes'],
 		['.chevron:before', 0, 8, 'CSS2 single-colon pseudo-element'],
 		['.foo*', 0, 4, 'universal selector after class']

@@ -214,9 +214,7 @@ describe('generate_classes_css modifiers', () => {
 		});
 
 		test('forced-colors states stay conditional under modifiers', () => {
-			// the composites nest their forced-colors rules inside their own rules,
-			// since rewriting a ruleset for a modifier flattens its top-level
-			// at-rules - a top-level block would apply its system colors always
+			// outside the media query, the system colors would always apply
 			for (const class_name of [
 				'panel',
 				'pane',
@@ -827,6 +825,142 @@ describe('generate_classes_css modifiers', () => {
 					]
 				]
 			);
+		});
+
+		describe('at-rules', () => {
+			const generate = (class_names: Array<string>, ruleset: string) =>
+				generate_classes_css({
+					class_names,
+					class_definitions: { card: { ruleset, composite: false } },
+					interpreters: [],
+					css_properties: null
+				});
+			const in_layer = (...lines: Array<string>): string =>
+				`@layer fuz.utilities {\n${lines.join('\n')}\n}\n`;
+
+			test.each([
+				'@media print',
+				'@supports (display: grid)',
+				'@container card (width > 20rem)',
+				'@layer inner',
+				'@scope (.x)',
+				'@starting-style'
+			])('a rule stays in its at-rule: %s', (prelude) => {
+				const { css, diagnostics } = generate(
+					['hover:card'],
+					`.card { color: red; } ${prelude} { .card { color: blue; } .card > a { color: tan; } }`
+				);
+				assert.strictEqual(
+					css,
+					in_layer(
+						'.hover\\:card:hover { color: red; }',
+						`${prelude} {`,
+						'\t.hover\\:card:hover { color: blue; }',
+						'\t.hover\\:card:hover > a { color: tan; }',
+						'}'
+					)
+				);
+				assert.deepEqual(diagnostics, []);
+			});
+
+			test('each unnamed layer stays a layer of its own', () => {
+				const { css } = generate(
+					['hover:card'],
+					'@layer { .card { top: 0; } } @layer { .card { top: 1px; } }'
+				);
+				assert.strictEqual(
+					css,
+					in_layer(
+						'@layer {',
+						'\t.hover\\:card:hover { top: 0; }',
+						'}',
+						'@layer {',
+						'\t.hover\\:card:hover { top: 1px; }',
+						'}'
+					)
+				);
+			});
+
+			test('nested at-rules keep every condition, inside the modifiers of the class', () => {
+				const { css } = generate(
+					['md:dark:card'],
+					'@supports (top: 0) { @media print { .card { top: 0; } } .card { top: 1px; } }'
+				);
+				assert.strictEqual(
+					css,
+					in_layer(
+						'@media (width >= 48rem) {',
+						'\t@supports (top: 0) {',
+						'\t\t@media print {',
+						'\t\t\t:where(:root.dark) .md\\:dark\\:card { top: 0; }',
+						'\t\t}',
+						'\t\t:where(:root.dark) .md\\:dark\\:card { top: 1px; }',
+						'\t}',
+						'}',
+						'@media (width >= 48rem) and (prefers-color-scheme: dark) {',
+						'\t@supports (top: 0) {',
+						'\t\t@media print {',
+						'\t\t\t:where(:root:not(.light)) .md\\:dark\\:card { top: 0; }',
+						'\t\t}',
+						'\t\t:where(:root:not(.light)) .md\\:dark\\:card { top: 1px; }',
+						'\t}',
+						'}'
+					)
+				);
+			});
+
+			const KEYFRAMES = '@keyframes spin { from { rotate: var(--a); } to { rotate: 1turn; } }';
+			const SPIN = `.card { animation: spin 1s; } ${KEYFRAMES}`;
+
+			test('keyframes render whole, once for all the modified classes', () => {
+				const { css, diagnostics, variables_used } = generate(
+					['hover:card', 'md:card', 'dark:card'],
+					SPIN
+				);
+				assert.isTrue(css.startsWith(`@layer fuz.utilities {\n${KEYFRAMES}\n.hover`), css);
+				assert.lengthOf(css.match(/@keyframes/g)!, 1);
+				assert.lengthOf(css.match(/from \{/g)!, 1);
+				assert.deepEqual(variables_used, new Set(['a']));
+				assert.deepEqual(diagnostics, []);
+			});
+
+			test("keyframes aren't repeated beside the unmodified class, which has them", () => {
+				const { css, diagnostics } = generate(['card', 'hover:card'], SPIN);
+				assert.strictEqual(css, in_layer(SPIN, '.hover\\:card:hover { animation: spin 1s; }'));
+				assert.deepEqual(diagnostics, []);
+			});
+
+			test('an at-rule with no style rules keeps the conditions around it', () => {
+				const { css } = generate(
+					['md:card'],
+					`@media (prefers-reduced-motion: no-preference) { ${SPIN} }`
+				);
+				assert.strictEqual(
+					css,
+					in_layer(
+						`@media (prefers-reduced-motion: no-preference) { ${KEYFRAMES} }`,
+						'@media (width >= 48rem) {',
+						'\t@media (prefers-reduced-motion: no-preference) {',
+						'\t\t.md\\:card { animation: spin 1s; }',
+						'\t}',
+						'}'
+					)
+				);
+			});
+
+			test('a variable in a condition counts as used', () => {
+				const { variables_used } = generate(
+					['hover:card'],
+					'@container style(--a: 1) { .card { color: var(--b); } }'
+				);
+				assert.deepEqual(variables_used, new Set(['a', 'b']));
+			});
+		});
+
+		test('every occurrence of the class is renamed, and the last takes the state', () => {
+			const result = generate_card('hover:card', '.card { color: red; } .card + .card { top: 0; }');
+			assert_css_contains(result.css, '.hover\\:card + .hover\\:card:hover { top: 0; }');
+			assert.deepEqual(result.diagnostics, []);
 		});
 
 		test('a selector without the class draws no warning', () => {

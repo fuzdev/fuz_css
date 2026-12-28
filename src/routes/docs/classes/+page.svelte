@@ -654,7 +654,8 @@ export const custom_composites: Record<string, CssClassDefinition> = {
 				Composites support <a href="#Modifiers">modifiers</a> like any other class. For
 				<code>composes</code> and <code>declaration</code> composites, declarations are combined and
 				wrapped. For <code>ruleset</code> composites, modifiers are applied to each selector (with
-				smart conflict detection):
+				smart conflict detection), on the last element that has the class, so
+				<code>hover:card</code> on <code>.card + .card</code> styles the hovered card:
 			</p>
 			<Code
 				content={`<!-- hover:foo resolves foo's \`composes\`, applies :hover -->

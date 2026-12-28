@@ -176,20 +176,21 @@ describe('parse_ruleset', () => {
 });
 
 describe('parse_ruleset edge cases', () => {
-	test('extracts rules from @keyframes (percentage selectors)', () => {
-		const css = '@keyframes fade { 0% { opacity: 0; } 100% { opacity: 1; } }';
-		const result = parse_ruleset(css);
-
-		assert.lengthOf(result.rules, 2);
-		assert.strictEqual(result.rules[0]!.selector.trim(), '0%');
-		assert.strictEqual(result.rules[1]!.selector.trim(), '100%');
-	});
-
-	test('handles @font-face (no selector)', () => {
-		const css = '@font-face { font-family: "Test"; src: url(test.woff2); }';
-		const result = parse_ruleset(css);
-
-		assert.lengthOf(result.rules, 0);
+	test.each([
+		'@keyframes fade { 0% { opacity: 0; } 100% { opacity: 1; } }',
+		'@-webkit-keyframes fade { from { opacity: 0; } }',
+		'@font-face { font-family: "Test"; src: url(test.woff2); }',
+		'@property --x { syntax: "*"; inherits: false; }',
+		'@layer a, b;',
+		'@layer a {}',
+		'@media print { @keyframes fade { from { opacity: 0; } } }'
+	])('keeps an at-rule that holds no style rule whole: %s', (css) => {
+		const { rules, at_rules } = parse_ruleset(`.a { top: 0; } ${css} .b { top: 0; }`);
+		assert.deepEqual(
+			rules.map((rule) => rule.selector),
+			['.a', '.b']
+		);
+		assert.deepEqual(at_rules, [css]);
 	});
 
 	test('handles @layer', () => {
@@ -218,6 +219,23 @@ describe('parse_ruleset edge cases', () => {
 });
 
 describe('parse_ruleset at-rules', () => {
+	test('lists the at-rules around each rule, one object to a block', () => {
+		const { rules } = parse_ruleset(
+			'.a { top: 0; } @supports (top: 0) { @MEDIA print { .b { top: 0; } } .c { top: 0; } } @supports (top: 0) { .d { top: 0; } }'
+		);
+		assert.deepEqual(
+			rules.map((rule) => [rule.selector, ...rule.groups.map((group) => group.prelude)]),
+			[
+				['.a'],
+				['.b', '@supports (top: 0)', '@MEDIA print'],
+				['.c', '@supports (top: 0)'],
+				['.d', '@supports (top: 0)']
+			]
+		);
+		assert.strictEqual(rules[1]!.groups[0], rules[2]!.groups[0]);
+		assert.notStrictEqual(rules[2]!.groups[0], rules[3]!.groups[0]);
+	});
+
 	test('extracts rules from inside @media', () => {
 		const css = '@media (width >= 48rem) { .box { display: flex; } }';
 		const result = parse_ruleset(css);
@@ -306,6 +324,11 @@ describe('ruleset_contains_class', () => {
 			.other { color: red; }
 			.clickable:hover { opacity: 0.8; }
 		`);
+		assert.isTrue(ruleset_contains_class(result.rules, 'clickable'));
+	});
+
+	test('returns true when only a nested rule has the class', () => {
+		const result = parse_ruleset('.list { @media print { & > .clickable { cursor: auto; } } }');
 		assert.isTrue(ruleset_contains_class(result.rules, 'clickable'));
 	});
 
