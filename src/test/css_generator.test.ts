@@ -78,6 +78,22 @@ describe('create_css_generator', () => {
 	});
 });
 
+test('a variable with a non-ASCII name ships with the ones it references', async () => {
+	const { css, errors, warnings } = await render_source('<div></div>', {
+		base_css: () => 'div { width: var(--Δx); }',
+		variables: [
+			{ name: 'Δx', base: 'var(--aé)' },
+			{ name: 'aé', base: '3px' },
+			{ name: 'a', base: '4px' }
+		],
+		on_error: 'throw'
+	});
+
+	assert_css_contains(css, '--Δx: var(--aé);', '--aé: 3px;');
+	assert_css_not_contains(css, '--a: 4px;');
+	assert.deepEqual([errors, warnings], [[], []]);
+});
+
 describe('hints follow one rule in every mode', () => {
 	// every mode a layer can be in, the bundled default aside
 	const MODES: Array<[label: string, options: CssGeneratorBaseOptions]> = [

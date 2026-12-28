@@ -16,19 +16,35 @@
 import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
 
 /**
+ * Matches a variable's name without the `--`, for use in a larger pattern. It's the rule of
+ * `css_custom_property_name_is_contained`, so change them together, or a variable that the
+ * `variables` option accepts won't ship. The range includes the halves of surrogate pairs, so
+ * the patterns need no `u` flag. With `u` and `i` together, the `style(` in one would also
+ * match `ſtyle(`.
+ */
+const NAME_PATTERN = String.raw`[\w\x80-\uffff-]+`;
+
+/**
+ * Matches a character of CSS whitespace, for use in a larger pattern. `\s` also matches
+ * characters that `NAME_PATTERN` does, such as U+00A0, and that overlap takes quadratic time.
+ */
+const SPACE_PATTERN = String.raw`[ \t\n\r\f]`;
+
+/**
  * Matches a `var(` or `style(` up to the end of the variable's name, which it captures without
  * the `--`. Whitespace and comments can come before the name.
  */
-const CSS_VARIABLE_PATTERN =
-	/(?:var|style)\((?:\s|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/)*--([a-zA-Z_][a-zA-Z0-9_-]*)/gi;
+const CSS_VARIABLE_PATTERN = new RegExp(
+	String.raw`(?:var|style)\((?:${SPACE_PATTERN}|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/)*--(${NAME_PATTERN})`,
+	'gi'
+);
 
 /**
  * The names a string references with `var()` or a `style()` query, without the `--`. The
  * references in a fallback count too.
  *
- * Any name a `Theme` can set is read whole. Other names that the `variables` option accepts
- * can be missed or cut short, such as `--Δx` and `--aé`. A `style()` query is read only when
- * the name comes first in it, so `style((--a) and (--b))` is missed.
+ * Any name that the `variables` option accepts is read whole. A `style()` query is read only
+ * when the name comes first in it, so `style((--a) and (--b))` is missed.
  *
  * @example
  * ```ts
@@ -47,7 +63,10 @@ export const extract_css_variables = (css: string): Set<string> => {
  * Matches a `var()` reference with no comments in it, and captures its name and the `,` or `)`
  * after the name. A `,` means the reference has a fallback.
  */
-const CSS_VARIABLE_REFERENCE_PATTERN = /var\(\s*--([a-zA-Z_][a-zA-Z0-9_-]*)\s*([,)])?/gi;
+const CSS_VARIABLE_REFERENCE_PATTERN = new RegExp(
+	String.raw`var\(${SPACE_PATTERN}*--(${NAME_PATTERN})${SPACE_PATTERN}*([,)])?`,
+	'gi'
+);
 
 /**
  * The names a string references with no fallback, without the `--`. `var(--a, 1px)`
@@ -69,7 +88,10 @@ export const extract_required_css_variables = (css: string): Set<string> => {
  * captures the name. The `}` is for a declaration after a nested rule. A name
  * after a parenthesis is a query, as in `@container style(--a: 1)`, and doesn't match.
  */
-const CSS_VARIABLE_DECLARATION_PATTERN = /(?:^|[{};])\s*--([a-zA-Z_][a-zA-Z0-9_-]*)\s*:/g;
+const CSS_VARIABLE_DECLARATION_PATTERN = new RegExp(
+	String.raw`(?:^|[{};])${SPACE_PATTERN}*--(${NAME_PATTERN})${SPACE_PATTERN}*:`,
+	'g'
+);
 
 /**
  * The custom properties a CSS string declares, at any depth, without the `--`.

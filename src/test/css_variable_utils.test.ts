@@ -1,5 +1,6 @@
 import { test, assert, describe } from 'vitest';
 
+import { css_custom_property_name_is_contained } from '#lib/css_containment.ts';
 import {
 	extract_css_variables,
 	extract_declared_css_variables,
@@ -95,11 +96,10 @@ describe('extract_css_variables', () => {
 		assert.deepEqual(result, new Set(['text_color', 'bg_color', 'border_color']));
 	});
 
-	test('rejects variable names starting with number (invalid CSS)', () => {
-		// CSS custom property names must start with a letter or underscore
-		// var(--123) is invalid CSS syntax
-		assert.deepEqual(extract_css_variables('color: var(--123invalid);'), new Set());
-		assert.deepEqual(extract_css_variables('color: var(--9);'), new Set());
+	test('accepts variable names starting with a digit or a hyphen', () => {
+		// any characters of an identifier can follow the two hyphens
+		assert.deepEqual(extract_css_variables('color: var(--9);'), new Set(['9']));
+		assert.deepEqual(extract_css_variables('color: var(---a);'), new Set(['-a']));
 	});
 
 	test('accepts variable names starting with underscore', () => {
@@ -164,6 +164,51 @@ describe('extract_css_variables', () => {
 		const jsx_component = `<Icon size={styles.size || "var(--icon_size_md)"} />`;
 		const result = extract_css_variables(jsx_component);
 		assert.deepEqual(result, new Set(['icon_size_md']));
+	});
+});
+
+describe('names', () => {
+	const extractors: Array<[label: string, extract: (name: string) => Set<string>]> = [
+		['extract_css_variables', (name) => extract_css_variables(`var(--${name})`)],
+		['extract_css_variables, style()', (name) => extract_css_variables(`style(--${name}: 1)`)],
+		['extract_required_css_variables', (name) => extract_required_css_variables(`var(--${name})`)],
+		['extract_declared_css_variables', (name) => extract_declared_css_variables(`a{--${name}:1}`)]
+	];
+
+	test.each(extractors)('%s reads a non-ASCII name whole', (_label, extract) => {
+		for (const name of ['Δx', 'aé', 'a_é_b-1', '色', '🪴', 'ſ']) {
+			assert.deepEqual([...extract(name)], [name]);
+		}
+	});
+
+	test.each(extractors)(
+		'%s reads the names a variable can have, and no others',
+		(_label, extract) => {
+			const wrong: Array<string> = [];
+			for (let code = 0; code <= 0xffff; code++) {
+				const name = `a${String.fromCharCode(code)}b`;
+				if (extract(name).has(name) !== css_custom_property_name_is_contained(name))
+					wrong.push(name);
+			}
+			assert.deepEqual(wrong, []);
+		}
+	);
+});
+
+describe('whitespace', () => {
+	test('a character that can be in a name is not whitespace around it', () => {
+		assert.deepEqual([...extract_css_variables('var(\u00a0--a)')], []);
+		assert.deepEqual([...extract_required_css_variables('var(--a\u00a0)')], ['a\u00a0']);
+		assert.deepEqual([...extract_declared_css_variables('a{\n\t--a\r\f :1}')], ['a']);
+		assert.deepEqual([...extract_css_variables('var(\r\n\t\f --a)')], ['a']);
+	});
+
+	test('a long run of non-ASCII spaces is read in linear time', () => {
+		const css = `{--a${'\u00a0'.repeat(80_000)}`;
+		const start = performance.now();
+		assert.deepEqual([...extract_declared_css_variables(css)], []);
+		// quadratic time takes several seconds
+		assert.isBelow(performance.now() - start, 1000);
 	});
 });
 

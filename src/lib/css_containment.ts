@@ -85,7 +85,8 @@ export const css_comment_is_contained = (text: unknown): boolean =>
 /**
  * Checks that a custom property name is a plain identifier - word
  * characters, hyphens, and non-ASCII (`--aé`, `--Δx`) - so it can't smuggle
- * a value or a second declaration in with it.
+ * a value or a second declaration in with it. References are found by the same rule
+ * (`NAME_PATTERN` in `css_variable_utils.ts`), so change them together.
  *
  * @param name - the name without its `--` prefix
  */
