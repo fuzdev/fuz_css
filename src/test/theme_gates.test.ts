@@ -927,6 +927,7 @@ describe('scheme stance', () => {
 		expect_subject('text_80 on shade_10', GATE_BODY_TEXT);
 		expect_subject('text_80 on selection_color', GATE_TEXT_SELECTION);
 		expect_subject('text_00 on shade_70', GATE_SELECTED_TEXT);
+		expect_subject('text_min on shade_70', GATE_SELECTED_TEXT);
 		for (const subject of [
 			'text_70 on button fill',
 			'text_70 on active button fill',
@@ -944,6 +945,7 @@ describe('scheme stance', () => {
 			expect_subject(`palette_${letter}_50 vs shade_00`, GATE_UI);
 			expect_subject(`text_max on palette_${letter}_50`, GATE_FILL_TEXT);
 			expect_subject(`text_00 on palette_${letter}_60`, GATE_SELECTED_TEXT);
+			expect_subject(`text_min on palette_${letter}_60`, GATE_SELECTED_TEXT);
 			expect_subject(`palette_${letter}_60 on shade_00`, GATE_TONE_TEXT);
 			for (const subject of button_label_subjects(`palette_${letter}`)) {
 				expect_subject(subject, GATE_TONE_TEXT);
@@ -955,6 +957,7 @@ describe('scheme stance', () => {
 		for (const intent of intent_variants) {
 			expect_subject(`${intent}_50 vs shade_00`, GATE_UI);
 			expect_subject(`text_00 on ${intent}_60`, GATE_SELECTED_TEXT);
+			expect_subject(`text_min on ${intent}_60`, GATE_SELECTED_TEXT);
 			if (intent !== 'accent') expect_subject(`${intent}_60 on shade_00`, GATE_TONE_TEXT);
 			for (const subject of button_label_subjects(intent)) {
 				expect_subject(subject, GATE_TONE_TEXT);
@@ -1053,7 +1056,7 @@ describe('high contrast compositions', () => {
 		}
 	});
 
-	test("the contrast knob's safe range holds every base's gates at its top", () => {
+	test("the contrast knob's range holds every base's gates at its top", () => {
 		// the catalog's range is the editor's envelope: at its top every shipped
 		// base keeps the gates it passes at the default - only its own declared
 		// failures remain (marquee's palette clips) - so retuning the curves

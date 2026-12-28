@@ -32,9 +32,9 @@ export interface SourceLocation {
  * Classes:
  * - `class_unresolved` - a hinted or listed class that no definition, interpreter, or base rule in effect claims
  * - `class_literal_syntax` - a class with a colon but no `property:value` form, like `bg-[url(a:b)]`, whose colon is in parentheses
- * - `class_property_unknown` - a CSS literal naming a property that doesn't exist, which is also how a mistyped modifier on a token class reads (`hovr:p_md`)
+ * - `class_property_unknown` - a CSS literal naming a property that doesn't exist, which is also how a token class with a mistyped modifier reads (`hovr:p_md`), and a modifier on something other than a utility class (`hover:p_mdd`)
  * - `class_value_uncontained` - a CSS literal value that could end its declaration or rule
- * - `class_calc_spacing` - a `calc()` in a literal value that looks like it's missing the spaces around `+` or `-`
+ * - `class_calc_spacing` - a `calc()`, `min()`, `max()`, or `clamp()` in a literal value that looks like it's missing the spaces around `+` or `-`
  * - `class_modifier_unknown` - a segment before a CSS literal's property that names no modifier (`hovr:color:red`)
  * - `class_modifier_order` - modifiers out of their required order
  * - `class_modifier_conflict` - two modifiers that can't combine, like two media modifiers
@@ -200,10 +200,7 @@ export const format_diagnostic = (d: Diagnostic): string => {
  * sets to `'throw'`. The message lists what `diagnostics` holds.
  */
 export class CssGenerationError extends Error {
-	/**
-	 * The render's warnings when those are what threw, else its errors. A render never
-	 * throws both together.
-	 */
+	/** The render's diagnostics at the levels set to `'throw'`, errors first. */
 	diagnostics: Array<Diagnostic>;
 
 	constructor(diagnostics: Array<Diagnostic>) {
@@ -253,8 +250,8 @@ export interface DiagnosticDispatchOptions {
  * level as `options` says: logged to `sink`, thrown in a `CssGenerationError`, or, for
  * warnings, ignored.
  *
- * One level is logged before the other throws. When both are set to throw and both have
- * diagnostics, only the warnings are in the thrown error, and the errors aren't reported.
+ * One level is logged before the other throws. When both are set to throw, one error holds
+ * both.
  *
  * A message isn't logged again if it was in the last dispatch too. A render reports on every
  * file, so without this a dev server would repeat them all on each edit.
@@ -280,7 +277,10 @@ export const create_diagnostic_dispatcher = (
 		if (on_warning === 'log') for (const w of warnings) log(w, sink.warn);
 		if (on_error === 'log') for (const e of errors) log(e, sink.error);
 		logged = next_logged;
-		if (on_warning === 'throw' && warnings.length > 0) throw new CssGenerationError(warnings);
-		if (on_error === 'throw' && errors.length > 0) throw new CssGenerationError(errors);
+		const thrown = [
+			...(on_error === 'throw' ? errors : []),
+			...(on_warning === 'throw' ? warnings : [])
+		];
+		if (thrown.length > 0) throw new CssGenerationError(thrown);
 	};
 };

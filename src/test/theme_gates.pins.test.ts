@@ -1140,7 +1140,6 @@ describe('variables no gate reads', () => {
 			// colors outside the gated pairings: stops no gate measures, and
 			// micro-surfaces whose pairing no gate models
 			{ name: 'border_color_20', base: '#0002' },
-			{ name: 'text_min', base: '#eee' },
 			{ name: 'ink_20', base: '#0001' },
 			{ name: 'caret_color', base: '#f00' },
 			{ name: 'scrollbar_thumb_color', base: '#888' },

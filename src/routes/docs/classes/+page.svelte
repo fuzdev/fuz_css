@@ -1269,9 +1269,9 @@ vite_plugin_fuz_css({
 				included
 			</li>
 			<li>
-				<code>{'class={`color_a_50 ${base}`}'}</code> - template literals, complete tokens only:
-				<code>color_a_50</code> is extracted here, but a name assembled from parts like
-				<code>{'`color_${hue}_50`'}</code> isn't
+				<code>{'class={`color_a_50 ${base}`}'}</code> - template literals, and attributes that mix
+				text and expressions: <code>color_a_50</code> is extracted here, but a name assembled from
+				parts like <code>{'`color_${hue}_50`'}</code> isn't
 			</li>
 			<li><code>class:name</code> - class directives (Svelte)</li>
 			<li><code>{'classList={{active: cond}}'}</code> - Solid's classList</li>
@@ -1512,8 +1512,11 @@ const el = document.createElement('dialog');`}
 		<p>Some rules are always included regardless of detection:</p>
 		<ul>
 			<li>
-				the universal reset (<code>*</code>), <code>:root</code> and <code>:host</code>,
-				<code>html</code>, and <code>body</code>
+				rules for <code>*</code>, <code>:root</code>, <code>:host</code>, <code>html</code>, or
+				<code>body</code>, like <code>body &gt; #app</code>. One that also names another element or
+				class isn't (<code>*.x</code>, <code>body .x</code>, <code>.dark *</code>), unless the name
+				is on one of the last four or an ancestor of it (<code>:root.dark</code>,
+				<code>.dark body</code>)
 			</li>
 			<li>
 				rules whose selector can't be matched against what's detected: one naming no element or

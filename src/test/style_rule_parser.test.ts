@@ -58,6 +58,39 @@ describe('parse_style_css', () => {
 			assert.strictEqual(index.rules[0]!.core_reason, reason);
 		});
 
+		test.each([
+			[':root.dark', 'root', [], ['dark']],
+			['html[lang]', 'html', [], []],
+			['.dark body', 'body', [], ['dark']],
+			[':root.dark *', 'root', [], ['dark']],
+			[':is(html, .x)', 'html', [], ['x']],
+			['.x, *', 'universal', [], ['x']],
+			['body > main, body', 'body', ['main'], []]
+		] as const)('%s ships whatever is detected (%s)', (selector, reason, elements, classes) => {
+			const rule = parse_style_css(`${selector} { color: red; }`).rules[0]!;
+			assert.strictEqual(rule.core_reason, reason);
+			assert.deepEqual([...rule.elements], [...elements]);
+			assert.deepEqual([...rule.classes], [...classes]);
+		});
+
+		test.each([
+			['.box > *', [], ['box']],
+			['* + p', ['p'], []],
+			['*:has(.x)', [], ['x']],
+			['body .x', [], ['x']],
+			['body > main', ['main'], []],
+			['.dark body .x', [], ['dark', 'x']],
+			['html:has(dialog)', ['dialog'], []]
+		] as const)('%s ships only with a name it has', (selector, elements, classes) => {
+			const index = parse_style_css(`${selector} { color: red; }`);
+			const rule = index.rules[0]!;
+			assert.isFalse(rule.is_core);
+			assert.deepEqual([...rule.elements], [...elements]);
+			assert.deepEqual([...rule.classes], [...classes]);
+			assert.strictEqual(get_matching_rules(index, new Set(['html', 'body']), new Set()).size, 0);
+			assert.strictEqual(get_matching_rules(index, new Set(elements), new Set(classes)).size, 1);
+		});
+
 		test('@media not prefers-reduced-motion is not core', () => {
 			const css = `@media (min-width: 768px) { button { font-size: 18px; } }`;
 			const index = parse_style_css(css);

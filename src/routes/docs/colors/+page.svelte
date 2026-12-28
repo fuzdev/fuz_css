@@ -221,7 +221,7 @@
 			<li>
 				<code>--contrast</code> - 0 to 1, how far the page ground moves toward white (light) or
 				near-black (dark), bending the shade and text curves with it and raising the contrast
-				colored text holds; the high contrast modifier sets 0.5, and the safe range stops at 0.75
+				colored text holds; the high contrast modifier sets 0.5, and the knob's range stops at 0.75
 			</li>
 			<li>
 				<code>--shade_chroma_00</code> - the page ground's own tint, fading over the surfaces raised

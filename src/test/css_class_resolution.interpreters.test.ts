@@ -180,7 +180,7 @@ describe('the composes depth limit', () => {
 			...context(definitions),
 			class_name: 'card',
 			resolution_stack: new Set(Array.from({ length: COMPOSES_DEPTH_MAX }, (_, i) => `x${i}`)),
-			visited: new Set()
+			visited: new Map()
 		});
 		assert.ok(!result.ok);
 		assert.strictEqual(result.error.code, 'class_composes_depth');

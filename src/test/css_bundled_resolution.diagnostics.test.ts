@@ -420,10 +420,12 @@ describe('resolve_css diagnostics', () => {
 
 			assert.strictEqual(result.diagnostics.length, 1);
 			assert.strictEqual(result.diagnostics[0]!.level, 'warning');
-			assert.include(result.diagnostics[0]!.message, 'brand');
+			assert.strictEqual(
+				result.diagnostics[0]!.message,
+				'Variable "--brand" is referenced by included styles but excluded via exclude_variables, so something else must define it'
+			);
 			assert.strictEqual(result.diagnostics[0]!.code, 'variable_excluded_referenced');
 			assert.strictEqual(result.diagnostics[0]!.identifier, 'brand');
-			assert.include(result.diagnostics[0]!.message, 'exclude_variables');
 			// and it's actually dropped from the output
 			assert.isFalse(result.resolved_variables.has('brand'));
 		});

@@ -91,8 +91,7 @@ describe('inline scripts in HTML documents', () => {
 	});
 
 	test('a page that fails to parse is reported as an HTML file', () => {
-		// Svelte's parser takes one top-level script
-		const result = extract_from_html(`<script>1;</script><script>2;</script>`, 'page.html');
+		const result = extract_from_html('<p class="p_md"></p><div {>', 'page.html');
 		assert_no_classes(result);
 		assert_diagnostic(result, 'warning', 'Failed to parse HTML file: ', 'page.html');
 	});
@@ -167,9 +166,81 @@ describe('inline scripts in HTML documents', () => {
 			assert_class_at_line(result, 'p_lg', 2);
 		});
 
-		test('skips a top-level script of another type', () => {
-			assert_no_classes(
-				extract_from_html(`<script type="application/json">[{"class": "p_md"}]</script><p></p>`)
+		test('reads every top-level script, and skips one of another type', () => {
+			const source = `<script>const a_class = 'p_md';</script><script type="module">
+const b_class = 'p_lg';</script><script type="application/json">{"class": "p_xl"}</script><p class="p_sm"></p>
+<style>a {}</style><style>b {}</style>`;
+			const result = extract_from_html(source, 'page.html');
+			assert.deepEqual(
+				result.classes,
+				new Map([
+					['p_sm', [loc('page.html', 2, 101)]],
+					['p_md', [loc('page.html', 1, 25)]],
+					['p_lg', [loc('page.html', 2, 17)]]
+				])
+			);
+			assert_elements(result, ['script', 'p', 'style']);
+			assert_no_diagnostics(result);
+		});
+
+		test('reads a script or style whose end tag has a space, beside others', () => {
+			const result = extract_from_html(
+				`<style>a {}</style >
+<script>const a_class = 'p_md';</script ><script>const b_class = 'p_lg';</script
+><p class="p_xl"></p>`,
+				'page.html'
+			);
+			assert_no_diagnostics(result);
+			assert.deepEqual(result.classes?.get('p_md'), [loc('page.html', 2, 25)]);
+			assert.deepEqual(result.classes?.get('p_lg'), [loc('page.html', 2, 66)]);
+			assert.deepEqual(result.classes?.get('p_xl'), [loc('page.html', 3, 12)]);
+		});
+
+		test('a tag that has to be outside any element still parses', () => {
+			const result = extract_from_html('<svelte:head><meta class="p_md" /></svelte:head>');
+			class_names_equal(result, ['p_md']);
+			assert_no_diagnostics(result);
+		});
+
+		test('a parse failure is described as the page has it', () => {
+			const scripts = '<script>1;</script><script>2;</script>';
+			const left_open = 'A tag, block, expression, or comment was left open';
+			for (const [source, message] of [
+				[`${scripts}{#if x}<p></p>`, left_open],
+				['<div', left_open],
+				['<p>{b', left_open],
+				['{#if x}<p></p>', 'Block was left open'],
+				[`${scripts}<p></b>`, '`</b>` attempted to close an element that was not open'],
+				[`${scripts}<svelte:head></svelte:head>`, 'A component can have a single top-level'],
+				['<svelte:head></svelte:head><div {>', 'Attribute shorthand cannot be empty']
+			] as const) {
+				const result = extract_from_html(source, 'page.html');
+				assert_diagnostic(result, 'warning', `Failed to parse HTML file: ${message}`);
+			}
+		});
+
+		test("locations on the first line are the file's", () => {
+			const source =
+				'<p class={`p_md ${x}`} title={x ? "p_xs" : ""}></p><p class={{ p_lg: x }}></p><!-- @fuz-classes: p_xl -->';
+			// as it is, and when only the wrapper element lets it parse
+			for (const html of [source, source + '<script></script><script></script>']) {
+				assert.deepEqual(
+					extract_from_html(html, 'page.html').classes,
+					new Map([
+						['p_xl', [loc('page.html', 1, source.indexOf('<!--') + 1)]],
+						['p_md', [loc('page.html', 1, source.indexOf('p_md') + 1)]],
+						['p_lg', [loc('page.html', 1, source.indexOf('p_lg') + 1)]]
+					])
+				);
+			}
+			const broken = extract_from_html(
+				'<p class="p_md"></p><script>const = 1;</script>',
+				'page.html'
+			);
+			assert_diagnostic(
+				broken,
+				'warning',
+				'Failed to parse inline script: Unexpected token (1:34)'
 			);
 		});
 	});

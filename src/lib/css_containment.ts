@@ -38,6 +38,14 @@ const INERT_MATCHER =
  */
 const URL_CONTENTS_MATCHER = /^[!#-&*-[\]-~\u{80}-\u{10FFFF}]*[ \t\n\r\f]*$/u;
 
+/**
+ * Replaces each string and unquoted `url()` in a declaration value with an empty string, for
+ * a search of the value that their contents would mislead.
+ *
+ * @internal
+ */
+export const strip_css_strings = (value: string): string => value.replace(INERT_MATCHER, '""');
+
 /** Outside strings: a block, `!important`, a comment, or a stray quote or escape. */
 const ESCAPING_MATCHER = /[{}!"'\\]|\/\*/u;
 

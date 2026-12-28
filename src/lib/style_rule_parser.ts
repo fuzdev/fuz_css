@@ -8,8 +8,8 @@
  *
  * - Top-level style rules and conditional group rules (`@media`, `@supports`,
  *   `@container`) ship when an element or class they target is in use. A group is
- *   one unit. The ones that target `*` or the document itself (`:root`, `body`), or
- *   that have a selector the index can't match, always ship (`CoreReason`).
+ *   one unit. The ones that target only `*` or the document itself (`:root`, `body`),
+ *   or that have a selector the index can't match, always ship (`CoreReason`).
  * - Every other at-rule (`@keyframes`, `@font-face`, `@property`, `@scope`, ...)
  *   always ships.
  * - The variables a rule references are collected at any nesting depth, so the
@@ -58,7 +58,8 @@ export interface StyleRuleBase {
 	 * The element names in the rule's selectors, lowercased. A conditional group has
 	 * the ones of the rules inside it, and any other at-rule has none. Of
 	 * the selectors passed as arguments, only those of `:where()`, `:is()`, and
-	 * `:has()` are read. The rules nested in a style rule aren't.
+	 * `:has()` are read. The rules nested in a style rule aren't. `html` and `body` are
+	 * left out, since every page has them.
 	 */
 	elements: Set<string>;
 	/**
@@ -97,9 +98,12 @@ export interface StyleRuleBase {
 /**
  * Why a rule always ships, whatever elements and classes are detected:
  *
- * - `universal`, `root`, `host`, `body`, `html`: a selector names `*`, `:root`,
- *   `:host`, `body`, or `html` where `StyleRuleBase.elements` reads names, even
- *   beside others (`.box > *`, `body .x`)
+ * - `universal`, `root`, `host`, `body`, `html`: a selector in the list has `*`,
+ *   `:root`, `:host`, `body`, or `html` where `StyleRuleBase.elements` reads names, and
+ *   names no element or class that a page can lack. In `.box > *` and `body .x` the class
+ *   decides whether the rule ships. A class on the document itself or on an ancestor of
+ *   `body` (`:root.dark`, `.dark body`) doesn't, because it's often set by a script that
+ *   detection doesn't see.
  * - `conditional_core`: a conditional group (`@media`, `@supports`, `@container`)
  *   holds a rule with one of the reasons above, or an `at_rule`
  * - `at_rule`: it's any other at-rule (`@keyframes`, `@font-face`, `@property`,
@@ -508,9 +512,7 @@ const scan_conditional_group = (
 ): void => {
 	for (const child of block.children) {
 		if (child.type === 'Rule') {
-			const rule_elements: Set<string> = new Set();
-			const rule_scan = scan_selector_list(child.prelude, css, rule_elements, scan.classes);
-			for (const e of rule_elements) scan.elements.add(e);
+			const rule_scan = scan_selector_list(child.prelude, css, scan.elements, scan.classes);
 			if (rule_scan.core_reason !== null) {
 				scan.has_core = true;
 			} else if (!rule_scan.targetable) {
@@ -631,11 +633,23 @@ interface SelectorListScan {
 	 */
 	targetable: boolean;
 	/**
-	 * Which name in the list makes the rule always ship, or `null`. A rule that isn't
-	 * `targetable` ships anyway.
+	 * What a selector in the list matches on every page, or `null` when there's no such
+	 * selector. A rule that isn't `targetable` ships anyway.
 	 */
-	core_reason: Extract<CoreReason, 'universal' | 'root' | 'host' | 'body' | 'html'> | null;
+	core_reason: DocumentReason | 'universal' | null;
 }
+
+/** What a selector names for the document itself, which every page has. */
+type DocumentReason = Extract<CoreReason, 'root' | 'host' | 'body' | 'html'>;
+
+const to_document_reason = (selector: AST.CSS.SimpleSelector): DocumentReason | null => {
+	if (selector.type === 'TypeSelector') {
+		const name = selector.name.toLowerCase();
+		return name === 'body' || name === 'html' ? name : null;
+	}
+	if (selector.type !== 'PseudoClassSelector') return null;
+	return selector.name === 'root' ? 'root' : selector.name.startsWith('host') ? 'host' : null;
+};
 
 /**
  * Reads a rule's selector list for the element and class names in it and for what
@@ -653,74 +667,76 @@ const scan_selector_list = (
 	classes: Set<string>
 ): SelectorListScan => {
 	let targetable = true;
-	let universal = false;
-	let root = false;
-	let host = false;
+	let core_reason: SelectorListScan['core_reason'] = null;
 
 	/**
 	 * Collects a complex selector's names, returning whether it can match only on a
-	 * page that has one of them.
+	 * page that has one of them (`named`), and otherwise what of the document or `*` it
+	 * matches, if any (`reason`).
 	 */
 	const visit = (
-		complex: AST.CSS.ComplexSelector,
-		selector_elements: Set<string>,
-		selector_classes: Set<string>
-	): boolean => {
+		complex: AST.CSS.ComplexSelector
+	): { named: boolean; reason: SelectorListScan['core_reason'] } => {
 		let named = false;
+		let document_reason: DocumentReason | null = null;
+		let universal = false;
 		for (const relative of complex.children) {
+			let compound_reason: DocumentReason | null = null;
+			let has_named = false;
 			for (const selector of relative.selectors) {
-				if (selector.type === 'TypeSelector') {
+				const reason = to_document_reason(selector);
+				if (reason) {
+					compound_reason = reason;
+				} else if (selector.type === 'TypeSelector') {
 					if (selector.name === '*') universal = true;
 					else {
-						selector_elements.add(selector.name.toLowerCase());
+						elements.add(selector.name.toLowerCase());
 						named = true;
 					}
 				} else if (selector.type === 'ClassSelector') {
-					selector_classes.add(selector.name);
+					classes.add(selector.name);
 					named = true;
-				} else if (selector.type === 'PseudoClassSelector') {
-					if (selector.name === 'root') root = true;
-					else if (selector.name.startsWith('host')) host = true;
+				} else if (
+					selector.type === 'PseudoClassSelector' &&
+					selector.args &&
+					SELECTOR_ARG_PSEUDO_CLASSES.has(selector.name)
+				) {
 					// an argument's names count toward the selector holding it, and
 					// require a name only when every branch of the list does -
 					// `:is(input, [contenteditable])` also matches with no name
-					if (selector.args && SELECTOR_ARG_PSEUDO_CLASSES.has(selector.name)) {
-						let every_branch_named = true;
-						for (const arg of selector.args.children) {
-							if (!visit(arg, selector_elements, selector_classes)) every_branch_named = false;
-						}
-						if (every_branch_named) named = true;
+					let every_branch_named = true;
+					for (const arg of selector.args.children) {
+						const branch = visit(arg);
+						if (branch.named) continue;
+						every_branch_named = false;
+						if (branch.reason === 'universal') universal = true;
+						else if (selector.name !== 'has') compound_reason ??= branch.reason;
+					}
+					if (every_branch_named) {
+						if (selector.name === 'has') has_named = true;
+						else named = true;
 					}
 				}
 			}
+			// the names up to here are on the document's own elements, where detection
+			// can miss them, but not what one of those elements has inside it
+			if (compound_reason) {
+				document_reason = compound_reason;
+				named = false;
+			}
+			if (has_named) named = true;
 		}
-		return named;
+		return { named, reason: document_reason ?? (universal ? 'universal' : null) };
 	};
 
 	for (const complex of prelude.children) {
-		const selector_elements: Set<string> = new Set();
-		const selector_classes: Set<string> = new Set();
-		if (
-			!visit(complex, selector_elements, selector_classes) ||
-			UNINDEXABLE_SELECTOR_PATTERN.test(css.slice(complex.start, complex.end))
-		) {
+		const { named, reason } = visit(complex);
+		if (!named) core_reason ??= reason;
+		if (!named || UNINDEXABLE_SELECTOR_PATTERN.test(css.slice(complex.start, complex.end))) {
 			targetable = false;
 		}
-		for (const e of selector_elements) elements.add(e);
-		for (const c of selector_classes) classes.add(c);
 	}
 
-	const core_reason = universal
-		? 'universal'
-		: root
-			? 'root'
-			: host
-				? 'host'
-				: elements.has('body')
-					? 'body'
-					: elements.has('html')
-						? 'html'
-						: null;
 	return { targetable, core_reason };
 };
 

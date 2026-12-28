@@ -356,15 +356,19 @@ export const resolve_variables_option = (
  *
  * @param gate_variables - whether to gate `variables` when there's no theme, for a set the
  *   app configured (`gate_configured_variables`)
+ * @param declared - the names the stylesheet declares, as `bake_theme` takes them
  */
 export const build_baked_variable_graph = (
 	variables: Array<StyleVariable>,
 	theme?: Theme | null,
 	gate_variables = false,
-	theme_waivers?: ReadonlyArray<string>
+	theme_waivers?: ReadonlyArray<string>,
+	declared?: ReadonlySet<string>
 ): VariableDependencyGraph => {
 	const theme_diagnostics: Array<GenerationDiagnostic> = [];
-	const baked = theme ? bake_theme(theme, variables, theme_diagnostics, theme_waivers) : null;
+	const baked = theme
+		? bake_theme(theme, variables, theme_diagnostics, theme_waivers, declared)
+		: null;
 	if (!theme && gate_variables) {
 		gate_configured_variables(variables, theme_diagnostics, theme_waivers);
 	}

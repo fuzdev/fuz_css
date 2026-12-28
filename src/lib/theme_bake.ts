@@ -13,7 +13,7 @@ import { merge_repeated_names, overlay_style_variable, type ResolvedTheme } from
 import type { StyleVariable, Theme } from './variable.ts';
 import { compile_theme } from './theme_compile.ts';
 import type { ThemeGateEntry, ThemeGateReport } from './theme_gates.ts';
-import { lint_theme, type ThemeLintIssue } from './theme_lint.ts';
+import { lint_references, lint_theme, type ThemeLintIssue } from './theme_lint.ts';
 import { contain_variable, css_custom_property_name_is_contained } from './css_containment.ts';
 import type { GenerationDiagnostic } from './diagnostics.ts';
 
@@ -74,6 +74,8 @@ const create_theme_waivers = (waivers: ReadonlyArray<string>): ThemeWaivers => {
  * A theme whose `variables` isn't a list renders none, and the lint reports it.
  *
  * @param theme_waivers - what not to report, as `CssOutputOptions.theme_waivers` describes
+ * @param declared - the names the stylesheet declares, so a value that references one draws no
+ *   `value_reference_unknown`
  * @returns the theme without what was left out, the same reference when nothing was, and its
  *   mirror
  */
@@ -81,7 +83,8 @@ export const bake_theme = (
 	theme: Theme,
 	variables: Array<StyleVariable>,
 	diagnostics?: Array<GenerationDiagnostic>,
-	theme_waivers: ReadonlyArray<string> = []
+	theme_waivers: ReadonlyArray<string> = [],
+	declared?: ReadonlySet<string>
 ): ResolvedTheme => {
 	// a list containment can't read is a shape the schema refuses, so the
 	// lint of the theme as given reports it, and the theme renders no variables
@@ -94,6 +97,13 @@ export const bake_theme = (
 		? [...lint_slotless_entries(theme), ...compiled.lint]
 		: lint_theme(theme, { variables });
 	if (diagnostics) {
+		const declared_messages = new Set(
+			declared && lint.some((i) => i.code === 'value_reference_unknown')
+				? lint_references(wire, variables)
+						.filter((r) => declared.has(r.reference))
+						.map((r) => r.issue.message)
+				: []
+		);
 		const waivers = create_theme_waivers(theme_waivers);
 		if (
 			diagnostics.length !== reported ||
@@ -102,6 +112,7 @@ export const bake_theme = (
 			waivers.unused.clear();
 		}
 		for (const issue of lint) {
+			if (declared_messages.has(issue.message)) continue;
 			const waivable = issue.level === 'warning';
 			if (waivable && waivers.accepts(issue.code)) continue;
 			diagnostics.push({

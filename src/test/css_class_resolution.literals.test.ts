@@ -27,7 +27,7 @@ describe('resolve_composes with CSS literals', () => {
 		css_properties,
 		class_name: 'test',
 		resolution_stack: new Set(),
-		visited: new Set(),
+		visited: new Map(),
 		...overrides
 	});
 
@@ -117,7 +117,7 @@ describe('resolve_composes with CSS literals', () => {
 		};
 
 		test.each([
-			['hover:bx', 'class_property_unknown', 'Unknown CSS property "hover"'],
+			['hover:bx', 'class_property_unknown', 'No utility class "bx" for "hover" to modify'],
 			['hovr:box', 'class_property_unknown', 'Unknown CSS property "hovr"'],
 			['md:hovr:box', 'class_property_unknown', 'Unknown CSS property "hovr"'],
 			['xyz:box', 'class_property_unknown', 'Unknown CSS property "xyz"'],
@@ -183,7 +183,10 @@ describe('resolve_composes with CSS literals', () => {
 			assert.ok(result.ok);
 			assert.strictEqual(result.declaration, 'text-align: center;');
 			assert.strictEqual(result.warnings?.length, 1);
-			assert.strictEqual(result.warnings?.[0]?.message, 'Class "text-align:center" is redundant');
+			assert.strictEqual(
+				result.warnings?.[0]?.message,
+				'Class "text-align:center" is already included by an earlier entry'
+			);
 		});
 
 		test('diamond dependency with literals deduplicated silently', () => {
@@ -196,7 +199,7 @@ describe('resolve_composes with CSS literals', () => {
 			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.ok(result.ok);
-			assert.strictEqual(result.declaration, 'text-align: center; padding: 10px; margin: 10px;');
+			assert.strictEqual(result.declaration, 'padding: 10px; text-align: center; margin: 10px;');
 			// No warning for diamond dependencies
 			assert.strictEqual(result.warnings, null);
 		});

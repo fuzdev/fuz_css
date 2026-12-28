@@ -11,3 +11,8 @@ fix: class resolution, breakpoint order, and false `calc()` warnings
 - `min-width(0):` comes before the wider breakpoints
 - breakpoints that can't be compared by size, such as two `calc()` ones, no longer order by the machine's locale
 - `class_calc_spacing` skips the digits in a name, like `calc(var(--gap-1-2)~*~2)`, and an exponent, like `calc(1e-5px)`
+- a class that `composes` reaches twice counts only the last time, as in the cascade, so with `p_b` composing `['p_c', 'p_a']`, `composes: ['p_a', 'p_b']` ends on `p_a`'s padding, where `p_c`'s won
+- the `class_composes_redundant` message says that an earlier entry already includes the class, since repeating one can now change which declaration wins
+- breakpoints in `in`, `cm`, `mm`, `q`, `pt`, and `pc` order by size with the `px`, `rem`, and `em` ones, and a zero in any unit comes first
+- a mistyped class with a modifier, like `hover:p_mdd`, reads `No utility class "p_mdd" for "hover" to modify`, in place of `Unknown CSS property "hover"`
+- `class_calc_spacing` also covers `min()`, `max()`, and `clamp()`, so `width:min(100%,50vw-20px)` now warns, and it skips strings and urls

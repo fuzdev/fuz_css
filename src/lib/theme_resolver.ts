@@ -26,6 +26,8 @@
 import { compute_scheme_mirror } from './theme_stance.ts';
 import { merge_repeated_names, to_theme_stance } from './theme.ts';
 import type { StyleVariable, Theme } from './variable.ts';
+import { default_variables } from './variables.ts';
+import { theme_knob_by_name } from './knobs.ts';
 import {
 	CSS_NUMBER_PATTERN,
 	PALETTE_HUES,
@@ -121,6 +123,17 @@ const CSS_NUMBER_MATCHER = new RegExp(`^${CSS_NUMBER_PATTERN}$`, 'u');
 export const parse_css_number = (text: string): number | null =>
 	CSS_NUMBER_MATCHER.test(text) ? Number(text) : null;
 
+/**
+ * The declared variables that hold no number, such as a color or a length. Every number is a
+ * knob but the internal ones, which `VAR_MATCHER` doesn't match.
+ */
+const NON_NUMERIC_NAMES: ReadonlySet<string> = new Set(
+	default_variables.flatMap(({ name }) => {
+		const kind = theme_knob_by_name.get(name)?.kind;
+		return kind === 'number' || kind === 'hue' ? [] : name;
+	})
+);
+
 const PALETTE_LETTER_MATCHER = new RegExp(`^hue_(${palette_variants.join('|')})$`, 'u');
 const PALETTE_MULTIPLIER_MATCHER = new RegExp(
 	`^palette_(${palette_variants.join('|')})_chroma_scale$`,
@@ -213,10 +226,12 @@ export class ThemeResolver {
 	 * - exactly `var(--x)`, resolved the same way
 	 * - exactly `calc(var(--x) * <number>)`
 	 *
-	 * Any other form fails, and so does a reference cycle. A reference to a variable with
-	 * neither a value the theme sets for `scheme` nor a numeric default fails under the
-	 * variable holding the reference. When a derived number comes out `NaN`, the failure names
-	 * the variable the theme sets that causes it.
+	 * Any other form fails, and so does a reference cycle. A reference fails under the variable
+	 * holding it when what it references has neither a value the theme sets for `scheme` nor a
+	 * numeric default, or holds no number and is a fuz_css variable of another kind, such as a
+	 * color or a length.
+	 * When a derived number comes out `NaN`, the failure names the variable the theme sets that
+	 * causes it.
 	 */
 	resolve(name: string, scheme: ColorScheme): Resolved {
 		const key = `${scheme}|${name}`;
@@ -320,12 +335,13 @@ export class ThemeResolver {
 		// exactly var(--x) - recurse through the same merge
 		const reference = (referenced: string): Resolved => {
 			const r = this.#resolve(referenced, scheme, visited);
-			if (r.ok || r.variable !== referenced) return r;
+			if (r.ok) return r;
 			// a variable with no number is the referring variable's mistake, one
-			// the mirror supplies included, and a bad value the theme sets is at
-			// fault under its own name
+			// the mirror supplies or that holds another kind of value included, and
+			// a bad value the theme sets is at fault under its own name
 			const mirrored = this.#by_name.has(referenced) && !this.pinned(referenced);
-			return mirrored || r.reason === REASON_NO_DEFAULT
+			return NON_NUMERIC_NAMES.has(referenced) ||
+				(r.variable === referenced && (mirrored || r.reason === REASON_NO_DEFAULT))
 				? { ok: false, variable: name, value: trimmed, reason: REASON_REFERENCE }
 				: r;
 		};

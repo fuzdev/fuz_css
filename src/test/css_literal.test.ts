@@ -214,7 +214,10 @@ describe('check_calc_expression', () => {
 		['calc(1.5em-2px)'],
 		['calc(2*-.5px-3px)'],
 		['calc(1em-5px)'],
-		['calc(1e-5px-3px)']
+		['calc(1e-5px-3px)'],
+		['min(100%,50vw-20px)'],
+		['MAX(1px+2px,3px)'],
+		['clamp(1rem,2vw+1rem,3rem)']
 	])('warns about "%s"', (input) => {
 		assert.isNotNull(check_calc_expression(input));
 	});
@@ -228,7 +231,13 @@ describe('check_calc_expression', () => {
 		['calc(1e-5px)', 'an exponent'],
 		['calc(10E+15px)', 'an exponent'],
 		['100%', 'not calc'],
-		['flex', 'not calc']
+		['flex', 'not calc'],
+		['clamp(1rem, 2vw + 1rem, 3rem)', 'proper spaces'],
+		['minmax(1-2)', 'the end of another function name'],
+		['--x-min(1-2)', 'the end of a name'],
+		['calc(var(--x, "1-2"))', 'a string'],
+		['max("1-2")', 'a string'],
+		['url(max(1-2)', 'an unquoted url']
 	])('does not warn about "%s" (%s)', (input) => {
 		assert.isNull(check_calc_expression(input));
 	});

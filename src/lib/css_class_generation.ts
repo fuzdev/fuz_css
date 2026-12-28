@@ -530,12 +530,13 @@ const to_class_rule = (
 
 const to_skipped_diagnostic = (skipped: SkippedModifierInfo): BaseDiagnostic => {
 	const { selector, reason, conflicting_modifier } = skipped;
+	const suggestion = 'The rule is included without that modifier';
 	if (reason === 'pseudo_element_not_last') {
 		return {
 			code: 'class_modifier_skipped',
 			level: 'warning',
 			message: `Rule "${selector}" continues past the class, where "${conflicting_modifier}" isn't valid; modifier was not applied`,
-			suggestion: `The rule is included without that modifier`
+			suggestion
 		};
 	}
 	return {
@@ -545,7 +546,7 @@ const to_skipped_diagnostic = (skipped: SkippedModifierInfo): BaseDiagnostic => 
 			reason === 'pseudo_element_conflict'
 				? `Rule "${selector}" already contains a pseudo-element; "${conflicting_modifier}" modifier was not applied`
 				: `Rule "${selector}" already contains "${conflicting_modifier}"; modifier was not applied to avoid redundancy`,
-		suggestion: `The rule is included with just the class renamed`
+		suggestion
 	};
 };
 

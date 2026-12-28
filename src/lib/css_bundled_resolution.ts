@@ -119,13 +119,13 @@ export interface CssResolutionOptions {
 	include_theme?: boolean;
 }
 
-/** The custom properties the included rules declare, at any depth and whatever their selector. */
-const collect_declared_variables = (
+/** The custom properties some rules declare, at any depth and whatever their selector. */
+export const collect_declared_variables = (
 	index: StyleRuleIndex,
-	included_rule_indices: Set<number>
+	rule_indices: Iterable<number>
 ): Set<string> => {
 	const declared: Set<string> = new Set();
-	for (const i of included_rule_indices) {
+	for (const i of rule_indices) {
 		const css = strip_css_comments(index.rules[i]!.css);
 		for (const v of extract_declared_css_variables(css)) declared.add(v);
 	}
@@ -328,8 +328,9 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 				level: 'warning',
 				message: `Variable "--${v}" is ${
 					referenced ? 'referenced by included styles' : 'required by included theme variables'
-				} but excluded via exclude_variables - references to it will be undefined`,
-				suggestion: 'Remove it from exclude_variables, or define the variable elsewhere.',
+				} but excluded via exclude_variables, so something else must define it`,
+				suggestion:
+					"Define it in your own CSS, or remove it from exclude_variables. This check can't see a definition elsewhere, so the warning stays.",
 				identifier: v,
 				locations: null
 			});

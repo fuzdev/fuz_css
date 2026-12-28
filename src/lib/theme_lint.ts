@@ -9,7 +9,7 @@ import * as s from '@fuzdev/fuz_schema/schema.ts';
 
 import { INTERNAL_VARIABLE_NAME_MATCHER, Theme, type StyleVariable } from './variable.ts';
 import { merge_repeated_names, overlay_style_variable, to_theme_stance } from './theme.ts';
-import { contain_variable } from './css_containment.ts';
+import { contain_variable, strip_css_strings } from './css_containment.ts';
 import { default_variables } from './variables.ts';
 import { theme_knob_by_name, theme_knob_hook_names, type ThemeKnob } from './knobs.ts';
 import { style_hook_by_name } from './style_hooks.ts';
@@ -20,7 +20,7 @@ import {
 	type ColorScheme
 } from './variable_data.ts';
 import { CSS_NUMBER_PATTERN, LIGHTNESS_KNOBS } from './ramps.ts';
-import { find_similar_variable_name } from './css_variable_utils.ts';
+import { extract_unknown_css_variables, find_similar_variable_name } from './css_variable_utils.ts';
 import {
 	SCALED_VAR_MATCHER,
 	ThemeResolver,
@@ -74,6 +74,11 @@ export type ThemeLintCode =
 	| 'value_out_of_range'
 	/** Warning: a knob value of the wrong form for its kind, or a length missing its unit. */
 	| 'value_invalid'
+	/**
+	 * Warning: a value references a variable that isn't fuz_css's, the configured set's, or the
+	 * theme's own, with no fallback.
+	 */
+	| 'value_reference_unknown'
 	/** Warning: the accent hue sits too close to a status hue to tell them apart. */
 	| 'accent_on_status_hue';
 
@@ -111,6 +116,64 @@ const to_known_names = (variables: Array<StyleVariable> | undefined): ReadonlySe
 // lint_theme - the structural lint.
 //
 
+/** The hooks a value may reference. None has a value until something sets it. */
+const hook_names: ReadonlySet<string> = new Set([
+	...style_hook_by_name.keys(),
+	...theme_knob_hook_names
+]);
+
+/**
+ * The `value_reference_unknown` check, with the name each issue is about, so a build can match
+ * them with what its other checks know.
+ *
+ * @internal
+ *
+ * @param variables - the configured set (`LintThemeOptions.variables`)
+ */
+export const lint_references = (
+	theme: Theme,
+	variables?: Array<StyleVariable>
+): Array<{ reference: string; issue: ThemeLintIssue }> => {
+	const settable = to_known_names(variables);
+	const with_value: Set<string> = new Set();
+	for (const v of [...default_variables, ...(variables ?? []), ...theme.variables]) {
+		const name: unknown = v?.name;
+		if (typeof name === 'string') with_value.add(name);
+	}
+	const has_value = (name: string): boolean => with_value.has(name);
+	const is_known = (name: string): boolean => has_value(name) || hook_names.has(name);
+	const found: Array<{ reference: string; issue: ThemeLintIssue }> = [];
+	for (const v of theme.variables) {
+		// a hook or an unknown name is an issue of its own
+		if (style_hook_by_name.has(v.name) || !settable.has(v.name)) continue;
+		for (const slot of ['base', 'dark'] as const) {
+			const value = v[slot];
+			if (value === undefined) continue;
+			for (const reference of extract_unknown_css_variables(
+				strip_css_strings(value),
+				is_known,
+				has_value
+			)) {
+				const similar = find_similar_variable_name(reference, settable);
+				found.push({
+					reference,
+					issue: {
+						level: 'warning',
+						code: 'value_reference_unknown',
+						message: `${v.name} ${slot} references "--${reference}", which isn't one of fuz_css's variables, the build's \`variables\`, or the theme's own - ${
+							similar
+								? `did you mean "--${similar}"?`
+								: 'add it to `variables`, or give the reference a fallback'
+						}`,
+						variable: v.name
+					}
+				});
+			}
+		}
+	}
+	return found;
+};
+
 const PERCENT_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})%$`, 'u');
 const TIME_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})(s|ms)$`, 'u');
 
@@ -118,9 +181,22 @@ const TIME_MATCHER = new RegExp(`^(${CSS_NUMBER_PATTERN})(s|ms)$`, 'u');
 const UNKNOWN_VARIABLE_DETAIL =
 	" - a theme sets fuz_css's variables and those the build configures in `variables`";
 
-/** Length knobs read inside `max()`, where even 0 needs a unit. */
-// TODO add the lengths that reach a sum in `calc()` in `style.css`
-const UNIT_REQUIRED_LENGTHS: ReadonlySet<string> = new Set(['border_radius_min']);
+/**
+ * The length knobs that the shipped styles read in a `max()` or a sum in `calc()`, directly or
+ * through another variable, where even 0 needs a unit. A test derives the same list from the CSS.
+ */
+const UNIT_REQUIRED_LENGTHS: ReadonlySet<string> = new Set([
+	'border_radius_min',
+	'border_width',
+	'border_width_1',
+	'border_width_2',
+	'outline_width_focus',
+	'space_sm',
+	'space_md',
+	'space_lg',
+	'space_xl',
+	'space_xl2'
+]);
 
 const lint_knob_value = (
 	knob: ThemeKnob,
@@ -136,9 +212,9 @@ const lint_knob_value = (
 			issues.push({
 				level: 'warning',
 				code: 'value_out_of_range',
-				message: `${variable} ${slot} ${trimmed} is outside the safe range [${knob.range[0]}, ${
+				message: `${variable} ${slot} ${trimmed} is outside the knob's range [${knob.range[0]}, ${
 					knob.range[1]
-				}], the design envelope (knowingly exceedable)`,
+				}], which a theme can exceed on purpose`,
 				variable
 			});
 		}
@@ -225,7 +301,10 @@ const lint_knob_value = (
 				issues.push({
 					level: 'warning',
 					code: 'value_invalid',
-					message: `${variable} ${slot} "${value}" needs a unit like rem or px - a bare number invalidates every value that reads it`,
+					message:
+						number === 0
+							? `${variable} ${slot} "${value}" needs a unit, like 0px - the styles read it in a calc() or max() that a bare 0 makes invalid`
+							: `${variable} ${slot} "${value}" needs a unit like rem or px - a bare number invalidates every value that reads it`,
 					variable
 				});
 			}
@@ -285,7 +364,8 @@ const to_shape_issue = (theme: unknown, issue: s.SchemaIssue): ThemeLintIssue =>
 export interface LintThemeOptions {
 	/**
 	 * The variable set that the theme overlays, when it isn't the defaults, such as a build's
-	 * configured `variables`. A theme may then set the set's public names too.
+	 * configured `variables`. A theme may then set the set's public names too, and reference
+	 * any of its names.
 	 *
 	 * `endpoint_base_only` and `accent_on_status_hue`, which compare values, read the set's
 	 * beneath the theme's own.
@@ -302,8 +382,7 @@ export interface LintThemeOptions {
  * vouches for.
  *
  * Only the value of a knob (`theme_knobs`) is checked for its type and range, and not when it is
- * exactly `var(--x)` or `calc(var(--x) * <number>)`. A reference to a variable that doesn't exist
- * isn't reported.
+ * exactly `var(--x)` or `calc(var(--x) * <number>)`.
  */
 export const lint_theme = (
 	theme: unknown,
@@ -368,6 +447,7 @@ export const lint_theme = (
 			issues.push(...lint_knob_value(knob, valid.dark, valid.name, 'dark'));
 		}
 	}
+	issues.push(...lint_references(parsed.value, options.variables).map((r) => r.issue));
 	const configured = to_configured_by_name(options.variables);
 	const own = merge_repeated_names(parsed.value.variables);
 	// over the configured set, so a value resolves to what a build renders

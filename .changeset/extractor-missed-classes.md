@@ -10,3 +10,5 @@ fix: the extractor finds classes and elements it missed, so their CSS now ships:
 - `<BUTTON CLASS="box">` in an HTML file
 - a camelCase SVG element like `<linearGradient>`, or one in a `@fuz-elements` hint, whose base rules were left out
 - `additional_elements` and `exclude_elements` match a camelCase element too
+- an HTML file with more than one top-level `<script>` or `<style>`, or a top-level script of another type, like JSON, or an element left open, which failed to parse
+- `btn` in `` `btn${active ? ' active' : ''}` ``, as in the attribute `class="btn{active ? ' active' : ''}"`

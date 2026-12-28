@@ -209,7 +209,7 @@
 					</select>
 				{:else if scalar && (numeric_value !== null || derived_numeric !== null)}
 					<div class="row gap_sm">
-						<!-- the slider clamps to the knob's safe range; the number input is the
+						<!-- the slider clamps to the knob's range; the number input is the
 						knowing escape past it. A derived value positions the slider but
 						renders as placeholder only - dragging or typing pins it -->
 						<input

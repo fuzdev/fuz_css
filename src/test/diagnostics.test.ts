@@ -317,6 +317,22 @@ describe('create_diagnostic_dispatcher', () => {
 		assert.strictEqual(logged.length, 1);
 	});
 
+	test('throws one error with both levels, errors first', () => {
+		const { logged, dispatch } = create('throw', 'throw');
+		try {
+			dispatch([warning('a'), error('b')]);
+		} catch (e) {
+			assert.instanceOf(e, CssGenerationError);
+			assert.deepEqual(
+				e.diagnostics.map((d) => d.message),
+				['b', 'a']
+			);
+			assert.deepEqual(logged, []);
+			return;
+		}
+		assert.fail('expected a throw');
+	});
+
 	test('logs warnings before throwing on errors', () => {
 		const { logged, dispatch } = create('log', 'throw');
 		assert.throws(() => dispatch([warning('a'), error('b')]), CssGenerationError);

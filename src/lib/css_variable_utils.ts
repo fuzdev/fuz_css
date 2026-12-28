@@ -84,6 +84,37 @@ export const extract_required_css_variables = (css: string): Set<string> => {
 };
 
 /**
+ * The names a string needs that `is_known` doesn't know, without the `--`: each reference with
+ * no fallback, except inside a fallback that never renders.
+ *
+ * @param css - with its comments and strings removed
+ * @param has_value - whether a name always has a value, so that a fallback after it never renders
+ */
+export const extract_unknown_css_variables = (
+	css: string,
+	is_known: (name: string) => boolean,
+	has_value: (name: string) => boolean
+): Set<string> => {
+	const unknown: Set<string> = new Set();
+	let skipped_until = 0;
+	for (const match of css.matchAll(CSS_VARIABLE_REFERENCE_PATTERN)) {
+		if (match.index < skipped_until) continue;
+		if (match[2] !== ',') {
+			if (!is_known(match[1]!)) unknown.add(match[1]!);
+		} else if (has_value(match[1]!)) {
+			let depth = 1;
+			skipped_until = match.index + match[0].length;
+			while (depth > 0 && skipped_until < css.length) {
+				if (css[skipped_until] === '(') depth++;
+				else if (css[skipped_until] === ')') depth--;
+				skipped_until++;
+			}
+		}
+	}
+	return unknown;
+};
+
+/**
  * Matches a `--name:` at the start of the text, or after a `{`, a `}`, or a `;`, and
  * captures the name. The `}` is for a declaration after a nested rule. A name
  * after a parenthesis is a query, as in `@container style(--a: 1)`, and doesn't match.

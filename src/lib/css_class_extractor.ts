@@ -32,6 +32,7 @@ import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 
 import { type SourceLocation, type ExtractionDiagnostic } from './diagnostics.ts';
 import type { AcornPlugin } from './css_plugin_options.ts';
+import { css_value_is_contained } from './css_containment.ts';
 
 //
 // Types
@@ -179,6 +180,8 @@ interface WalkState {
 	is_html: boolean;
 	/** Null for a TS/JS file, where acorn gives each node a line and column. */
 	source_index: SourceIndex | null;
+	/** How far a node's offset is past its place in the file, for the `HTML_WRAPPER_NAME` tag. */
+	offset_shift: number;
 	diagnostics: Array<ExtractionDiagnostic>;
 	elements: Set<string>;
 	explicit_variables: Set<string>;
@@ -197,6 +200,7 @@ const create_walk_state = (
 	file,
 	is_html,
 	source_index,
+	offset_shift: 0,
 	diagnostics: [],
 	elements: new Set(),
 	explicit_variables: new Set()
@@ -226,10 +230,23 @@ const add_class = (state: WalkState, class_name: string, location: SourceLocatio
 
 const location_from_offset = (state: WalkState, offset: number): SourceLocation => {
 	if (state.source_index) {
-		return state.source_index.get_location(offset, state.file);
+		return state.source_index.get_location(offset - state.offset_shift, state.file);
 	}
 	// Fallback for script context (should have line/column from AST)
 	return { file: state.file, line: 1, column: 1 };
+};
+
+/** The location of a node in an expression or a script. */
+const to_node_location = (node: unknown, state: WalkState): SourceLocation => {
+	const { start, loc } = node as {
+		start?: number;
+		loc?: { start: { line: number; column: number } };
+	};
+	// the offset first, as only it is corrected for the `HTML_WRAPPER_NAME` tag
+	if (start !== undefined && state.source_index) return location_from_offset(state, start);
+	return loc
+		? { file: state.file, line: loc.start.line, column: loc.start.column + 1 }
+		: { file: state.file, line: 1, column: 1 };
 };
 
 /**
@@ -256,31 +273,84 @@ export const extract_from_svelte = (source: string, file = '<unknown>'): Extract
  * Extracts from an HTML file: its markup, parsed as Svelte's, and its inline
  * JavaScript, classic or module.
  *
- * A script nested in an element like `<head>` or `<body>` stands alone: a data
- * block like JSON is skipped, and a syntax error is reported and costs only that
- * script. A script outside any element is a component's own to Svelte's parser, so
- * a duplicate, or content it can't parse such as a JSON object, fails the file.
+ * Each script stands alone: a data block like JSON is skipped, and a syntax error is
+ * reported and costs only that script.
  */
 export const extract_from_html = (source: string, file = '<unknown>'): ExtractionResult =>
 	extract_from_markup(source, file, true);
 
 /**
+ * The element an HTML file is parsed inside when it fails to parse as it is. To Svelte's
+ * parser a `<script>` or `<style>` outside any element is the component's own, so it allows
+ * one and has to parse it. Inside an element each is raw text, and an element left open is
+ * closed. No page has an element of this name.
+ */
+const HTML_WRAPPER_NAME = 'fuz-html-file';
+
+interface ParsedMarkup {
+	fragment: AST.Fragment;
+	/** The scripts Svelte's parser takes as the component's own. */
+	scripts: Array<AST.Script | null>;
+	/** `WalkState.offset_shift` for the fragment. */
+	offset_shift: number;
+}
+
+const parse_markup = (source: string): ParsedMarkup => {
+	const { fragment, instance, module } = parse_svelte(source, { modern: true });
+	return { fragment, scripts: [instance, module], offset_shift: 0 };
+};
+
+/**
+ * Parses an HTML file as it is, so that everything Svelte's parser takes outside an element
+ * works, and otherwise inside `HTML_WRAPPER_NAME`.
+ *
+ * @throws Error if both fail, with the message that describes the file
+ */
+const parse_html = (source: string): ParsedMarkup => {
+	try {
+		return parse_markup(source);
+	} catch (unwrapped_error) {
+		const wrapper_tag = `<${HTML_WRAPPER_NAME}>`;
+		// inside an element the parser doesn't take the whitespace in `</script >`
+		const content = source.replace(/<\/(script|style)(\s+)>/g, '</$1>$2');
+		try {
+			const { fragment } = parse_markup(`${wrapper_tag}${content}</${HTML_WRAPPER_NAME}>`);
+			return {
+				fragment: (fragment.nodes[0] as AST.RegularElement).fragment,
+				scripts: [],
+				offset_shift: wrapper_tag.length
+			};
+		} catch (error) {
+			const to_code = (e: unknown): string => String((e as { code?: unknown }).code);
+			// a tag like `<svelte:head>`, which only the wrapper keeps from being at the top level
+			if (to_code(error) === 'svelte_meta_invalid_placement') throw unwrapped_error;
+			// the parser reached the wrapper's end tag with something still open, so the message
+			// is about that tag, not the file
+			const error_end = (error as { position?: [number, number] }).position?.[1] ?? 0;
+			if (error_end >= wrapper_tag.length + content.length) {
+				throw to_code(unwrapped_error).endsWith('_unclosed')
+					? unwrapped_error
+					: new Error('A tag, block, expression, or comment was left open', { cause: error });
+			}
+			throw error;
+		}
+	}
+};
+
+/**
  * Extracts from Svelte or HTML source.
  *
  * @param is_html - whether to read the inline scripts nested in the markup,
- *   which are ordinary elements to Svelte's parser, to skip scripts that
- *   aren't JavaScript, and to count a capitalized tag as an element, not a
- *   component
+ *   which are ordinary elements to Svelte's parser, to skip scripts that aren't
+ *   JavaScript, and to count a capitalized tag as an element, not a component
  */
 const extract_from_markup = (source: string, file: string, is_html: boolean): ExtractionResult => {
 	// Svelte's parser removes a byte order mark, so its offsets index the source without one
 	if (source.charCodeAt(0) === 0xfeff) return extract_from_markup(source.slice(1), file, is_html);
 
-	const source_index = new SourceIndex(source);
-
-	let ast: AST.Root;
+	let markup: ParsedMarkup;
 	try {
-		ast = parse_svelte(source, { modern: true });
+		markup = is_html ? parse_html(source) : parse_markup(source);
 	} catch (err) {
 		return empty_extraction_result([
 			create_parse_failed_diagnostic(is_html ? 'HTML file' : 'Svelte file', err, {
@@ -291,19 +361,21 @@ const extract_from_markup = (source: string, file: string, is_html: boolean): Ex
 		]);
 	}
 
-	const state = create_walk_state(file, source_index, is_html);
+	const state = create_walk_state(file, new SourceIndex(source), is_html);
+	const { fragment, scripts, offset_shift } = markup;
+	state.offset_shift = offset_shift;
 
-	extract_fuz_comments_from_svelte(ast, state);
+	extract_fuz_comments_from_svelte(fragment, state);
 
-	walk_template(ast.fragment, state);
+	walk_template(fragment, state);
 
 	// Walk the script ASTs (instance, module, and HTML inline) including @fuz-* comments
-	for (const script of [ast.instance, ast.module]) {
+	for (const script of scripts) {
 		if (!script || (is_html && !get_inline_script_type(script.attributes))) continue;
 		extract_fuz_comments_from_script(script, source, state);
 		walk_script(script.content, state);
 	}
-	if (is_html) extract_from_inline_scripts(ast.fragment, source, state);
+	if (is_html) extract_from_inline_scripts(fragment, source, state);
 
 	// The tracked variables need no second pass: the template was walked first, so
 	// `walk_script` already extracted them
@@ -354,6 +426,8 @@ const extract_from_inline_scripts = (
 	source: string,
 	state: WalkState
 ): void => {
+	// the scripts are parsed from the file itself
+	const script_state: WalkState = { ...state, offset_shift: 0 };
 	walk(fragment as AST.SvelteNode, null, {
 		RegularElement(node, { next }) {
 			const text = node.name === 'script' ? node.fragment.nodes[0] : undefined;
@@ -366,11 +440,15 @@ const extract_from_inline_scripts = (
 			try {
 				const { ast, comments } = parse_script(
 					(options) =>
-						InlineScriptParser.parse_from(source.slice(0, text.end), options, text.start),
+						InlineScriptParser.parse_from(
+							source.slice(0, text.end - state.offset_shift),
+							options,
+							text.start - state.offset_shift
+						),
 					source_type
 				);
-				process_script_comments(comments, state);
-				walk_script(ast, state);
+				process_script_comments(comments, script_state);
+				walk_script(ast, script_state);
 			} catch (err) {
 				state.diagnostics.push(
 					create_parse_failed_diagnostic(
@@ -510,13 +588,13 @@ const process_fuz_comment = (content: string, location: SourceLocation, state: W
  * Extracts the hints in the markup's HTML comments. JS comments inside its
  * expressions aren't read.
  */
-const extract_fuz_comments_from_svelte = (ast: AST.Root, state: WalkState): void => {
+const extract_fuz_comments_from_svelte = (fragment: AST.Fragment, state: WalkState): void => {
 	const visitors: Visitors<AST.SvelteNode, WalkState> = {
 		Comment(node, { state }) {
 			process_fuz_comment(node.data, location_from_offset(state, node.start), state);
 		}
 	};
-	walk(ast.fragment as AST.SvelteNode, state, visitors);
+	walk(fragment as AST.SvelteNode, state, visitors);
 };
 
 /**
@@ -725,6 +803,38 @@ const process_element_attributes = (
 	}
 };
 
+/**
+ * The class names in the static text of an attribute or a template literal.
+ *
+ * An expression right beside a name may add to it, so such a name counts only when it could
+ * be whole, like `btn` in `btn${active ? ' active' : ''}`. A part isn't extracted: one cut at
+ * a `-`, a `_`, a `:`, or other punctuation (`color_${hue}_50`), or with a bracket or quote
+ * left open (`min-width(${n}px):p_md`).
+ *
+ * @param after_expression - whether an expression comes right before the text
+ * @param before_expression - whether an expression comes right after the text
+ */
+const to_class_names = (
+	text: string,
+	after_expression = false,
+	before_expression = false
+): Array<string> => {
+	// whitespace at an end of the text leaves an empty string there, so a name that's
+	// first or last touches what's beside the text
+	const names = text.split(/\s+/);
+	return names.filter((name, i) => {
+		if (!name) return false;
+		const starts_cut = after_expression && i === 0;
+		const ends_cut = before_expression && i === names.length - 1;
+		if (!starts_cut && !ends_cut) return true;
+		return (
+			!(starts_cut && !/^[\p{L}\p{N}]/u.test(name)) &&
+			!(ends_cut && !/[\p{L}\p{N}%)\]'"]$/u.test(name)) &&
+			css_value_is_contained(name.replace(/!important$/, ''))
+		);
+	});
+};
+
 const extract_from_attribute_value = (value: AST.Attribute['value'], state: WalkState): void => {
 	if (value === true) {
 		// Boolean attribute, no classes
@@ -733,11 +843,11 @@ const extract_from_attribute_value = (value: AST.Attribute['value'], state: Walk
 
 	// Handle array of Text and ExpressionTag (e.g., class="foo {expr} bar")
 	if (Array.isArray(value)) {
-		for (const part of value) {
+		for (const [i, part] of value.entries()) {
 			if (part.type === 'Text') {
-				// Static text: split on whitespace
+				// Static text, between any expressions
 				const location = location_from_offset(state, part.start);
-				for (const cls of part.data.split(/\s+/).filter(Boolean)) {
+				for (const cls of to_class_names(part.data, i > 0, i < value.length - 1)) {
 					add_class(state, cls, location);
 				}
 			} else {
@@ -762,29 +872,14 @@ const extract_from_attribute_value = (value: AST.Attribute['value'], state: Walk
  * nothing and reports nothing.
  */
 const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void => {
-	// Get location from the expression's start offset
-	const get_location = (): SourceLocation => {
-		const node = expr as unknown as {
-			start?: number;
-			loc?: { start: { line: number; column: number } };
-		};
-		if (node.loc) {
-			return { file: state.file, line: node.loc.start.line, column: node.loc.start.column + 1 };
-		}
-		if (node.start !== undefined) {
-			return location_from_offset(state, node.start);
-		}
-		return { file: state.file, line: 1, column: 1 };
-	};
-
 	// Widened, since Svelte's types leave out the TypeScript nodes its parser gives
 	switch (expr.type as string) {
 		case 'Literal': {
 			// String literal
 			const node = expr as unknown as { value: unknown };
 			if (typeof node.value === 'string') {
-				const location = get_location();
-				for (const cls of node.value.split(/\s+/).filter(Boolean)) {
+				const location = to_node_location(expr, state);
+				for (const cls of to_class_names(node.value)) {
 					add_class(state, cls, location);
 				}
 			}
@@ -792,70 +887,16 @@ const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void =
 		}
 
 		case 'TemplateLiteral': {
-			// Template literal - extract static parts that are complete tokens
-			// Only extract tokens that are whitespace-bounded (not fragments like `icon-` from `icon-${size}`)
+			// Template literal - the text parts have an expression between each two
 			const node = expr as unknown as {
-				quasis: Array<{
-					value: { raw: string };
-					start?: number;
-					loc?: { start: { line: number; column: number } };
-				}>;
+				quasis: Array<{ value: { raw: string } }>;
 				expressions: Array<unknown>;
 			};
 
-			const has_expressions = node.expressions.length > 0;
-
-			for (let i = 0; i < node.quasis.length; i++) {
-				const quasi = node.quasis[i]!;
-				if (!quasi.value.raw) continue;
-
-				const location = quasi.loc
-					? { file: state.file, line: quasi.loc.start.line, column: quasi.loc.start.column + 1 }
-					: quasi.start !== undefined
-						? location_from_offset(state, quasi.start)
-						: get_location();
-
-				const raw = quasi.value.raw;
-
-				if (!has_expressions) {
-					// No expressions - extract all tokens (pure static template literal)
-					for (const cls of raw.split(/\s+/).filter(Boolean)) {
-						add_class(state, cls, location);
-					}
-				} else {
-					// Has expressions - only extract complete tokens
-					// A token is complete if bounded by whitespace/string-boundary on both sides
-					const is_first = i === 0;
-					const is_last = i === node.quasis.length - 1;
-					const has_expr_before = !is_first;
-					const has_expr_after = !is_last;
-
-					// Split preserving info about boundaries
-					const tokens = raw.split(/\s+/);
-					const starts_with_ws = /^\s/.test(raw);
-					const ends_with_ws = /\s$/.test(raw);
-
-					for (let j = 0; j < tokens.length; j++) {
-						const token = tokens[j];
-						if (!token) continue;
-
-						const is_first_token = j === 0;
-						const is_last_token = j === tokens.length - 1;
-
-						// Token is bounded on the left if:
-						// - It's the first token AND (is_first quasi OR starts_with_ws)
-						// - OR it's not the first token (preceded by whitespace from split)
-						const bounded_left = !is_first_token || is_first || (has_expr_before && starts_with_ws);
-
-						// Token is bounded on the right if:
-						// - It's the last token AND (is_last quasi OR ends_with_ws)
-						// - OR it's not the last token (followed by whitespace from split)
-						const bounded_right = !is_last_token || is_last || (has_expr_after && ends_with_ws);
-
-						if (bounded_left && bounded_right) {
-							add_class(state, token, location);
-						}
-					}
+			for (const [i, quasi] of node.quasis.entries()) {
+				const location = to_node_location(quasi, state);
+				for (const cls of to_class_names(quasi.value.raw, i > 0, i < node.quasis.length - 1)) {
+					add_class(state, cls, location);
 				}
 			}
 
@@ -884,24 +925,18 @@ const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void =
 					type: string;
 					key: unknown;
 					computed: boolean;
-					start?: number;
-					loc?: { start: { line: number; column: number } };
 				}>;
 			};
 			for (const prop of node.properties) {
 				if (prop.type === 'Property' && !prop.computed) {
 					// Non-computed key - extract the key as a class name
 					const key = prop.key as { type: string; name?: string; value?: string };
-					const location = prop.loc
-						? { file: state.file, line: prop.loc.start.line, column: prop.loc.start.column + 1 }
-						: prop.start !== undefined
-							? location_from_offset(state, prop.start)
-							: get_location();
+					const location = to_node_location(prop, state);
 					if (key.type === 'Identifier') {
 						add_class(state, key.name!, location);
 					} else if (key.type === 'Literal' && typeof key.value === 'string') {
 						// Handle string keys like { 'display:flex': condition }
-						for (const cls of key.value.split(/\s+/).filter(Boolean)) {
+						for (const cls of to_class_names(key.value)) {
 							add_class(state, cls, location);
 						}
 					}
@@ -1032,15 +1067,12 @@ const extract_from_jsx_attribute_value = (value: unknown, state: WalkState): voi
 		type: string;
 		value?: string;
 		expression?: unknown;
-		loc?: { start: { line: number; column: number } };
 	};
 
 	if (node.type === 'Literal' && typeof node.value === 'string') {
 		// Static className="foo bar"
-		const location: SourceLocation = node.loc
-			? { file: state.file, line: node.loc.start.line, column: node.loc.start.column + 1 }
-			: { file: state.file, line: 1, column: 1 };
-		for (const cls of node.value.split(/\s+/).filter(Boolean)) {
+		const location = to_node_location(node, state);
+		for (const cls of to_class_names(node.value)) {
 			add_class(state, cls, location);
 		}
 	} else if (node.type === 'JSXExpressionContainer' && node.expression) {

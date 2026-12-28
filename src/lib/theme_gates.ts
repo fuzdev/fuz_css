@@ -99,7 +99,8 @@ export const GATE_UI = 3;
 export const GATE_FILL_TEXT = 3;
 /**
  * AA selected-control inverse text: `text_00` on `shade_70`, a selected button's
- * fill, and on every stop 60, its fill under a tone class.
+ * fill, and on every stop 60, its fill under a tone class. `text_min`, the label while a
+ * selected button that can be unselected is hovered, is held the same way.
  */
 export const GATE_SELECTED_TEXT = 4.5;
 /**
@@ -535,8 +536,9 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 		grounds: ['hover button fill', 'active button fill'],
 		threshold: GATE_TONE_TEXT
 	},
-	// selected-control inverse text on the neutral selected fill
+	// selected-control inverse text on the neutral selected fill, at rest and hovered
 	{ color: 'text_00', relation: 'on', grounds: ['70'], threshold: GATE_SELECTED_TEXT },
+	{ color: 'text_min', relation: 'on', grounds: ['70'], threshold: GATE_SELECTED_TEXT },
 	{ color: 'text_disabled', relation: 'on', grounds: ['00'], threshold: GATE_DISABLED_TEXT },
 	{
 		color: BORDER_ROLE,
@@ -1127,6 +1129,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		// `.palette_X` and `.intent_X` classes paint the same stops
 		const shade_00 = neutral_color('shade', '00', scheme);
 		const text_00 = neutral_color('text', '00', scheme);
+		const text_min = color_of('text_min', scheme)?.rgb ?? null;
 		const text_max = color_of('text_max', scheme)?.rgb ?? null;
 		const shade_max = color_of('shade_max', scheme)?.rgb ?? null;
 		// the surfaces text sits on above the page (`GATE_TONE_TEXT`), the nested
@@ -1179,6 +1182,10 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 				if (text_00) {
 					const selected = contrast(text_00, stop_60);
 					push_contrast(`text_00 on ${label}_60`, selected, GATE_SELECTED_TEXT, scheme);
+				}
+				if (text_min) {
+					const hovered = contrast(text_min, stop_60);
+					push_contrast(`text_min on ${label}_60`, hovered, GATE_SELECTED_TEXT, scheme);
 				}
 				// the colored label on the page itself (colored text, and an
 				// intent's text on any element) and on the chip's stop-10 tint

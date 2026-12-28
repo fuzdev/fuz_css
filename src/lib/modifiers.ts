@@ -564,16 +564,29 @@ export const get_modifier = (
 };
 
 /**
- * A `px`, `rem`, or `em` width in px, or a bare `0`, for ordering. Null for any other, such
- * as `20vw` or `calc()`. `rem` and `em` count as 16px, the usual initial font size. Media
- * queries resolve them against that, not against the page's root font size.
+ * The units a width can be ordered by, in px. `rem` and `em` count as 16px, the usual initial
+ * font size. Media queries resolve them against that, not against the page's root font size.
  */
+const WIDTH_UNIT_PX: ReadonlyMap<string, number> = new Map([
+	['px', 1],
+	['rem', 16],
+	['em', 16],
+	['in', 96],
+	['cm', 96 / 2.54],
+	['mm', 96 / 25.4],
+	['q', 96 / 101.6],
+	['pt', 96 / 72],
+	['pc', 16]
+]);
+
+/** A width in px, for ordering, or null when it has none, as for `20vw` or `calc()`. */
 const to_width_px = (value: string): number | null => {
-	if (value === '0') return 0;
-	const match = /^(\d*\.?\d+)(px|rem|em)$/.exec(value);
+	const match = BREAKPOINT_LENGTH_MATCHER.exec(value);
 	if (!match) return null;
-	const n = Number(match[1]);
-	return match[2] === 'px' ? n : n * 16;
+	const n = Number.parseFloat(value);
+	if (n === 0) return 0;
+	const unit_px = WIDTH_UNIT_PX.get(match[1]!);
+	return unit_px === undefined ? null : n * unit_px;
 };
 
 /**
@@ -581,8 +594,9 @@ const to_width_px = (value: string): number | null => {
  * wins if two apply. Null, for no media modifier, is first. Then come `min` widths
  * ascending, `max` widths descending, and feature queries in `MODIFIERS` order.
  *
- * Only `px`, `rem`, and `em` lengths and a bare `0` compare by size. Any other width, such
- * as `20vw` or `calc()`, sorts after those of its bound, by its text in code units.
+ * Lengths in `rem`, `em`, and the absolute units compare by size, and so does any `0`. Any
+ * other width, such as `20vw` or `calc()`, sorts after those of its bound, by its text in code
+ * units.
  */
 export const compare_media_modifiers = (
 	a: ModifierDefinition | null,

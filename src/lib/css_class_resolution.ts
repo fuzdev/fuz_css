@@ -322,7 +322,7 @@ export const resolve_class_definition = (
 			...ctx,
 			class_name,
 			resolution_stack: new Set([class_name]),
-			visited: new Set()
+			visited: new Map()
 		});
 		if (!result.ok) return result;
 
@@ -380,31 +380,60 @@ export interface ResolveComposesOptions extends CssClassResolutionContext {
 	 * depth limit.
 	 */
 	resolution_stack: Set<string>;
-	/** Every class already resolved, for deduplication. */
-	visited: Set<string>;
+	/** Every class already resolved, with the declarations it adds, by the class each is from. */
+	visited: Map<string, ReadonlyMap<string, string>>;
 }
 
 /**
  * Combines the declarations of the classes in a `composes` array, in order, with nested
  * `composes` followed. `CssClassDefinitionComposition.composes` says what an entry can name.
  *
- * A class that was already reached is skipped. The skip is a warning when an earlier entry
- * of the same array was the first to reach the class, as itself or through its own
- * `composes`. It's silent when the class was reached before this array, as when two entries
- * both compose it.
+ * A class reached more than once counts only the last time, which gives what the cascade
+ * would if it were written each time. The repeat is a warning when an earlier entry of the
+ * same array was the first to reach the class, as itself or through its own `composes`. It's
+ * silent when the class was reached before this array, as when two entries both compose it.
  *
- * @mutates `options.visited` - adds the names resolved
+ * @mutates `options.visited` - adds the classes resolved
  */
 export const resolve_composes = (
 	class_names: Array<string>,
 	options: ResolveComposesOptions
 ): ResolveComposesResult => {
+	const collected = collect_composes(class_names, options);
+	return collected.ok
+		? {
+				ok: true,
+				declaration: join_declarations([...collected.declarations.values()]),
+				warnings: collected.warnings
+			}
+		: collected;
+};
+
+/** Adds declarations after the ones collected, moving those of a class that's there already. */
+const append_declarations = (to: Map<string, string>, from: ReadonlyMap<string, string>): void => {
+	for (const [name, declaration] of from) {
+		to.delete(name);
+		to.set(name, declaration);
+	}
+};
+
+/** `resolve_composes` with the declarations apart, by the class each is from, in order. */
+const collect_composes = (
+	class_names: Array<string>,
+	options: ResolveComposesOptions
+):
+	| {
+			ok: true;
+			declarations: Map<string, string>;
+			warnings: Array<InterpreterDiagnostic> | null;
+	  }
+	| { ok: false; error: InterpreterDiagnostic } => {
 	const { class_name: original_class_name, resolution_stack, visited } = options;
-	const declarations: Array<string> = [];
+	const declarations: Map<string, string> = new Map();
 	let warnings: Array<InterpreterDiagnostic> | null = null;
 
 	// Snapshot of visited at start - classes added during this array's processing are redundant
-	const visited_at_start: ReadonlySet<string> = new Set(visited);
+	const visited_at_start: ReadonlySet<string> = new Set(visited.keys());
 
 	for (const name of class_names) {
 		// Cycle detection (current path)
@@ -422,8 +451,9 @@ export const resolve_composes = (
 			};
 		}
 
-		// Deduplication - skip if already resolved
-		if (visited.has(name)) {
+		// Deduplication - a class already resolved only moves to the end
+		const repeated = visited.get(name);
+		if (repeated) {
 			// Warn if redundant (added during this array's processing), not diamond (was already there)
 			if (!visited_at_start.has(name)) {
 				warnings ??= [];
@@ -431,10 +461,11 @@ export const resolve_composes = (
 					code: 'class_composes_redundant',
 					level: 'warning',
 					identifier: original_class_name,
-					message: `Class "${name}" is redundant`,
-					suggestion: 'Already included by another class in this definition'
+					message: `Class "${name}" is already included by an earlier entry`,
+					suggestion: 'Remove it, unless it is repeated so its declarations come last'
 				});
 			}
+			append_declarations(declarations, repeated);
 			continue;
 		}
 
@@ -490,8 +521,7 @@ export const resolve_composes = (
 			warnings.push(...resolved.diagnostics);
 		}
 
-		// Mark as visited before processing (for deduplication)
-		visited.add(name);
+		const added: Map<string, string> = new Map();
 
 		// Recursive resolution for nested composes
 		if (def.composes?.length) {
@@ -511,12 +541,10 @@ export const resolve_composes = (
 				};
 			}
 			resolution_stack.add(name);
-			const nested = resolve_composes(def.composes, options);
+			const nested = collect_composes(def.composes, options);
 			resolution_stack.delete(name);
 			if (!nested.ok) return nested; // Propagate error
-			if (nested.declaration) {
-				declarations.push(nested.declaration);
-			}
+			append_declarations(added, nested.declarations);
 			if (nested.warnings) {
 				warnings ??= [];
 				warnings.push(...nested.warnings);
@@ -527,7 +555,7 @@ export const resolve_composes = (
 		if ('declaration' in def) {
 			const trimmed = def.declaration?.trim();
 			if (trimmed) {
-				declarations.push(trimmed);
+				added.set(name, trimmed);
 			} else if (def.declaration !== undefined) {
 				// Warn about empty declaration
 				warnings ??= [];
@@ -540,7 +568,10 @@ export const resolve_composes = (
 				});
 			}
 		}
+
+		visited.set(name, added);
+		append_declarations(declarations, added);
 	}
 
-	return { ok: true, declaration: join_declarations(declarations), warnings };
+	return { ok: true, declarations, warnings };
 };

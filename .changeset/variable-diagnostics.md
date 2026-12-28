@@ -10,3 +10,5 @@ fix: false and missing diagnostics
 - `variable_cycle` follows the light and dark values separately, so it skips a cycle that neither scheme has
 - a class in `additional_classes` that is also in source keeps its source locations
 - with `on_warning: 'throw'` and `on_error: 'log'`, a render logs its errors before it throws its warnings
+- with `on_warning` and `on_error` both `'throw'`, one `CssGenerationError` holds the errors and the warnings, where the errors were left out
+- the `variable_excluded_referenced` message no longer says that the references will be undefined, which was false for a variable your own CSS defines

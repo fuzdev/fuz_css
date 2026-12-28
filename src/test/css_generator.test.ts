@@ -1114,9 +1114,40 @@ describe('theme_waivers', () => {
 		assert.lengthOf(errors, 1);
 		assert.include(errors[0], '[theme_lint]');
 		assert.notInclude(errors[0], 'theme_waivers');
-		assert.lengthOf(warnings, 2);
-		assert.include(warnings[0], '[theme_gate_unchecked]');
-		assert.include(warnings[1], "match nothing: 'variable_unknown'; 'hue_j: var(--x)' (");
+		assert.lengthOf(warnings, 3);
+		assert.include(warnings[0], "'value_reference_unknown' in theme_waivers");
+		assert.include(warnings[1], '[theme_gate_unchecked]');
+		assert.include(warnings[2], "match nothing: 'variable_unknown'; 'hue_j: var(--x)' (");
+	});
+
+	describe('a theme that references a variable fuz_css lacks', () => {
+		const reported = async (
+			base: string,
+			options: CssGeneratorBaseOptions = {}
+		): Promise<Array<string>> => {
+			const { errors, warnings } = await render_source('<div class="p_md"></div>', {
+				theme: { name: 't', variables: [{ name: 'space_md', base }] },
+				...options
+			});
+			assert.deepEqual(errors, []);
+			return warnings.map((w) => /\[(\w+)\]/.exec(w)![1]!);
+		};
+
+		test('one that base_css declares draws no warning, whether or not its rule ships', async () => {
+			for (const selector of [':root', '.unused']) {
+				const base_css = `${selector} { --app_gap: 2rem; }`;
+				assert.deepEqual(await reported('var(--app_gap)', { base_css }), []);
+			}
+			assert.deepEqual(await reported('var(--app_gap)'), ['theme_lint']);
+		});
+
+		test('waiving the lint leaves the report of a misspelled one', async () => {
+			assert.deepEqual(await reported('var(--space_mdd)'), ['theme_lint', 'variable_misspelled']);
+			assert.deepEqual(
+				await reported('var(--space_mdd)', { theme_waivers: ['value_reference_unknown'] }),
+				['variable_misspelled']
+			);
+		});
 	});
 
 	test("a theme that isn't checked whole reports no unused waivers", async () => {

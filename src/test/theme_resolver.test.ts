@@ -321,6 +321,36 @@ describe('ramp intermediates', () => {
 		);
 	});
 
+	test('a knob referencing a default of another kind is the one reported, at whatever the default is set to', () => {
+		for (const other of [
+			{ name: 'text_color', base: '#111' },
+			{ name: 'space_md', base: '2rem' },
+			{ name: 'text_color', base: 'var(--nope)' }
+		]) {
+			const { unchecked } = gate_theme({
+				name: 't',
+				variables: [{ name: 'hue_a', base: `var(--${other.name})` }, other]
+			});
+			assert.deepInclude(
+				unchecked.map((u) => [u.variable, u.value]),
+				['hue_a', `var(--${other.name})`]
+			);
+			assert.lengthOf(
+				unchecked.filter((u) => u.variable !== 'hue_a'),
+				other.base === 'var(--nope)' ? 1 : 0
+			);
+		}
+		// a number of the wrong form is still at fault itself
+		const { unchecked } = gate_theme({
+			name: 't',
+			variables: [
+				{ name: 'hue_a', base: 'var(--hue_b)' },
+				{ name: 'hue_b', base: '20deg' }
+			]
+		});
+		assert.sameMembers([...new Set(unchecked.map((u) => u.variable))], ['hue_b']);
+	});
+
 	test('a knob referencing a variable with no number is unchecked under its own name', () => {
 		for (const value of ['var(--space_md)', 'var(--nope)', 'calc(var(--nope) * 2)']) {
 			const { unchecked } = gate_theme({ name: 't', variables: [{ name: 'hue_a', base: value }] });

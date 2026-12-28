@@ -1,4 +1,5 @@
 import { test, assert, describe } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 import { gate_theme } from '#lib/theme_gates.ts';
 import {
@@ -20,6 +21,9 @@ import { PALETTE_HUES, render_chroma_stop_css } from '#lib/ramps.ts';
 import { intent_variants } from '#lib/variable_data.ts';
 import { INTERNAL_VARIABLE_NAME_MATCHER, type StyleVariable, type Theme } from '#lib/variable.ts';
 import { default_variables } from '#lib/variables.ts';
+import { css_class_definitions } from '#lib/css_class_definitions.ts';
+import { strip_css_comments } from '#lib/css_variable_utils.ts';
+import { theme_knobs } from '#lib/knobs.ts';
 
 describe('lint_theme', () => {
 	test('registry and exemplar themes produce no errors', () => {
@@ -146,12 +150,12 @@ describe('lint_theme', () => {
 			lint_theme({ name: 't', variables: [variable] }).map((i) => i.message);
 		assert.isTrue(
 			messages({ name: 'chroma_scale', base: '5' }).some((m) =>
-				m.startsWith('chroma_scale base 5 is outside the safe range')
+				m.startsWith("chroma_scale base 5 is outside the knob's range")
 			)
 		);
 		assert.isTrue(
 			messages({ name: 'chroma_scale', base: '1', dark: '5' }).some((m) =>
-				m.startsWith('chroma_scale dark 5 is outside the safe range')
+				m.startsWith("chroma_scale dark 5 is outside the knob's range")
 			)
 		);
 	});
@@ -442,13 +446,15 @@ describe('lint_theme', () => {
 		);
 	});
 
-	test('a unitless length warns, and a bare 0 only where it lands inside max()', () => {
+	test('a unitless length warns, and a bare 0 only where the styles need its unit', () => {
 		const length_warnings = (name: string, base: string): number =>
 			lint_theme({ name: 't', variables: [{ name, base }] }).filter(
 				(i) =>
 					i.level === 'warning' && i.code === 'value_invalid' && i.message.includes('needs a unit')
 			).length;
 		assert.strictEqual(length_warnings('border_radius_min', '0'), 1);
+		assert.strictEqual(length_warnings('space_lg', '0'), 1);
+		assert.strictEqual(length_warnings('space_lg', '0px'), 0);
 		assert.strictEqual(length_warnings('border_radius_min', '0rem'), 0);
 		assert.strictEqual(length_warnings('border_radius_min', '0.5rem'), 0);
 		assert.strictEqual(length_warnings('outline_offset', '0'), 0);
@@ -803,6 +809,141 @@ describe('lint_theme ramp endpoints', () => {
 	});
 });
 
+describe('lint_theme references', () => {
+	const references = (
+		variables: Array<StyleVariable>,
+		options?: LintThemeOptions
+	): Array<[string | undefined, string]> =>
+		lint_theme({ name: 't', variables }, options)
+			.filter((i) => i.code === 'value_reference_unknown')
+			.map((i) => [i.variable, i.message]);
+
+	test('an unknown variable is reported by slot, with a near name when there is one', () => {
+		const start = (slot: string, name: string): string =>
+			`text_color ${slot} references "--${name}", which isn't one of fuz_css's variables, the build's \`variables\`, or the theme's own - `;
+		assert.deepEqual(
+			references([{ name: 'text_color', base: 'var(--shade_4O)', dark: 'var( --brand )' }]),
+			[
+				['text_color', start('base', 'shade_4O') + 'did you mean "--shade_40"?'],
+				[
+					'text_color',
+					start('dark', 'brand') + 'add it to `variables`, or give the reference a fallback'
+				]
+			]
+		);
+	});
+
+	test.each([
+		['a default', 'var(--shade_40)'],
+		['an internal default', 'calc(var(--_shade_lightness_30) * 1)'],
+		['a hook', 'var(--heading_font_weight) var(--font_size)'],
+		['a fallback', 'var(--brand, red)'],
+		['a fallback that never renders', 'var(--shade_40, color-mix(in oklab, var(--brand), red))'],
+		[
+			'a reference after a call in such a fallback',
+			'var(--shade_40, color-mix(in oklab, rgb(1 2 3), var(--brand)))'
+		],
+		['a string or url', '"var(--brand)" url(var--brand) url("var(--brand)")']
+	])('%s is not reported', (_label, base) => {
+		assert.deepEqual(references([{ name: 'text_color', base }]), []);
+	});
+
+	test("the build's variables and the theme's own are known", () => {
+		const variables = [{ name: 'text_color', base: 'var(--brand)' }];
+		assert.lengthOf(references(variables), 1);
+		assert.deepEqual(references(variables, { variables: [{ name: 'brand', base: 'red' }] }), []);
+		assert.deepEqual(references([...variables, { name: 'brand', base: 'red' }]), []);
+	});
+
+	test('a reference beside or inside a fallback is still read', () => {
+		for (const base of [
+			'calc(var(--shade_40, (1px)) + var(--brand))',
+			'var(--other, var(--brand))',
+			// a hook has no value until something sets it
+			'var(--heading_font_weight, var(--brand))'
+		]) {
+			const names = references([{ name: 'text_color', base }]).map(
+				([, message]) => /"--(\w+)"/.exec(message)![1]
+			);
+			assert.deepEqual(names, ['brand']);
+		}
+	});
+
+	test('no shipped theme has one', () => {
+		for (const theme of shipped_themes) assert.deepEqual(references(theme.variables), []);
+	});
+});
+
+describe('the lengths where a bare 0 needs a unit', () => {
+	/** Each declaration of the shipped CSS and variables, with the variable it sets, if any. */
+	const declarations: Array<[name: string | null, value: string]> = [
+		...default_variables.flatMap((v): Array<[string, string]> =>
+			[v.base, v.dark].flatMap((value) => (value ? [[v.name, value]] : []))
+		),
+		...[
+			readFileSync('src/lib/style.css', 'utf8'),
+			...Object.values(css_class_definitions).flatMap((d) => [
+				(d as { declaration?: string }).declaration ?? '',
+				(d as { ruleset?: string }).ruleset ?? ''
+			])
+		].flatMap((css) =>
+			[...strip_css_comments(css).matchAll(/([-\w]+)\s*:\s*([^;{}]+)(?=[;}]|$)/g)].map(
+				(m): [string | null, string] => [m[1]!.startsWith('--') ? m[1]!.slice(2) : null, m[2]!]
+			)
+		)
+	];
+
+	const to_references = (value: string): Array<string> =>
+		[...value.matchAll(/var\(\s*--([\w-]+)/g)].map((m) => m[1]!);
+
+	/** The variables a value reads in a `min()`, `max()`, or `clamp()`, or a bracket with a sum. */
+	const to_summed_references = (value: string): Array<string> => {
+		const names: Array<string> = [];
+		const opened: Array<number> = [];
+		for (let i = 0; i < value.length; i++) {
+			if (value[i] === '(') opened.push(i);
+			if (value[i] !== ')') continue;
+			const start = opened.pop()!;
+			const inner = value.slice(start + 1, i);
+			let own = inner;
+			while (own !== (own = own.replace(/\([^()]*\)/g, '')));
+			if (/\b(?:min|max|clamp)$/.test(value.slice(0, start)) || /\s[-+]\s/.test(own)) {
+				names.push(...to_references(inner));
+			}
+		}
+		return names;
+	};
+
+	test('are the ones the shipped CSS reads in a sum, max(), min(), or clamp()', () => {
+		const needed = new Set(declarations.flatMap(([, value]) => to_summed_references(value)));
+		// a variable that's read there passes its own references on; the set grows as it's read
+		for (const needed_name of needed) {
+			for (const [name, value] of declarations) {
+				if (name === needed_name) for (const r of to_references(value)) needed.add(r);
+			}
+		}
+		const lengths = theme_knobs.flatMap((k) => (k.kind === 'length' ? k.name : []));
+		assert.sameMembers(
+			lengths.filter((name) =>
+				lint_theme({ name: 't', variables: [{ name, base: '0' }] }).some(
+					(i) => i.code === 'value_invalid'
+				)
+			),
+			lengths.filter((name) => needed.has(name))
+		);
+		assert.isTrue(needed.has('border_radius_min'));
+	});
+
+	test('the message says why a 0 needs one', () => {
+		assert.deepEqual(
+			lint_theme({ name: 't', variables: [{ name: 'space_lg', base: '0' }] }).map((i) => i.message),
+			[
+				'space_lg base "0" needs a unit, like 0px - the styles read it in a calc() or max() that a bare 0 makes invalid'
+			]
+		);
+	});
+});
+
 describe('lint_theme codes', () => {
 	// every code with its one level, typed so a new code must be listed
 	const code_levels: Record<ThemeLintCode, 'error' | 'warning'> = {
@@ -814,6 +955,7 @@ describe('lint_theme codes', () => {
 		endpoint_base_only: 'warning',
 		value_out_of_range: 'warning',
 		value_invalid: 'warning',
+		value_reference_unknown: 'warning',
 		accent_on_status_hue: 'warning'
 	};
 
@@ -911,6 +1053,11 @@ describe('lint_theme codes', () => {
 			'a unitless length',
 			{ name: 't', variables: [{ name: 'outline_offset', base: '2' }] },
 			'value_invalid'
+		],
+		[
+			'an unknown reference',
+			{ name: 't', variables: [{ name: 'text_color', base: 'var(--nope)' }] },
+			'value_reference_unknown'
 		],
 		[
 			'an accent on a status hue',

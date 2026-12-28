@@ -12,3 +12,8 @@ fix: gaps in the theme gates, lint, and bake, so a build can print warnings it d
 - `lint_theme` checks `accent_on_status_hue` over the configured `variables`, and over each slot of a repeated name
 - a `null` in a baked theme's `variables`, or in the configured `variables`, is a `variable_value_uncontained` error, in place of a `TypeError`
 - the `unchecked` reason for an overlay color says the text gates are skipped, not only the tone text ones
+- `lint_theme` warns, as `value_reference_unknown`, on a `var()` with no fallback whose variable isn't fuz_css's, in the configured `variables`, or in the theme; a build skips one that `base_css` declares
+- `gate_theme` measures `text_min` on the selected fills, the label of a hovered selected button that can be unselected
+- `lint_theme` warns on a bare `0` for `border_width`, `border_width_1`, `border_width_2`, `outline_width_focus`, and `space_sm` to `space_xl2`, which the styles read in a sum, so write `0px`
+- a knob that references a fuz_css variable of another kind, like `var(--text_color)` for a hue, is the one in `unchecked`, not the variable it references
+- the `value_out_of_range` message no longer calls a knob's range safe

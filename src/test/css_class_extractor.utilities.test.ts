@@ -122,6 +122,32 @@ describe('template literals', () => {
 		assert_no_classes(result);
 	});
 
+	test.each([
+		['btn${x}', ['btn']],
+		['p_md btn${x} row', ['p_md', 'btn', 'row']],
+		['${x}foo', ['foo']],
+		['hover:p_${x}', []],
+		['hover:${x}', []],
+		['a-${x}-b c_${x}', []],
+		['${x}:p_md', []],
+		['width:calc(100%~-~${x}px)', []],
+		['min-width(${x}px):p_md', []],
+		['${x} row ${x}', ['row']],
+		['grid-column:1/${x}', []],
+		['opacity:0.${x}', []],
+		['color:red!important${x}', ['color:red!important']],
+		["content:'a'${x}", ["content:'a'"]]
+	])(
+		'a name an expression cuts, in an attribute or a template literal: %s',
+		(template, expected) => {
+			class_names_equal(extract_from_svelte(`<div class={\`${template}\`}></div>`), expected);
+			class_names_equal(
+				extract_from_svelte(`<div class="${template.replaceAll('${x}', '{x}')}"></div>`),
+				expected
+			);
+		}
+	);
+
 	test('does not extract suffix fragments from template literals', () => {
 		const source = `<div class={\`\${prefix}-suffix\`}></div>`;
 		const result = extract_from_svelte(source);

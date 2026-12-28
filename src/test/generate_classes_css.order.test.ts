@@ -64,6 +64,18 @@ describe('generate_classes_css emission order', () => {
 	test('a zero min-width comes before the wider ones', () => {
 		const css = generate(['min-width(0):p_md', 'sm:p_sm']);
 		assert_css_order(css, '(width >= 0)', '(width >= 40rem)');
+		assert_css_order(
+			generate(['min-width(0vw):p_md', 'sm:p_sm']),
+			'(width >= 0vw)',
+			'(width >= 40rem)'
+		);
+	});
+
+	test('widths in every absolute unit order by size', () => {
+		// from 95 to 102 px
+		const widths = ['95px', '1in', '6.1pc', '74pt', '99px', '26.5mm', '2.67cm', '107q', '102px'];
+		const css = generate(widths.toReversed().map((width) => `min-width(${width}):p_md`));
+		assert_css_order(css, ...widths.map((width) => `(width >= ${width})`));
 	});
 
 	test('widths that cannot be compared statically order by code units', () => {

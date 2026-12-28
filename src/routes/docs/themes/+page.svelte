@@ -380,10 +380,10 @@ export default defineConfig({
 		<p>
 			<code>lint_theme(theme)</code> in <ModuleLink module_path="theme_lint.ts" /> reads the values
 			as written. An unknown variable name or a malformed theme is an error. The rest are warnings:
-			a knob value of the wrong type or outside its safe range, an end of a lightness ramp with no
-			dark value, a dark value in a single-scheme theme, an accent too close to a status hue, and a
-			contextual <TomeLink slug="variables" hash="Hooks">hook</TomeLink>, which belongs on an
-			element.
+			a knob value of the wrong type or outside its range, a reference to a variable that doesn't
+			exist, an end of a lightness ramp with no dark value, a dark value in a single-scheme theme,
+			an accent too close to a status hue, and a contextual
+			<TomeLink slug="variables" hash="Hooks">hook</TomeLink>, which belongs on an element.
 		</p>
 		<p>
 			<code>gate_theme(theme)</code> in <ModuleLink module_path="theme_gates.ts" /> measures the

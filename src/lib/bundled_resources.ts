@@ -14,6 +14,7 @@ import {
 	load_default_style_css
 } from './style_rule_parser.ts';
 import { type VariableDependencyGraph, build_baked_variable_graph } from './variable_graph.ts';
+import { collect_declared_variables } from './css_bundled_resolution.ts';
 import type { BaseCssOption } from './css_plugin_options.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import { default_variables } from './variables.ts';
@@ -92,6 +93,15 @@ export const create_bundled_resources = async (
 
 	return {
 		style_rule_index,
-		variable_graph: build_baked_variable_graph(variables, theme, gate_variables, theme_waivers)
+		variable_graph: build_baked_variable_graph(
+			variables,
+			theme,
+			gate_variables,
+			theme_waivers,
+			// every rule's, since which ones ship isn't known yet
+			theme
+				? collect_declared_variables(style_rule_index, style_rule_index.rules.keys())
+				: undefined
+		)
 	};
 };

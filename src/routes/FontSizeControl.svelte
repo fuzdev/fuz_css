@@ -19,7 +19,8 @@
 	const min = 1;
 	const max = font_size_variants.length;
 
-	const selected_name = $derived(font_size_variants[selected_size - 1]);
+	// `undefined` while the number input is empty or out of range
+	const selected_name: string | undefined = $derived(font_size_variants[selected_size - 1]);
 </script>
 
 <label>
@@ -40,9 +41,11 @@
 			{max}
 		/>
 		=
-		var(<StyleVariableButton name="font_size_{selected_name}">
-			--font_size_{selected_name}
-		</StyleVariableButton>)
+		{#if selected_name}
+			var(<StyleVariableButton name="font_size_{selected_name}">
+				--font_size_{selected_name}
+			</StyleVariableButton>)
+		{/if}
 	</div>
 	<input type="range" bind:value={selected_size} {min} step={1} {max} />
 </label>

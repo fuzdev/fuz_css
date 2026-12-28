@@ -827,6 +827,22 @@ describe('generate_classes_css modifiers', () => {
 			);
 		});
 
+		test('a skipped modifier says that the rule is included without it, whatever the reason', () => {
+			for (const [class_name, ruleset] of [
+				['before:card', '.card .icon { color: blue; }'],
+				['before:card', '.card::after { color: blue; }'],
+				['hover:card', '.card:hover { color: blue; }']
+			] as const) {
+				const { css, diagnostics } = generate_card(class_name, ruleset);
+				assert.deepEqual(
+					diagnostics.map((d) => [d.code, d.suggestion]),
+					[['class_modifier_skipped', 'The rule is included without that modifier']],
+					ruleset
+				);
+				assert.include(css, 'color: blue');
+			}
+		});
+
 		describe('at-rules', () => {
 			const generate = (class_names: Array<string>, ruleset: string) =>
 				generate_classes_css({

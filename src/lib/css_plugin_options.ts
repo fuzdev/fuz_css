@@ -323,7 +323,8 @@ export interface CssOutputOptions {
 	 * pull in. Wins over `additional_variables`, `'all'` included, and
 	 * `@fuz-variables` hints. Use it for a variable something else defines: the
 	 * `base_css_variables_undefined` check skips the names listed here. Excluding a
-	 * theme variable that the output still references is a warning.
+	 * theme variable that the output still references is a warning, even when
+	 * something else defines it, which the generator can't see.
 	 *
 	 * @example
 	 * ```ts
@@ -342,8 +343,7 @@ export interface CssDiagnosticsOptions {
 	 * - `'throw'`: throws one `CssGenerationError` with all of them, which fails a
 	 *   build
 	 *
-	 * When `on_warning` is `'throw'`, a render that also has warnings throws only the
-	 * warnings.
+	 * When `on_warning` is `'throw'` too, the one error also has the warnings.
 	 *
 	 * A diagnostic that stays the same is logged once, not on each re-render. If it
 	 * goes away and comes back, it's logged again.

@@ -41,7 +41,7 @@ const composes_options = (
 	...resolution_context(class_definitions),
 	class_name: 'test_class',
 	resolution_stack: new Set(),
-	visited: new Set(),
+	visited: new Map(),
 	...overrides
 });
 
@@ -240,7 +240,7 @@ describe('resolve_composes', () => {
 			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
-			assert.strictEqual(result.declaration, 'color: red; padding: 10px; margin: 10px;');
+			assert.strictEqual(result.declaration, 'padding: 10px; color: red; margin: 10px;');
 			assert.strictEqual(result.warnings, null);
 		});
 
@@ -254,42 +254,66 @@ describe('resolve_composes', () => {
 			const result = resolve_composes(['c'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
-			assert.strictEqual(result.declaration, 'font-size: 16px; color: blue; color: green;');
+			assert.strictEqual(result.declaration, 'color: blue; font-size: 16px; color: green;');
 			assert.strictEqual(result.warnings, null);
 		});
 
-		test('warns on redundant class included by sibling', () => {
-			// b depends on d, so listing d after b is redundant
+		test('a class reached twice has its declarations where the last one puts them', () => {
+			const definitions: Record<string, CssClassDefinition> = {
+				p_a: { declaration: 'padding: 1px;' },
+				p_c: { declaration: 'padding: 9px;' },
+				p_b: { composes: ['p_c', 'p_a'] }
+			};
+			for (const composes of [
+				['p_a', 'p_b'],
+				['p_b', 'p_c', 'p_a']
+			]) {
+				const result = resolve_composes(composes, composes_options(definitions));
+				assert_resolved_declaration(result, 'padding: 9px; padding: 1px;');
+			}
+		});
+
+		test('warns on a class an earlier entry composes', () => {
+			// b composes d, so listing d after b repeats it
 			const definitions: Record<string, CssClassDefinition> = {
 				d: { declaration: 'color: red;' },
 				b: { composes: ['d'], declaration: 'padding: 10px;' },
-				a: { composes: ['b', 'd'] } // d is redundant
+				a: { composes: ['b', 'd'] }
 			};
 			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
-			assert.strictEqual(result.declaration, 'color: red; padding: 10px;');
+			assert.strictEqual(result.declaration, 'padding: 10px; color: red;');
 			assert.strictEqual(result.warnings?.length, 1);
-			assert.strictEqual(result.warnings?.[0]?.message, 'Class "d" is redundant');
+			assert.strictEqual(
+				result.warnings?.[0]?.message,
+				'Class "d" is already included by an earlier entry'
+			);
 			assert.strictEqual(
 				result.warnings?.[0]?.suggestion,
-				'Already included by another class in this definition'
+				'Remove it, unless it is repeated so its declarations come last'
 			);
 		});
 
-		test('warns on all redundant classes', () => {
+		test('warns on each repeated class', () => {
 			const definitions: Record<string, CssClassDefinition> = {
 				d: { declaration: 'color: red;' },
 				b: { composes: ['d'], declaration: 'padding: 10px;' },
-				a: { composes: ['b', 'd', 'b'] } // both d and second b are redundant
+				a: { composes: ['b', 'd', 'b'] }
 			};
 			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'color: red; padding: 10px;');
 			assert.strictEqual(result.warnings?.length, 2);
-			assert.strictEqual(result.warnings?.[0]?.message, 'Class "d" is redundant');
-			assert.strictEqual(result.warnings?.[1]?.message, 'Class "b" is redundant');
+			assert.strictEqual(
+				result.warnings?.[0]?.message,
+				'Class "d" is already included by an earlier entry'
+			);
+			assert.strictEqual(
+				result.warnings?.[1]?.message,
+				'Class "b" is already included by an earlier entry'
+			);
 		});
 
 		test('warns on explicit duplicate in composes array', () => {
@@ -302,7 +326,10 @@ describe('resolve_composes', () => {
 			assert.isTrue(result.ok);
 			assert.strictEqual(result.declaration, 'padding: var(--space_lg);');
 			assert.strictEqual(result.warnings?.length, 1);
-			assert.strictEqual(result.warnings?.[0]?.message, 'Class "p_lg" is redundant');
+			assert.strictEqual(
+				result.warnings?.[0]?.message,
+				'Class "p_lg" is already included by an earlier entry'
+			);
 		});
 
 		test('warns on explicit class after diamond deps include it', () => {
@@ -310,14 +337,17 @@ describe('resolve_composes', () => {
 				d: { declaration: 'color: red;' },
 				b: { composes: ['d'], declaration: 'padding: 10px;' },
 				c: { composes: ['d'], declaration: 'margin: 10px;' },
-				a: { composes: ['b', 'c', 'd'] } // explicit d is redundant
+				a: { composes: ['b', 'c', 'd'] }
 			};
 			const result = resolve_composes(['a'], composes_options(definitions));
 
 			assert.isTrue(result.ok);
-			assert.strictEqual(result.declaration, 'color: red; padding: 10px; margin: 10px;');
+			assert.strictEqual(result.declaration, 'padding: 10px; margin: 10px; color: red;');
 			assert.strictEqual(result.warnings?.length, 1);
-			assert.strictEqual(result.warnings?.[0]?.message, 'Class "d" is redundant');
+			assert.strictEqual(
+				result.warnings?.[0]?.message,
+				'Class "d" is already included by an earlier entry'
+			);
 		});
 	});
 

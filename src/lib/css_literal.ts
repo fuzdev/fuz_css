@@ -14,7 +14,8 @@ import { levenshtein_distance } from '@fuzdev/fuz_util/string.ts';
 
 import {
 	css_custom_property_name_is_contained,
-	css_value_is_contained
+	css_value_is_contained,
+	strip_css_strings
 } from './css_containment.ts';
 import { type InterpreterDiagnostic } from './diagnostics.ts';
 import {
@@ -151,20 +152,21 @@ export const format_css_value = (value: string): string => {
 const IMPORTANT_SUFFIX_MATCHER = / !important$/;
 
 /**
- * Matches a number in a `calc()` that runs into a `+` or `-` and another digit, with no
- * spaces between. Digits in a name (`--gap-1-2`) and the sign of an exponent (`1e-5px`)
- * don't count. It's a heuristic, so it can miss one or flag a valid value.
+ * Matches a number in a `calc()`, `min()`, `max()`, or `clamp()` that runs into a `+` or `-`
+ * and another digit, with no spaces between. The end of a longer function name (`minmax()`)
+ * doesn't count, nor do digits in a name (`--gap-1-2`) or the sign of an exponent (`1e-5px`).
+ * It's a heuristic, so it can miss one or flag a valid value.
  */
 const CALC_MISSING_SPACE_PATTERN =
-	/calc\([^)]*(?<![-\w\u{80}-\u{10FFFF}])[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+|(?!e[+-]?\d))[%a-z]*[+-]\d/iu;
+	/(?:calc|(?<![-\w\u{80}-\u{10FFFF}])(?:min|max|clamp))\([^)]*(?<![-\w\u{80}-\u{10FFFF}])[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+|(?!e[+-]?\d))[%a-z]*[+-]\d/iu;
 
 /**
- * A warning message for a value whose `calc()` seems to lack the spaces CSS requires
- * around `+` and `-`, or null.
+ * A warning message for a value whose math function seems to lack the spaces CSS requires
+ * around `+` and `-`, or null. Strings and urls aren't read.
  */
 export const check_calc_expression = (value: string): string | null => {
-	if (CALC_MISSING_SPACE_PATTERN.test(value)) {
-		return `Possible invalid calc expression. CSS requires spaces around + and - in calc(). Use ~ for spaces: "calc(100%~-~20px)"`;
+	if (CALC_MISSING_SPACE_PATTERN.test(strip_css_strings(value))) {
+		return `Possible invalid math function. CSS requires spaces around + and - in calc(), min(), max(), and clamp(). Use ~ for spaces: "calc(100%~-~20px)"`;
 	}
 	return null;
 };
@@ -506,6 +508,20 @@ export const parse_css_literal = (
 
 	// Validate property
 	if (!is_valid_css_property(property, css_properties)) {
+		// a modifier in the property's place means that the class after it isn't generated:
+		// a typo (`hover:p_mdd`), or a class that other CSS styles (`hover:selected`)
+		if (get_modifier(property)) {
+			return {
+				ok: false,
+				error: {
+					code: 'class_property_unknown',
+					level: 'error',
+					message: `No utility class "${value}" for "${property}" to modify`,
+					identifier: class_name,
+					suggestion: null
+				}
+			};
+		}
 		// a modifier with an invalid argument lands here when only one segment
 		// follows it (`min-width(800):p_md`)
 		const hint = to_modifier_argument_hint(property);
@@ -549,7 +565,7 @@ export const parse_css_literal = (
 			level: 'warning',
 			message: calc_warning,
 			identifier: class_name,
-			suggestion: `Use ~ for spaces in calc expressions`
+			suggestion: `Use ~ for spaces in math functions`
 		});
 	}
 

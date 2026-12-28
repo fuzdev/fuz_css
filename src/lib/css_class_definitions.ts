@@ -67,8 +67,9 @@ export interface CssClassDefinitionBase {
 export interface CssClassDefinitionComposition extends CssClassDefinitionBase {
 	/**
 	 * The classes whose declarations to combine, in order. A class reached twice counts
-	 * only the first time. An entry can name any class that the registry or an interpreter
-	 * has, CSS literals included, except a modified class or a ruleset. An entry that can't be used is an error, and the whole class then renders nothing.
+	 * only the last time, as in the cascade. An entry can name any class that the registry
+	 * or an interpreter has, CSS literals included, except a modified class or a ruleset. An
+	 * entry that can't be used is an error, and the whole class then renders nothing.
 	 */
 	composes: Array<string>;
 	declaration?: never;
