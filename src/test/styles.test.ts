@@ -1,10 +1,12 @@
 import { test, assert } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { oklch_to_srgb, type RgbUnit } from '@fuzdev/fuz_util/oklch.ts';
 
 import { default_variables } from '#lib/variables.ts';
 import { theme_knob_hook_names } from '#lib/knobs.ts';
 import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
-import { HIGH_CONTRAST } from '#lib/ramps.ts';
+import { HIGH_CONTRAST, overlay_alpha, shade_stop_oklch, text_stop_oklch } from '#lib/ramps.ts';
+import { wcag_contrast_ratio } from '#lib/wcag.ts';
 import {
 	duration_variants,
 	intent_variants,
@@ -146,6 +148,7 @@ test('the forced-colors mappings ship with their elements, in fuz.preferences', 
 			['select'],
 			['a'],
 			['summary'],
+			['input', 'select', 'textarea'],
 			['button', 'input', 'select', 'textarea']
 		]
 	);
@@ -192,7 +195,7 @@ test('focus styles key on :focus-visible', () => {
 		main_stylesheet_text,
 		':where(:is(button, input, textarea, select):not(.unstyled):focus-visible)'
 	);
-	assert.include(css_classes_text, '.clickable:focus-visible');
+	assert.match(css_classes_text, /\.clickable[^{,]*:focus-visible/);
 });
 
 test('every :not(:disabled) guard also excludes aria-disabled', () => {
@@ -408,6 +411,59 @@ test('table rows and the hr follow the border and flow-margin knobs', () => {
 		hr.css,
 		`margin: calc(var(--flow_margin, var(--space_lg)) * ${section_multiple}) 0;`
 	);
+});
+
+test('the stack reset comes after every flow margin, so it wins at equal specificity', () => {
+	const index = parse_style_css(main_stylesheet_text);
+	const reset = index.rules.findIndex((r) =>
+		r.css.startsWith(':where(:is(.row, .row_wrap, .column) > :not(legend)) {')
+	);
+	assert.notStrictEqual(reset, -1);
+	const flow = index.rules.filter((r) => /margin(-top|-bottom)?:[^;]*--flow_margin/u.test(r.css));
+	assert(flow.some((r) => r.elements.has('p')) && flow.some((r) => r.elements.has('hr')));
+	for (const rule of flow) assert.isBelow(index.rules.indexOf(rule), reset, rule.css);
+});
+
+test('a dialog and a popover take back the auto margin, in a stack too', () => {
+	// at zero specificity, so it has to follow the universal reset and the stack
+	// reset, and any class or component style beats it
+	const index = parse_style_css(main_stylesheet_text);
+	const find = (selector: string) => {
+		const i = index.rules.findIndex((r) => r.css.startsWith(selector));
+		assert.notStrictEqual(i, -1, selector);
+		return i;
+	};
+	for (const target of ['dialog', '[popover]']) {
+		const i = find(`:where(${target}) {`);
+		const rule = index.rules[i]!;
+		assert.include(rule.css, 'margin: auto;');
+		// detection can't match an attribute, so the popover's always ships
+		assert.strictEqual(rule.is_core, target === '[popover]', target);
+		assert.isAbove(i, find('*,'), target);
+		assert.isAbove(i, find(':where(:is(.row, .row_wrap, .column) > :not(legend)) {'), target);
+	}
+});
+
+test('the placeholder holds AA on a default field', () => {
+	const index = parse_style_css(main_stylesheet_text);
+	const rule = index.rules.find((r) => r.css.includes('::placeholder'));
+	const percent = /color: color-mix\(in oklab, currentcolor (\d+)%, transparent\);/u.exec(
+		rule?.css ?? ''
+	)?.[1];
+	assert.ok(percent);
+	const over = (color: RgbUnit, alpha: number, ground: RgbUnit): RgbUnit =>
+		color.map((c, i) => c * alpha + ground[i]! * (1 - alpha)) as RgbUnit;
+	for (const [scheme, paper] of [
+		['light', [1, 1, 1]],
+		['dark', [0, 0, 0]]
+	] as const) {
+		// `--text_color` over `--input_fill`, the `paper_80` overlay, over the page
+		const page = oklch_to_srgb(shade_stop_oklch('00', scheme));
+		const field = over([...paper], overlay_alpha('80'), page);
+		const text = oklch_to_srgb(text_stop_oklch('80', scheme));
+		const ratio = wcag_contrast_ratio(over(text, Number(percent) / 100, field), field);
+		assert.isAtLeast(ratio, 4.5, scheme);
+	}
 });
 
 test('a fieldset takes the universal border reset, so a border width draws', () => {

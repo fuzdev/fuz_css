@@ -74,6 +74,12 @@ Notes:
 		:where(input[type='radio']:not(.unstyled):checked)::before {
 			background-color: CanvasText;
 		}
+		/* the browser can paint a plate behind the mark's text, taller than the
+			box, so it's clipped to stay off the border */
+		:where(input[type='checkbox']:not(.unstyled))::before {
+			overflow: hidden;
+			border-radius: inherit;
+		}
 	}
 	@media (forced-colors: active) {
 		/* the thumb and track pseudo-elements read this variable */
@@ -102,6 +108,15 @@ Notes:
 	@media (forced-colors: active) {
 		:where(summary:not(.unstyled):focus-visible) {
 			outline-color: CanvasText;
+		}
+	}
+	@media (forced-colors: active) {
+		/* the negative border is forced to the text color, so an invalid field
+			draws a dashed outline just inside it (no layout shift). A focused one
+			leaves the outline to the focus ring */
+		:where(:is(input, textarea, select):not(.unstyled)[aria-invalid='true']:not(:focus-visible)) {
+			outline: var(--outline_width_focus) dashed CanvasText;
+			outline-offset: calc(-1 * (var(--border_width) + var(--outline_width_focus)));
 		}
 	}
 	@media (forced-colors: active) {
@@ -225,7 +240,7 @@ Notes:
 
 	:where(input, textarea)::placeholder {
 		opacity: 1;
-		color: color-mix(in oklab, currentcolor 50%, transparent);
+		color: color-mix(in oklab, currentcolor 65%, transparent);
 	}
 
 	:where(input)::file-selector-button {
@@ -419,13 +434,6 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		margin-bottom: calc(var(--flow_margin, var(--space_lg)) * 5.31);
 	}
 
-	/* The flex layout stacks reset flow margins on direct children; use `.gap_*`.
-		A `legend` keeps its margin: a fieldset's legend is never a flex item,
-		so no gap spaces it. `.box` keeps flow margins, as it centers flow content. */
-	:where(:is(.row, .row_wrap, .column) > :not(legend)) {
-		margin: 0;
-	}
-
 	:where(aside:not(.unstyled)) {
 		border-left-color: var(--border_color);
 		border-left-style: var(--border_style);
@@ -492,6 +500,24 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		/* the section gap, a flow-margin multiple (xl7 over the lg default), so
 			density composites and `--flow_margin` scale it with the rest of the rhythm */
 		margin: calc(var(--flow_margin, var(--space_lg)) * 5.31) 0;
+	}
+
+	/* The flex layout stacks reset flow margins on direct children; use `.gap_*`.
+		After every rule that sets a flow margin, so it wins at equal specificity.
+		A `legend` keeps its margin: a fieldset's legend is never a flex item,
+		so no gap spaces it. `.box` keeps flow margins, as it centers flow content. */
+	:where(:is(.row, .row_wrap, .column) > :not(legend)) {
+		margin: 0;
+	}
+
+	/* the browser's centering, which the universal reset removes; after the
+		stack reset, so one opened inside a stack is centered too. Split, so the
+		dialog's ships with its element, where the attribute's always does */
+	:where(dialog) {
+		margin: auto;
+	}
+	:where([popover]) {
+		margin: auto;
 	}
 
 	:where(fieldset:not(.unstyled)) {
@@ -597,7 +623,7 @@ so for consistent visuals we opt to include no active state */
 		align-items: center;
 		justify-content: center;
 		overflow: var(--overflow, visible);
-		font-size: var(--font_size, var(--font_size_xl3));
+		font-size: var(--input_height_compact); /* the box's own size, so the mark scales with it */
 		color: var(--text_color);
 	}
 

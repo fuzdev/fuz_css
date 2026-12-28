@@ -174,6 +174,11 @@
 			no gap spaces it. <code>.box</code> and a plain <code>fieldset</code> are flex columns that
 			keep their children's flow margins.
 		</p>
+		<p>
+			A <code>dialog</code> or <code>[popover]</code> keeps the browser's <code>margin: auto</code>,
+			inside a stack too, so a modal or a popover with no placement of its own opens in the center
+			of the viewport. Any margin you set replaces it.
+		</p>
 	</TomeSection>
 
 	<TomeSection>
@@ -202,7 +207,8 @@
 			<li>
 				<code>aria-disabled="true"</code> or <code>disabled</code> on a <code>.menuitem</code>,
 				<code>.selectable</code>, or <code>.clickable</code> drops the pointer cursor and the hover
-				change
+				change, and a <code>.clickable</code>'s focus change. A <code>.menuitem</code> also takes
+				<code>--text_disabled</code>, unless it's a button, which dims as any disabled button does.
 			</li>
 			<li>
 				a <code>label</code> wrapping an <code>input</code>, <code>textarea</code>, or
@@ -219,8 +225,10 @@
 			<code>.pane</code> in the text color, and selection - selected and pressed buttons,
 			<code>.menuitem</code>, <code>.selectable</code> - as a <code>Highlight</code> border and
 			inner band that becomes a double <code>Highlight</code> ring when focused, while a focus ring
-			alone stays the text color. Labels keep the system's colors, and so do icons drawn in
-			<code>currentColor</code>. Selects get their native arrow back.
+			alone stays the text color. An invalid field draws a dashed outline inside its border until
+			its focus ring shows, and a disabled <code>.menuitem</code> takes <code>GrayText</code>.
+			Labels keep the system's colors, and so do icons drawn in <code>currentColor</code>. Selects
+			get their native arrow back.
 		</p>
 	</TomeSection>
 

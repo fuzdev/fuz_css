@@ -402,6 +402,20 @@ describe('composite anchors and disabled composites', () => {
 		}
 	});
 
+	test('a disabled .clickable keeps its size on focus, an enabled one grows', () => {
+		const rules = flatten_rules(composite_css('clickable'));
+		const transform = (html: string) => resolve_declarations(rules, null, html).get('transform');
+		const rest = transform('<button class="clickable"></button>');
+		for (const attrs of ['disabled', 'aria-disabled="true"']) {
+			const html = `<button class="clickable" ${attrs} data-focus-visible></button>`;
+			assert.strictEqual(transform(html), rest, html);
+		}
+		assert.include(
+			transform('<button class="clickable" data-focus-visible></button>'),
+			'--clickable_transform_focus'
+		);
+	});
+
 	test('a disabled composite takes the default cursor and no hover change', () => {
 		// order-independent, since the composites' rules differ in specificity:
 		// hover changes nothing when the same rules match hovered and not, and
@@ -457,6 +471,42 @@ describe('composite anchors and disabled composites', () => {
 				matching(html).map((r) => r.selector),
 				html
 			);
+		}
+	});
+});
+
+describe('disabled menu items', () => {
+	const rules = flatten_rules(composite_css('menuitem'));
+	const DISABLED = 'var(--text_disabled)';
+
+	test('a disabled .menuitem takes the disabled color, for itself and the content that reads it', () => {
+		for (const html of [
+			'<li class="menuitem" aria-disabled="true"></li>',
+			'<li class="menuitem plain selectable selected" aria-disabled="true"></li>',
+			'<a class="menuitem" aria-disabled="true"></a>',
+			// opted out of the button styles, so nothing else dims it
+			'<button class="menuitem unstyled" disabled></button>'
+		]) {
+			const resting = resolve_declarations(rules, null, html);
+			assert.strictEqual(resting.get('--text_color'), DISABLED, html);
+			assert.strictEqual(resting.get('color'), 'var(--text_color)', html);
+			const forced = resolve_declarations(rules, FORCED_COLORS, html);
+			assert.strictEqual(forced.get('--text_color'), 'GrayText', html);
+		}
+	});
+
+	test('an enabled .menuitem, and a button that dims by its opacity, keep their color', () => {
+		for (const html of [
+			'<li class="menuitem"></li>',
+			'<li class="menuitem" aria-disabled="false"></li>',
+			'<button class="menuitem" disabled></button>',
+			'<button class="menuitem" aria-disabled="true"></button>'
+		]) {
+			for (const media of [null, FORCED_COLORS]) {
+				const resolved = resolve_declarations(rules, media, html);
+				assert.isFalse(resolved.has('color'), html);
+				assert.isFalse(resolved.has('--text_color'), html);
+			}
 		}
 	});
 });
@@ -634,6 +684,21 @@ describe('form controls', () => {
 		const rule = find_rule(base_rules, '--thumb_background_color', 'var(--outline_color)');
 		assert.isTrue(matches(rule, '<input type="range" data-hover />'));
 		assert.isFalse(matches(rule, '<input type="range" disabled data-hover />'));
+	});
+
+	test('the checkbox mark is sized by its box, not by the size context', () => {
+		const box = base_rules.find(
+			(r) => r.selector === ":where(input[type='checkbox']:not(.unstyled))"
+		);
+		const mark = base_rules.find(
+			(r) =>
+				r.media.length === 0 &&
+				r.selector === ":where(input[type='checkbox']:not(.unstyled))::before"
+		);
+		assert(box && mark);
+		assert.strictEqual(box.declarations.get('width'), 'var(--input_height_compact)');
+		assert.strictEqual(box.declarations.get('height'), box.declarations.get('width'));
+		assert.strictEqual(mark.declarations.get('font-size'), box.declarations.get('width'));
 	});
 
 	test('the select chevron draws on single selects only', () => {
@@ -816,6 +881,44 @@ describe('forced colors', () => {
 				}
 			}
 		}
+	});
+
+	test('an invalid field draws a dashed outline inside its edge, unless it has the focus ring', () => {
+		const resolve = (html: string) => resolve_declarations(base_rules, FORCED_COLORS, html);
+		for (const tag of ['input', 'textarea', 'select']) {
+			const invalid = resolve(`<${tag} aria-invalid="true"></${tag}>`);
+			assert.strictEqual(
+				invalid.get('outline'),
+				'var(--outline_width_focus) dashed CanvasText',
+				tag
+			);
+			assert.strictEqual(
+				invalid.get('outline-offset'),
+				'calc(-1 * (var(--border_width) + var(--outline_width_focus)))',
+				tag
+			);
+			const focused = resolve(`<${tag} aria-invalid="true" data-focus-visible></${tag}>`);
+			assert_focused(focused, tag);
+			assert.isFalse(focused.has('outline-offset'), tag);
+			for (const html of [
+				`<${tag}></${tag}>`,
+				`<${tag} aria-invalid="false"></${tag}>`,
+				`<${tag} class="unstyled" aria-invalid="true"></${tag}>`
+			]) {
+				assert.isFalse(resolve(html).has('outline'), html);
+			}
+		}
+	});
+
+	test("a checkbox mark's box is clipped to its field, so a plate behind the text stays off the border", () => {
+		const forced = base_rules.find(
+			(r) =>
+				r.media.includes(FORCED_COLORS) &&
+				r.selector === ":where(input[type='checkbox']:not(.unstyled))::before"
+		);
+		assert(forced);
+		assert.strictEqual(forced.declarations.get('overflow'), 'hidden');
+		assert.strictEqual(forced.declarations.get('border-radius'), 'inherit');
 	});
 
 	test('.panel and .pane draw their edge, which forced colors otherwise strip', () => {

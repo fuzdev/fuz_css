@@ -311,7 +311,7 @@ describe('generate_classes_css modifiers', () => {
 				result.css,
 				'@media (width >= 48rem)',
 				'.md\\:clickable',
-				'.md\\:clickable:focus',
+				".md\\:clickable:where(:not(:disabled):not([aria-disabled='true'])):focus-visible",
 				".md\\:clickable:where(:not(:disabled):not([aria-disabled='true'])):hover",
 				".md\\:clickable:where(:not(:disabled):not([aria-disabled='true'])):active"
 			);
@@ -792,7 +792,10 @@ describe('generate_classes_css modifiers', () => {
 				(d) => d.identifier === 'focus-visible:clickable' && d.message.includes(':focus-visible')
 			);
 			assert.isDefined(focus_warning);
-			assert.include(focus_warning.message, '.clickable:focus-visible');
+			assert.include(
+				focus_warning.message,
+				".clickable:where(:not(:disabled):not([aria-disabled='true'])):focus-visible"
+			);
 			assert.include(focus_warning.message, 'redundancy');
 		});
 

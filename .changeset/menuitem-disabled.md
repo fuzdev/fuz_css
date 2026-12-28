@@ -1,0 +1,5 @@
+---
+'@fuzdev/fuz_css': patch
+---
+
+fix: a disabled `.menuitem` (`aria-disabled="true"` or `:disabled`) takes the `--text_disabled` color, and `GrayText` in forced colors, where only its cursor showed it. Its content follows through `currentcolor` and `--text_color`. A button item still dims by its opacity alone

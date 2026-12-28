@@ -184,9 +184,6 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				transform-origin: var(--clickable_transform_origin, center);
 				transition-duration: var(--clickable_transition_duration, 0s); /* instant by default, chunky/lofi */
 			}
-			.clickable:focus-visible {
-				transform: var(--clickable_transform_focus, scale3d(1.07, 1.07, 1.07));
-			}
 			/* on the anchor itself, since a decoration propagates to the content
 				and can't be removed there - neither the link hover nor an underlined
 				theme reaches it */
@@ -197,6 +194,9 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				cursor: default;
 			}
 			/* a disabled one doesn't react */
+			.clickable:where(:not(:disabled):not([aria-disabled='true'])):focus-visible {
+				transform: var(--clickable_transform_focus, scale3d(1.07, 1.07, 1.07));
+			}
 			.clickable:where(:not(:disabled):not([aria-disabled='true'])):hover {
 				transform: var(--clickable_transform_hover, scale3d(1.1, 1.1, 1.1));
 			}
@@ -382,6 +382,15 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			}
 			.menuitem:is(:disabled, [aria-disabled='true']) {
 				cursor: default;
+			}
+			/* a disabled one dims, with the content that paints --text_color; a
+				button already dims by its opacity */
+			.menuitem:is(:disabled, [aria-disabled='true']):where(:not(button:not(.unstyled))) {
+				--text_color: var(--text_disabled);
+				color: var(--text_color);
+				@media (forced-colors: active) {
+					--text_color: GrayText;
+				}
 			}
 			/* on the anchor itself, since a decoration propagates to the content
 				and can't be removed there - neither the link hover nor an underlined

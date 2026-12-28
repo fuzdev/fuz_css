@@ -51,10 +51,10 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 	},
 	{
 		name: 'font_size',
-		read_by: ['headings', '.heading', 'button', "input[type='checkbox']::before", '.chip'],
-		fallbacks: ['inherit', 'var(--font_size_xl3)', 'revert-layer'],
+		read_by: ['headings', '.heading', 'button', '.chip'],
+		fallbacks: ['inherit', 'revert-layer'],
 		summary:
-			"the size context's font size, which buttons, chips, the checkbox mark, and a bare .heading read in place of their own - h1 to h6 set it themselves"
+			"the size context's font size, which buttons, chips, and a bare .heading read in place of their own - h1 to h6 set it themselves"
 	},
 	{
 		name: 'icon_size',
