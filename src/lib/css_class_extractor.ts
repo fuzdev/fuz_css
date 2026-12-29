@@ -271,7 +271,7 @@ export const extract_from_svelte = (source: string, file = '<unknown>'): Extract
 
 /**
  * Extracts from an HTML file: its markup, parsed as Svelte's, and its inline
- * JavaScript, classic or module.
+ * JS, classic or module.
  *
  * Each script stands alone: a data block like JSON is skipped, and a syntax error is
  * reported and costs only that script.
@@ -342,7 +342,7 @@ const parse_html = (source: string): ParsedMarkup => {
  *
  * @param is_html - whether to read the inline scripts nested in the markup,
  *   which are ordinary elements to Svelte's parser, to skip scripts that aren't
- *   JavaScript, and to count a capitalized tag as an element, not a component
+ *   JS, and to count a capitalized tag as an element, not a component
  */
 const extract_from_markup = (source: string, file: string, is_html: boolean): ExtractionResult => {
 	// Svelte's parser removes a byte order mark, so its offsets index the source without one
@@ -393,7 +393,7 @@ const JS_MIME_TYPE_MATCHER =
  *
  * @param attributes - the script element's attributes
  * @returns the acorn source type, or `null` when the element holds no inline
- *   JavaScript: a data block (`application/json`, `importmap`, a template), or
+ *   JS: a data block (`application/json`, `importmap`, a template), or
  *   a script with `src`, whose body is ignored
  */
 const get_inline_script_type = (
@@ -403,7 +403,7 @@ const get_inline_script_type = (
 	for (const attr of attributes) {
 		if (attr.type !== 'Attribute') continue;
 		const parts = attr.value === true ? [] : [attr.value].flat();
-		// a mustache is literal text in HTML, and in no JavaScript type
+		// a mustache is literal text in HTML, and in no JS type
 		const value = parts.map((part) => (part.type === 'Text' ? part.data : '{}')).join('');
 		values.set(attr.name.toLowerCase(), value);
 	}

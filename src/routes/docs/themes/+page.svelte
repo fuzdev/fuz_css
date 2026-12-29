@@ -228,7 +228,7 @@
 		</p>
 		<p>
 			Pass a theme to the <TomeLink slug="setup">Vite plugin</TomeLink> and its values bake into the
-			generated CSS - no runtime rendering, no JavaScript shipped, and the output stays tree-shaken:
+			generated CSS - no runtime rendering, no JS shipped, and the output stays tree-shaken:
 		</p>
 		<Code
 			lang="ts"

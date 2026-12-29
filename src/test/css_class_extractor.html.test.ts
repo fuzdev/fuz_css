@@ -138,14 +138,14 @@ describe('inline scripts in HTML documents', () => {
 			'src="/main.js"'
 		];
 		test.each(skipped_attributes)('skips <script %s>', (attributes) => {
-			// parses as JavaScript, so only the type keeps it out
+			// parses as JS, so only the type keeps it out
 			const source = html_document(`<script ${attributes}>[{"class": "p_md"}]</script>`);
 			const result = extract_from_html(source);
 			assert_no_classes(result);
 			assert_no_diagnostics(result);
 		});
 
-		test('a skipped script that is not JavaScript is not reported', () => {
+		test('a skipped script that is not JS is not reported', () => {
 			const source = html_document(
 				`<script type="application/json">{"class": "p_md"}</script>
 <script type="text/template"><p class="p_lg">{{x}}</p></script>

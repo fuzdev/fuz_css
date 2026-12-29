@@ -315,10 +315,10 @@ import 'virtual:fuz.css';`}
 					<td>plain HTML</td>
 					<td>full</td>
 					<td>
-						<code>class="..."</code> attributes, and JavaScript in inline scripts as in a
-						<code>.js</code> file; a page is parsed as Svelte markup, so an unescaped
-						<code>{'{'}</code> in its text or attributes, or more than one script outside any
-						element, can fail the page with a warning
+						<code>class="..."</code> attributes, and JS in inline scripts as in a <code>.js</code>
+						file; a page is parsed as Svelte markup, so an unescaped <code>{'{'}</code> in its text
+						or attributes, or more than one script outside any element, can fail the page with a
+						warning
 					</td>
 				</tr>
 				<tr>
