@@ -84,8 +84,8 @@
 			stop 60 is the stronger of the theme's ramp and the lightness that reaches 4.5:1 on the
 			hardest of those surfaces, and the stops past it shift to keep their order. High contrast
 			raises it to 6:1 on a single surface, about 7.5:1 on the page in light. A theme can still fall
-			short with a ground near mid lightness, a text color, color stop, or <code>panel_fill</code>
-			it sets directly, a chroma scale above 1, or a very strong <code>--neutral_chroma</code>, so
+			short with a ground near mid lightness, a text color, color stop, or <code>surface</code> it
+			sets directly, a chroma scale above 1, or a very strong <code>--neutral_chroma</code>, so
 			<code>gate_theme</code> measures the result.
 		</p>
 		<p>

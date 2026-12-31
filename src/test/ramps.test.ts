@@ -1,18 +1,29 @@
 import { describe, test, assert } from 'vitest';
 
-import { oklch_max_srgb_chroma } from '@fuzdev/fuz_util/oklch.ts';
+import {
+	oklch_max_srgb_chroma,
+	oklch_to_srgb,
+	srgb_to_oklab,
+	type RgbUnit
+} from '@fuzdev/fuz_util/oklch.ts';
 
 import {
+	INK_TINTS,
+	PALETTE_HUES,
+	NEUTRAL_CHROMA,
 	PALETTE_CHROMA_MULTIPLIERS,
-	SURFACE_WASH,
 	gamut_chroma,
+	ink_tint_oklch,
+	ink_tint_stops,
 	overlay_alpha,
-	shade_stop_oklch
+	shade_stop_oklch,
+	type InkTintStop
 } from '#lib/ramps.ts';
 import {
 	color_scheme_variants,
 	numeric_scale_variants,
-	palette_variants
+	palette_variants,
+	type ColorScheme
 } from '#lib/variable_data.ts';
 
 // The gamut, monotonicity, and contrast gates for the default palette live in
@@ -77,17 +88,34 @@ describe('neutral', () => {
 	});
 });
 
-describe('the surface wash', () => {
-	test('is the ink_10 overlay composited at its own alpha', () => {
-		const alpha = overlay_alpha('10');
+describe('the tinted ink', () => {
+	const washed = (stop: InkTintStop, scheme: ColorScheme): RgbUnit => {
+		const page = oklch_to_srgb(shade_stop_oklch('00', scheme));
+		const ink = oklch_to_srgb(ink_tint_oklch(NEUTRAL_CHROMA[scheme], PALETTE_HUES.f, scheme));
+		const alpha = INK_TINTS[scheme].alphas[stop] / 100;
+		return page.map((c, i) => (1 - alpha) * c + alpha * ink[i]!) as RgbUnit;
+	};
+
+	test('ink_10 over the page lands on shade_10', () => {
 		for (const scheme of color_scheme_variants) {
-			// the wash moves toward black in light and white in dark
-			const ink = scheme === 'light' ? 0 : 1;
-			const { scale, offset } = SURFACE_WASH[scheme];
-			for (const v of [0, 0.04, 0.2, 0.5, 0.9, 1]) {
-				const washed = (1 - alpha) * v + alpha * ink;
-				const u = (v + 0.055) / 1.055;
-				assert.closeTo(scale * u + offset, (washed + 0.055) / 1.055, 1e-12, `${scheme} ${v}`);
+			const shade_10 = oklch_to_srgb(shade_stop_oklch('10', scheme));
+			// 8-bit steps, the most any channel is off by
+			const off = washed('10', scheme).map((c, i) => Math.abs(c - shade_10[i]!) * 255);
+			assert.isBelow(Math.max(...off), 3, `${scheme} ${off.join()}`);
+		}
+	});
+
+	test('the stops deepen into the untinted ones past them', () => {
+		for (const scheme of color_scheme_variants) {
+			const page = oklch_to_srgb(shade_stop_oklch('00', scheme));
+			const extreme = scheme === 'light' ? 0 : 1;
+			const next = page.map((c) => c + (extreme - c) * overlay_alpha('30')) as RgbUnit;
+			const steps = [page, ...ink_tint_stops.map((stop) => washed(stop, scheme)), next].map(
+				(rgb) => srgb_to_oklab(rgb)[0]
+			);
+			for (let i = 1; i < steps.length; i++) {
+				const step = (steps[i - 1]! - steps[i]!) * (scheme === 'light' ? 1 : -1);
+				assert.isAbove(step, 0, `${scheme} ${i}`);
 			}
 		}
 	});

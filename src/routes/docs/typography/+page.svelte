@@ -193,8 +193,8 @@
 			</li>
 			<li><code>text_40</code> - disabled text: <code>--text_color_disabled</code></li>
 			<li>
-				<code>text_50</code> - muted text, like captions and hints: the first stop that holds AA
-				contrast (4.5:1)
+				<code>text_50</code> - muted text, like captions and hints: <code>--text_muted</code>, the
+				first stop that holds AA contrast (4.5:1)
 			</li>
 			<li><code>text_80</code> - default body text: <code>--text_color</code></li>
 			<li><code>text_90</code>-<code>text_100</code> - high emphasis/headings</li>
@@ -208,6 +208,12 @@
 			CSS rather than a rule to follow. The stop is at least as strong as the theme's own ground
 			calls for, and at high contrast it rises to 7:1. On a surface inside a surface, like a panel
 			in a panel, use <code>text_60</code>.
+		</p>
+		<p>
+			Three role variables name a use instead of a step: <code>--text_color</code>,
+			<code>--text_muted</code>, and <code>--text_color_disabled</code>. Prefer them in your own
+			CSS, or in a literal class like <code>color:var(--text_muted)</code>, so a theme that repoints
+			one reaches your text too.
 		</p>
 		<p>
 			The text scale is separate from the shade scale because text and backgrounds have different

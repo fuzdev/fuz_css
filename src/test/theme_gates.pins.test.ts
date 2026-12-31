@@ -31,6 +31,10 @@ import { zine_theme } from '#lib/themes/zine.ts';
 import { default_variables } from '#lib/variables.ts';
 import {
 	HIGH_CONTRAST,
+	INK_TINTS,
+	NEUTRAL_CHROMA,
+	PALETTE_HUES,
+	ink_tint_oklch,
 	palette_stop_oklch,
 	shade_stop_oklch,
 	text_stop_oklch,
@@ -386,6 +390,7 @@ describe('role variables', () => {
 			[...theme_gate_role_names],
 			[
 				'text_color',
+				'text_muted',
 				'text_color_disabled',
 				'border_color',
 				'link_color',
@@ -426,6 +431,7 @@ describe('role variables', () => {
 		// where each role's pairing lives while the role is at its default
 		const default_subjects: Record<string, string> = {
 			text_color: 'text_80 on shade_00',
+			text_muted: 'text_50 on shade_00',
 			text_color_disabled: 'text_40 on shade_00',
 			// the derived default has no stop to name, so its entry names the role
 			border_color: 'border_color vs shade_00',
@@ -443,6 +449,48 @@ describe('role variables', () => {
 				assert.strictEqual(authored.value, base.value, `${scheme} ${role}`);
 			}
 		}
+	});
+
+	test('a repointed muted role is measured on the page and surfaces beside its default stop', () => {
+		const report = check({ name: 'text_muted', base: 'var(--text_30)' });
+		assert.deepEqual(report.unchecked, []);
+		for (const surface of [
+			'shade_00',
+			'ink_05 over shade_00',
+			'ink_10 over shade_00',
+			'shade_10'
+		]) {
+			for (const scheme of ['light', 'dark'] as const) {
+				const role = get_entry(report, 'contrast', scheme, `text_muted on ${surface}`);
+				assert.strictEqual(role.threshold, GATE_MUTED_TEXT);
+				assert.isFalse(role.pass, `${scheme} ${surface}`);
+				// classes still paint the stop itself
+				assert.deepEqual(
+					get_entry(report, 'contrast', scheme, `text_50 on ${surface}`),
+					get_entry(base_report, 'contrast', scheme, `text_50 on ${surface}`)
+				);
+			}
+		}
+	});
+
+	test('an authored surface holds a repointed muted role and its default stop alike', () => {
+		const report = check(
+			{ name: 'text_muted', base: 'var(--text_60)' },
+			{ name: 'surface', base: '#fff' }
+		);
+		for (const name of ['text_muted', 'text_50']) {
+			const entry = get_entry(report, 'contrast', 'light', `${name} on surface`);
+			assert.strictEqual(entry.threshold, GATE_MUTED_TEXT, name);
+		}
+	});
+
+	test('a translucent muted role is composited over each surface', () => {
+		const at = (base: string): ThemeGateReport => check({ name: 'text_muted', base });
+		const subject = 'text_muted on ink_10 over shade_00';
+		const solid = get_entry(at('oklch(0 0 0)'), 'contrast', 'light', subject);
+		const faint = get_entry(at('oklch(0 0 0 / 0.4)'), 'contrast', 'light', subject);
+		assert.isTrue(solid.pass);
+		assert.isFalse(faint.pass);
 	});
 
 	test('a repointed body text role is measured on every ground it sits on', () => {
@@ -610,19 +658,62 @@ describe('authored ink overlays', () => {
 		assert.isFalse(entry.pass);
 	});
 
-	test('the darken stop beneath the light ink is read the same way', () => {
-		const report = check({ name: 'darken_10', base: 'oklch(0 0 0 / 0.5)' });
-		assert.isFalse(get_entry(report, 'contrast', 'light', subject).pass);
-		// dark washes toward white through `lighten_10`, untouched
+	test('the tinted ink follows the neutral knobs and not the darken stops', () => {
+		const value = (report: ThemeGateReport): number =>
+			get_entry(report, 'contrast', 'light', subject).value;
+		assert.deepEqual(check({ name: 'darken_10', base: 'oklch(0 0 0 / 0.5)' }), base_report);
+		// the accent's hue is fixed, so only the surface under it moves
+		const retinted = check({ name: 'neutral_chroma', base: '0.05' });
+		assert.notStrictEqual(value(retinted), value(base_report));
+	});
+
+	test('a role pointed at a tinted stop is measured at its tint', () => {
+		const border = 'border_color vs shade_00';
+		const report = check({ name: 'border_color', base: 'var(--ink_20)' });
+		for (const scheme of ['light', 'dark'] as const) {
+			const page = srgb(shade_stop_oklch('00', scheme));
+			const ink = srgb(ink_tint_oklch(NEUTRAL_CHROMA[scheme], PALETTE_HUES.f, scheme));
+			const alpha = INK_TINTS[scheme].alphas['20'] / 100;
+			const over = page.map((c, i) => (1 - alpha) * c + alpha * ink[i]!) as RgbUnit;
+			assert.closeTo(
+				get_entry(report, 'contrast', scheme, border).value,
+				wcag_contrast_ratio(over, page),
+				1e-9,
+				scheme
+			);
+		}
+	});
+
+	test('past the tinted stops, ink reads the darken stop beneath it', () => {
+		const border = 'border_color vs shade_00';
+		const role = { name: 'border_color', base: 'var(--ink_30)' };
+		const plain = check(role);
+		const darkened = check(role, { name: 'darken_30', base: 'oklch(0 0 0 / 0.9)' });
+		assert.isAbove(
+			get_entry(darkened, 'contrast', 'light', border).value,
+			get_entry(plain, 'contrast', 'light', border).value
+		);
+		// dark washes toward white through `lighten_30`, untouched
 		assert.deepEqual(
-			get_entry(report, 'contrast', 'dark', subject),
-			get_entry(base_report, 'contrast', 'dark', subject)
+			get_entry(darkened, 'contrast', 'dark', border),
+			get_entry(plain, 'contrast', 'dark', border)
 		);
 	});
 
-	test('an overlay authored as its own default measures what the default measures', () => {
-		const report = check({ name: 'ink_10', base: 'var(--darken_10)', dark: 'var(--lighten_10)' });
-		assert.deepEqual(report, base_report);
+	test('an overlay authored as its own default color measures what the default measures', () => {
+		const literal = (scheme: ColorScheme): string => {
+			const [l, c, h] = ink_tint_oklch(NEUTRAL_CHROMA[scheme], PALETTE_HUES.f, scheme);
+			return `oklch(${l} ${c} ${h} / ${INK_TINTS[scheme].alphas['10']}%)`;
+		};
+		const report = check({ name: 'ink_10', base: literal('light'), dark: literal('dark') });
+		assert.deepEqual(report.unchecked, []);
+		for (const scheme of ['light', 'dark'] as const) {
+			assert.closeTo(
+				get_entry(report, 'contrast', scheme, subject).value,
+				get_entry(base_report, 'contrast', scheme, subject).value,
+				1e-9
+			);
+		}
 	});
 
 	test('an overlay referencing another color is measured at it', () => {
@@ -710,7 +801,7 @@ describe('authored ink overlays', () => {
 describe('authored fills', () => {
 	const fill_subjects = (report: ThemeGateReport): Array<string> =>
 		report.entries
-			.filter((e) => / on (?:panel|input)_fill$/u.test(e.subject))
+			.filter((e) => / on (?:surface(?:_hover)?|input_fill)$/u.test(e.subject))
 			.map((e) => e.subject);
 	const tones = [
 		...palette_variants.map((letter) => `palette_${letter}_60`),
@@ -718,29 +809,31 @@ describe('authored fills', () => {
 	];
 	const white: RgbUnit = [1, 1, 1];
 
-	test('an authored panel_fill is a ground for body, muted, and colored text', () => {
-		const report = check({ name: 'panel_fill', base: '#fff' });
-		assert.isTrue(report.complete);
-		const expected = ['text_80', 'text_50', ...tones].map((name) => `${name} on panel_fill`);
-		assert.sameMembers(fill_subjects(report), [...expected, ...expected]);
-		for (const [subject, color, threshold] of [
-			['text_80 on panel_fill', text_stop_oklch('80', 'light'), GATE_BODY_TEXT],
-			['text_50 on panel_fill', text_stop_oklch('50', 'light'), GATE_MUTED_TEXT],
-			['palette_c_60 on panel_fill', palette_stop_oklch('c', '60', 'light'), GATE_TONE_TEXT],
-			['accent_60 on panel_fill', palette_stop_oklch('a', '60', 'light'), GATE_TONE_TEXT]
-		] as const) {
-			const entry = get_entry(report, 'contrast', 'light', subject);
-			assert.closeTo(entry.value, wcag_contrast_ratio(srgb(color), white), 1e-9, subject);
-			assert.strictEqual(entry.threshold, threshold, subject);
-			assert.isTrue(entry.pass, subject);
-			// a card that stays white in dark washes its light text out
-			assert.isFalse(get_entry(report, 'contrast', 'dark', subject).pass, subject);
+	test('an authored surface is a ground for body, muted, and colored text', () => {
+		for (const fill of ['surface', 'surface_hover']) {
+			const report = check({ name: fill, base: '#fff' });
+			assert.isTrue(report.complete);
+			const expected = ['text_80', 'text_50', ...tones].map((name) => `${name} on ${fill}`);
+			assert.sameMembers(fill_subjects(report), [...expected, ...expected]);
+			for (const [subject, color, threshold] of [
+				[`text_80 on ${fill}`, text_stop_oklch('80', 'light'), GATE_BODY_TEXT],
+				[`text_50 on ${fill}`, text_stop_oklch('50', 'light'), GATE_MUTED_TEXT],
+				[`palette_c_60 on ${fill}`, palette_stop_oklch('c', '60', 'light'), GATE_TONE_TEXT],
+				[`accent_60 on ${fill}`, palette_stop_oklch('a', '60', 'light'), GATE_TONE_TEXT]
+			] as const) {
+				const entry = get_entry(report, 'contrast', 'light', subject);
+				assert.closeTo(entry.value, wcag_contrast_ratio(srgb(color), white), 1e-9, subject);
+				assert.strictEqual(entry.threshold, threshold, subject);
+				assert.isTrue(entry.pass, subject);
+				// a card that stays white in dark washes its light text out
+				assert.isFalse(get_entry(report, 'contrast', 'dark', subject).pass, subject);
+			}
+			// every other pairing is what it was
+			assert.deepEqual(
+				report.entries.filter((e) => !e.subject.endsWith(` on ${fill}`)),
+				base_report.entries
+			);
 		}
-		// every other pairing is what it was
-		assert.deepEqual(
-			report.entries.filter((e) => !e.subject.endsWith(' on panel_fill')),
-			base_report.entries
-		);
 	});
 
 	test('an authored input_fill is a ground for body text alone', () => {
@@ -754,11 +847,11 @@ describe('authored fills', () => {
 
 	test('a fill at its default adds no entry, and one authored as it measures as the surface', () => {
 		assert.deepEqual(fill_subjects(base_report), []);
-		const report = check({ name: 'panel_fill', base: 'var(--ink_10)' });
+		const report = check({ name: 'surface', base: 'var(--ink_10)' });
 		for (const scheme of ['light', 'dark'] as const) {
 			for (const name of ['text_50', 'palette_c_60']) {
 				assert.closeTo(
-					get_entry(report, 'contrast', scheme, `${name} on panel_fill`).value,
+					get_entry(report, 'contrast', scheme, `${name} on surface`).value,
 					get_entry(base_report, 'contrast', scheme, `${name} on ink_10 over shade_00`).value,
 					1e-9,
 					`${scheme} ${name}`
@@ -770,10 +863,10 @@ describe('authored fills', () => {
 	test('a repointed body role is measured on the fills under its own name', () => {
 		const report = check(
 			{ name: 'text_color', base: '#333' },
-			{ name: 'panel_fill', base: '#ddd' },
+			{ name: 'surface', base: '#ddd' },
 			{ name: 'input_fill', base: '#ddd' }
 		);
-		for (const fill of ['panel_fill', 'input_fill']) {
+		for (const fill of ['surface', 'input_fill']) {
 			const entry = get_entry(report, 'contrast', 'light', `text_color on ${fill}`);
 			assert.closeTo(
 				entry.value,
@@ -787,21 +880,21 @@ describe('authored fills', () => {
 	test('text on a panel is held higher at high contrast, as on the default surfaces', () => {
 		const report = check(
 			{ name: 'contrast', base: String(HIGH_CONTRAST) },
-			{ name: 'panel_fill', base: 'var(--ink_10)' }
+			{ name: 'surface', base: 'var(--ink_10)' }
 		);
 		const threshold = (subject: string): number =>
 			get_entry(report, 'contrast', 'light', subject).threshold;
-		assert.strictEqual(threshold('text_50 on panel_fill'), GATE_MUTED_TEXT_HIGH_CONTRAST);
+		assert.strictEqual(threshold('text_50 on surface'), GATE_MUTED_TEXT_HIGH_CONTRAST);
 		for (const name of ['palette_c_60', 'accent_60']) {
-			assert.strictEqual(threshold(`${name} on panel_fill`), GATE_TONE_TEXT_HIGH_CONTRAST, name);
+			assert.strictEqual(threshold(`${name} on surface`), GATE_TONE_TEXT_HIGH_CONTRAST, name);
 		}
 	});
 
 	test('a fill in a form the gates cannot read is unchecked, its pairings skipped', () => {
-		const report = check({ name: 'panel_fill', base: 'gray' });
+		const report = check({ name: 'surface', base: 'gray' });
 		assert.deepEqual(
 			report.unchecked.map((u) => [u.variable, u.value]),
-			[['panel_fill', 'gray']]
+			[['surface', 'gray']]
 		);
 		assert.deepEqual(report.entries, base_report.entries);
 	});

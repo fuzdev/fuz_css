@@ -129,7 +129,7 @@
 			<TomeLink slug="colors" hash="#Palette-variables">Colored text</TomeLink> at stop 60 and up
 			also reads on a surface inside a surface. The CSS solves both from the ground a theme picks. A
 			theme can still fall short with a ground near mid lightness, a text color, color stop, or
-			<code>panel_fill</code> it sets directly, a chroma scale above 1, or a very strong
+			<code>surface</code> it sets directly, a chroma scale above 1, or a very strong
 			<code>--neutral_chroma</code>, so <code>gate_theme</code> measures the result.
 		</p>
 		<p>
@@ -343,8 +343,8 @@ export default defineConfig({
 				<strong>Dark</strong>: a <code>base</code> value applies in both schemes, so give the
 				ground's lightness both slots. The lint warns when it has only one, and names the default's
 				dark value to copy. A role given only a base color keeps it in dark too. The gates catch
-				that where they measure the role, like <code>text_color</code> or <code>panel_fill</code>,
-				and nothing does for one like <code>caret_color</code>.
+				that where they measure the role, like <code>text_color</code> or <code>surface</code>, and
+				nothing does for one like <code>caret_color</code>.
 			</li>
 			<li>
 				<strong>Fonts</strong>: <code>@font-face</code> stays in your CSS, and the theme points
@@ -402,10 +402,10 @@ export default defineConfig({
 			<li>
 				<strong>Contrast</strong>: text, links, borders, fills, and colored labels against the page
 				and the surfaces above it, body text while it's selected, and text on a
-				<code>panel_fill</code> or <code>input_fill</code> the theme sets. The CSS already holds
-				muted and colored text to these, so a failure usually points at a color the theme sets
-				directly. A role is measured at whatever the theme points it to, and a failure names it, as
-				in <code>border_color vs shade_00</code>.
+				<code>surface</code>, <code>surface_hover</code>, or <code>input_fill</code> the theme sets.
+				The CSS already holds muted and colored text to these, so a failure usually points at a
+				color the theme sets directly. A role is measured at whatever the theme points it to, and a
+				failure names it, as in <code>border_color vs shade_00</code>.
 			</li>
 			<li>
 				<strong>Gamut</strong>: colors past sRGB, which clip. At the default chroma, moving hues or

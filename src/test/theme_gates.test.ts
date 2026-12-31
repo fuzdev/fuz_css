@@ -47,7 +47,9 @@ import {
 	palette_stop_oklch,
 	shade_stop_oklch,
 	text_stop_oklch,
-	overlay_alpha,
+	ink_tint_oklch,
+	INK_TINTS,
+	PALETTE_HUES,
 	BORDER_CHROMA_MULTIPLIER,
 	BORDER_COLOR_ALPHAS,
 	BORDER_COLOR_LIGHTNESS,
@@ -131,12 +133,12 @@ describe('gate_theme', () => {
 		const report = gate_theme(base_theme);
 		for (const scheme of color_scheme_variants) {
 			const ground = oklch_to_srgb(shade_stop_oklch('00', scheme));
-			const ink = scheme === 'light' ? 0 : 1;
+			const ink = oklch_to_srgb(ink_tint_oklch(NEUTRAL_CHROMA[scheme], PALETTE_HUES.f, scheme));
 			const text = oklch_to_srgb(palette_stop_oklch('c', '60', scheme));
 			const surfaces: Array<[string, RgbUnit]> = [
 				...(['05', '10'] as const).map((stop): [string, RgbUnit] => {
-					const alpha = overlay_alpha(stop);
-					const over = ground.map((c) => alpha * ink + (1 - alpha) * c) as RgbUnit;
+					const alpha = INK_TINTS[scheme].alphas[stop] / 100;
+					const over = ground.map((c, i) => alpha * ink[i]! + (1 - alpha) * c) as RgbUnit;
 					return [`ink_${stop} over shade_00`, over];
 				}),
 				['shade_10', oklch_to_srgb(shade_stop_oklch('10', scheme))]
@@ -179,6 +181,52 @@ describe('gate_theme', () => {
 				assert.deepEqual(tone, [GATE_TONE_TEXT, GATE_TONE_TEXT]);
 				assert.deepEqual(thresholds(report, `text_50 on ${surface}`), []);
 			}
+		}
+	});
+
+	test('colored text holds on nested surfaces however the neutral is tinted', () => {
+		// the tinted ink is darker than its lightness suggests, most at warm hues
+		for (const chroma of ['0', '0.03', '0.06', '0.1']) {
+			for (let hue = 0; hue < 360; hue += 45) {
+				const report = gate_theme({
+					name: 't',
+					variables: [
+						{ name: 'shade_lightness_00', base: '1', dark: '0.3' },
+						{ name: 'neutral_chroma', base: chroma, dark: chroma },
+						{ name: 'hue_neutral', base: String(hue) }
+					]
+				});
+				const failing = report.entries.filter(
+					(e) => !e.pass && e.subject.includes('_60 on ink_10 over')
+				);
+				assert.deepEqual(failing, [], `${chroma} ${hue}`);
+			}
+		}
+	});
+
+	test('a flat chroma ramp keeps colored text on nested surfaces over a cyan dark ground', () => {
+		// cyan inks composite lighter than their lightness, and a low curve lifts
+		// the chroma of `shade_10` under them
+		for (const [ground, chroma, hue, curve] of [
+			['0.25', '0.05', '190', '0.2'],
+			['0.3', '0.08', '190', '0.4'],
+			['0.25', '0.1', '195', '0.6']
+		] as const) {
+			const report = gate_theme({
+				name: 't',
+				scheme: 'dark',
+				variables: [
+					{ name: 'shade_lightness_00', base: ground },
+					{ name: 'neutral_chroma', base: chroma },
+					{ name: 'hue_neutral', base: hue },
+					{ name: 'shade_chroma_00', base: '0.03' },
+					{ name: 'chroma_curve', base: curve }
+				]
+			});
+			const failing = report.entries.filter(
+				(e) => !e.pass && e.subject.includes('_60 on ink_10 over')
+			);
+			assert.deepEqual(failing, [], `${ground} ${chroma} ${hue} ${curve}`);
 		}
 	});
 
@@ -855,11 +903,19 @@ describe('scheme stance', () => {
 				NEUTRAL_CHROMA.dark * BORDER_CHROMA_MULTIPLIER.dark
 			} 60 / ${light['30']}%)`
 		);
-		const cases: Array<[ThemeGateReport, ThemeGateReport]> = [
-			stanced({ name: 'text_max', dark: '#fff' }, '#000'),
-			stanced({ name: 'ink_10', dark: 'var(--lighten_10)' }, 'var(--darken_10)')
-		];
-		for (const [report, written] of cases) assert.deepEqual(report, written);
+		const [extreme, extreme_written] = stanced({ name: 'text_max', dark: '#fff' }, '#000');
+		assert.deepEqual(extreme, extreme_written);
+		// the light ink, tinted by the stance's own neutral
+		const [ink_l, ink_c, ink_h] = ink_tint_oklch(NEUTRAL_CHROMA.dark, PALETTE_HUES.f, 'light');
+		const [ink, ink_written] = stanced(
+			{ name: 'ink_10', dark: '#fff1' },
+			`oklch(${ink_l} ${ink_c} ${ink_h} / ${INK_TINTS.light.alphas['10']}%)`
+		);
+		const on_panel = (r: ThemeGateReport): number =>
+			r.entries.find(
+				(e) => e.scheme === 'light' && e.subject === 'text_50 on ink_10 over shade_00'
+			)!.value;
+		assert.closeTo(on_panel(ink), on_panel(ink_written), 1e-9);
 		const divider = (r: ThemeGateReport): number =>
 			r.entries.find((e) => e.scheme === 'light' && e.subject === 'border_color_30 over shade_00')!
 				.value;

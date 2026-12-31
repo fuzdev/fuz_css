@@ -469,7 +469,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		border-left-width: var(--border_width_3);
 		border-radius: var(--border_radius, var(--border_radius_xs));
 		padding: var(--space_md);
-		background-color: var(--ink_10);
+		background-color: var(--surface);
 	}
 
 	:where(blockquote:not(.unstyled)) {
@@ -1153,7 +1153,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		outline-offset: var(--outline_offset);
 	}
 	:where(summary:hover:not(.unstyled)) {
-		background-color: var(--ink_10);
+		background-color: var(--surface_hover);
 	}
 	:where(summary:active:not(.unstyled)) {
 		background-color: var(--ink_20);
@@ -1181,7 +1181,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		border-bottom: var(--border_width) var(--border_style) var(--border_color_10);
 	}
 	:where(tr:hover) {
-		background-color: var(--ink_10);
+		background-color: var(--surface_hover);
 	}
 
 	/* the HTML rendering rule, which current Chromium, Firefox, and WebKit

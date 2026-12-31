@@ -69,6 +69,10 @@ import {
 	BORDER_CONTRAST_STOPS,
 	render_shadow_tint_css,
 	border_color_oklch,
+	ink_tint_oklch,
+	ink_tint_stops,
+	render_ink_tint_css,
+	INK_TINTS,
 	BORDER_COLOR_ALPHAS,
 	to_chroma_shape_name,
 	to_lightness_curve_name,
@@ -845,12 +849,33 @@ describe('shadow tint emitter', () => {
 	});
 });
 
+describe('ink tint emitter', () => {
+	test('matches ink_tint_oklch and the alphas, up to and past the chroma cap', () => {
+		for (const scheme of color_scheme_variants) {
+			for (const neutral_chroma of [0, NEUTRAL_CHROMA[scheme], 0.05, 0.1]) {
+				const vars = { neutral_chroma, hue_neutral: 200 };
+				const [l, c, h] = ink_tint_oklch(neutral_chroma, 200, scheme);
+				for (const stop of ink_tint_stops) {
+					const label = `${scheme} ${neutral_chroma} ${stop}`;
+					const css = render_ink_tint_css(stop, scheme);
+					const [color, alpha] = css.split(' / ');
+					assert.strictEqual(alpha, `${INK_TINTS[scheme].alphas[stop]}%)`, label);
+					const [l_css, c_css, h_css] = parse_oklch_args(`${color})`);
+					assert.closeTo(evaluate_css_number(l_css, vars), l, TOLERANCE, `${label} L`);
+					assert.closeTo(evaluate_css_number(c_css, vars), c, TOLERANCE, `${label} C`);
+					assert.closeTo(evaluate_css_number(h_css, vars), h, TOLERANCE, `${label} H`);
+				}
+			}
+		}
+	});
+});
+
 describe('surface wash emitter', () => {
 	test('prints the derived wash at the precision of the other ramp numbers', () => {
-		// the light and dark offsets beside the shared scale, rounded to six places
-		assert.include(render_nested_surface_luminance_css('light'), '* 0.941176 + 0.003067)');
-		assert.include(render_nested_surface_luminance_css('dark'), '* 0.941176 + 0.058824)');
-		assert.include(render_surface_luminance_css('light'), '* 0.941176 + 0.003067)');
-		assert.include(render_surface_luminance_css('dark'), '* 0.941176 + 0.058824)');
+		// each scheme's scale and offset, rounded to six places
+		assert.include(render_nested_surface_luminance_css('light'), '* 0.912 + 0.021208)');
+		assert.include(render_nested_surface_luminance_css('dark'), '* 0.937 + 0.05796)');
+		assert.include(render_surface_luminance_css('light'), '* 0.912 + 0.021208)');
+		assert.include(render_surface_luminance_css('dark'), '* 0.937 + 0.05796)');
 	});
 });

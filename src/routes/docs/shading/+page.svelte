@@ -99,6 +99,38 @@
 		</aside>
 	</section>
 	<TomeSection>
+		<TomeSectionHeader text="Surfaces" />
+		<p>
+			Two role variables fill the surfaces above the page. Use them in your own components, and a
+			theme that restyles its surfaces restyles yours too:
+		</p>
+		<ul>
+			<li>
+				<code>--surface</code>: a box embedded in the page, the fill of <code>.panel</code> and
+				<code>aside</code>
+			</li>
+			<li>
+				<code>--surface_hover</code>: a hovered row or item, the fill of a hovered table row,
+				<code>summary</code>, and <code>.menuitem</code>
+			</li>
+		</ul>
+		<Code
+			lang="css"
+			content={`.card {
+	background-color: var(--surface);
+}
+.card > li:hover {
+	background-color: var(--surface_hover);
+}`}
+		/>
+		<p>
+			Both are <code>var(--ink_10)</code> by default, a translucent wash, so a surface inside a
+			surface stays visible. A theme can set an opaque color instead, to make every panel a card.
+			There a nested one shows no edge. The two match by default, so a hover shows on what's inside
+			a surface, not on the surface itself: for a clickable card, hover with <code>--ink_20</code>.
+		</p>
+	</TomeSection>
+	<TomeSection>
 		<TomeSectionHeader text="Adaptive alpha overlays (ink/paper)" />
 		<p>
 			The <code>ink</code> and <code>paper</code> variables provide alpha-based overlays that adapt
@@ -108,7 +140,7 @@
 		<ul>
 			<li>
 				<code>--ink_NN</code> (a wash toward the text color) - darkens in light mode, lightens in
-				dark mode; use for elevated surfaces like panels, cards, and hover states
+				dark mode; steps 05 to 20 fill surfaces, and 30 and up draw lines and marks
 			</li>
 			<li>
 				<code>--paper_NN</code> (a wash toward the ground) - lightens in light mode, darkens in dark
@@ -116,8 +148,13 @@
 			</li>
 		</ul>
 		<p>
-			In light mode, <code>ink</code> is the same as <code>darken</code> and <code>paper</code> is
-			the same as <code>lighten</code>. In dark mode, they're swapped.
+			Steps 05 to 20 of <code>ink</code> take the neutral hue, so a panel matches the theme's
+			<code>shade</code> scale: at the default contrast, <code>--ink_10</code> over the page lands
+			close to <code>shade_10</code>. They're made for the page and the surfaces above it. The light
+			scheme's tint isn't black, so over a dark or strongly colored fill it can vanish or even
+			lighten: use <code>--darken_NN</code> or <code>--lighten_NN</code> there. From 30 up,
+			<code>ink</code> is the same as <code>darken</code> in light mode and <code>lighten</code> in
+			dark mode. <code>paper</code> is the reverse, at every step.
 		</p>
 		<p>
 			The overlays are variables, not token classes, so reach them with a literal class
@@ -183,8 +220,8 @@
 			</div>
 			<p class="mt_md">
 				This is useful for nested UI elements like cards within cards, or hover states inside
-				elevated containers. <code>.panel</code>, <code>.chip</code>, and a hovered or selected
-				<code>.menuitem</code> use <code>var(--ink_10)</code> by default for this stacking behavior.
+				elevated containers. For those, use the roles in <a href="#Surfaces">surfaces</a>, which are
+				<code>var(--ink_10)</code> by default.
 			</p>
 		</TomeSection>
 	</TomeSection>
@@ -196,7 +233,7 @@
 		<p>
 			The non-adaptive <code>darken_NN</code> and <code>lighten_NN</code> variables provide
 			consistent darkening or lightening regardless of color scheme. These are the underlying
-			primitives that <code>ink</code> and <code>paper</code> reference.
+			primitives that <code>paper</code> and the stronger <code>ink</code> steps reference.
 		</p>
 		<TomeSection>
 			<TomeSectionHeader text="Darken" />
@@ -243,13 +280,10 @@
 		</p>
 		<Code
 			lang="css"
-			content={`/* elevated panel (stacks when nested) */
-background-color: var(--ink_10);
+			content={`/* a fainter fill than a surface, stacking on the page or a surface */
+background-color: var(--ink_05);
 
-/* hover state (stacks on any background) */
-background-color: var(--ink_10);
-
-/* active/pressed state */
+/* a pressed row, a step past its hover */
 background-color: var(--ink_20);`}
 		/>
 		<p>
@@ -265,11 +299,8 @@ background-color: var(--shade_00);
 border-color: var(--shade_30);`}
 		/>
 		<p>
-			The composites (<code>.panel</code>, <code>.chip</code>, a hovered or selected
-			<code>.menuitem</code>) use <code>--ink_NN</code> for stacking. The page background uses
-			<code>shade_00</code> as the opaque base. A <code>.panel</code> reads its fill from
-			<code>--panel_fill</code> (<code>--ink_10</code> by default), so a theme can make panels
-			opaque cards instead.
+			The page background uses <code>shade_00</code> as the opaque base. For a panel or a hovered
+			row, reach for a <a href="#Surfaces">surface</a> role before either scale.
 		</p>
 	</TomeSection>
 	<TomeSection>

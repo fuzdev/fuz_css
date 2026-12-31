@@ -307,10 +307,18 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		leverage: 'sm'
 	},
 	{
-		// the embedded `.panel`'s fill, translucent ink by default so panels
+		// the fill of a `.panel` or `aside`, translucent ink by default so they
 		// stack; an opaque value makes a card (white on a tinted page).
 		// Once a theme sets it, body, muted, and colored text are gated on it
-		name: 'panel_fill',
+		name: 'surface',
+		kind: 'color',
+		axis: 'color',
+		leverage: 'sm'
+	},
+	{
+		// the fill of a hovered table row, `summary`, or `.menuitem`, gated as
+		// `surface` is once a theme sets it
+		name: 'surface_hover',
 		kind: 'color',
 		axis: 'color',
 		leverage: 'sm'

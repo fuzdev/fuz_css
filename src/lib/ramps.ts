@@ -389,12 +389,72 @@ export const HUE_LUMINANCE: Readonly<{ min: number; max: number }> = { min: 0.93
  */
 const SURFACE_TINT_LUMINANCE = 0.39;
 
-/** The alpha an overlay stop (`ink_10`, `paper_10`) renders with, from 0 to 1. */
+/** The alpha a black or white overlay stop (`darken_10`, `paper_10`) renders with, from 0 to 1. */
 export const overlay_alpha = (stop: NumericScaleVariant): number =>
 	Number.parseInt(OVERLAY_ALPHAS[stop], 16) / 255;
 
-/** The `ink_10` overlay's alpha, the same one the gates composite it at. */
-const SURFACE_WASH_ALPHA = overlay_alpha('10');
+/** The `ink_*` stops that fill surfaces, which render as tinted washes (`INK_TINTS`). */
+export const ink_tint_stops = ['05', '10', '20'] as const;
+export type InkTintStop = (typeof ink_tint_stops)[number];
+
+/**
+ * The tinted ink of the `ink_tint_stops`, on the neutral hue. It's fitted so `ink_10` over
+ * the page lands on `shade_10` at the default knobs. The stops past them are drawn as
+ * lines and stay black or white, since a tinted ink runs out of alpha before it reaches
+ * their strength.
+ */
+export const INK_TINTS: Readonly<
+	Record<
+		ColorScheme,
+		Readonly<{
+			lightness: number;
+			/** The ink's chroma as a multiple of `--neutral_chroma`, up to `INK_CHROMA_MAX`. */
+			chroma_multiplier: number;
+			/** In percent. */
+			alphas: Readonly<Record<InkTintStop, number>>;
+		}>
+	>
+> = {
+	light: { lightness: 0.42, chroma_multiplier: 2.6, alphas: { '05': 4.3, '10': 8.8, '20': 17.5 } },
+	dark: { lightness: 0.82, chroma_multiplier: 2.2, alphas: { '05': 3.1, '10': 6.3, '20': 12.8 } }
+};
+
+/** The most chroma the tinted ink takes, so a strongly tinted neutral doesn't push it far out of sRGB. */
+const INK_CHROMA_MAX = 0.15;
+
+/** The tinted ink's OKLCH color, without alpha. The numeric twin of `render_ink_tint_css`. */
+export const ink_tint_oklch = (
+	neutral_chroma: number,
+	neutral_hue: number,
+	scheme: ColorScheme
+): Oklch => {
+	const { lightness, chroma_multiplier } = INK_TINTS[scheme];
+	return clamp_oklch([
+		lightness,
+		Math.min(INK_CHROMA_MAX, neutral_chroma * chroma_multiplier),
+		neutral_hue
+	]);
+};
+
+/** Renders the value of a tinted `--ink_NN` in a scheme. */
+export const render_ink_tint_css = (stop: InkTintStop, scheme: ColorScheme): string => {
+	const { lightness, chroma_multiplier, alphas } = INK_TINTS[scheme];
+	return `oklch(${lightness} min(${INK_CHROMA_MAX}, var(--neutral_chroma) * ${chroma_multiplier}) var(--hue_neutral) / ${alphas[stop]}%)`;
+};
+
+/**
+ * The `u` (`SURFACE_WASH`) the floors take the tinted ink to composite at, past what a gray
+ * of its lightness does, since a saturated ink composites darker at warm hues and lighter
+ * at green and cyan ones. Light is the lowest over the hues, at `INK_CHROMA_MAX`. Dark is
+ * above the highest, about 0.82, to also cover the tints of the surfaces under the ink,
+ * which add up when nested.
+ */
+const INK_WASH_U: Readonly<Record<ColorScheme, number>> = { light: 0.241, dark: 0.92 };
+
+const to_surface_wash = (scheme: ColorScheme): Readonly<{ scale: number; offset: number }> => {
+	const alpha = INK_TINTS[scheme].alphas['10'] / 100;
+	return { scale: 1 - alpha, offset: alpha * INK_WASH_U[scheme] };
+};
 
 /**
  * An `ink_10` overlay composited over a gray, as `scale * u + offset`. Here `u`
@@ -403,11 +463,9 @@ const SURFACE_WASH_ALPHA = overlay_alpha('10');
  * (`SRGB_LINEAR_SEGMENT`), `u` is `lightness ** 1.25` and the luminance is
  * `u ** 2.4`.
  */
-export const SURFACE_WASH: Readonly<
-	Record<ColorScheme, Readonly<{ scale: number; offset: number }>>
-> = {
-	light: { scale: 1 - SURFACE_WASH_ALPHA, offset: (SURFACE_WASH_ALPHA * 0.055) / 1.055 },
-	dark: { scale: 1 - SURFACE_WASH_ALPHA, offset: SURFACE_WASH_ALPHA }
+const SURFACE_WASH: Readonly<Record<ColorScheme, Readonly<{ scale: number; offset: number }>>> = {
+	light: to_surface_wash('light'),
+	dark: to_surface_wash('dark')
 };
 
 /**

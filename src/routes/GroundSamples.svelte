@@ -42,7 +42,7 @@
 		>
 			<h3 class="mt_0">{title}</h3>
 			<p>Body text with <a href={resolve('/docs/colors')}>a link</a>.</p>
-			<p class="text_50 font_size_sm">a muted caption</p>
+			<p class="color:var(--text_muted) font_size_sm">a muted caption</p>
 			<p class="intent_negative">an error message</p>
 			<div class="row_wrap gap_sm mb_flow">
 				<button type="button">button</button>

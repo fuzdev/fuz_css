@@ -144,6 +144,11 @@ export type StyleVariable = {
 				<code>--outline_width</code> - the ring at rest on links, buttons, and form fields, 0 by
 				default. Focus and press set their own, focus from <code>--outline_width_focus</code>.
 			</li>
+			<li><code>--surface</code> - the fill of <code>.panel</code> and <code>aside</code></li>
+			<li>
+				<code>--surface_hover</code> - the fill of a hovered table row, <code>summary</code>, and
+				<code>.menuitem</code>
+			</li>
 			<li><code>--input_fill</code> - a form field's background</li>
 			<li>
 				<code>--input_height</code> and <code>--input_padding_x</code> - buttons and form fields,

@@ -225,7 +225,7 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 		composite: true,
 		declaration: `
 			border-radius: var(--border_radius, var(--border_radius_xs));
-			background-color: var(--panel_fill);
+			background-color: var(--surface);
 			box-shadow: var(--panel_shadow);
 			@media (forced-colors: active) {
 				border: var(--border_width) solid CanvasText; /* forced colors drop the background and shadow */
@@ -399,7 +399,7 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			}
 			/* a disabled one doesn't react */
 			.menuitem:where(:not(:disabled):not([aria-disabled='true'])):hover {
-				background-color: var(--ink_10);
+				background-color: var(--surface_hover);
 			}
 			.menuitem:where(:not(:disabled):not([aria-disabled='true'])):active {
 				background-color: var(--ink_20);

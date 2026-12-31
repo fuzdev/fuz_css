@@ -1,7 +1,7 @@
 [
 	{
 		"name": "base",
-		"compiled": "5cfec78fcc03a7470c94e2c529f7f160ca85bee535566ecc14dd96788817ba52",
+		"compiled": "5c03ede4d50f9d3b62ce4bd62ee816d03781814cb5dc4e31c65e9826abb4ece1",
 		"baked_defaults": {
 			"resolved": "9bfdf81b4badff206531e651f120560da94098421aeb9ad92c04610cbe3caa9b",
 			"diagnostics": []
@@ -13,8 +13,8 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"base\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.363 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.388 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.393 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.393 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.417 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.417 against 4.5); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); and 87 more",
-					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'contrast light palette_j_60 on ink_10 over shade_10'.",
+					"message": "Baked theme \"base\" fails accessibility gates: gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); gamut dark palette_j_60 (0.893 against 0.0001); gamut light palette_j_40 (0.806 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); gamut light palette_i_50 (0.658 against 0.0001); gamut dark palette_j_50 (0.646 against 0.0001); gamut dark palette_i_40 (0.546 against 0.0001); and 81 more",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'gamut dark palette_i_60'.",
 					"identifier": "base",
 					"locations": null
 				}
@@ -23,7 +23,7 @@
 	},
 	{
 		"name": "guestbook",
-		"compiled": "d20113efc6cc8683e215f5290ae7ef4c4668ea7e18be48164a30da5c80a6f5f9",
+		"compiled": "e57540de091bcd6ed3a0e42c9c40c0a04132f8aa5ce20a2e3f6d89ac8cfa3e18",
 		"baked_defaults": {
 			"resolved": "99336ebd1dc477af0c244538cd05d70851bee146b076851687f62f43085a4606",
 			"diagnostics": []
@@ -35,8 +35,8 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"guestbook\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.368 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.383 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.395 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.395 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.41 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.41 against 4.5); contrast dark palette_g_60 on ink_10 over ink_10 (4.45 against 4.5); contrast dark palette_c_60 on ink_10 over ink_10 (4.494 against 4.5); and 84 more",
-					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'contrast light palette_j_60 on ink_10 over shade_10'.",
+					"message": "Baked theme \"guestbook\" fails accessibility gates: gamut dark palette_i_60 (1.194 against 0.0001); gamut dark palette_j_60 (0.963 against 0.0001); gamut light palette_i_40 (0.816 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); gamut light palette_j_40 (0.658 against 0.0001); gamut dark palette_j_50 (0.646 against 0.0001); gamut dark palette_i_40 (0.546 against 0.0001); gamut light palette_i_50 (0.525 against 0.0001); and 75 more",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'gamut dark palette_i_60'.",
 					"identifier": "guestbook",
 					"locations": null
 				}
@@ -45,7 +45,7 @@
 	},
 	{
 		"name": "high contrast",
-		"compiled": "65746931d81b2391783fe3be826cb1f58b4f6529668f7890594ecf5e80bf753f",
+		"compiled": "15b19725f975d8e8de0a67b0c76a53517b335fc6378264f55d477a2956960784",
 		"baked_defaults": {
 			"resolved": "cf9fa36cd2cdde47dc88a560165d1816d80d2907ca713e4c34a21fdf07c91952",
 			"diagnostics": []
@@ -67,7 +67,7 @@
 	},
 	{
 		"name": "ledger",
-		"compiled": "47f6a7840191f249e9d06154fa7ecbfa3ccb279d84b41e95729e976282c914db",
+		"compiled": "ab9595bf4e6da6b470378a7da1f20817e9996df3065c13d5c0925a17776fc891",
 		"baked_defaults": {
 			"resolved": "111816763ce44d25ed088394471f30f7df35c4a99d9841fad66659419b6c6e53",
 			"diagnostics": []
@@ -79,9 +79,9 @@
 	},
 	{
 		"name": "marquee",
-		"compiled": "bc4135f9733b79674cb29a2d1e3a21ab1f59d610f932f9408d3f2bb6c9c6e273",
+		"compiled": "c01d0fdb1566eb58634bade98ff43bb62c5747f3c64a28fe8cccbd3ef60128a6",
 		"baked_defaults": {
-			"resolved": "3914b1133c3685f273df15bb2263e2e146909a474f505f85c1ebd09997d6afdc",
+			"resolved": "d57caf5bd673e2ecff656aa1fb4d35b549b49ede6197b0a16d48baf1a6ec7b17",
 			"diagnostics": [
 				{
 					"phase": "generation",
@@ -95,7 +95,7 @@
 			]
 		},
 		"baked_retuned": {
-			"resolved": "963cc3110f9c51302a394bf82e384f42088a2815c4bddc992094c3889e3a117d",
+			"resolved": "89266869efd8aa4c095840677dadbcbfad3d3553bb6006a96ca2207726157c50",
 			"diagnostics": [
 				{
 					"phase": "generation",
@@ -111,7 +111,7 @@
 	},
 	{
 		"name": "parchment",
-		"compiled": "3b2054856483cc81c821bc7f167c0f2649c623be24761dc3acc956c1912ba758",
+		"compiled": "bfba177c17a11e24a828e097e7e7c85d95667d1897ded115eacda3133307a1c3",
 		"baked_defaults": {
 			"resolved": "8d853908d7682120d65e033da824a989df5604bd6578b925be8c79265bdaeea5",
 			"diagnostics": []
@@ -123,7 +123,7 @@
 	},
 	{
 		"name": "pebble",
-		"compiled": "f9233ab51771000dffabe7754b5ceaeadc580f289ad40d44fe1416cf5514f973",
+		"compiled": "01af6b2f1e1e14b0ca58af0e9f538160781551778618187640332c2b175c89f0",
 		"baked_defaults": {
 			"resolved": "4d3be92d2cbd1d7cab4edb5e3f0b07bb696ae370991aabf46a912bf2199b69f0",
 			"diagnostics": []
@@ -135,8 +135,8 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"pebble\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.364 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.382 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.393 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.393 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.412 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.412 against 4.5); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); and 87 more",
-					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'contrast light palette_j_60 on ink_10 over shade_10'.",
+					"message": "Baked theme \"pebble\" fails accessibility gates: gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); gamut dark palette_j_60 (0.893 against 0.0001); gamut light palette_j_40 (0.806 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); gamut light palette_i_50 (0.658 against 0.0001); gamut dark palette_j_50 (0.646 against 0.0001); gamut dark palette_i_40 (0.546 against 0.0001); and 81 more",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'gamut dark palette_i_60'.",
 					"identifier": "pebble",
 					"locations": null
 				}
@@ -145,20 +145,20 @@
 	},
 	{
 		"name": "phosphor",
-		"compiled": "1a342b0753cc5971182a50c81c8612b5cbbe6264fa2277361bd239f92e02bdf0",
+		"compiled": "031e5e6263cc880b810edb3aecafe3f92b7b29fb089bf5d608a1fb28750a03ba",
 		"baked_defaults": {
-			"resolved": "51a5f60e3b23d1bf5db617fa0e80107f260fe9dd77177a3139beb302522ea50f",
+			"resolved": "348fdfa50add9ac37478fc0331ebea0344c7a3ae3357d9d2b97324715830703c",
 			"diagnostics": []
 		},
 		"baked_retuned": {
-			"resolved": "4b55cedb7d1ab84a6f06e43ff66ab7b55b755192eacfa0846ce98d8dc654ef31",
+			"resolved": "4f0a5c10fc5678175d2292c951e0abc16ad3efe3d8c9f85f47ddb068cf7f22aa",
 			"diagnostics": [
 				{
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"phosphor\" fails accessibility gates: contrast dark palette_g_60 on ink_10 over ink_10 (4.451 against 4.5); contrast dark palette_c_60 on ink_10 over ink_10 (4.494 against 4.5); contrast dark negative_60 on ink_10 over ink_10 (4.494 against 4.5); gamut dark palette_i_60 (1.129 against 0.0001); gamut dark palette_j_60 (0.911 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); gamut dark palette_j_50 (0.646 against 0.0001); gamut dark palette_i_40 (0.546 against 0.0001); and 39 more",
-					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'contrast dark palette_g_60 on ink_10 over ink_10'.",
+					"message": "Baked theme \"phosphor\" fails accessibility gates: gamut dark palette_i_60 (1.113 against 0.0001); gamut dark palette_j_60 (0.898 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); gamut dark palette_j_50 (0.646 against 0.0001); gamut dark palette_i_40 (0.546 against 0.0001); gamut dark palette_j_40 (0.44 against 0.0001); gamut dark palette_i_30 (0.342 against 0.0001); gamut dark palette_j_30 (0.276 against 0.0001); and 36 more",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'gamut dark palette_i_60'.",
 					"identifier": "phosphor",
 					"locations": null
 				}
@@ -167,7 +167,7 @@
 	},
 	{
 		"name": "signage",
-		"compiled": "cdbf61944363d4e27a2ee13335d130237f5fb237599d885e0d30f68ba37795b8",
+		"compiled": "c3ddc0d615ee03703df0229c403e2d92e0bd91dcd8390d44a268b728f2323672",
 		"baked_defaults": {
 			"resolved": "8b235ddffeb97e1fbd7a76aeab740c4a9ce892a967c7d2334d9650395a7d2901",
 			"diagnostics": []
@@ -179,8 +179,8 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"signage\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.36 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.379 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.389 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.389 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.409 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.409 against 4.5); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); and 87 more",
-					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'contrast light palette_j_60 on ink_10 over shade_10'.",
+					"message": "Baked theme \"signage\" fails accessibility gates: gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); gamut dark palette_j_60 (0.893 against 0.0001); gamut light palette_j_40 (0.806 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); gamut light palette_i_50 (0.658 against 0.0001); gamut dark palette_j_50 (0.646 against 0.0001); gamut dark palette_i_40 (0.546 against 0.0001); and 81 more",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'gamut dark palette_i_60'.",
 					"identifier": "signage",
 					"locations": null
 				}
@@ -189,7 +189,7 @@
 	},
 	{
 		"name": "zine",
-		"compiled": "0668d6c2687062531b6c8e3b3a8c45f16181de2e80549c39f341298fa13334c7",
+		"compiled": "71ae6306961b1f370e908d107d48dcbc83df11d02db0d8bb0ba72b95bec0eb02",
 		"baked_defaults": {
 			"resolved": "2c63f3a39005bab1f0518979bd81447752d465e0e38fdeeff7dda37acd1e89d8",
 			"diagnostics": []
@@ -201,8 +201,8 @@
 					"phase": "generation",
 					"code": "theme_gate_failed",
 					"level": "warning",
-					"message": "Baked theme \"zine\" fails accessibility gates: contrast light palette_j_60 on ink_10 over shade_10 (4.351 against 4.5); contrast light palette_j_60 on ink_10 over ink_10 (4.373 against 4.5); contrast light palette_i_60 on ink_10 over shade_10 (4.381 against 4.5); contrast light info_60 on ink_10 over shade_10 (4.381 against 4.5); contrast light palette_i_60 on ink_10 over ink_10 (4.404 against 4.5); contrast light info_60 on ink_10 over ink_10 (4.404 against 4.5); gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); and 87 more",
-					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'contrast light palette_j_60 on ink_10 over shade_10'.",
+					"message": "Baked theme \"zine\" fails accessibility gates: gamut dark palette_i_60 (1.108 against 0.0001); gamut light palette_i_40 (0.999 against 0.0001); gamut dark palette_j_60 (0.893 against 0.0001); gamut light palette_j_40 (0.806 against 0.0001); gamut dark palette_i_50 (0.801 against 0.0001); gamut light palette_i_50 (0.658 against 0.0001); gamut dark palette_j_50 (0.646 against 0.0001); gamut dark palette_i_40 (0.546 against 0.0001); and 81 more",
+					"suggestion": "Run compile_theme on the theme and read the gates it returns, then retune its knobs, or accept a failure by listing it in theme_waivers without the numbers in parentheses, as 'gamut dark palette_i_60'.",
 					"identifier": "zine",
 					"locations": null
 				}

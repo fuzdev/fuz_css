@@ -166,16 +166,16 @@ describe('compile_theme over configured variables', () => {
 		assert.deepEqual(compiled.lint, lint_theme(theme));
 	});
 
-	test('a configured panel or input fill is a ground the gates read', () => {
+	test('a configured surface or input fill is a ground the gates read', () => {
 		const { gates } = compile_theme(base_theme, {
 			variables: configure(
-				{ name: 'panel_fill', base: '#fff', dark: 'var(--shade_10)' },
+				{ name: 'surface', base: '#fff', dark: 'var(--shade_10)' },
 				{ name: 'input_fill', base: 'color-mix(in oklab, red, blue)' }
 			)
 		});
 		for (const scheme of ['light', 'dark']) {
 			assert.isTrue(
-				gates.entries.some((e) => e.scheme === scheme && e.subject === 'text_80 on panel_fill'),
+				gates.entries.some((e) => e.scheme === scheme && e.subject === 'text_80 on surface'),
 				scheme
 			);
 		}

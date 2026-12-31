@@ -31,6 +31,9 @@ import {
 	neutral_color_oklch,
 	neutral_ground_chroma_weight,
 	overlay_alpha,
+	INK_TINTS,
+	ink_tint_oklch,
+	ink_tint_stops,
 	SHADE_GROUND_CHROMA_NAME,
 	to_chroma_shape_name,
 	to_lightness_stop_name,
@@ -65,7 +68,7 @@ import {
 
 /**
  * AAA body text: `--text_color` (`text_80` by default) on `shade_00`/`05`/`10`,
- * and on `--panel_fill` and `--input_fill` where a theme authors them.
+ * and on `--surface`, `--surface_hover`, and `--input_fill` where a theme authors them.
  */
 export const GATE_BODY_TEXT = 7;
 /**
@@ -79,7 +82,8 @@ export const GATE_TEXT_SELECTION = 4.5;
 export const GATE_DISABLED_TEXT = 3;
 /**
  * AA muted text: `text_50` on `shade_00` and on the single surfaces of
- * `GATE_TONE_TEXT`. The CSS holds the stop to it, within limits (`CONTRAST_FLOORS`).
+ * `GATE_TONE_TEXT`, and `--text_muted` when a theme repoints it. The CSS holds the
+ * stop to it, within limits (`CONTRAST_FLOORS`).
  */
 export const GATE_MUTED_TEXT = 4.5;
 /** Muted text at an effective contrast of `HIGH_CONTRAST` or more: AAA. */
@@ -108,7 +112,8 @@ export const GATE_SELECTED_TEXT = 4.5;
  * page, `shade_00`, and on the surfaces text sits on above it:
  *
  * - single: `ink_05` (`code`) and `ink_10` (a `.panel`, an `aside`, a hovered row or
- *   summary) over `shade_00`, the raised `shade_10`, and an authored `--panel_fill`
+ *   summary) over `shade_00`, the raised `shade_10`, and an authored `--surface` or
+ *   `--surface_hover`
  * - nested: `ink_10` over that `ink_10`, and over `shade_10`
  *
  * The pairings:
@@ -447,13 +452,21 @@ type NeutralButtonFill = keyof typeof NEUTRAL_BUTTON_FILLS;
 const is_neutral_button_fill = (ground: PairingGround): ground is NeutralButtonFill =>
 	ground in NEUTRAL_BUTTON_FILLS;
 
+/** The fill variables gated only when the theme authors them. */
+const AUTHORED_FILLS = ['surface', 'surface_hover', 'input_fill'] as const;
+type AuthoredFill = (typeof AUTHORED_FILLS)[number];
+const is_authored_fill = (ground: PairingGround): ground is AuthoredFill =>
+	(AUTHORED_FILLS as ReadonlyArray<string>).includes(ground);
+
+/** The authored fills that hold muted and colored text as well as body text. */
+const SURFACE_FILLS = ['surface', 'surface_hover'] as const satisfies ReadonlyArray<AuthoredFill>;
+
 /**
  * What a pairing's color sits on: a shade stop, a fill variable, gated only
  * when the theme authors it, the text selection's color, or a fill of the
  * neutral button. A translucent one is composited over `shade_00`.
  */
-type PairingGround =
-	NumericScaleVariant | 'panel_fill' | 'input_fill' | typeof SELECTION_ROLE | NeutralButtonFill;
+type PairingGround = NumericScaleVariant | AuthoredFill | typeof SELECTION_ROLE | NeutralButtonFill;
 
 /**
  * A contrast gate over one painted color and the grounds it sits on.
@@ -502,7 +515,7 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 	{
 		color: 'text_color',
 		relation: 'on',
-		grounds: ['00', '05', '10', 'panel_fill', 'input_fill'],
+		grounds: ['00', '05', '10', ...AUTHORED_FILLS],
 		threshold: GATE_BODY_TEXT
 	},
 	// body text while it's selected, gated at the default too, since the accent
@@ -513,13 +526,14 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 		grounds: [SELECTION_ROLE],
 		threshold: GATE_TEXT_SELECTION
 	},
-	// muted text on an authored panel; `gate_theme` covers its other surfaces
+	// muted text on an authored surface; `gate_theme` covers its other surfaces
 	{
-		color: 'text_50',
+		color: 'text_muted',
 		relation: 'on',
-		grounds: ['panel_fill'],
+		grounds: SURFACE_FILLS,
 		threshold: GATE_MUTED_TEXT,
-		high_contrast_threshold: GATE_MUTED_TEXT_HIGH_CONTRAST
+		high_contrast_threshold: GATE_MUTED_TEXT_HIGH_CONTRAST,
+		default_painted: true
 	},
 	// the neutral button's label at rest (and focused) and pressed by keyboard,
 	// then hovered and pressed by mouse
@@ -579,7 +593,7 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 /**
  * The role variables the contrast gates follow to whatever color a theme points
  * them at, such as `text_color` and `link_color`. The grounds they follow the same
- * way, `selection_color`, `panel_fill`, and `input_fill`, aren't listed.
+ * way, `selection_color`, `surface`, `surface_hover`, and `input_fill`, aren't listed.
  */
 export const theme_gate_role_names: ReadonlyArray<string> = [
 	...new Set(PAIRING_GATES.map((gate) => gate.color))
@@ -619,8 +633,10 @@ const NO_VISITS: ReadonlySet<string> = new Set();
  * Some of what the default styles paint isn't gated, such as:
  *
  * - `caret_color`, `scrollbar_thumb_color`, and `backdrop_color`
- * - on an authored `panel_fill`: a border, a button, the focus ring, disabled text, and a
- *   repointed `link_color`
+ * - on an authored `surface` or `surface_hover`: a border, a button, the focus ring,
+ *   disabled text, and a repointed `link_color`
+ * - an authored `surface` or `surface_hover` over another surface, since each is measured
+ *   over the page
  * - on a field's `input_fill`: its border, its placeholder, and a checkbox's or radio's
  *   mark
  * - selected text other than body text (`GATE_TEXT_SELECTION`)
@@ -917,9 +933,21 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 			const authored = authored_color(name, scheme, visited, reason, reason);
 			if (authored !== undefined) return authored;
 			const stop = overlay_match[2] as NumericScaleVariant;
+			const tint_stop =
+				family === 'ink' ? ink_tint_stops.find((tinted) => tinted === stop) : undefined;
+			if (tint_stop) {
+				const slot = default_slot(name, scheme);
+				const rgb = derived_color(scheme, (read) => {
+					const neutral_c = read('neutral_chroma');
+					const neutral_hue = read('hue_neutral');
+					if (neutral_c === null || neutral_hue === null) return null;
+					return oklch_to_srgb(ink_tint_oklch(neutral_c, neutral_hue, slot));
+				});
+				return rgb && { rgb, alpha: INK_TINTS[slot].alphas[tint_stop] / 100 };
+			}
 			if (family === 'ink' || family === 'paper') {
-				// `ink_NN` washes toward the text color, `darken_NN` in light and
-				// `lighten_NN` in dark, and `paper_NN` toward the ground, the reverse
+				// past its tinted stops, `ink_NN` is `darken_NN` in light and
+				// `lighten_NN` in dark, and `paper_NN` is the reverse at every stop
 				const light = default_slot(name, scheme) === 'light';
 				const toward = light === (family === 'ink') ? 'darken' : 'lighten';
 				return color_of(`${toward}_${stop}`, scheme, new Set(visited).add(name));
@@ -1020,7 +1048,7 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		 */
 		const ground_of = (ground: PairingGround): RgbUnit | null => {
 			let fill: GateColor | null;
-			if (ground === 'panel_fill' || ground === 'input_fill') {
+			if (is_authored_fill(ground)) {
 				fill = authored(ground) ? (color_of(ground, scheme) ?? null) : null;
 			} else if (ground === SELECTION_ROLE) {
 				fill = color_of(ground, scheme) ?? null;
@@ -1154,12 +1182,16 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 		if (shade_10) surfaces.push(['shade_10', shade_10]);
 		push_surface(nested_surfaces, '10', 'ink_10', panel);
 		push_surface(nested_surfaces, '10', 'shade_10', shade_10);
-		const muted = neutral_color('text', '50', scheme);
-		if (muted && shade_00) {
+		// the muted stop itself, which text still paints directly, and the role when
+		// the theme repoints it
+		for (const name of authored('text_muted') ? ['text_50', 'text_muted'] : ['text_50']) {
+			const muted = color_of(name, scheme);
+			if (!muted || !shade_00) continue;
 			for (const [surface, ground] of [['shade_00', shade_00] as const, ...surfaces]) {
+				const painted = composite_over(clamp_rgb(muted.rgb), muted.alpha, clamp_rgb(ground));
 				push_contrast(
-					`text_50 on ${surface}`,
-					contrast(muted, ground),
+					`${name} on ${surface}`,
+					contrast(painted, ground),
 					high_contrast ? GATE_MUTED_TEXT_HIGH_CONTRAST : GATE_MUTED_TEXT,
 					scheme
 				);
@@ -1217,12 +1249,12 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 					const ratio = contrast(stop_60, ground);
 					push_contrast(`${label}_60 on ${surface}`, ratio, GATE_TONE_TEXT, scheme);
 				}
-				// and on a panel fill the theme authors, held as on the surfaces above
+				// and on a surface fill the theme authors, held as on the surfaces above
 				push_pairing(
 					{
 						color: `${label}_60`,
 						relation: 'on',
-						grounds: ['panel_fill'],
+						grounds: SURFACE_FILLS,
 						threshold: GATE_TONE_TEXT,
 						high_contrast_threshold: GATE_TONE_TEXT_HIGH_CONTRAST
 					},

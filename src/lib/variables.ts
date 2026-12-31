@@ -58,6 +58,8 @@ import {
 	render_chroma_stop_css,
 	render_shadow_tint_css,
 	overlay_alpha,
+	ink_tint_stops,
+	render_ink_tint_css,
 	render_lightness_stop_css,
 	render_floored_lightness_stop_css,
 	render_lightness_bound_css,
@@ -244,7 +246,9 @@ const overlay_variables = (family: 'darken' | 'lighten', rgb: string): Array<Sty
 /**
  * The `ink_*` or `paper_*` alpha overlays, which swap direction with the color scheme:
  *
- * - ink is a wash toward the text color. It darkens in light mode and lightens in dark mode.
+ * - ink is a wash toward the text color. It darkens the page in light mode and lightens
+ *   it in dark mode. The stops that fill surfaces are tinted with the neutral hue
+ *   (`INK_TINTS`), so on a ground far from the page's, use `darken_*` or `lighten_*`.
  * - paper is a wash toward the ground, the reverse
  *
  * Use them for subtle backgrounds that work in both schemes. They stack when nested, as alpha
@@ -253,11 +257,14 @@ const overlay_variables = (family: 'darken' | 'lighten', rgb: string): Array<Sty
 const adaptive_overlay_variables = (family: 'ink' | 'paper'): Array<StyleVariable> => {
 	const toward = family === 'ink' ? 'darken' : 'lighten';
 	const away = family === 'ink' ? 'lighten' : 'darken';
-	return numeric_scale_variants.map((stop) => ({
-		name: `${family}_${stop}`,
-		base: `var(--${toward}_${stop})`,
-		dark: `var(--${away}_${stop})`
-	}));
+	return numeric_scale_variants.map((stop) => {
+		const name = `${family}_${stop}`;
+		const tint_stop =
+			family === 'ink' ? ink_tint_stops.find((tinted) => tinted === stop) : undefined;
+		return tint_stop
+			? scheme_variable(name, (scheme) => render_ink_tint_css(tint_stop, scheme))
+			: { name, base: `var(--${toward}_${stop})`, dark: `var(--${away}_${stop})` };
+	});
 };
 
 /*
@@ -540,6 +547,11 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'text_color', base: 'var(--text_80)' },
 	...lightness_ramp_variables('text'),
 	...neutral_scale_variables('text'),
+	{
+		name: 'text_muted',
+		base: 'var(--text_50)',
+		summary: 'secondary text, like captions and hints'
+	},
 	{ name: 'text_color_disabled', base: 'var(--text_40)' },
 
 	/* decoration */
@@ -699,16 +711,22 @@ export const default_variables: Array<StyleVariable> = [
 	},
 
 	/* surfaces */
+	{
+		name: 'surface',
+		base: 'var(--ink_10)',
+		summary:
+			'the fill of an embedded surface like a `.panel` or `aside`, a translucent ink step over whatever holds it'
+	},
+	{
+		name: 'surface_hover',
+		base: 'var(--ink_10)',
+		summary: 'the fill of a hovered row or item, over whatever holds it'
+	},
 	// the floating `.pane` and the embedded `.panel`
 	{
 		name: 'pane_shadow',
 		base: render_shadow_css('shadow_bottom', 'md', 'umbra', '50'),
 		summary: 'the shadow under a floating `.pane`'
-	},
-	{
-		name: 'panel_fill',
-		base: 'var(--ink_10)',
-		summary: 'the fill of an embedded `.panel`, a translucent ink step over whatever holds it'
 	},
 	{
 		name: 'panel_shadow',

@@ -45,18 +45,30 @@ export const scheme_adaptive_variables: Array<StyleVariable> = [
 	{ name: 'shade_lightness_curve', base: '1.25', dark: '1.2' },
 	{
 		name: '_surface_luminance_raised',
-		base: 'min(pow(max(0, var(--_shade_lightness_10)), 3) * (1 - 0.39 * (var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) / max(0.01, var(--_shade_lightness_10))), pow((pow(max(0, var(--_shade_lightness_00)), 1.25) * 0.941176 + 0.003067), 2.4) * (1 - 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00))))',
-		dark: 'max(pow(max(0, var(--_shade_lightness_10)), 3) * (1 + 0.39 * (var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) / max(0.01, var(--_shade_lightness_10))), pow((max(pow(max(0, var(--_shade_lightness_00)), 1.25), min(0.0901, 0.0521 + 12.246 * pow(max(0, var(--_shade_lightness_00)), 3))) * 0.941176 + 0.058824), 2.4) * (1 + 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00))))'
+		base: 'min(pow(max(0, var(--_shade_lightness_10)), 3) * (1 - 0.39 * (var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) / max(0.01, var(--_shade_lightness_10))), pow((pow(max(0, var(--_shade_lightness_00)), 1.25) * 0.912 + 0.021208), 2.4) * (1 - 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00))))',
+		dark: 'max(pow(max(0, var(--_shade_lightness_10)), 3) * (1 + 0.39 * (var(--neutral_chroma) * var(--_chroma_shape_10) + var(--_shade_ground_chroma) * 0.64) / max(0.01, var(--_shade_lightness_10))), pow((max(pow(max(0, var(--_shade_lightness_00)), 1.25), min(0.0901, 0.0521 + 12.246 * pow(max(0, var(--_shade_lightness_00)), 3))) * 0.937 + 0.05796), 2.4) * (1 + 0.39 * var(--_shade_ground_chroma) / max(0.01, var(--_shade_lightness_00))))'
 	},
 	{
 		name: '_surface_luminance_nested',
-		base: 'pow((pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.941176 + 0.003067), 2.4)',
-		dark: 'pow((pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.941176 + 0.058824), 2.4)'
+		base: 'pow((pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.912 + 0.021208), 2.4)',
+		dark: 'pow((pow(max(0, var(--_surface_luminance_raised)), 1 / 2.4) * 0.937 + 0.05796), 2.4)'
 	},
 	{ name: 'ink_00', base: 'var(--darken_00)', dark: 'var(--lighten_00)' },
-	{ name: 'ink_05', base: 'var(--darken_05)', dark: 'var(--lighten_05)' },
-	{ name: 'ink_10', base: 'var(--darken_10)', dark: 'var(--lighten_10)' },
-	{ name: 'ink_20', base: 'var(--darken_20)', dark: 'var(--lighten_20)' },
+	{
+		name: 'ink_05',
+		base: 'oklch(0.42 min(0.15, var(--neutral_chroma) * 2.6) var(--hue_neutral) / 4.3%)',
+		dark: 'oklch(0.82 min(0.15, var(--neutral_chroma) * 2.2) var(--hue_neutral) / 3.1%)'
+	},
+	{
+		name: 'ink_10',
+		base: 'oklch(0.42 min(0.15, var(--neutral_chroma) * 2.6) var(--hue_neutral) / 8.8%)',
+		dark: 'oklch(0.82 min(0.15, var(--neutral_chroma) * 2.2) var(--hue_neutral) / 6.3%)'
+	},
+	{
+		name: 'ink_20',
+		base: 'oklch(0.42 min(0.15, var(--neutral_chroma) * 2.6) var(--hue_neutral) / 17.5%)',
+		dark: 'oklch(0.82 min(0.15, var(--neutral_chroma) * 2.2) var(--hue_neutral) / 12.8%)'
+	},
 	{ name: 'ink_30', base: 'var(--darken_30)', dark: 'var(--lighten_30)' },
 	{ name: 'ink_40', base: 'var(--darken_40)', dark: 'var(--lighten_40)' },
 	{ name: 'ink_50', base: 'var(--darken_50)', dark: 'var(--lighten_50)' },

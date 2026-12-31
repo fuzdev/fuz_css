@@ -1112,11 +1112,11 @@ describe('generate_classes_css', () => {
 				result.css,
 				'box-shadow: var(--pane_shadow);',
 				'box-shadow: var(--panel_shadow);',
-				'background-color: var(--panel_fill);'
+				'background-color: var(--surface);'
 			);
 			assert.isTrue(result.variables_used.has('pane_shadow'));
 			assert.isTrue(result.variables_used.has('panel_shadow'));
-			assert.isTrue(result.variables_used.has('panel_fill'));
+			assert.isTrue(result.variables_used.has('surface'));
 		});
 
 		test('a shadow class on a panel or pane lands after the composite and wins', () => {

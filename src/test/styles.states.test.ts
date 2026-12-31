@@ -1139,6 +1139,24 @@ describe('forced colors', () => {
 		assert.strictEqual(forced.declarations.get('border-radius'), 'inherit');
 	});
 
+	test('embedded surfaces and hovers paint the surface roles', () => {
+		const fill_of = (rules: Array<FlatRule>, selector: string): string | undefined =>
+			rules
+				.find((r) => r.media.length === 0 && r.selector === selector)
+				?.declarations.get('background-color');
+		assert.strictEqual(fill_of(base_rules, ':where(aside:not(.unstyled))'), 'var(--surface)');
+		for (const selector of [':where(summary:hover:not(.unstyled))', ':where(tr:hover)']) {
+			assert.strictEqual(fill_of(base_rules, selector), 'var(--surface_hover)', selector);
+		}
+		assert.strictEqual(
+			fill_of(
+				flatten_rules(composite_css('menuitem')),
+				".menuitem:where(:not(:disabled):not([aria-disabled='true'])):hover"
+			),
+			'var(--surface_hover)'
+		);
+	});
+
 	test('.panel and .pane draw their edge, which forced colors otherwise strip', () => {
 		for (const name of ['panel', 'pane']) {
 			const forced = flatten_rules(composite_css(name)).filter((r) =>
