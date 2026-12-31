@@ -33,7 +33,7 @@ import { Parser, type Node, type Options, type Program } from 'acorn';
 import { tsPlugin } from '@sveltejs/acorn-typescript';
 import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 
-import { type SourceLocation, type ExtractionDiagnostic } from './diagnostics.ts';
+import type { SourceLocation, ExtractionDiagnostic } from './diagnostics.ts';
 import { css_value_is_contained } from './css_containment.ts';
 
 //

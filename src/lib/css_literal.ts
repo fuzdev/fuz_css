@@ -17,7 +17,7 @@ import {
 	css_value_is_contained,
 	strip_css_strings
 } from './css_containment.ts';
-import { type InterpreterDiagnostic } from './diagnostics.ts';
+import type { InterpreterDiagnostic } from './diagnostics.ts';
 import {
 	get_modifier,
 	get_all_modifier_names,

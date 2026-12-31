@@ -18,7 +18,7 @@ import {
 } from '#lib/css_literal.ts';
 import { generate_classes_css } from '#lib/css_class_generation.ts';
 import { css_class_interpreters } from '#lib/css_class_interpreters.ts';
-import { type InterpreterDiagnostic } from '#lib/diagnostics.ts';
+import type { InterpreterDiagnostic } from '#lib/diagnostics.ts';
 import {
 	get_modifier,
 	parse_arbitrary_breakpoint,
