@@ -61,7 +61,7 @@
 	</TomeSection>
 	<TomeSection>
 		<TomeSectionHeader text="Space variables" />
-		<ul class="unstyled">
+		<ul class="unstyled examples">
 			{#each space_variants as space_size (space_size)}
 				{@const name = 'space_' + space_size}
 				<li class="layout_example">
@@ -81,7 +81,7 @@
 	</TomeSection>
 	<TomeSection>
 		<TomeSectionHeader text="Distance variables" />
-		<ul class="unstyled">
+		<ul class="unstyled examples">
 			{#each distance_variants as distance_variant (distance_variant)}
 				{@const name = 'distance_' + distance_variant}
 				<li class="layout_example">
@@ -103,6 +103,11 @@
 </TomeContent>
 
 <style>
+	/* a stacking context, so the bars paint over the page's ground */
+	.examples {
+		isolation: isolate;
+	}
+
 	.layout_example {
 		position: relative;
 		height: var(--input_height_compact);
@@ -115,6 +120,7 @@
 		left: 0;
 		top: 0;
 		height: 100%;
+		max-width: 100%; /* the wide distances would widen the page */
 		z-index: -1;
 		background-color: var(--shade_20);
 	}

@@ -80,12 +80,13 @@
 		<p>
 			From 60 up, a color reads as text on the page, on inline <code>code</code>, a
 			<code>.panel</code>, an <code>aside</code>, a hovered row, or <code>shade_10</code>, and on a
-			panel inside any of those. The CSS holds this for whatever ground and hues a theme sets: stop
-			60 is the stronger of the theme's ramp and the lightness that reaches 4.5:1 on the hardest of
-			those surfaces, and the stops past it shift to keep their order. High contrast raises it to
-			6:1 on a single surface, about 7.5:1 on the page in light. What it doesn't cover is
-			<code>--chroma_scale</code> above 1 or a stop a theme sets directly, so
-			<code>gate_theme</code> still measures both.
+			panel inside any of those. The CSS solves this from the theme's own ground, for every hue:
+			stop 60 is the stronger of the theme's ramp and the lightness that reaches 4.5:1 on the
+			hardest of those surfaces, and the stops past it shift to keep their order. High contrast
+			raises it to 6:1 on a single surface, about 7.5:1 on the page in light. A theme can still fall
+			short with a ground near mid lightness, a text color, color stop, or <code>panel_fill</code>
+			it sets directly, a chroma scale above 1, or a very strong <code>--neutral_chroma</code>, so
+			<code>gate_theme</code> measures the result.
 		</p>
 		<p>
 			Palette variables work for both text and backgrounds through utility classes:
@@ -144,8 +145,8 @@
 			<code>.intent_accent</code>, <code>.intent_positive</code>, <code>.intent_negative</code>,
 			<code>.intent_caution</code>, and <code>.intent_info</code> say what an element means, and the
 			element decides how to show it. On most elements the class colors the text at stop 60, the
-			stop that reads as text on the page and the surfaces above it in any theme, so an error
-			message needs no stop picked:
+			stop that reads as text on the page and the surfaces above it, so an error message needs no
+			stop picked:
 		</p>
 		<Code content={`<p class="intent_negative">Couldn't save that.</p>`} />
 		{#each intent_variants as intent (intent)}

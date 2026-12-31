@@ -21,6 +21,7 @@
 	} from '#lib/variable_data.ts';
 	import UnfinishedImplementationWarning from '#routes/docs/UnfinishedImplementationWarning.svelte';
 	import ResolvedLength from '#routes/docs/ResolvedLength.svelte';
+	import ResolvedColorCode from '#routes/docs/borders/ResolvedColorCode.svelte';
 	import RootFontSize from '#routes/docs/RootFontSize.svelte';
 
 	const LIBRARY_ITEM_NAME = 'typography';
@@ -205,8 +206,8 @@
 			From <code>text_50</code> up, the scale reads on the page and on any one surface above it:
 			inline <code>code</code>, a <code>.panel</code>, or <code>shade_10</code>. That's part of the
 			CSS rather than a rule to follow. The stop is at least as strong as the theme's own ground
-			calls for, whatever the ground, and at high contrast it rises to 7:1. On a surface inside a
-			surface, like a panel in a panel, use <code>text_60</code>.
+			calls for, and at high contrast it rises to 7:1. On a surface inside a surface, like a panel
+			in a panel, use <code>text_60</code>.
 		</p>
 		<p>
 			The text scale is separate from the shade scale because text and backgrounds have different
@@ -221,7 +222,7 @@
 						<span class="font_family_mono" style:color="var(--{name})">
 							{name}
 						</span>
-					</StyleVariableButton> = <code>{computed_styles?.getPropertyValue('--' + name)}</code>
+					</StyleVariableButton> = <ResolvedColorCode {name} />
 				</div>
 			{/each}
 		</div>

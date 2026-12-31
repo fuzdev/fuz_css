@@ -124,11 +124,13 @@
 	<TomeSection>
 		<TomeSectionHeader text="Contrast" />
 		<p>
-			Text holds its contrast in every theme without a setting. Muted text (<code>text_50</code>)
-			and up reads at 4.5:1 or better on the page and the surfaces above it, whatever ground a theme
-			picks, and so does <TomeLink slug="colors" hash="#Palette-variables">colored text</TomeLink>
-			at stop 60 and up. The CSS solves both from the ground, so only a theme that sets a text color
-			directly or raises a chroma scale above 1 can miss.
+			Text holds its contrast without a setting. Muted text (<code>text_50</code>) and up reads at
+			4.5:1 or better on the page and on any one surface above it.
+			<TomeLink slug="colors" hash="#Palette-variables">Colored text</TomeLink> at stop 60 and up
+			also reads on a surface inside a surface. The CSS solves both from the ground a theme picks. A
+			theme can still fall short with a ground near mid lightness, a text color, color stop, or
+			<code>panel_fill</code> it sets directly, a chroma scale above 1, or a very strong
+			<code>--neutral_chroma</code>, so <code>gate_theme</code> measures the result.
 		</p>
 		<p>
 			<code>--contrast</code> strengthens whatever theme it sits on, from 0 to 1. The page ground
@@ -191,8 +193,10 @@
 		<GroundSamples />
 		<p>
 			Color knobs set on the section re-derive everything inside it, as the third sample does, so a
-			brand color becomes a ground with three of them. Text on it still reads, since its contrast is
-			solved from the section's own ground. Sections nest, and the innermost class wins.
+			brand color becomes a ground with three of them. Text on it still reads unless the color is
+			near mid lightness, since its contrast is solved from the section's own ground. Use
+			<code>light</code> for a light brand color and <code>dark</code> for a dark one. Sections
+			nest, and the innermost class wins.
 		</p>
 		<ul>
 			<li>

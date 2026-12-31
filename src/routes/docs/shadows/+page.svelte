@@ -153,7 +153,7 @@
 {#snippet shadow_example_header()}
 	<div class="shadow_example">
 		<code>shadow_alpha</code>
-		<div class="row gap_lg">
+		<div class="row_wrap gap_md">
 			{#each shadow_alpha_variants as alpha (alpha)}
 				<code class="shadow_variant_example box">
 					<StyleVariableButton name="shadow_alpha_{alpha}">{alpha}</StyleVariableButton>
@@ -164,7 +164,7 @@
 {/snippet}
 
 {#snippet shadow_variant_examples(shadow_color_name: string | null, shadow_size_name: string)}
-	<div class="row gap_lg">
+	<div class="row_wrap gap_md">
 		{#each shadow_alpha_variants as alpha (alpha)}
 			<div
 				title="{shadow_size_name} with {shadow_color_name ?? 'shadow_color_umbra'}"
@@ -179,7 +179,7 @@
 		shadow_{color_variant}_{selected_intensity}
 	</TomeSectionHeader>
 	<form class="intensity_selector">
-		<fieldset class="row mb_0">
+		<fieldset class="row_wrap mb_0">
 			{#each intensity_variants as intensity (intensity)}
 				<label class="box gap_xs px_xs4" class:selected={selected_intensity === intensity}>
 					<input type="radio" name="intensity" value={intensity} bind:group={selected_intensity} />

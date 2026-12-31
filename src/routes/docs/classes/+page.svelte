@@ -107,8 +107,8 @@
 				token class on the same element wins over a composite's declaration of the same property.
 				For raw CSS values, use <a href="#Literal-classes">literal classes</a> instead.
 			</p>
-			<Code content="<p class=&quot;pl_xl3 color_g_50&quot;>some token classes</p>" />
-			<p class="pl_xl3 color_g_50">some token classes</p>
+			<Code content="<p class=&quot;pl_xl3 color_g_60&quot;>some token classes</p>" />
+			<p class="pl_xl3 color_g_60">some token classes</p>
 			<p>
 				Token classes use <code>snake_case</code> because style variables are designed for optional
 				use in JS (imported from <ModuleLink module_path="variables.ts" />, but costing nothing
@@ -781,7 +781,8 @@ vite_plugin_fuz_css({
 				</li>
 				<li>
 					<span class="code_chips">
-						<strong>fuz_css:</strong> <code>.hidden</code> (<code>display: none</code>)
+						<strong>fuz_css:</strong> <code>.hidden</code>
+						<span>(<code>display: none</code>)</span>
 					</span>
 				</li>
 			</ul>
@@ -1012,7 +1013,9 @@ vite_plugin_fuz_css({
 				</span>
 			</li>
 			<li>
-				<span class="code_chips">media: <code>playing:</code> <code>paused:</code></span>
+				<span class="code_chips">
+					<strong>media:</strong> <code>playing:</code> <code>paused:</code>
+				</span>
 			</li>
 		</ul>
 
