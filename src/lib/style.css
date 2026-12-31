@@ -92,10 +92,10 @@ Notes:
 	@media (forced-colors: active) {
 		/* the thumb and track pseudo-elements read this variable */
 		:where(input[type='range']:not(.unstyled)) {
-			--thumb_background_color: CanvasText;
+			--range_color: CanvasText;
 		}
 		:where(input[type='range']:not(.unstyled):is(:disabled, [aria-disabled='true'])) {
-			--thumb_background_color: GrayText;
+			--range_color: GrayText;
 		}
 	}
 	@media (forced-colors: active) {
@@ -700,7 +700,6 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		overflow: var(--overflow, visible);
 		font-size: var(--input_height_compact); /* the box's own size, so the mark scales with it */
 		color: var(--text_color);
 	}
@@ -727,21 +726,21 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 	}
 
 	:where(input[type='range']:not(.unstyled)) {
-		--thumb_size: var(--space_xl);
-		--thumb_background_color: var(--text_70);
+		--range_thumb_size: var(--space_xl);
+		--range_color: var(--text_70);
 		cursor: pointer;
 	}
 	:where(input[type='range']:not(.unstyled):hover:not(:disabled):not([aria-disabled='true'])) {
 		/* previews the focus color, as the other fields' hover does, so an
 			outline_* class and `aria-invalid` reach it */
-		--thumb_background_color: var(--outline_color);
+		--range_color: var(--outline_color);
 	}
 	:where(input[type='range']:not(.unstyled))::-webkit-slider-thumb {
 		appearance: none;
-		height: var(--thumb_size);
-		width: var(--thumb_size);
+		height: var(--range_thumb_size);
+		width: var(--range_thumb_size);
 		border-radius: 50%;
-		background-color: var(--thumb_background_color);
+		background-color: var(--range_color);
 		border: 0;
 		/*
 
@@ -751,25 +750,25 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 	one of the few times I've wanted to reach for PostCSS
 
 	*/
-		margin-top: calc(var(--thumb_size) / -2);
+		margin-top: calc(var(--range_thumb_size) / -2);
 	}
 	:where(input[type='range']:not(.unstyled))::-moz-range-thumb {
 		appearance: none;
-		height: var(--thumb_size);
-		width: var(--thumb_size);
+		height: var(--range_thumb_size);
+		width: var(--range_thumb_size);
 		border-radius: 50%;
-		background-color: var(--thumb_background_color);
+		background-color: var(--range_color);
 		border: 0;
 	}
 	:where(input[type='range']:not(.unstyled))::-webkit-slider-runnable-track {
 		width: 100%;
 		height: var(--border_width);
-		background-color: var(--thumb_background_color);
+		background-color: var(--range_color);
 	}
 	:where(input[type='range']:not(.unstyled))::-moz-range-track {
 		width: 100%;
 		height: var(--border_width);
-		background-color: var(--thumb_background_color);
+		background-color: var(--range_color);
 	}
 
 	:where(input:not(.unstyled):checked:not(:disabled):not([aria-disabled='true'])) {
@@ -914,7 +913,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		line-height: normal;
 		min-height: var(--button_min_height, var(--input_height));
 		padding: 0 var(--input_padding_x);
-		box-shadow: var(--shadow, var(--button_shadow));
+		box-shadow: var(--button_shadow);
 		border-width: var(--border_width);
 		border-style: var(--button_border_style);
 		border-color: var(--button_border_color);
@@ -1080,7 +1079,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 	:where(button:not(.unstyled):not(:disabled):not([aria-disabled='true']):hover) {
 		--button_fill: var(--button_fill_hover);
 		--button_border_color: var(--button_border_color_hover);
-		--shadow: var(--button_shadow_hover);
+		--button_shadow: var(--button_shadow_hover);
 	}
 	:where(
 		button:not(.unstyled):not(.selected, [aria-pressed='true']):not(:disabled):not(
@@ -1103,7 +1102,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		--button_fill: var(--button_fill_active);
 		--button_border_color: var(--button_border_color_active);
 		--outline_width: var(--outline_width_active);
-		--shadow: var(--button_shadow_active);
+		--button_shadow: var(--button_shadow_active);
 		/* set on the property, not the variable - a variable pointing back at
 			`--button_border_style` would be a cycle */
 		border-style: var(--button_border_style_active);

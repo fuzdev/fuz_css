@@ -832,7 +832,7 @@ describe('ARIA states', () => {
 
 describe('form controls', () => {
 	test('the range thumb previews the focus color on hover', () => {
-		const rule = find_rule(base_rules, '--thumb_background_color', 'var(--outline_color)');
+		const rule = find_rule(base_rules, '--range_color', 'var(--outline_color)');
 		assert.isTrue(matches(rule, '<input type="range" data-hover />'));
 		assert.isFalse(matches(rule, '<input type="range" disabled data-hover />'));
 	});
@@ -1191,6 +1191,14 @@ describe('forced colors', () => {
 		const role = (name: string) => default_variables.find((v) => v.name === name)?.base;
 		assert.strictEqual(role('surface_hover'), 'var(--ink_10)');
 		assert.strictEqual(role('surface_active'), 'var(--ink_20)');
+	});
+
+	test("a button's states retarget the variable it paints its shadow from", () => {
+		const values = base_rules
+			.filter((r) => r.selector.includes('button') && r.declarations.has('--button_shadow'))
+			.map((r) => r.declarations.get('--button_shadow'));
+		assert.deepEqual(values, ['var(--button_shadow_hover)', 'var(--button_shadow_active)']);
+		assert.isDefined(find_rule(base_rules, 'box-shadow', 'var(--button_shadow)'));
 	});
 
 	test('.panel and .pane draw their edge, which forced colors otherwise strip', () => {

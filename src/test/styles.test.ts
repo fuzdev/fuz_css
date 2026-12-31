@@ -101,15 +101,13 @@ const known_without_variables = new Set([
 	'checkbox_content',
 	'checkbox_content_empty',
 	'checkbox_content_checked',
-	'overflow',
-	'thumb_size',
-	'thumb_background_color',
+	'range_thumb_size',
+	'range_color',
 	'select_arrow_size',
 	'button_text_color',
 	'button_border_color',
 	'button_border_color_hover',
 	'button_border_color_active',
-	'shadow',
 	'shadow_alpha',
 	'shadow_color'
 ]);

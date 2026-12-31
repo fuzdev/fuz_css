@@ -314,8 +314,6 @@ export const border_width_variants = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 export const alpha_variants = numeric_scale_variants;
 
-export const darken_lighten_variants = alpha_variants;
-
 /**
  * The perceptual alpha curve the `darken_*`/`lighten_*` overlays share: the
  * hex alpha byte each stop renders with, appended to the overlay's color.

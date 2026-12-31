@@ -37,7 +37,7 @@ import {
 	shadow_size_variants,
 	shadow_semantic_values,
 	shadow_alpha_variants,
-	darken_lighten_variants
+	alpha_variants
 } from './variable_data.ts';
 import { css_class_composites } from './css_class_composites.ts';
 import { css_class_keywords } from './css_class_keywords.ts';
@@ -228,6 +228,8 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 		(v) => `var(--text_${v}); --text_color: var(--text_${v})`,
 		'text'
 	),
+	// The role for captions and hints
+	text_muted: { declaration: 'color: var(--text_muted); --text_color: var(--text_muted);' },
 	// Shade scale (tinted backgrounds)
 	...generate_property_classes(
 		'background-color',
@@ -275,23 +277,32 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 		intent_variants,
 		intensity_variants
 	),
+	// Surface roles - the fills of an embedded box, a hovered item, and a pressed one
+	surface: { declaration: 'background-color: var(--surface);' },
+	surface_hover: { declaration: 'background-color: var(--surface_hover);' },
+	surface_active: { declaration: 'background-color: var(--surface_active);' },
 	// Darken/lighten overlays (non-adaptive, alpha-based)
 	...generate_property_classes(
 		'background-color',
-		darken_lighten_variants,
+		alpha_variants,
 		(v) => `var(--darken_${v})`,
 		'darken'
 	),
 	...generate_property_classes(
 		'background-color',
-		darken_lighten_variants,
+		alpha_variants,
 		(v) => `var(--lighten_${v})`,
 		'lighten'
 	),
-	// The adaptive alpha overlay variables (`--ink_*`, a wash toward the text
-	// color, and `--paper_*`, toward the ground) have no token classes - `bg_`
-	// stays the opaque background prefix (`bg_a_50`, `bg_positive_50`). Reach
-	// the overlays with literals - `background-color:var(--ink_10)`.
+	// Ink/paper overlays (scheme-adaptive, alpha-based), a wash toward the text color
+	// and toward the ground. No overlay class takes the `bg_` prefix, which is opaque.
+	...generate_property_classes('background-color', alpha_variants, (v) => `var(--ink_${v})`, 'ink'),
+	...generate_property_classes(
+		'background-color',
+		alpha_variants,
+		(v) => `var(--paper_${v})`,
+		'paper'
+	),
 	/*
 
 	borders
@@ -301,7 +312,7 @@ export const css_class_definitions: Record<string, CssClassDefinition | undefine
 	// the property and the contextual variable (`outline_shade_NN` is the opaque shade ramp)
 	...generate_property_classes(
 		'border-color',
-		darken_lighten_variants,
+		alpha_variants,
 		(v) => `var(--border_color_${v}); --border_color: var(--border_color_${v})`,
 		'border_color'
 	),

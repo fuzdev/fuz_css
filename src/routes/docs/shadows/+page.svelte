@@ -93,7 +93,7 @@
 			<code>--panel_shadow</code>, which is <code>none</code> unless a theme lifts its panels. A
 			shadow shape class like <code>shadow_md</code> on the same element still wins, but a shadow
 			color or alpha class alone doesn't tint them, since the variables name their shadow colors
-			outright.
+			outright. Set on a button, <code>--button_shadow</code> holds through hover and press.
 		</p>
 	</TomeSection>
 	<TomeSection>

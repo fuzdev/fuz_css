@@ -185,13 +185,6 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 		fallbacks: ['var(--input_height)', 'var(--input_height_compact)'],
 		summary: "a button's minimum height"
 	},
-	{
-		name: 'shadow',
-		read_by: ['button'],
-		fallbacks: ['var(--button_shadow)'],
-		summary:
-			"a button's box shadow, which its hover and pressed states set to the button_shadow_hover/_active variables"
-	},
 	// form controls
 	{
 		name: 'select_arrow_size',
@@ -201,14 +194,14 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 		summary: "the size of a single select's chevron, which also sets its right padding"
 	},
 	{
-		name: 'thumb_size',
+		name: 'range_thumb_size',
 		read_by: ["input[type='range']"],
 		fallbacks: [],
 		local: true,
 		summary: "a range input's thumb diameter"
 	},
 	{
-		name: 'thumb_background_color',
+		name: 'range_color',
 		read_by: ["input[type='range']"],
 		fallbacks: [],
 		local: true,
@@ -233,12 +226,6 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 		read_by: ["input[type='checkbox']"],
 		fallbacks: ["'✓'"],
 		summary: 'the mark a checked checkbox shows'
-	},
-	{
-		name: 'overflow',
-		read_by: ["input[type='checkbox']::before"],
-		fallbacks: ['visible'],
-		summary: "the checkbox mark's overflow"
 	},
 	// .clickable
 	{

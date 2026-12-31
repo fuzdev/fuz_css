@@ -26,7 +26,7 @@
 		shadow_alpha_variants,
 		shadow_semantic_values,
 		distance_variants,
-		darken_lighten_variants
+		alpha_variants
 	} from '#lib/variable_data.ts';
 
 	const LIBRARY_ITEM_NAME = 'classes';
@@ -299,6 +299,7 @@
 						<code>.text_min</code>
 						<code>.text_max</code>
 						<code>.text_{@render variant_range(text_variants)}</code>
+						<code>.text_muted</code>
 					</span>
 				</li>
 				<li>
@@ -310,8 +311,21 @@
 				</li>
 				<li>
 					<span class="code_chips">
-						<code>.darken_{@render variant_range(darken_lighten_variants)}</code>
-						<code>.lighten_{@render variant_range(darken_lighten_variants)}</code>
+						<code>.surface</code>
+						<code>.surface_hover</code>
+						<code>.surface_active</code>
+					</span>
+				</li>
+				<li>
+					<span class="code_chips">
+						<code>.ink_{@render variant_range(alpha_variants)}</code>
+						<code>.paper_{@render variant_range(alpha_variants)}</code>
+					</span>
+				</li>
+				<li>
+					<span class="code_chips">
+						<code>.darken_{@render variant_range(alpha_variants)}</code>
+						<code>.lighten_{@render variant_range(alpha_variants)}</code>
 					</span>
 				</li>
 			</ul>
@@ -988,7 +1002,7 @@ vite_plugin_fuz_css({
 			</li>
 			<li>
 				<span class="code_chips">
-					<strong>form:</strong> <code>autofill:</code> <code>blank:</code> <code>disabled:</code>
+					<strong>form:</strong> <code>autofill:</code> <code>disabled:</code>
 					<code>enabled:</code> <code>checked:</code> <code>indeterminate:</code>
 					<code>required:</code> <code>optional:</code> <code>valid:</code> <code>invalid:</code>
 					<code>user-valid:</code> <code>user-invalid:</code> <code>in-range:</code>
@@ -1018,6 +1032,10 @@ vite_plugin_fuz_css({
 				</span>
 			</li>
 		</ul>
+		<p>
+			A state modifier does nothing in a browser without its pseudo-class, like
+			<code>playing:</code> and <code>paused:</code> in Chromium.
+		</p>
 
 		<h3>Color-scheme modifiers</h3>
 		<p>Apply styles in dark or light mode:</p>

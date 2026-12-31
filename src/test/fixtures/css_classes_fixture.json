@@ -293,6 +293,9 @@
 	"text_max": {
 		"declaration": "color: var(--text_max); --text_color: var(--text_max);"
 	},
+	"text_muted": {
+		"declaration": "color: var(--text_muted); --text_color: var(--text_muted);"
+	},
 	"shade_min": {
 		"declaration": "background-color: var(--shade_min);"
 	},
@@ -1508,6 +1511,15 @@
 	"bg_info_100": {
 		"declaration": "background-color: var(--info_100);"
 	},
+	"surface": {
+		"declaration": "background-color: var(--surface);"
+	},
+	"surface_hover": {
+		"declaration": "background-color: var(--surface_hover);"
+	},
+	"surface_active": {
+		"declaration": "background-color: var(--surface_active);"
+	},
 	"darken_00": {
 		"declaration": "background-color: var(--darken_00);"
 	},
@@ -1585,6 +1597,84 @@
 	},
 	"lighten_100": {
 		"declaration": "background-color: var(--lighten_100);"
+	},
+	"ink_00": {
+		"declaration": "background-color: var(--ink_00);"
+	},
+	"ink_05": {
+		"declaration": "background-color: var(--ink_05);"
+	},
+	"ink_10": {
+		"declaration": "background-color: var(--ink_10);"
+	},
+	"ink_20": {
+		"declaration": "background-color: var(--ink_20);"
+	},
+	"ink_30": {
+		"declaration": "background-color: var(--ink_30);"
+	},
+	"ink_40": {
+		"declaration": "background-color: var(--ink_40);"
+	},
+	"ink_50": {
+		"declaration": "background-color: var(--ink_50);"
+	},
+	"ink_60": {
+		"declaration": "background-color: var(--ink_60);"
+	},
+	"ink_70": {
+		"declaration": "background-color: var(--ink_70);"
+	},
+	"ink_80": {
+		"declaration": "background-color: var(--ink_80);"
+	},
+	"ink_90": {
+		"declaration": "background-color: var(--ink_90);"
+	},
+	"ink_95": {
+		"declaration": "background-color: var(--ink_95);"
+	},
+	"ink_100": {
+		"declaration": "background-color: var(--ink_100);"
+	},
+	"paper_00": {
+		"declaration": "background-color: var(--paper_00);"
+	},
+	"paper_05": {
+		"declaration": "background-color: var(--paper_05);"
+	},
+	"paper_10": {
+		"declaration": "background-color: var(--paper_10);"
+	},
+	"paper_20": {
+		"declaration": "background-color: var(--paper_20);"
+	},
+	"paper_30": {
+		"declaration": "background-color: var(--paper_30);"
+	},
+	"paper_40": {
+		"declaration": "background-color: var(--paper_40);"
+	},
+	"paper_50": {
+		"declaration": "background-color: var(--paper_50);"
+	},
+	"paper_60": {
+		"declaration": "background-color: var(--paper_60);"
+	},
+	"paper_70": {
+		"declaration": "background-color: var(--paper_70);"
+	},
+	"paper_80": {
+		"declaration": "background-color: var(--paper_80);"
+	},
+	"paper_90": {
+		"declaration": "background-color: var(--paper_90);"
+	},
+	"paper_95": {
+		"declaration": "background-color: var(--paper_95);"
+	},
+	"paper_100": {
+		"declaration": "background-color: var(--paper_100);"
 	},
 	"border_color_00": {
 		"declaration": "border-color: var(--border_color_00); --border_color: var(--border_color_00);"

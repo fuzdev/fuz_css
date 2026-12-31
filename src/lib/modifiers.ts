@@ -120,7 +120,6 @@ export const MODIFIERS: Array<ModifierDefinition> = [
 
 	// State modifiers - form states
 	{ name: 'autofill', type: 'state', css: ':autofill', order: 0 },
-	{ name: 'blank', type: 'state', css: ':blank', order: 0 },
 	{ name: 'disabled', type: 'state', css: ':disabled', order: INTERACTIVITY_STATE_ORDER },
 	{ name: 'enabled', type: 'state', css: ':enabled', order: INTERACTIVITY_STATE_ORDER },
 	{ name: 'checked', type: 'state', css: ':checked', order: 0 },

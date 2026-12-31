@@ -130,6 +130,8 @@
 	background-color: var(--surface_active);
 }`}
 		/>
+		<p>Each has a class too:</p>
+		<Code content={`<li class="hover:surface_hover active:surface_active">...</li>`} />
 		<p>
 			The first two are <code>var(--ink_10)</code> by default and the third
 			<code>var(--ink_20)</code>, translucent washes, so a surface inside a surface stays visible. A
@@ -167,9 +169,9 @@
 			dark mode. <code>paper</code> is the reverse, at every step.
 		</p>
 		<p>
-			The overlays are variables, not token classes, so reach them with a literal class
-			(<code>background-color:var(--ink_10)</code>) or a <code>&lt;style&gt;</code> block. The
-			<code>bg_</code> classes (<code>.bg_a_50</code>, <code>.bg_positive_50</code>) are opaque.
+			Each step has a class that sets the background, like <code>.ink_10</code> and
+			<code>.paper_80</code>. The <code>bg_</code> classes (<code>.bg_a_50</code>,
+			<code>.bg_positive_50</code>) are opaque.
 		</p>
 		<TomeSection>
 			<TomeSectionHeader text="ink (toward the text color)" />
@@ -204,10 +206,10 @@
 				adds more contrast:
 			</p>
 			<Code
-				content={`<div class="background-color:var(--ink_10) p_sm">
-	<div class="background-color:var(--ink_10) p_sm">
-		<div class="background-color:var(--ink_10) p_sm">
-			<div class="background-color:var(--ink_10) p_sm">
+				content={`<div class="ink_10 p_sm">
+	<div class="ink_10 p_sm">
+		<div class="ink_10 p_sm">
+			<div class="ink_10 p_sm">
 				...
 			</div>
 		</div>

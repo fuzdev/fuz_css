@@ -158,7 +158,8 @@ states in system colors, never with `forced-color-adjust: none`.
 
 - **Token classes** map to style variables: `p_md`, `color_a_50`,
   `positive_50`, `gap_lg`. `bg_` classes are always opaque: the alpha
-  overlays `--ink_*`/`--paper_*` are reached through literals.
+  overlays are `ink_NN`, `paper_NN`, `darken_NN`, and `lighten_NN`. The role variables have classes
+  too: `text_muted`, `surface`, `surface_hover`, and `surface_active`.
 - **Composite classes** are multi-property shortcuts: `box`, `row`, `column`,
   `panel`, `pane`, the `sized_*` set, and the rest.
 - A **keyword class** is a CSS value keyword that reads as one property on its

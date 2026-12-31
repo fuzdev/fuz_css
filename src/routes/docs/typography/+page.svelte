@@ -210,7 +210,7 @@
 		<p>
 			Three role variables name a use instead of a step: <code>--text_color</code>,
 			<code>--text_muted</code>, and <code>--text_color_disabled</code>. Prefer them in your own
-			CSS, or in a literal class like <code>color:var(--text_muted)</code>, so a theme that repoints
+			CSS, and the <code>.text_muted</code> class to <code>.text_50</code>, so a theme that repoints
 			one reaches your text too.
 		</p>
 		<p>

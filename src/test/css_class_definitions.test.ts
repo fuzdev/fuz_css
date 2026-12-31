@@ -3,6 +3,7 @@ import { test, describe, assert } from 'vitest';
 import { css_class_definitions } from '#lib/css_class_definitions.ts';
 import { default_variables } from '#lib/variables.ts';
 import {
+	alpha_variants,
 	border_radius_variants,
 	distance_variants,
 	icon_size_variants,
@@ -59,6 +60,30 @@ describe('intent twins of the palette-letter families', () => {
 				}
 			}
 		}
+	});
+});
+
+describe('alpha overlays', () => {
+	test.each(['ink', 'paper', 'darken', 'lighten'])('%s_NN sets the background alone', (family) => {
+		for (const stop of alpha_variants) {
+			const name = `${family}_${stop}`;
+			assert.strictEqual(to_declaration(name), `background-color: var(--${name});`);
+			assert.ok(declared_names.has(name), name);
+		}
+	});
+});
+
+describe('roles', () => {
+	test('text_muted sets the color and its contextual variable', () => {
+		assert.strictEqual(
+			to_declaration('text_muted'),
+			'color: var(--text_muted); --text_color: var(--text_muted);'
+		);
+	});
+
+	test.each(['surface', 'surface_hover', 'surface_active'])('%s sets the background', (name) => {
+		assert.strictEqual(to_declaration(name), `background-color: var(--${name});`);
+		assert.ok(declared_names.has(name));
 	});
 });
 
