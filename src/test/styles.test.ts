@@ -149,6 +149,7 @@ test('the forced-colors mappings ship with their elements, in fuz.preferences', 
 			['a'],
 			['summary'],
 			['input', 'select', 'textarea'],
+			['input', 'label', 'select', 'textarea'],
 			['button', 'input', 'select', 'textarea']
 		]
 	);
@@ -444,6 +445,12 @@ test('a dialog and a popover take back the auto margin, in a stack too', () => {
 	}
 });
 
+test('a progress keeps the native bar, which the universal border reset removes', () => {
+	const index = parse_style_css(main_stylesheet_text);
+	const rule = index.rules.find((r) => r.css.startsWith(':where(progress) {'));
+	assert.include(rule?.css, 'border: revert;');
+});
+
 test('the placeholder holds AA on a default field', () => {
 	const index = parse_style_css(main_stylesheet_text);
 	const rule = index.rules.find((r) => r.css.includes('::placeholder'));
@@ -483,6 +490,25 @@ test('aside, blockquote, and pre inherit their color, as prose does', () => {
 		assert(rule, element);
 		assert.notMatch(rule.css, /[{;\s]color:/u, element);
 	}
+});
+
+test('the text color of a button section ships with its section class, not with every button', () => {
+	// without the section's ground it would print on the solid selected fill
+	const { style_rule_index, variable_graph } = create_test_fixtures(
+		main_stylesheet_text,
+		default_variables
+	);
+	const resolve = (detected_classes: Array<string>) =>
+		resolve_css({
+			style_rule_index,
+			variable_graph,
+			...empty_detection(),
+			detected_elements: new Set(['button']),
+			detected_classes: new Set(detected_classes)
+		}).base_css;
+	const guard = '.dark:not(:not(button), .unstyled)';
+	assert.notInclude(resolve([]), guard);
+	assert.include(resolve(['dark']), guard);
 });
 
 test('the label states ship in bundled output with label', () => {

@@ -116,7 +116,8 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			.selectable[aria-pressed='true'],
 			.selectable:where(:not(:disabled):not([aria-disabled='true'])):active {
 				background-color: var(--button_fill_active);
-				border-color: var(--accent_50);
+				/* the focus ring's color, so a toned button takes its tone */
+				border-color: var(--outline_color);
 			}
 			/* a selected button's label is the inverse for its solid fill, so over
 				this light tint it returns to the text color, hovered or not */
@@ -365,7 +366,8 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			/* aria-pressed takes the selected look but not its default cursor,
 				since a pressed toggle can be unpressed, like .deselectable */
 			.menuitem:is(.selected, [aria-pressed='true']) {
-				--border_color: var(--accent_50);
+				/* the focus ring's color, so a toned button takes its tone */
+				--border_color: var(--outline_color);
 				/* a selected button's label is the inverse for its solid fill, so over
 					this light one it returns to the text color, hovered or not */
 				--button_text_color: var(--text_color);

@@ -114,6 +114,8 @@ const find_rule = (rules: Array<FlatRule>, property: string, value: string): Fla
 /** The longhands each shorthand in the compared rules resets - `outline` leaves `outline-offset`. */
 const SHORTHAND_LONGHANDS: Record<string, Array<string>> = {
 	outline: ['outline-color', 'outline-style', 'outline-width'],
+	font: ['font-family', 'font-size', 'font-style', 'font-weight', 'line-height'],
+	background: ['background-color', 'background-image'],
 	border: ['border-color', 'border-style', 'border-width', 'border-image'],
 	'border-color': [
 		'border-top-color',
@@ -124,7 +126,8 @@ const SHORTHAND_LONGHANDS: Record<string, Array<string>> = {
 };
 
 /**
- * Merges the declarations of the rules matching `html` under `media` (`null`
+ * Merges the declarations of the rules matching `html`, or the element
+ * `selector` finds in it, under `media` (`null`
  * for the rules outside any `@media`) in source order, ignoring specificity,
  * so the rules it compares must keep their equal-specificity overrides in
  * source order - true of the base styles, whose selectors are all `:where()`,
@@ -135,9 +138,12 @@ const SHORTHAND_LONGHANDS: Record<string, Array<string>> = {
 const resolve_declarations = (
 	rules: Array<FlatRule>,
 	media: string | null,
-	html: string
+	html: string,
+	selector?: string
 ): Map<string, string> => {
-	const element = create_element(html);
+	const root = create_element(html);
+	const element = selector ? root.querySelector(selector) : root;
+	assert(element, `${selector} in ${html}`);
 	const resolved: Map<string, string> = new Map();
 	for (const rule of rules) {
 		const in_media = media === null ? rule.media.length === 0 : rule.media.includes(media);
@@ -149,6 +155,17 @@ const resolve_declarations = (
 	}
 	return resolved;
 };
+
+/** The base rules outside any `@media` that jsdom can match, which can't parse the vendor pseudo-elements. */
+const element_rules = base_rules.filter((r) => r.media.length === 0 && !r.selector.includes('::'));
+
+/** Resolves the base declarations of the element `selector` finds in `html`, `html` itself by default. */
+const resolve_base = (html: string, selector?: string): Map<string, string> =>
+	resolve_declarations(element_rules, null, html, selector);
+
+/** The margin properties set to anything but the resets' 0. */
+const margins = (declarations: Map<string, string>): Array<string> =>
+	[...declarations].filter(([p, v]) => p.startsWith('margin') && v !== '0').map(([p]) => p);
 
 describe('button states', () => {
 	test('the hover fill is hover-only, with no focus or aria-expanded branch', () => {
@@ -183,6 +200,8 @@ describe('button states', () => {
 });
 
 describe('selected composites', () => {
+	// the focus ring's color, which a tone class sets on a button and is the accent by default
+	const SELECTED_EDGE = 'var(--outline_color)';
 	// `.menuitem` and `.selectable` paint their selected state as a light tint
 	// over the base button's solid selected fill, so the label can't stay the
 	// base rules' inverse. The composites render in a layer above the base
@@ -291,20 +310,20 @@ describe('selected composites', () => {
 		}
 	});
 
-	test('a selected or pressed .menuitem keeps its accent edge on hover', () => {
+	test('a selected or pressed .menuitem keeps the ring color on its edge on hover', () => {
 		const rules = flatten_rules(composite_css('menuitem'));
 		const resolve = (attrs: string) =>
 			resolve_declarations(rules, null, `<button ${attrs}></button>`);
 		for (const attrs of ['class="menuitem selected"', 'class="menuitem" aria-pressed="true"']) {
 			const rest = resolve(attrs);
 			const hover = resolve(`${attrs} data-hover`);
-			assert.strictEqual(hover.get('--border_color'), 'var(--accent_50)', attrs);
+			assert.strictEqual(hover.get('--border_color'), SELECTED_EDGE, attrs);
 			assert.strictEqual(hover.get('--border_color'), rest.get('--border_color'), attrs);
 			assert.notStrictEqual(hover.get('background-color'), rest.get('background-color'), attrs);
 		}
 	});
 
-	test('a .selectable edge reads the border role at rest and on hover, and the accent once selected', () => {
+	test('a .selectable edge reads the border role at rest and on hover, and the ring color once selected', () => {
 		// the role follows the contrast knob, and `.plain` hides the edge through it
 		const rules = flatten_rules(composite_css('selectable'));
 		const edge = (html: string) => resolve_declarations(rules, null, html).get('border-color');
@@ -320,7 +339,7 @@ describe('selected composites', () => {
 				'class="selectable" data-active'
 			]) {
 				const html = `<${shape} ${attrs}></${shape}>`;
-				assert.strictEqual(edge(html), 'var(--accent_50)', html);
+				assert.strictEqual(edge(html), SELECTED_EDGE, html);
 			}
 		}
 		// hover changes the fill alone
@@ -517,22 +536,7 @@ describe('disabled menu items', () => {
 });
 
 describe('label states', () => {
-	// jsdom can't parse the vendor pseudo-elements, and they aren't the label's
-	const element_rules = base_rules.filter(
-		(r) => r.media.length === 0 && !r.selector.includes('::')
-	);
-	/** Resolves the base declarations of the element `selector` finds in `html`, `html` itself by default. */
-	const resolve = (html: string, selector?: string): Map<string, string> => {
-		const root = create_element(html);
-		const element = selector ? root.querySelector(selector) : root;
-		assert(element, `${selector} in ${html}`);
-		const resolved: Map<string, string> = new Map();
-		for (const rule of element_rules) {
-			if (!element.matches(to_matchable(rule.selector))) continue;
-			for (const [property, value] of rule.declarations) resolved.set(property, value);
-		}
-		return resolved;
-	};
+	const resolve = resolve_base;
 	const DISABLED = 'var(--text_disabled)';
 
 	test('a label is disabled by its class or by an input, textarea, or select it wraps', () => {
@@ -616,6 +620,147 @@ describe('label states', () => {
 				assert.strictEqual(resolve(html, inner).get('color'), 'var(--text_color)', html);
 			}
 		}
+	});
+});
+
+describe('label spacing', () => {
+	test('a row label spaces with a column gap, and its checkbox and radio have no margin', () => {
+		for (const name of ['row', 'row_wrap']) {
+			assert.strictEqual(
+				resolve_base(`<label class="${name}"></label>`).get('column-gap'),
+				'var(--space_md)',
+				name
+			);
+			for (const type of ['checkbox', 'radio']) {
+				const input = resolve_base(
+					`<label class="${name}"><input type="${type}" /></label>`,
+					'input'
+				);
+				assert.deepEqual(margins(input), [], `${name} ${type}`);
+			}
+		}
+		assert.isFalse(resolve_base('<label></label>').has('column-gap'));
+		assert.isFalse(resolve_base('<label class="row unstyled"></label>').has('column-gap'));
+	});
+});
+
+describe('sections', () => {
+	test('an intent colors the section element it is on', () => {
+		for (const scheme of ['dark', 'light']) {
+			assert.strictEqual(
+				resolve_base(`<aside class="${scheme} intent_negative"></aside>`).get('color'),
+				'var(--tone_60)'
+			);
+			assert.strictEqual(
+				resolve_base(`<aside class="${scheme}"></aside>`).get('color'),
+				'var(--text_color)'
+			);
+		}
+	});
+
+	test('the section color has no specificity, so the intent rule after it wins', () => {
+		// `resolve_base` goes by source order alone, so the specificity is checked here
+		const rules = base_rules.filter(
+			(r) => r.selector.includes('.dark:not(:root)') && r.declarations.has('color')
+		);
+		assert.strictEqual(rules.length, 1);
+		assert.match(rules[0]!.selector, /^:where\([^]*\)$/u);
+	});
+
+	test('a section keeps its text color on an unstyled control, and its label states', () => {
+		// the page's color, inherited, would be on the section's ground
+		for (const [html, color] of [
+			['<button class="unstyled dark"></button>', 'var(--text_color)'],
+			['<select class="unstyled light"></select>', 'var(--text_color)'],
+			['<label class="dark selected"></label>', 'var(--accent_60)'],
+			['<label class="dark disabled"></label>', 'var(--text_disabled)']
+		] as const) {
+			assert.strictEqual(resolve_base(html).get('color'), color, html);
+		}
+	});
+
+	test('a section paints its ground over the background of its element', () => {
+		// a class's specificity, which the zero-specificity element rules lose to
+		const rules = base_rules.filter(
+			(r) => r.selector.includes('.dark:not(:root)') && r.declarations.has('background-color')
+		);
+		assert.strictEqual(rules.length, 1);
+		assert.notInclude(rules[0]!.selector, ':where(');
+	});
+
+	test('a selected button that is a section reads on its ground, not in the inverse label', () => {
+		// its fill is the section's opaque ground, which the inverse label nearly matches
+		for (const attrs of ['class="dark selected"', 'class="light" aria-pressed="true"']) {
+			const button = resolve_base(`<button ${attrs}></button>`);
+			assert.strictEqual(button.get('color'), 'var(--text_color)', attrs);
+		}
+		assert.strictEqual(
+			resolve_base('<button class="selected"></button>').get('color'),
+			'var(--button_text_color)'
+		);
+	});
+});
+
+describe('overlays', () => {
+	test('a dialog and a popover paint the page ground and text color, unless unstyled', () => {
+		for (const html of [
+			'<dialog></dialog>',
+			'<div popover></div>',
+			// opaque, over the translucent fill of its own
+			'<aside popover></aside>'
+		]) {
+			const overlay = resolve_base(html);
+			assert.strictEqual(overlay.get('background-color'), 'var(--shade_00)', html);
+			assert.strictEqual(overlay.get('color'), 'var(--text_color)', html);
+		}
+		for (const html of [
+			'<dialog class="unstyled"></dialog>',
+			'<div popover class="unstyled"></div>'
+		]) {
+			assert.isFalse(resolve_base(html).has('background-color'), html);
+			assert.isFalse(resolve_base(html).has('color'), html);
+		}
+	});
+});
+
+describe('details', () => {
+	test('only the summary of an open details takes the open margin', () => {
+		const html =
+			'<details open><summary id="a"></summary><details><summary id="b"></summary></details></details>';
+		assert.strictEqual(resolve_base(html, '#a').get('margin-bottom'), 'var(--space_md)');
+		assert.notStrictEqual(resolve_base(html, '#b').get('margin-bottom'), 'var(--space_md)');
+	});
+});
+
+describe('unstyled controls', () => {
+	test('an unstyled button or select drops the fill and inherits its color, unless disabled', () => {
+		for (const [tag, attrs] of [
+			['button', ''],
+			['select', ''],
+			['input', 'type="button"'],
+			['input', 'type="submit"'],
+			['input', 'type="reset"']
+		]) {
+			const html = `<${tag} class="unstyled" ${attrs} />`;
+			const control = resolve_base(html);
+			assert.strictEqual(control.get('background'), 'none', html);
+			assert.strictEqual(control.get('color'), 'inherit', html);
+			const disabled = resolve_base(`<${tag} class="unstyled" disabled ${attrs} />`);
+			assert.strictEqual(disabled.get('background'), 'none', html);
+			// inherits, as nothing grays it
+			assert.strictEqual(
+				resolve_base(`<${tag} class="unstyled" aria-disabled="true" ${attrs} />`).get('color'),
+				'inherit',
+				html
+			);
+			// the browser's own gray
+			assert.strictEqual(disabled.get('color'), 'revert', html);
+		}
+		assert.isFalse(resolve_base('<input class="unstyled" />').has('background'));
+		assert.strictEqual(
+			resolve_base('<button class="unstyled intent_negative"></button>').get('color'),
+			'var(--tone_60)'
+		);
 	});
 });
 
@@ -712,6 +857,41 @@ describe('form controls', () => {
 				(r) => r.selector === `:where(input[type='${type}']:not(.unstyled))`
 			);
 			assert.strictEqual(box?.declarations.get('padding'), '0', type);
+		}
+	});
+
+	test('an inline field is compact with no margin, and a checkbox or radio keeps its box', () => {
+		for (const [html, selector] of [
+			['<input class="inline" />', undefined],
+			['<p><input /></p>', 'input'],
+			['<p><select></select></p>', 'select']
+		] as const) {
+			const field = resolve_base(html, selector);
+			assert.strictEqual(field.get('display'), 'inline-block', html);
+			assert.strictEqual(field.get('width'), 'var(--input_width_min)', html);
+			assert.strictEqual(field.get('min-height'), 'var(--input_height_compact)', html);
+			assert.deepEqual(margins(field), [], html);
+		}
+		for (const [html, selector] of [
+			['<input type="checkbox" class="inline" />', undefined],
+			['<p><input type="radio" /></p>', 'input']
+		] as const) {
+			assert.strictEqual(
+				resolve_base(html, selector).get('width'),
+				'var(--input_height_compact)',
+				html
+			);
+		}
+	});
+
+	test('an inline textarea keeps its height', () => {
+		assert.strictEqual(resolve_base('<textarea class="inline"></textarea>').get('height'), '100px');
+	});
+
+	test('a field takes the font size of a `sized_*` class, as a button does', () => {
+		const button = resolve_base('<button></button>').get('font-size');
+		for (const tag of ['input', 'textarea', 'select']) {
+			assert.strictEqual(resolve_base(`<${tag}></${tag}>`).get('font-size'), button, tag);
 		}
 	});
 
@@ -812,6 +992,25 @@ describe('forced colors', () => {
 			assert_focused(focused_disabled, tag);
 			assert.strictEqual(focused_disabled.get('border-color'), 'GrayText', tag);
 			assert.strictEqual(focused_disabled.get('color'), 'GrayText', tag);
+		}
+	});
+
+	test('a disabled label takes GrayText, and an enabled or unstyled one does not', () => {
+		const color = (html: string) =>
+			resolve_declarations(base_rules, FORCED_COLORS, html).get('color');
+		for (const html of [
+			'<label class="disabled"></label>',
+			'<label><input disabled /></label>',
+			'<label><select aria-disabled="true"></select></label>'
+		]) {
+			assert.strictEqual(color(html), 'GrayText', html);
+		}
+		for (const html of [
+			'<label></label>',
+			'<label><input /><button disabled></button></label>',
+			'<label class="unstyled"><input disabled /></label>'
+		]) {
+			assert.isUndefined(color(html), html);
 		}
 	});
 

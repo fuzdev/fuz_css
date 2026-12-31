@@ -127,8 +127,9 @@ export type StyleVariable = {
 		</p>
 		<ul>
 			<li>
-				<code>--text_color</code> - form fields, labels, and <code>code</code>. Other text inherits
-				<code>color</code>, so set that too, as the <code>color_a_60</code> classes do.
+				<code>--text_color</code> - form fields, labels, <code>code</code>, <code>dialog</code>, and
+				<code>[popover]</code>. Other text inherits <code>color</code>, so set that too, as the
+				<code>color_a_60</code> classes do.
 			</li>
 			<li>
 				<code>--border_color</code> - buttons, form fields, <code>.selectable</code>,
@@ -146,8 +147,8 @@ export type StyleVariable = {
 			<li><code>--input_fill</code> - a form field's background</li>
 			<li>
 				<code>--input_height</code> and <code>--input_padding_x</code> - buttons and form fields,
-				apart from checkboxes and radios. An inline button, or one in a paragraph, takes its height
-				from <code>--input_height_compact</code>.
+				apart from checkboxes and radios. An inline button or field, or one in a paragraph, takes
+				its height from <code>--input_height_compact</code>.
 			</li>
 		</ul>
 		<p>

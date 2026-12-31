@@ -90,7 +90,8 @@
 		/>
 		<p>
 			Inside a <code>label</code>, <code>.title</code> styles the caption. <code>.inline</code> on a
-			field or button sets it in the line of text, as being inside a <code>p</code> does.
+			field or button sets it in the line of text at a compact height, as being inside a
+			<code>p</code> does.
 		</p>
 		<div class="width_atmost_sm">
 			<form>
@@ -239,9 +240,9 @@
 		<p>
 			The <TomeLink slug="classes" hash="#Composite-classes">size composite classes</TomeLink>
 			<code>.sized_xs</code>, <code>.sized_sm</code>, <code>.sized_md</code>,
-			<code>.sized_lg</code>, and <code>.sized_xl</code> scale inputs and buttons, adjusting height
-			and padding. A checkbox's mark and a radio's dot scale with their box. Apply directly or on a
-			container to cascade to children.
+			<code>.sized_lg</code>, and <code>.sized_xl</code> scale inputs and buttons, adjusting height,
+			padding, and font size. A <code>textarea</code> keeps its height. A checkbox's mark and a
+			radio's dot scale with their box. Apply directly or on a container to cascade to children.
 		</p>
 		<Code
 			content={`<input class="sized_xs" />\n<input class="sized_sm" />\n<input />\n<input class="sized_lg" />\n<input class="sized_xl" />`}

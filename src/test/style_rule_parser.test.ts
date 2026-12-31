@@ -756,7 +756,7 @@ describe('load_style_rule_index', () => {
 		const label_rows = index.rules
 			.map((r, i) => ({ r, i }))
 			.filter(({ r }) => /^:where\(\s*label:is\(\.row, \.row_wrap\)/.test(r.css));
-		assert.lengthOf(label_rows, 2);
+		assert.lengthOf(label_rows, 1);
 		for (const { r, i } of label_rows) {
 			assert.isTrue(r.classes.has('row') && r.classes.has('row_wrap'), r.css);
 			assert.isTrue(index.by_class.get('row_wrap')?.includes(i));

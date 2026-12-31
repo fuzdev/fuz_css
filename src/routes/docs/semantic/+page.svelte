@@ -57,7 +57,9 @@
 			Add the <code>.unstyled</code>
 			<TomeLink slug="classes" hash="Builtin-classes">builtin class</TomeLink> to opt out of
 			decorative styling while keeping reset normalizations. Works for both decorative containers
-			and interactive elements like links, buttons, inputs, and summary.
+			and interactive elements like links, buttons, inputs, and summary. An unstyled button or
+			<code>select</code> has no background and inherits its text color, rather than showing the
+			browser's gray.
 		</p>
 		<Code
 			lang="svelte"
@@ -173,16 +175,18 @@
 		/>
 		<p>
 			A <code>legend</code> keeps its margin, because a fieldset's legend is never a flex item and
-			no gap spaces it. Some other margins stay as well, and a gap adds to them: the right margin of
-			a checkbox or radio in a <code>label.row</code> or <code>label.row_wrap</code>, the bottom
-			margin of a <code>.title</code> in a <code>label</code>, and the left margin of a form field
-			that's <code>.inline</code> or in a <code>p</code>. <code>.box</code> and a plain
-			<code>fieldset</code> are flex columns that keep their children's flow margins.
+			no gap spaces it. The bottom margin of a <code>.title</code> in a <code>label</code> stays as
+			well, and a gap adds to it. A <code>label.row</code> or <code>label.row_wrap</code> has a
+			column gap of its own, which spaces a checkbox or radio from its text until a gap class
+			replaces it. <code>.box</code> and a plain <code>fieldset</code> are flex columns that keep
+			their children's flow margins.
 		</p>
 		<p>
 			A <code>dialog</code> or <code>[popover]</code> keeps the browser's <code>margin: auto</code>,
 			inside a stack too, so a modal or a popover with no placement of its own opens in the center
-			of the viewport. A margin you set replaces it, on the sides you set.
+			of the viewport. A margin you set replaces it, on the sides you set. Unless
+			<code>.unstyled</code>, both paint the page's ground and text color, and leave padding,
+			borders, and shadows to you.
 		</p>
 	</TomeSection>
 
@@ -233,9 +237,9 @@
 			<code>.menuitem</code>, <code>.selectable</code> - as a <code>Highlight</code> border and
 			inner band that becomes a double <code>Highlight</code> ring when focused, while a focus ring
 			alone stays the text color. An invalid field draws a dashed outline inside its border until
-			its focus ring shows, and a disabled <code>.menuitem</code> takes <code>GrayText</code>.
-			Labels keep the system's colors, and so do icons drawn in <code>currentColor</code>. Selects
-			get their native arrow back.
+			its focus ring shows, and a disabled <code>label</code> or <code>.menuitem</code> takes
+			<code>GrayText</code>. The text of a selected element keeps the system's color, and so do
+			icons drawn in <code>currentColor</code>. Selects get their native arrow back.
 		</p>
 	</TomeSection>
 

@@ -22,6 +22,7 @@ Notes:
 - `.unstyled` class opts out of opinionated styling (colors, borders, decorative properties)
 	while keeping normalizations (font inheritance, border-collapse) -
 	applied to interactive elements (links, buttons, inputs, summary) and decorative containers,
+	where a button or `select` also loses the browser's own fill,
 	but not structural elements where styling aids usability (tables) or is semantic (small)
 
 */
@@ -128,6 +129,18 @@ Notes:
 		}
 	}
 	@media (forced-colors: active) {
+		/* the disabled color is forced to the text color, so a disabled label
+			would read as enabled beside its grayed field */
+		:where(
+			label:not(.unstyled):is(
+				.disabled,
+				:has(:is(input, textarea, select):is(:disabled, [aria-disabled='true']))
+			)
+		) {
+			color: GrayText;
+		}
+	}
+	@media (forced-colors: active) {
 		/* Highlight marks selection alone, so the focus ring takes the text color
 			rather than the browser's forced pick, which can be Highlight too */
 		:where(:is(button, input, textarea, select):not(.unstyled):focus-visible) {
@@ -219,11 +232,11 @@ Notes:
 	/* a section in its own color scheme, which re-resolves the scheme's
 		variables (`render_scheme_section_css`) and restates what `:root` paints
 		and inherits from them. Not in `:where()`, so an `aside` or other element
-		with a background of its own paints the section's opaque ground instead */
+		with a background of its own paints the section's opaque ground instead.
+		Its text color is set apart, before the label states, at no specificity */
 	.dark:not(:root),
 	.light:not(:root) {
 		background-color: var(--shade_00);
-		color: var(--text_color);
 		accent-color: var(--accent_50);
 		scrollbar-color: var(--scrollbar_thumb_color) var(--scrollbar_track_color);
 	}
@@ -528,6 +541,16 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 	:where([popover]) {
 		margin: auto;
 	}
+	/* the theme's ground in place of the browser's `Canvas`, opaque since it
+		covers the page */
+	:where(dialog:not(.unstyled)) {
+		background-color: var(--shade_00);
+		color: var(--text_color);
+	}
+	:where([popover]:not(.unstyled)) {
+		background-color: var(--shade_00);
+		color: var(--text_color);
+	}
 
 	:where(fieldset:not(.unstyled)) {
 		display: flex;
@@ -543,8 +566,34 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		font: inherit;
 	}
 
+	/* the universal reset takes the native border of a button-like control, and
+		without it the browser's gray fill is neither native nor bare. A disabled
+		one keeps the browser's gray text */
+	:where(button.unstyled) {
+		background: none;
+		color: inherit;
+	}
+	:where(button.unstyled:disabled) {
+		color: revert;
+	}
+	:where(select.unstyled) {
+		background: none;
+		color: inherit;
+	}
+	:where(select.unstyled:disabled) {
+		color: revert;
+	}
+	:where(input.unstyled:is([type='button'], [type='submit'], [type='reset'])) {
+		background: none;
+		color: inherit;
+	}
+	:where(input.unstyled:is([type='button'], [type='submit'], [type='reset']):disabled) {
+		color: revert;
+	}
+
 	:where(:is(input, textarea, select):not(.unstyled)) {
 		appearance: none;
+		font-size: var(--font_size, inherit); /* follows the `sized_*` classes, as a button does */
 		line-height: normal;
 		display: block;
 		color: var(--text_color);
@@ -603,6 +652,19 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 			at the same color, escalating visibility (buttons hover through
 			--button_border_color_hover instead) */
 		--border_color: var(--outline_color);
+	}
+
+	/* before the checkbox and radio rules, which set a box size of their own */
+	:where(
+		:is(input, textarea, select):not(.unstyled).inline,
+		p :is(input, textarea, select):not(.unstyled)
+	) {
+		display: inline-block;
+		min-height: var(--input_height_compact); /* as an inline button */
+		/* TODO ideally `width` here would be set to a minimum and have an API to increase size --
+	buttons can grow automatically, but how can inputs? only with js?
+	 */
+		width: var(--input_width_min);
 	}
 
 	/* a checkbox, radio, or range has no pressed look of its own, only the
@@ -718,18 +780,6 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		--outline_color: var(--negative_50);
 	}
 
-	:where(
-		:is(input, textarea, select):not(.unstyled).inline,
-		p :is(input, textarea, select):not(.unstyled)
-	) {
-		display: inline-block;
-		margin-left: var(--space_lg);
-		/* TODO ideally `width` here would be set to a minimum and have an API to increase size --
-	buttons can grow automatically, but how can inputs? only with js?
-	 */
-		width: var(--input_width_min);
-	}
-
 	/* `aria-disabled` takes the disabled look but stays focusable, so only
 		native `:disabled` drops the outline */
 	:where(:is(input, textarea, select):not(.unstyled):is(:disabled, [aria-disabled='true'])) {
@@ -769,6 +819,14 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		font-weight: 600;
 		margin-bottom: var(--space_xs2);
 	}
+
+	/* the text color of a `.dark` or `.light` section, after the unstyled
+		controls, whose `color: inherit` would take the page's color, and before
+		the label states and the intents, so those apply to a section too */
+	:where(.dark:not(:root), .light:not(:root)) {
+		color: var(--text_color);
+	}
+
 	/* the label states color the label alone, not the control inside, which
 		paints `--text_color`; `.selected` is the opt-in mark for a settled
 		choice, before the intent text rule so an intent keeps its color */
@@ -784,12 +842,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 	}
 	:where(label:is(.row, .row_wrap):not(.unstyled)) {
 		justify-content: flex-start;
-	}
-	:where(
-		label:is(.row, .row_wrap):not(.unstyled)
-			:is(input[type='checkbox'], input[type='radio']):not(.unstyled)
-	) {
-		margin-right: var(--space_md);
+		column-gap: var(--space_md); /* a `gap_*` class replaces it */
 	}
 
 	/* an intent colors the text of any element at the text-safe stop 60. It
@@ -861,6 +914,14 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		border-radius: var(--border_radius, var(--control_radius));
 		outline: var(--outline_width) var(--outline_style) var(--outline_color);
 		outline-offset: var(--outline_offset);
+	}
+
+	/* a button that is a section fills with the section's ground, which the
+		inverse label of a selected one would nearly match. `button` is inside
+		`:not()`, which the bundler's index skips, so the rule ships with the
+		section classes, as the ground does, and not with every button */
+	:where(.dark:not(:not(button), .unstyled), .light:not(:not(button), .unstyled)) {
+		color: var(--text_color);
 	}
 
 	/* focus shows as the ring and a border in its color, never a fill, and
@@ -1090,7 +1151,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 	:where(summary:active:not(.unstyled)) {
 		background-color: var(--ink_20);
 	}
-	:where(details[open] summary:not(.unstyled)) {
+	:where(details[open] > summary:not(.unstyled)) {
 		margin-bottom: var(--space_md);
 	}
 
@@ -1147,6 +1208,9 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 	}
 
 	:where(progress) {
+		/* the universal reset's border counts as an author border, which makes the
+			browser drop the native bar, its accent, and its motion */
+		border: revert;
 		vertical-align: baseline;
 	}
 } /* @layer fuz.base */
