@@ -1,8 +1,9 @@
 import { describe, test, assert } from 'vitest';
 import { createServer, normalizePath, type InlineConfig, type ViteDevServer } from 'vite';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 
 import {
 	to_extraction_id,
@@ -176,6 +177,48 @@ describe('vite_plugin_fuz_css dev pre-scan', () => {
 				() => vite_plugin_fuz_css({ prescan: prescan as never }),
 				`The prescan option must be a boolean or an array of directories, got ${got}`
 			);
+		}
+	});
+
+	test('a filter_file or cache_dir of the wrong type fails creation', () => {
+		for (const [option, value, expected] of [
+			['filter_file', 5, 'a function, got number'],
+			['filter_file', null, 'a function, got null'],
+			['cache_dir', 5, 'a string, got number'],
+			['cache_dir', null, 'a string, got null']
+		] as const) {
+			assert.throws(
+				() => vite_plugin_fuz_css({ [option]: value as never }),
+				`The ${option} option must be ${expected}`
+			);
+		}
+	});
+
+	test('a cache_dir that is the project root or contains it fails the start', async () => {
+		// the watcher skips the cache directory, so it would skip the whole project
+		const start = async (cache_dir: string): Promise<string | null> => {
+			try {
+				await (await create_dev_server({ cache_dir, prescan: false })).close();
+				return null;
+			} catch (error) {
+				return to_error_message(error);
+			}
+		};
+		const name = basename(fixture_root);
+		for (const cache_dir of ['', '.', './', '/', 'a/..', `../${name}`]) {
+			assert.strictEqual(
+				await start(cache_dir),
+				`The cache_dir option must name a directory other than the project root, got the string '${cache_dir}'`
+			);
+		}
+		for (const cache_dir of ['..', '../..', `../../${basename(dirname(fixture_root))}`]) {
+			assert.strictEqual(
+				await start(cache_dir),
+				`The cache_dir option must name a directory that doesn't contain the project root, got the string '${cache_dir}'`
+			);
+		}
+		for (const cache_dir of ['.cache', './a/b/', '..cache', '../shared', `../${name}_2`]) {
+			assert.isNull(await start(cache_dir), cache_dir);
 		}
 	});
 

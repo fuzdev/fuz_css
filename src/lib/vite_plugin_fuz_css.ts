@@ -220,6 +220,43 @@ const assert_prescan = (prescan: unknown): void => {
 	}
 };
 
+/** Throws for a `filter_file` that isn't a function, or a `cache_dir` that isn't a string. */
+const assert_file_options = (filter_file: unknown, cache_dir: unknown): void => {
+	if (typeof filter_file !== 'function') {
+		throw new Error(
+			`The filter_file option must be a function, got ${to_value_label(filter_file)}`
+		);
+	}
+	if (typeof cache_dir !== 'string') {
+		throw new Error(`The cache_dir option must be a string, got ${to_type_label(cache_dir)}`);
+	}
+};
+
+/**
+ * Throws for a `cache_dir` that is the project root or contains it. The dev server would
+ * watch none of the project, since the watcher skips the cache, and cache files would be
+ * written beside the sources or outside the project.
+ *
+ * @param root - the project root, with a trailing slash
+ */
+const assert_cache_dir_location = (cache_dir: string, root: string): void => {
+	const dir = ensure_end(normalizePath(join(root, cache_dir)), '/');
+	if (dir === root) {
+		throw new Error(
+			`The cache_dir option must name a directory other than the project root, got ${to_value_label(
+				cache_dir
+			)}`
+		);
+	}
+	if (root.startsWith(dir)) {
+		throw new Error(
+			`The cache_dir option must name a directory that doesn't contain the project root, got ${to_value_label(
+				cache_dir
+			)}`
+		);
+	}
+};
+
 /**
  * Creates the Vite plugin that serves the generated CSS as `virtual:fuz.css`.
  *
@@ -250,6 +287,7 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 	} = options;
 
 	assert_prescan(prescan);
+	assert_file_options(filter_file, cache_dir);
 
 	// `configResolved` runs before any hook that logs, so `logger` is set by the
 	// time these are called
@@ -634,6 +672,7 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 
 		configResolved(resolved_config) {
 			vite_root = ensure_end(resolved_config.root, '/');
+			assert_cache_dir_location(cache_dir, vite_root);
 			get_cache_path = create_cache_path_resolver(cache_dir, vite_root);
 			cache_writes = resolved_config.mode !== 'test';
 			logger = resolved_config.logger;

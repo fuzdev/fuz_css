@@ -234,8 +234,9 @@ import 'virtual:fuz.css';`}
 				<code>'ignore'</code>; defaults to <code>'log'</code>
 			</li>
 			<li>
-				<code>cache_dir</code> - cache location; defaults to <code>.fuz/cache/css</code>; unused on
-				CI, and read but not written in Vite's <code>test</code> mode (Vitest's default)
+				<code>cache_dir</code> - cache location, which can't be the project root or contain it;
+				defaults to <code>.fuz/cache/css</code>; unused on CI, and read but not written in Vite's
+				<code>test</code> mode (Vitest's default)
 			</li>
 			<li>
 				<code>prescan</code> - dev-only scan of sources at server startup; <code>true</code>

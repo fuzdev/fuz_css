@@ -65,6 +65,8 @@ const refuse_option = (option: string, other: string, why: string): never => {
 };
 
 const IMPORTED_VALUES: ReadonlySet<unknown> = new Set(['base', 'theme', 'all']);
+const ON_ERROR_VALUES: ReadonlySet<unknown> = new Set(['log', 'throw']);
+const ON_WARNING_VALUES: ReadonlySet<unknown> = new Set(['log', 'throw', 'ignore']);
 
 /**
  * Throws for a `theme_waivers` that isn't an array of strings. A lone string would otherwise
@@ -100,10 +102,10 @@ const assert_name_list = (option: string, value: unknown, takes_all: boolean): v
 };
 
 /**
- * Throws for a `base_css`, `imported`, `theme`, `theme_waivers`, `additional_*`, or
- * `exclude_*` value of the wrong shape, then
- * for some options that another one leaves without effect. Checked in order, so
- * the first contradiction is the one named.
+ * Throws for a `base_css`, `imported`, `theme`, `theme_waivers`, `on_error`, `on_warning`,
+ * `additional_*`, or `exclude_*` value of the wrong shape, then for some options that
+ * another one leaves without effect. Checked in order, so the first contradiction is
+ * the one named.
  */
 const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
 	const { imported, base_css, variables, theme } = options;
@@ -128,6 +130,17 @@ const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
 		throw new Error(`The theme option must be a theme object or null, got ${to_type_label(theme)}`);
 	}
 	assert_theme_waivers(options.theme_waivers);
+	const { on_error, on_warning } = options;
+	if (on_error !== undefined && !ON_ERROR_VALUES.has(on_error)) {
+		throw new Error(
+			`The on_error option must be 'log' or 'throw', got ${to_value_label(on_error)}`
+		);
+	}
+	if (on_warning !== undefined && !ON_WARNING_VALUES.has(on_warning)) {
+		throw new Error(
+			`The on_warning option must be 'log', 'throw', or 'ignore', got ${to_value_label(on_warning)}`
+		);
+	}
 	for (const option of [
 		'additional_classes',
 		'exclude_classes',

@@ -24,9 +24,10 @@
  * theme, and is checked against it.
  *
  * Some options that another one leaves without effect, such as `theme` with
- * `imported: 'theme'`, throw when the generator is created. So does a wrong type for
- * most options, but not for `filter_file`, `cache_dir`, `on_error`, or `on_warning`,
- * which aren't checked.
+ * `imported: 'theme'`, throw when the generator is created. So does a value of the
+ * wrong type for most options. The plugin checks the ones it applies itself,
+ * `filter_file`, `cache_dir`, and `prescan`, when it is created, and that `cache_dir`
+ * isn't the project root or above it once Vite resolves the root.
  *
  * @module
  */
@@ -348,8 +349,9 @@ export interface CssDiagnosticsOptions {
 
 export interface CssCacheOptions {
 	/**
-	 * The extraction cache directory, relative to the project root. The cache is
-	 * off in CI. In Vite's `test` mode, Vitest's default, it's read but not written.
+	 * The extraction cache directory, relative to the project root. It can't be the
+	 * root or contain it. The cache is off in CI. In Vite's `test` mode, Vitest's
+	 * default, it's read but not written.
 	 *
 	 * @default '.fuz/cache/css'
 	 */

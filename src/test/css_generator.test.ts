@@ -878,6 +878,36 @@ describe('include and exclude options', () => {
 	});
 });
 
+describe('the diagnostics options', () => {
+	test('any other value fails creation', () => {
+		// it would otherwise drop the level's diagnostics
+		for (const [option, value, expected] of [
+			['on_error', 'warn', "'log' or 'throw', got the string 'warn'"],
+			['on_error', 'ignore', "'log' or 'throw', got the string 'ignore'"],
+			['on_error', null, "'log' or 'throw', got null"],
+			['on_warning', 'warn', "'log', 'throw', or 'ignore', got the string 'warn'"],
+			['on_warning', null, "'log', 'throw', or 'ignore', got null"],
+			['on_warning', false, "'log', 'throw', or 'ignore', got boolean"]
+		] as const) {
+			assert.throws(
+				() =>
+					create_css_generator({ [option]: value as never }, { error: () => {}, warn: () => {} }),
+				`The ${option} option must be ${expected}`
+			);
+		}
+	});
+
+	test('every documented value is accepted, and undefined is the default', () => {
+		const sink = { error: () => {}, warn: () => {} };
+		for (const on_error of ['log', 'throw', undefined] as const) {
+			create_css_generator({ on_error }, sink);
+		}
+		for (const on_warning of ['log', 'throw', 'ignore', undefined] as const) {
+			create_css_generator({ on_warning }, sink);
+		}
+	});
+});
+
 describe('a baked theme', () => {
 	test('the wrong type fails creation', () => {
 		for (const [theme, got] of [
