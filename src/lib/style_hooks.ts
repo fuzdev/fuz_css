@@ -212,7 +212,7 @@ export const style_hooks: ReadonlyArray<StyleHook> = [
 		read_by: ["input[type='range']"],
 		fallbacks: [],
 		local: true,
-		summary: "a range input's thumb color"
+		summary: "a range input's thumb and track color"
 	},
 	{
 		name: 'checkbox_content',

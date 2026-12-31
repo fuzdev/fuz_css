@@ -549,7 +549,7 @@ describe('create_style_rule_index parse errors', () => {
 			error = err;
 		}
 		assert(error instanceof Error);
-		assert.match(error.message, /^base_css is not valid CSS: .+ \(line 2, column \d+\)$/);
+		assert.match(error.message, /^base_css could not be parsed: .+ \(line 2, column \d+\)$/);
 		assert(error.cause instanceof Error);
 		assert.include(error.message, error.cause.message.split('\n', 1)[0]!);
 	});

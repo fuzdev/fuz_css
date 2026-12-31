@@ -45,7 +45,7 @@ export const to_scheme_slot = (scheme: ColorScheme): StyleVariableSlot =>
  * The editor's scheme choice: a single-scheme stance, or `'dual'` for a theme
  * with both, which the draft writes as no `scheme` at all.
  */
-export type ThemeEditorScheme = ColorScheme | 'dual';
+type ThemeEditorScheme = ColorScheme | 'dual';
 
 export interface ThemeEditorSnapshotData {
 	name: string;

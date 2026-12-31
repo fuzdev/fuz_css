@@ -681,7 +681,7 @@ describe('generate_classes_css modifiers', () => {
 			assert_diagnostic(result.diagnostics, 'error', 'Circular reference');
 		});
 
-		test('modifier on empty composes array produces no output', () => {
+		test('modifier on empty composes array produces no output and warns', () => {
 			const definitions = {
 				empty: { composes: [] }
 			};
@@ -694,7 +694,10 @@ describe('generate_classes_css modifiers', () => {
 			});
 
 			assert.strictEqual(result.css, '');
-			assert.lengthOf(result.diagnostics, 0);
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.level]),
+				[['class_declaration_empty', 'warning']]
+			);
 		});
 	});
 

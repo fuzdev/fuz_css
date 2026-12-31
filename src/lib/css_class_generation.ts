@@ -35,7 +35,11 @@ import {
 import type { CssClassDefinition, CssClassInterpreter } from './css_class_definitions.ts';
 import { compare_media_modifiers, type ModifierDefinition } from './modifiers.ts';
 import type { ExtractedModifiers } from './css_literal.ts';
-import { extract_css_variables, strip_css_comments } from './css_variable_utils.ts';
+import {
+	extract_css_variables,
+	extract_declared_css_variables,
+	strip_css_comments
+} from './css_variable_utils.ts';
 import { render_color_scheme_rules } from './theme.ts';
 import type { ColorScheme } from './variable_data.ts';
 
@@ -88,66 +92,66 @@ export const escape_css_selector = (name: string): string => {
  * since `to_declaration_rank` can take off half a step. A shorthand like this that's
  * missing here can be emitted after one of the properties it sets and override it.
  */
-const SHORTHAND_RANKS: Record<string, number> = {
-	all: -2, // every property
-	inset: -1, // top, right, bottom, left
-	'inset-block': -0.25, // top, bottom
-	'inset-inline': -0.25, // left, right
-	'margin-block': 0.75, // margin-top, margin-bottom
-	'margin-inline': 0.75, // margin-left, margin-right
-	'padding-block': 0.75, // padding-top, padding-bottom
-	'padding-inline': 0.75, // padding-left, padding-right
-	'border-block': 0.75, // border-top, border-bottom
-	'border-inline': 0.75, // border-left, border-right
-	'border-block-color': 1.75, // border-top-color, border-bottom-color
-	'border-block-style': 1.75, // border-top-style, border-bottom-style
-	'border-block-width': 1.75, // border-top-width, border-bottom-width
-	'border-inline-color': 1.75, // border-left-color, border-right-color
-	'border-inline-style': 1.75, // border-left-style, border-right-style
-	'border-inline-width': 1.75, // border-left-width, border-right-width
-	'border-block-start': 1.75, // border-top-color, border-top-style, border-top-width
-	'border-block-end': 1.75, // border-bottom-color, border-bottom-style, border-bottom-width
-	'border-inline-start': 1.75, // border-left-color, border-left-style, border-left-width
-	'border-inline-end': 1.75, // border-right-color, border-right-style, border-right-width
-	'scroll-margin-block': 1.75, // scroll-margin-top, scroll-margin-bottom
-	'scroll-margin-inline': 1.75, // scroll-margin-left, scroll-margin-right
-	'scroll-padding-block': 1.75, // scroll-padding-top, scroll-padding-bottom
-	'scroll-padding-inline': 1.75, // scroll-padding-left, scroll-padding-right
-	'contain-intrinsic-size': 1, // contain-intrinsic-width, contain-intrinsic-height
-	'text-spacing': 0, // text-autospace, text-spacing-trim
-	'vertical-align': 0, // alignment-baseline, baseline-shift, baseline-source
-	'item-flow': 0, // item-direction, item-wrap, item-pack, item-tolerance
-	'line-clamp': -1, // max-lines, block-ellipsis, continue
-	'overflow-clip-margin-block': 2.75, // overflow-clip-margin-top, overflow-clip-margin-bottom
-	'overflow-clip-margin-inline': 2.75, // overflow-clip-margin-left, overflow-clip-margin-right
-	'border-block-clip': 1.75, // border-top-clip, border-bottom-clip
-	'border-inline-clip': 1.75, // border-left-clip, border-right-clip
-	'border-block-start-radius': 2.75, // border-top-left-radius, border-top-right-radius
-	'border-block-end-radius': 2.75, // border-bottom-left-radius, border-bottom-right-radius
-	'border-inline-start-radius': 2.75, // border-top-left-radius, border-bottom-left-radius
-	'border-inline-end-radius': 2.75, // border-top-right-radius, border-bottom-right-radius
-	'corner-block-start': 1.75, // corner-top-left, corner-top-right
-	'corner-block-end': 1.75, // corner-bottom-left, corner-bottom-right
-	'corner-inline-start': 1.75, // corner-top-left, corner-bottom-left
-	'corner-inline-end': 1.75, // corner-top-right, corner-bottom-right
-	'corner-block-start-shape': 2.75, // corner-start-start-shape, corner-start-end-shape
-	'corner-block-end-shape': 2.75, // corner-end-start-shape, corner-end-end-shape
-	'corner-inline-start-shape': 2.75, // corner-start-start-shape, corner-end-start-shape
-	'corner-inline-end-shape': 2.75, // corner-start-end-shape, corner-end-end-shape
-	'place-content': 0, // align-content, justify-content
-	'place-items': 0, // align-items, justify-items
-	'place-self': 0, // align-self, justify-self
-	'flex-flow': 0, // flex-direction, flex-wrap
-	'grid-area': 0, // grid-row, grid-column
+const SHORTHAND_RANKS: ReadonlyMap<string, number> = new Map([
+	['all', -2], // every property
+	['inset', -1], // top, right, bottom, left
+	['inset-block', -0.25], // top, bottom
+	['inset-inline', -0.25], // left, right
+	['margin-block', 0.75], // margin-top, margin-bottom
+	['margin-inline', 0.75], // margin-left, margin-right
+	['padding-block', 0.75], // padding-top, padding-bottom
+	['padding-inline', 0.75], // padding-left, padding-right
+	['border-block', 0.75], // border-top, border-bottom
+	['border-inline', 0.75], // border-left, border-right
+	['border-block-color', 1.75], // border-top-color, border-bottom-color
+	['border-block-style', 1.75], // border-top-style, border-bottom-style
+	['border-block-width', 1.75], // border-top-width, border-bottom-width
+	['border-inline-color', 1.75], // border-left-color, border-right-color
+	['border-inline-style', 1.75], // border-left-style, border-right-style
+	['border-inline-width', 1.75], // border-left-width, border-right-width
+	['border-block-start', 1.75], // border-top-color, border-top-style, border-top-width
+	['border-block-end', 1.75], // border-bottom-color, border-bottom-style, border-bottom-width
+	['border-inline-start', 1.75], // border-left-color, border-left-style, border-left-width
+	['border-inline-end', 1.75], // border-right-color, border-right-style, border-right-width
+	['scroll-margin-block', 1.75], // scroll-margin-top, scroll-margin-bottom
+	['scroll-margin-inline', 1.75], // scroll-margin-left, scroll-margin-right
+	['scroll-padding-block', 1.75], // scroll-padding-top, scroll-padding-bottom
+	['scroll-padding-inline', 1.75], // scroll-padding-left, scroll-padding-right
+	['contain-intrinsic-size', 1], // contain-intrinsic-width, contain-intrinsic-height
+	['text-spacing', 0], // text-autospace, text-spacing-trim
+	['vertical-align', 0], // alignment-baseline, baseline-shift, baseline-source
+	['item-flow', 0], // item-direction, item-wrap, item-pack, item-tolerance
+	['line-clamp', -1], // max-lines, block-ellipsis, continue
+	['overflow-clip-margin-block', 2.75], // overflow-clip-margin-top, overflow-clip-margin-bottom
+	['overflow-clip-margin-inline', 2.75], // overflow-clip-margin-left, overflow-clip-margin-right
+	['border-block-clip', 1.75], // border-top-clip, border-bottom-clip
+	['border-inline-clip', 1.75], // border-left-clip, border-right-clip
+	['border-block-start-radius', 2.75], // border-top-left-radius, border-top-right-radius
+	['border-block-end-radius', 2.75], // border-bottom-left-radius, border-bottom-right-radius
+	['border-inline-start-radius', 2.75], // border-top-left-radius, border-bottom-left-radius
+	['border-inline-end-radius', 2.75], // border-top-right-radius, border-bottom-right-radius
+	['corner-block-start', 1.75], // corner-top-left, corner-top-right
+	['corner-block-end', 1.75], // corner-bottom-left, corner-bottom-right
+	['corner-inline-start', 1.75], // corner-top-left, corner-bottom-left
+	['corner-inline-end', 1.75], // corner-top-right, corner-bottom-right
+	['corner-block-start-shape', 2.75], // corner-start-start-shape, corner-start-end-shape
+	['corner-block-end-shape', 2.75], // corner-end-start-shape, corner-end-end-shape
+	['corner-inline-start-shape', 2.75], // corner-start-start-shape, corner-end-start-shape
+	['corner-inline-end-shape', 2.75], // corner-start-end-shape, corner-end-end-shape
+	['place-content', 0], // align-content, justify-content
+	['place-items', 0], // align-items, justify-items
+	['place-self', 0], // align-self, justify-self
+	['flex-flow', 0], // flex-direction, flex-wrap
+	['grid-area', 0], // grid-row, grid-column
 	// legacy names
-	'grid-gap': 0, // row-gap, column-gap
-	'grid-row-gap': 0.75, // row-gap
-	'grid-column-gap': 0.75, // column-gap
-	'page-break-after': 0, // break-after
-	'page-break-before': 0, // break-before
-	'page-break-inside': 0, // break-inside
-	'glyph-orientation-vertical': 0 // text-orientation
-};
+	['grid-gap', 0], // row-gap, column-gap
+	['grid-row-gap', 0.75], // row-gap
+	['grid-column-gap', 0.75], // column-gap
+	['page-break-after', 0], // break-after
+	['page-break-before', 0], // break-before
+	['page-break-inside', 0], // break-inside
+	['glyph-orientation-vertical', 0] // text-orientation
+]);
 
 /**
  * A property's place in the emission order, ascending, so that a shorthand comes
@@ -167,7 +171,7 @@ const SHORTHAND_RANKS: Record<string, number> = {
 export const to_property_rank = (property: string): number => {
 	if (property.startsWith('--')) return 0;
 	const unprefixed = property.startsWith('-') ? property.replace(/^-[a-z]+-/, '') : property;
-	const known = SHORTHAND_RANKS[unprefixed];
+	const known = SHORTHAND_RANKS.get(unprefixed);
 	if (known !== undefined) return known;
 	let depth = 0;
 	for (const char of unprefixed) if (char === '-') depth++;
@@ -207,6 +211,8 @@ export interface GenerateClassesCssResult {
 	diagnostics: Array<GenerationDiagnostic>;
 	/** CSS variables used by the generated classes (without -- prefix) */
 	variables_used: Set<string>;
+	/** The ones a generated class declares, which something has to set for a reference to resolve. */
+	variables_declared: Set<string>;
 }
 
 export interface GenerateClassesCssOptions {
@@ -282,6 +288,7 @@ export const generate_classes_css = (
 	} = options;
 	const diagnostics: Array<GenerationDiagnostic> = [];
 	const variables_used: Set<string> = new Set();
+	const variables_declared: Set<string> = new Set();
 
 	const definition_indexes: Map<string, number> = new Map();
 	const keys = Object.keys(class_definitions);
@@ -344,8 +351,10 @@ export const generate_classes_css = (
 				})
 		);
 		if (!rule) continue;
-		for (const variable of extract_css_variables(to_rule_body_css(rule.body))) {
-			variables_used.add(variable);
+		const body_css = to_rule_body_css(rule.body);
+		for (const variable of extract_css_variables(body_css)) variables_used.add(variable);
+		for (const variable of extract_declared_css_variables(strip_css_comments(body_css))) {
+			variables_declared.add(variable);
 		}
 		(rule.composite ? composite_rules : atomic_rules).push(rule);
 	}
@@ -357,7 +366,7 @@ export const generate_classes_css = (
 		.join('\n');
 	const css = layered ? `@layer fuz.utilities {\n${layered}\n}\n` : '';
 
-	return { css, diagnostics, variables_used };
+	return { css, diagnostics, variables_used, variables_declared };
 };
 
 /**
@@ -400,7 +409,7 @@ export type CssClassRuleBody =
 
 /**
  * The rule a resolved class renders, or null when it renders nothing. The reason is
- * reported, unless it's only that there is no `declaration`, its own or through `composes`.
+ * reported, unless it's only that no `declaration` was given, its own or through `composes`.
  */
 const to_class_rule = (
 	class_name: string,
@@ -461,7 +470,7 @@ const to_class_rule = (
 			report({
 				code: 'class_ruleset_single',
 				level: 'warning',
-				message: `Ruleset "${base_class_name}" has a single selector and could be converted to declaration format for modifier support`,
+				message: `Ruleset "${base_class_name}" has a single selector and could be a declaration, which orders by its property and can be used in composes`,
 				suggestion: `Convert to: { declaration: '${parsed.rules[0]?.declarations
 					.replace(/\s+/g, ' ')
 					.trim()}' }`

@@ -1203,6 +1203,26 @@ describe('theme_waivers', () => {
 		assert.include(warnings[2], "match nothing: 'variable_unknown'; 'hue_j: var(--x)' (");
 	});
 
+	test('a variable that a generated class declares is not a misspelling', async () => {
+		const class_definitions = {
+			x: { declaration: '--space_mdd: 1px; padding: var(--space_mdd);' },
+			y: { declaration: 'margin: var(--space_mdd);' },
+			z: { ruleset: '.z { --space_smm: 1px; } .z > * { padding: var(--space_smm); }' },
+			w: { declaration: '/* ; --space_mdd: 1px; */ padding: var(--space_mdd);' }
+		};
+		const codes = async (classes: string): Promise<Array<string>> => {
+			const { errors, warnings } = await render_source(`<div class="${classes}"></div>`, {
+				class_definitions
+			});
+			assert.deepEqual(errors, []);
+			return warnings.map((w) => /\[(\w+)\]/.exec(w)![1]!);
+		};
+		assert.deepEqual(await codes('x y z'), []);
+		assert.deepEqual(await codes('--space_mdd:2px y'), []);
+		assert.deepEqual(await codes('y'), ['variable_misspelled']);
+		assert.deepEqual(await codes('w'), ['variable_misspelled']); // only in a comment
+	});
+
 	describe('a theme that references a variable fuz_css lacks', () => {
 		const reported = async (
 			base: string,

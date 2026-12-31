@@ -79,32 +79,6 @@ const slots_differ = (v: StyleVariableFields): boolean =>
 	!(v.base !== undefined && v.dark !== undefined && v.base === v.dark);
 
 /**
- * Refuses equal slots. It's written by hand because an `s.check` step's issue lands on the
- * whole variable, and this one belongs on `dark`, the slot an editor points at.
- */
-const StyleVariableSlotsDiffer: s.Schema<
-	StyleVariableFields,
-	StyleVariableFields,
-	'check',
-	typeof slots_differ
-> = {
-	kind: 'check',
-	def: slots_differ,
-	run: (v, ctx) => {
-		if (slots_differ(v)) return v;
-		const count = ctx.issues?.length ?? 0;
-		s.fail(ctx, 'check', v.dark, 'a dark value that differs from base');
-		// past the parse's issue cap `fail` builds none, so read only the one it added
-		const issue = ctx.probe ? undefined : ctx.issues?.[count];
-		if (issue) {
-			issue.path = ['dark'];
-			issue.message = 'base and dark must differ when both specified';
-		}
-		return v;
-	}
-};
-
-/**
  * A style variable: a custom property's name, without the `--`, and its value in each color
  * scheme. `base` applies in both schemes, and `dark` replaces it in the dark one. There's no
  * light-only slot.
@@ -125,7 +99,11 @@ export const StyleVariable = s.pipe(
 		),
 		'must have at least one of base or dark'
 	),
-	StyleVariableSlotsDiffer
+	// on `dark`, the slot an editor points at
+	s.message(
+		s.check_at('dark', slots_differ, 'a dark value that differs from base'),
+		'base and dark must differ when both specified'
+	)
 );
 export type StyleVariable = s.Infer<typeof StyleVariable>;
 

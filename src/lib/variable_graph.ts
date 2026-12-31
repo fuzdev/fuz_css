@@ -304,8 +304,14 @@ export const find_similar_variable = (
 	name: string
 ): string | null => find_similar_variable_name(name, graph.variables.keys());
 
-/** The names fuz_css's defaults define, which a `variables` array may not reuse. */
-const default_variable_names: ReadonlySet<string> = new Set(default_variables.map((v) => v.name));
+/**
+ * The names fuz_css's defaults define, which a `variables` array may not reuse.
+ *
+ * @internal
+ */
+export const default_variable_names: ReadonlySet<string> = new Set(
+	default_variables.map((v) => v.name)
+);
 
 /**
  * Resolves the `variables` option, whose contract is on `CssOutputOptions`, to the

@@ -62,15 +62,6 @@ export interface ExtractionData {
 	explicit_variables: Set<string> | null;
 }
 
-export const has_extraction_data = (data: ExtractionData): boolean =>
-	!!(
-		data.classes ||
-		data.explicit_classes ||
-		data.diagnostics ||
-		data.elements ||
-		data.explicit_variables
-	);
-
 /**
  * The full result of extracting from one file. Problems are in `diagnostics`
  * rather than thrown. When the file itself fails to parse, everything but
@@ -669,6 +660,22 @@ export const extract_css_classes = (
 };
 
 /**
+ * Adds the tag names a `<svelte:element>` can have, from the string literals its `this`
+ * picks between. Any other expression adds none.
+ */
+const add_tag_names = (tag: AST.SvelteElement['tag'], elements: Set<string>): void => {
+	if (tag.type === 'Literal') {
+		if (typeof tag.value === 'string') elements.add(tag.value.toLowerCase());
+	} else if (tag.type === 'ConditionalExpression') {
+		add_tag_names(tag.consequent, elements);
+		add_tag_names(tag.alternate, elements);
+	} else if (tag.type === 'LogicalExpression') {
+		if (tag.operator !== '&&') add_tag_names(tag.left, elements);
+		add_tag_names(tag.right, elements);
+	}
+};
+
+/**
  * Extracts from a file by its extension: `.svelte`, `.html`, or `.ts`, `.js`,
  * `.tsx`, and `.jsx`. A `.css` file gives an empty result.
  *
@@ -738,11 +745,8 @@ const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 			process_element_attributes(node.attributes, state, true);
 			next();
 		},
-		// Only a tag that's a string literal is known here, like `this="div"`
 		SvelteElement(node, { state, next }) {
-			if (node.tag.type === 'Literal' && typeof node.tag.value === 'string') {
-				state.elements.add(node.tag.value.toLowerCase());
-			}
+			add_tag_names(node.tag, state.elements);
 			process_element_attributes(node.attributes, state, true);
 			next();
 		},
@@ -1179,10 +1183,7 @@ const walk_script = (ast: unknown, state: WalkState): void => {
 				} else if (prop.key.type === 'Literal' && typeof prop.key.value === 'string') {
 					key_name = prop.key.value;
 				}
-				if (
-					key_name &&
-					(key_name === 'class' || key_name === 'className' || CLASS_NAME_PATTERN.test(key_name))
-				) {
+				if (key_name && CLASS_NAME_PATTERN.test(key_name)) {
 					extract_from_expression(prop.value as AST.SvelteNode, state);
 				}
 			}

@@ -182,6 +182,21 @@ describe('element detection', () => {
 		}
 	});
 
+	test('a svelte:element that picks between string literals has each of them detected', () => {
+		for (const [tag, expected] of [
+			["{inline ? 'span' : 'div'}", ['span', 'div']],
+			["{a ? 'ul' : b ? 'ol' : 'menu'}", ['ul', 'ol', 'menu']],
+			["{tag ?? 'div'}", ['div']],
+			["{href ? 'a' : tag}", ['a']],
+			["{'nav' || tag}", ['nav']],
+			["{'x' && 'li'}", ['li']],
+			['{tag}', []]
+		] as const) {
+			const result = extract_from_svelte(`<svelte:element this=${tag} />`);
+			assert.deepEqual([...(result.elements ?? [])], [...expected], tag);
+		}
+	});
+
 	test('classes from svelte:element are still extracted', () => {
 		const source = `
 <script>

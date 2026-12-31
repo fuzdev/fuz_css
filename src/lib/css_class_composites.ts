@@ -21,6 +21,16 @@ const chip_tone_rules = tone_class_names
 	})
 	.join('\n\t\t\t');
 
+// Reasons that several rulesets below share, kept out of the CSS they ship:
+//
+// - `text-decoration: none` is on the anchor itself (`a.chip`), since a decoration propagates
+//   to the content and can't be removed there. Neither the link hover nor an underlined theme
+//   reaches it.
+// - Forced colors drop the fill, so selection shows as a Highlight band inside the edge, moving
+//   out as a double ring when focused. It's the base button rules' pattern, restated since those
+//   lose to composites. The band sits inside the border box, so content with less padding than
+//   the focus outline width (an unpadded `li.selectable`) has its first glyph partly under it.
+
 /**
  * The composites by name. `mb_flow` and `mt_flow` are the exceptions: they are
  * single-purpose, and order with the token classes.
@@ -102,9 +112,6 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				border-style: var(--border_style);
 				border-width: var(--border_width);
 			}
-			/* on the anchor itself, since a decoration propagates to the content
-				and can't be removed there - neither the link hover nor an underlined
-				theme reaches it */
 			a.selectable {
 				text-decoration: none;
 			}
@@ -147,12 +154,6 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 					border-color: GrayText;
 				}
 			}
-			/* forced colors drop the fill, so selection shows as a Highlight band
-				inside the edge, moving out as a double ring when focused - the base
-				button rules' pattern, restated here since those lose to composites.
-				The band sits inside the border box, so content with less padding
-				than the focus outline width (an unpadded li.selectable) has its first
-				glyph partly under it */
 			.selectable:is(.selected, [aria-pressed='true']) {
 				@media (forced-colors: active) {
 					border-color: Highlight;
@@ -182,9 +183,6 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				transform-origin: var(--clickable_transform_origin, center);
 				transition-duration: var(--clickable_transition_duration, 0s); /* instant by default, chunky/lofi */
 			}
-			/* on the anchor itself, since a decoration propagates to the content
-				and can't be removed there - neither the link hover nor an underlined
-				theme reaches it */
 			a.clickable {
 				text-decoration: none;
 			}
@@ -391,9 +389,6 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 					--text_color: GrayText;
 				}
 			}
-			/* on the anchor itself, since a decoration propagates to the content
-				and can't be removed there - neither the link hover nor an underlined
-				theme reaches it */
 			a.menuitem {
 				text-decoration: none;
 			}
@@ -418,9 +413,6 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 					outline-color: CanvasText;
 				}
 			}
-			/* forced colors drop the fill, so selection shows as a Highlight band
-				inside the edge, moving out as a double ring when focused - the base
-				button rules' pattern, restated here since those lose to composites */
 			.menuitem:is(.selected, [aria-pressed='true']) {
 				@media (forced-colors: active) {
 					border-color: Highlight;
@@ -500,9 +492,6 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				background-color: var(--ink_10);
 				border-radius: var(--border_radius, var(--border_radius_xs));
 			}
-			/* on the anchor itself, since a decoration propagates to the content
-				and can't be removed there - neither the link hover nor an underlined
-				theme reaches it */
 			a.chip {
 				font-weight: 600;
 				text-decoration: none;

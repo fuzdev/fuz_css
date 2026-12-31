@@ -25,13 +25,7 @@ import {
 } from './css_bundled_resolution.ts';
 import type { BundledCssResources } from './bundled_resources.ts';
 import { extract_required_css_variables } from './css_variable_utils.ts';
-import { default_variables } from './variables.ts';
-
-/**
- * The names of the default variables. A reference to any other name that the configured
- * variables lack draws no `base_css_variables_undefined`, because it may be the app's own.
- */
-const default_variable_names: ReadonlySet<string> = new Set(default_variables.map((v) => v.name));
+import { default_variable_names } from './variable_graph.ts';
 
 /**
  * The error for default variables that the shipped base rules need and nothing defines,
@@ -68,6 +62,7 @@ const check_base_css_variables_undefined = (
 		// defaults, for checking hints), so nothing in it counts
 		const info = include_theme ? variable_graph.variables.get(name) : undefined;
 		if (!info) {
+			// any other name may be the app's own
 			if (default_variable_names.has(name)) undefined_variables.add(name);
 			return;
 		}
@@ -324,6 +319,7 @@ export const generate_css = (options: GenerateCssOptions): GenerateCssResult => 
 			detected_classes: all_classes,
 			detected_css_variables: detected,
 			utility_variables_used: utility_result.variables_used,
+			utility_variables_declared: utility_result.variables_declared,
 			additional_elements,
 			additional_variables,
 			exclude_elements,

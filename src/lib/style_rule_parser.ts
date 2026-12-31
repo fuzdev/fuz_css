@@ -90,8 +90,6 @@ export interface StyleRuleBase {
 	 * where a selector in the list is a bare `&`. Empty for every other rule.
 	 */
 	variables_defined: Set<string>;
-	/** The rule's index in `StyleRuleIndex.rules`, which is in source order. */
-	order: number;
 	layer: RuleLayer;
 }
 
@@ -278,8 +276,6 @@ export const parse_style_css = (css: string, line_offset = 0): StyleRuleIndex =>
 	const by_class: Map<string, Array<number>> = new Map();
 	const diagnostics: Array<GenerationDiagnostic> = [];
 
-	let order = 0;
-
 	const index_rule = (rule: StyleRule): void => {
 		const index = rules.length;
 		rules.push(rule);
@@ -344,8 +340,8 @@ export const parse_style_css = (css: string, line_offset = 0): StyleRuleIndex =>
 
 			index_rule(
 				child.type === 'Rule'
-					? extract_style_rule(child, css, order++, layer)
-					: extract_atrule(child, css, order++, layer)
+					? extract_style_rule(child, css, layer)
+					: extract_atrule(child, css, layer)
 			);
 		}
 	};
@@ -459,12 +455,7 @@ const extract_atrule_variables = (atrule: AST.CSS.Atrule, css: string): RuleVari
 	};
 };
 
-const extract_style_rule = (
-	rule: AST.CSS.Rule,
-	css: string,
-	order: number,
-	layer: RuleLayer
-): StyleRule => {
+const extract_style_rule = (rule: AST.CSS.Rule, css: string, layer: RuleLayer): StyleRule => {
 	const rule_css = css.slice(rule.start, rule.end);
 	const elements: Set<string> = new Set();
 	const classes: Set<string> = new Set();
@@ -479,7 +470,6 @@ const extract_style_rule = (
 		elements,
 		classes,
 		...extract_style_rule_variables(rule, css),
-		order,
 		layer
 	};
 	return core_reason === null
@@ -528,12 +518,7 @@ const scan_conditional_group = (
 	}
 };
 
-const extract_atrule = (
-	atrule: AST.CSS.Atrule,
-	css: string,
-	order: number,
-	layer: RuleLayer
-): StyleRule => {
+const extract_atrule = (atrule: AST.CSS.Atrule, css: string, layer: RuleLayer): StyleRule => {
 	const rule_css = css.slice(atrule.start, atrule.end);
 	// the whole text, so references at any nesting depth are tracked
 	const variables = extract_atrule_variables(atrule, css);
@@ -548,7 +533,6 @@ const extract_atrule = (
 			elements: new Set(),
 			classes: new Set(),
 			...variables,
-			order,
 			layer,
 			is_core: true,
 			core_reason: 'at_rule'
@@ -574,7 +558,6 @@ const extract_atrule = (
 			elements,
 			classes,
 			...variables,
-			order,
 			layer,
 			is_core: true,
 			core_reason: 'conditional_core'
@@ -590,7 +573,6 @@ const extract_atrule = (
 			elements,
 			classes,
 			...variables,
-			order,
 			layer,
 			is_core: true,
 			core_reason: 'untargetable'
@@ -602,7 +584,6 @@ const extract_atrule = (
 		elements,
 		classes,
 		...variables,
-		order,
 		layer,
 		is_core: false,
 		core_reason: null
@@ -764,7 +745,7 @@ export const create_style_rule_index = (css: string, appended_to?: string): Styl
 			line_offset
 		);
 	} catch (cause) {
-		throw new Error(`base_css is not valid CSS: ${format_css_parse_error(cause, line_offset)}`, {
+		throw new Error(`base_css could not be parsed: ${format_css_parse_error(cause, line_offset)}`, {
 			cause
 		});
 	}
@@ -849,7 +830,7 @@ export const render_base_css_by_layer = (
 	index: StyleRuleIndex,
 	included_indices: Set<number>
 ): Record<RuleLayer, string> => {
-	// Sort by order to preserve cascade
+	// indices are in source order, which the cascade needs
 	const sorted_indices = Array.from(included_indices).sort((a, b) => a - b);
 
 	const parts: Record<RuleLayer, Array<string>> = { 'fuz.base': [], 'fuz.preferences': [] };

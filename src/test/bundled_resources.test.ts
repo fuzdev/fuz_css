@@ -222,18 +222,18 @@ describe('create_bundled_resources', () => {
 			['a line comment', '// reset\nbutton { color: red; }']
 		])('a string with %s names base_css and keeps the cause', async (_name, base_css) => {
 			const error = await assert_rejects(base_css);
-			assert.match(error.message, /^base_css is not valid CSS: .+ \(line \d+, column \d+\)$/);
+			assert.match(error.message, /^base_css could not be parsed: .+ \(line \d+, column \d+\)$/);
 			assert(error.cause instanceof Error);
 		});
 
 		test("an appended string's parse error names its own line", async () => {
 			const error = await assert_rejects('a { color: red; }\nbutton { color: red;');
-			assert.match(error.message, /^base_css is not valid CSS: .+ \(line 2, column \d+\)$/);
+			assert.match(error.message, /^base_css could not be parsed: .+ \(line 2, column \d+\)$/);
 		});
 
 		test('a callback returning invalid CSS is reported the same way', async () => {
 			const error = await assert_rejects((css) => css + '\nbutton {');
-			assert.match(error.message, /^base_css is not valid CSS: /);
+			assert.match(error.message, /^base_css could not be parsed: /);
 		});
 
 		test.each([

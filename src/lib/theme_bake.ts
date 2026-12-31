@@ -291,10 +291,12 @@ export const apply_theme_variables = (
 	// a null entry (untyped data) stays, for `build_variable_graph` to report
 	const by_name = new Map(variables.map((v) => [v?.name, v]));
 	const overlay = (v: StyleVariable): void => {
-		const contained = contain_variable(v);
-		if (contained) by_name.set(v.name, overlay_style_variable(by_name.get(v.name), contained));
+		by_name.set(v.name, overlay_style_variable(by_name.get(v.name), v));
 	};
-	for (const v of theme.scheme_mirror ?? []) if (!own.has(v.name)) overlay(v);
+	for (const v of theme.scheme_mirror ?? []) {
+		const contained = own.has(v.name) ? null : contain_variable(v);
+		if (contained) overlay(contained);
+	}
 	for (const v of own.values()) overlay(v);
 	return [...by_name.values()];
 };

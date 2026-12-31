@@ -86,6 +86,11 @@ export interface CssResolutionOptions {
 	detected_css_variables: Set<string>;
 	/** The variables the utility classes use, from `GenerateClassesCssResult.variables_used`. */
 	utility_variables_used: Set<string>;
+	/**
+	 * The variables the utility classes declare, from
+	 * `GenerateClassesCssResult.variables_declared`, which draw no `variable_misspelled`.
+	 */
+	utility_variables_declared?: ReadonlySet<string>;
 	additional_elements?: Iterable<string> | 'all';
 	additional_variables?: Iterable<string> | 'all';
 	exclude_elements?: Iterable<string>;
@@ -147,6 +152,7 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 		detected_classes,
 		detected_css_variables,
 		utility_variables_used,
+		utility_variables_declared,
 		additional_elements,
 		additional_variables: raw_additional_variables,
 		exclude_elements: raw_exclude_elements,
@@ -352,11 +358,11 @@ export const resolve_css = (options: CssResolutionOptions): CssResolutionResult 
 
 	// Add typo warnings for missing variables that look like misspelled theme variables
 	// User-defined variables (not similar to any theme variable, or declared by an
-	// included rule) are silently ignored
+	// included rule or a generated class) are silently ignored
 	let rule_declared: Set<string> | null = null;
 	for (const name of resolution.missing) {
 		// a hinted or listed name was already reported as unknown
-		if (unknown_variables.has(name)) continue;
+		if (unknown_variables.has(name) || utility_variables_declared?.has(name)) continue;
 		const similar = find_similar_variable(variable_graph, name);
 		if (similar) {
 			rule_declared ??= collect_declared_variables(style_rule_index, included_rule_indices);

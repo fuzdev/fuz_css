@@ -527,11 +527,8 @@ export const parse_parameterized_state = (
 /**
  * The modifier a class name segment stands for, given without its colon (`hover`,
  * `min-width(800px)`), or null when it isn't one or its argument isn't valid.
- * `is_arbitrary` is set on a modifier that takes an argument.
  */
-export const get_modifier = (
-	segment: string
-): (ModifierDefinition & { is_arbitrary?: boolean }) | null => {
+export const get_modifier = (segment: string): ModifierDefinition | null => {
 	// Check static modifiers first
 	const media = MEDIA_MODIFIERS.get(segment);
 	if (media) return media;
@@ -547,20 +544,10 @@ export const get_modifier = (
 
 	// Check arbitrary breakpoints
 	const arbitrary = parse_arbitrary_breakpoint(segment);
-	if (arbitrary) {
-		return { ...to_width_modifier(segment, arbitrary.bound, arbitrary.value), is_arbitrary: true };
-	}
+	if (arbitrary) return to_width_modifier(segment, arbitrary.bound, arbitrary.value);
 
 	// Check parameterized state modifiers
-	const parameterized = parse_parameterized_state(segment);
-	if (parameterized) {
-		return {
-			...parameterized,
-			is_arbitrary: true
-		};
-	}
-
-	return null;
+	return parse_parameterized_state(segment);
 };
 
 /**

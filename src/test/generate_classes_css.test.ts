@@ -283,6 +283,34 @@ describe('generate_classes_css', () => {
 			);
 		});
 
+		test.each([
+			[
+				'a declaration that is not a string',
+				{ declaration: 5 },
+				'a string declaration, got number'
+			],
+			['a ruleset that is not a string', { ruleset: ['.x {}'] }, 'a string ruleset, got an array'],
+			['a composes that is not an array', { composes: 'p_lg' }, 'an array of strings for composes'],
+			['a bad composes entry', { composes: ['p_lg', 5] }, 'an array of strings for composes'],
+			['a list in its place', ['p_lg'], 'a definition object, got an array']
+		])('a definition with %s is an invalid result', (_name, definition, fault) => {
+			const result = generate_classes_css({
+				class_names: ['x', 'p_lg'],
+				class_definitions: COMMON_DEFS,
+				interpreters: [
+					{ pattern: /^x$/, interpret: () => ({ ok: true, definition: definition as never }) }
+				],
+				css_properties: null
+			});
+			assert_css_contains(result.css, '.p_lg');
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.identifier]),
+				[['class_interpreter_invalid', 'x']]
+			);
+			assert.match(result.diagnostics[0]!.suggestion!, /^The definition must (?:have|be) /);
+			assert.include(result.diagnostics[0]!.suggestion!, fault);
+		});
+
 		test('an async interpreter that rejects fails its class without an unhandled rejection', async () => {
 			const unhandled: Array<unknown> = [];
 			const on_unhandled = (reason: unknown) => unhandled.push(reason);
@@ -468,7 +496,7 @@ describe('generate_classes_css', () => {
 			});
 
 			assert_css_contains(result.css, '.simple { color: red; }');
-			assert_diagnostic(result.diagnostics, 'warning', 'could be converted to declaration format');
+			assert_diagnostic(result.diagnostics, 'warning', 'could be a declaration');
 		});
 
 		test('does not warn for multi-selector ruleset', () => {
@@ -932,7 +960,7 @@ describe('generate_classes_css', () => {
 			assert_diagnostic(result.diagnostics, 'error', 'Circular reference');
 		});
 
-		test('empty composes array produces no CSS output', () => {
+		test('empty composes array produces no CSS output and warns', () => {
 			const result = generate_classes_css({
 				class_names: ['empty_card'],
 				class_definitions: {
@@ -943,7 +971,10 @@ describe('generate_classes_css', () => {
 			});
 
 			assert.strictEqual(result.css, '');
-			assert.lengthOf(result.diagnostics, 0);
+			assert.deepEqual(
+				result.diagnostics.map((d) => [d.code, d.level]),
+				[['class_declaration_empty', 'warning']]
+			);
 		});
 
 		test('diamond dependency pattern deduplicates silently', () => {
@@ -1663,6 +1694,10 @@ describe('to_property_rank', () => {
 		['corner', 'corner-inline-end', 'corner-top-right', 'corner-inline-end-shape'],
 		['corner-block-start', 'border-block-start-radius', 'border-start-start-radius'],
 		['glyph-orientation-vertical', 'text-orientation'],
+		['contain-intrinsic-size', 'contain-intrinsic-width'],
+		['place-content', 'justify-content'],
+		['place-items', 'justify-items'],
+		['place-self', 'justify-self'],
 		['-webkit-flex-flow', '-webkit-flex-direction']
 	])('ranks a shorthand below what it sets: %s', (...properties) => {
 		for (let i = 1; i < properties.length; i++) {
@@ -1672,6 +1707,10 @@ describe('to_property_rank', () => {
 
 	test('ignores a vendor prefix', () => {
 		assert.strictEqual(to_property_rank('-webkit-text-size-adjust'), 2);
+	});
+
+	test("ranks a name on Object's prototype by its hyphens", () => {
+		assert.strictEqual(to_property_rank('constructor'), 0);
 	});
 
 	test('ranks custom properties at 0', () => {

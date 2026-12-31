@@ -116,14 +116,13 @@ export const contain_variable = (
 	// untyped data can carry a null entry or one with no name, which reports as ''
 	const given: unknown = v?.name;
 	const name = typeof given === 'string' ? given : '';
-	const report = (detail: string, left_out: string): void => {
+	const report = (detail: string, left_out: string, suggestion: string): void => {
 		diagnostics?.push({
 			phase: 'generation',
 			code: 'variable_value_uncontained',
 			level: 'error',
 			message: `Theme variable "${name}" ${detail}, so ${left_out} is left out of the generated CSS`,
-			suggestion:
-				'A value must stay inside its declaration - quote a URL that needs braces, quotes, or semicolons.',
+			suggestion,
 			identifier: name,
 			locations: null
 		});
@@ -131,16 +130,24 @@ export const contain_variable = (
 	const contained_slot = (slot: 'base' | 'dark', value: unknown): string | undefined => {
 		if (value === undefined) return undefined;
 		if (!css_value_is_contained(value)) {
-			report(`has a ${slot} value that can't be contained in a declaration`, 'that value');
+			report(
+				`has a ${slot} value that can't be contained in a declaration`,
+				'that value',
+				'A value must stay inside its declaration - quote a URL that needs braces, quotes, or semicolons.'
+			);
 		} else if (!(value as string).trim()) {
-			report(`has a blank ${slot} value`, 'that value');
+			report(`has a blank ${slot} value`, 'that value', 'Give it a value, or remove it.');
 		} else {
 			return value as string;
 		}
 		return undefined;
 	};
 	if (!css_custom_property_name_is_contained(given)) {
-		report('has a name that is not a plain identifier', 'it');
+		report(
+			'has a name that is not a plain identifier',
+			'it',
+			'Use only letters, digits, underscores, and hyphens in the name, without the leading --.'
+		);
 		return null;
 	}
 	const base = contained_slot('base', v.base);

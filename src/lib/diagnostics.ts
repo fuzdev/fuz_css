@@ -31,7 +31,7 @@ export interface SourceLocation {
  *
  * Classes:
  * - `class_unresolved` - a hinted or listed class that no definition, interpreter, or base rule in effect claims
- * - `class_literal_syntax` - a class with a colon but no `property:value` form, like `bg-[url(a:b)]`, whose colon is in parentheses
+ * - `class_literal_syntax` - a class with a colon but no `property:value` form, like `bg-[url(a:b)]`, whose colon is in parentheses, or with two colons in a row (`hover::color:red`)
  * - `class_property_unknown` - a CSS literal naming a property that doesn't exist, which is also how a token class with a mistyped modifier reads (`hovr:p_md`), and a modifier on something other than a utility class (`hover:p_mdd`)
  * - `class_value_uncontained` - a CSS literal value that could end its declaration or rule
  * - `class_calc_spacing` - a `calc()`, `min()`, `max()`, or `clamp()` in a literal value that looks like it's missing the spaces around `+` or `-`
@@ -39,7 +39,7 @@ export interface SourceLocation {
  * - `class_modifier_order` - modifiers out of their required order
  * - `class_modifier_conflict` - two modifiers that can't combine, like two media modifiers
  * - `class_modifier_skipped` - a modifier left off a ruleset rule that already has it or can't take it
- * - `class_declaration_empty` - a class definition with an empty `declaration`
+ * - `class_declaration_empty` - a class definition with an empty `declaration`, or with an empty `composes` and no `declaration`
  * - `class_ruleset_empty` - a class definition with an empty `ruleset`
  * - `class_ruleset_invalid` - a `ruleset` that fails to parse
  * - `class_ruleset_unselected` - a `ruleset` with no selector naming its own class
@@ -52,14 +52,14 @@ export interface SourceLocation {
  * - `class_composes_ruleset` - a `composes` entry naming a ruleset class
  * - `class_interpreter` - reported by a custom interpreter, for what the other codes don't cover (the default `code` of a failure or a `warn`)
  * - `class_interpreter_threw` - an interpreter that threw, which fails its class and not the render
- * - `class_interpreter_invalid` - an interpreter that returned something other than a result or null
+ * - `class_interpreter_invalid` - an interpreter that returned something other than a result or null, or a malformed definition
  *
  * No code covers an element. A hinted or listed one that no rule styles is ignored,
  * since a typo can't be told from an element that fuz_css leaves unstyled.
  *
  * Variables:
  * - `variable_unknown` - a hinted (`@fuz-variables`) or listed (`additional_variables`) variable that names no theme variable
- * - `variable_misspelled` - an undefined name close to a theme variable's, referenced by a base rule in use, a generated class, or a shipped variable. One that a base rule in use declares isn't reported. Neither is one that only the scanned source references.
+ * - `variable_misspelled` - an undefined name close to a theme variable's, referenced by a base rule in use, a generated class, or a shipped variable. One that a base rule in use or a generated class declares isn't reported. Neither is one that only the scanned source references.
  * - `variable_excluded_referenced` - an excluded variable that shipped styles, shipped variables, or the scanned source still reference
  * - `variable_cycle` - a cycle among variables' references to each other, in the light or the dark scheme
  * - `variable_value_uncontained` - a theme or configured variable, or one of its values, left out because the value is blank or could escape its declaration, or the name isn't a plain identifier
@@ -174,7 +174,7 @@ export const create_generation_diagnostic = (
 	level: diagnostic.level,
 	message: diagnostic.message,
 	identifier: diagnostic.identifier,
-	suggestion: diagnostic.suggestion ?? null,
+	suggestion: diagnostic.suggestion,
 	locations
 });
 

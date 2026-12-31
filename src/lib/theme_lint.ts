@@ -25,7 +25,8 @@ import {
 	SCALED_VAR_MATCHER,
 	ThemeResolver,
 	VAR_MATCHER,
-	parse_css_number
+	parse_css_number,
+	hue_distance
 } from './theme_resolver.ts';
 
 /**
@@ -583,10 +584,4 @@ const lint_accent_separation = (
 		}
 	}
 	return issues;
-};
-
-/** The shorter way around the hue circle in degrees, for angles in any range. */
-const hue_distance = (a: number, b: number): number => {
-	const turn = (((a - b) % 360) + 360) % 360;
-	return Math.min(turn, 360 - turn);
 };

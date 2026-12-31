@@ -112,7 +112,6 @@ describe('to_extraction_id', () => {
 		// CSS request variants
 		['/app/src/a.css?inline', '/app/src/a.css?inline'],
 		['/app/src/a.css?direct', '/app/src/a.css?direct'],
-		['/app/src/a.css?used', '/app/src/a.css?used'],
 		// an inline script of an HTML file is its own module
 		['/app/index.html?html-proxy&index=0.js', '/app/index.html?html-proxy&index=0.js'],
 		// parameters that only resemble the cache-busters

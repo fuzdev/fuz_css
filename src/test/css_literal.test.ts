@@ -120,6 +120,7 @@ describe('extract_segments', () => {
 		['width:calc(100%-20px)', ['width', 'calc(100%-20px)']],
 		['min-width(800px):display:flex', ['min-width(800px)', 'display', 'flex']],
 		['before:content:""', ['before', 'content', '""']],
+		['hover::color:red', ['hover', '', 'color', 'red']], // refused by what reads them
 		['width:calc(min(100%,500px))', ['width', 'calc(min(100%,500px))']]
 	])('extract_segments("%s") → %j', (input, expected) => {
 		assert.deepEqual(extract_segments(input), expected);

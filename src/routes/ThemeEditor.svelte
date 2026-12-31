@@ -24,11 +24,7 @@
 		type ColorScheme,
 		type PaletteVariant
 	} from '#lib/variable_data.ts';
-	import {
-		render_theme_ts,
-		type ThemeEditorScheme,
-		type ThemeEditorState
-	} from '#routes/theme_editor_state.svelte.ts';
+	import { render_theme_ts, type ThemeEditorState } from '#routes/theme_editor_state.svelte.ts';
 	import { root_color_scheme } from '#routes/root_color_scheme.svelte.ts';
 	import KnobControl from '#routes/KnobControl.svelte';
 	import RampStrip from '#routes/RampStrip.svelte';
@@ -88,7 +84,7 @@
 			hint: 'escape hatches - pin individual tokens'
 		},
 		density: { title: 'space tokens', hint: 'escape hatches - pin individual tokens' },
-		depth: { title: 'backdrop', hint: 'the dialog and fullscreen backdrop dim' },
+		depth: { title: 'backdrop', hint: 'the dim behind an open dialog' },
 		typography: { title: 'line height tokens', hint: 'escape hatches - pin individual tokens' },
 		motion: { title: 'duration tokens', hint: 'escape hatches - pin individual tokens' }
 	};
@@ -146,7 +142,7 @@
 			<div class="title">scheme</div>
 			<select
 				value={editor.scheme}
-				onchange={(e) => editor.set_scheme(e.currentTarget.value as ThemeEditorScheme)}
+				onchange={(e) => editor.set_scheme(e.currentTarget.value as ThemeEditorState['scheme'])}
 			>
 				<option value="dual">dual</option>
 				<option value="light">light only</option>

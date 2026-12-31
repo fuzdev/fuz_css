@@ -14,3 +14,4 @@ fix: the extractor finds classes and elements it missed, so their CSS now ships:
 - `additional_elements` and `exclude_elements` match a camelCase element too
 - an HTML file with more than one top-level `<script>` or `<style>`, or a top-level script of another type, like JSON, or an element left open, which failed to parse
 - `btn` in `` `btn${active ? ' active' : ''}` ``, as in the attribute `class="btn{active ? ' active' : ''}"`
+- the elements of `<svelte:element this={inline ? 'span' : 'div'}>`

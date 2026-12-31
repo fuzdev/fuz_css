@@ -506,23 +506,35 @@ const assert_definition_entries = (definitions: Record<string, unknown>): void =
 	for (const [name, definition] of Object.entries(definitions)) {
 		if (definition === undefined || definition === null) continue; // no class by that name
 		const label = `class_definitions entry "${name}"`;
-		if (typeof definition !== 'object' || Array.isArray(definition)) {
-			throw new Error(`${label} must be a definition object, got ${to_type_label(definition)}`);
-		}
-		if ('pattern' in definition) {
+		if (typeof definition === 'object' && 'pattern' in definition) {
 			throw new Error(`${label} has a pattern: interpreters go in class_interpreters`);
 		}
-		const { declaration, ruleset, composes } = definition as Record<string, unknown>;
-		for (const [key, value] of Object.entries({ declaration, ruleset })) {
-			if (value !== undefined && typeof value !== 'string') {
-				throw new Error(`${label} must have a string ${key}, got ${to_type_label(value)}`);
-			}
-		}
-		if (
-			composes !== undefined &&
-			!(Array.isArray(composes) && composes.every((c) => typeof c === 'string'))
-		) {
-			throw new Error(`${label} must have an array of strings for composes`);
+		const fault = find_definition_fault(definition);
+		if (fault) throw new Error(`${label} ${fault}`);
+	}
+};
+
+/**
+ * What's wrong with the shape of a value given as a definition, as the end of a sentence that
+ * names it, or null when a render can read it.
+ *
+ * @internal
+ */
+export const find_definition_fault = (definition: unknown): string | null => {
+	if (typeof definition !== 'object' || definition === null || Array.isArray(definition)) {
+		return `must be a definition object, got ${to_type_label(definition)}`;
+	}
+	const { declaration, ruleset, composes } = definition as Record<string, unknown>;
+	for (const [key, value] of Object.entries({ declaration, ruleset })) {
+		if (value !== undefined && typeof value !== 'string') {
+			return `must have a string ${key}, got ${to_type_label(value)}`;
 		}
 	}
+	if (
+		composes !== undefined &&
+		!(Array.isArray(composes) && composes.every((c) => typeof c === 'string'))
+	) {
+		return 'must have an array of strings for composes';
+	}
+	return null;
 };

@@ -1109,7 +1109,7 @@ describe('vite_plugin_fuz_css build base_css and variables diagnostics', () => {
 
 	test('a base_css that is not valid CSS fails the build whatever on_error says', async () => {
 		const error = await build_rejection({ on_error: 'log', base_css: () => 'a { color: red;' });
-		assert.include(error.message, 'base_css is not valid CSS');
+		assert.include(error.message, 'base_css could not be parsed');
 	});
 
 	test('a base_css callback returning a non-string fails the build naming the callback', async () => {

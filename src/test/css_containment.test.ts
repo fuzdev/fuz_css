@@ -1,10 +1,12 @@
 import { test, assert, describe } from 'vitest';
 
 import {
+	contain_variable,
 	css_comment_is_contained,
 	css_custom_property_name_is_contained,
 	css_value_is_contained
 } from '#lib/css_containment.ts';
+import type { GenerationDiagnostic } from '#lib/diagnostics.ts';
 import { default_variables } from '#lib/variables.ts';
 import { render_theme_style } from '#lib/theme.ts';
 import { parse_theme, type Theme } from '#lib/variable.ts';
@@ -169,5 +171,18 @@ describe('the theme boundary', () => {
 			variables: [{ name: 'a: 1; } body { color: red } :root { --b', base: '2' }]
 		});
 		assert.strictEqual(css, '');
+	});
+});
+
+describe('what a left out variable is told', () => {
+	test.each([
+		['a bad name', { name: 'a b', base: '1px' }, /in the name/],
+		['a blank value', { name: 'x', base: ' ' }, /Give it a value/],
+		['an uncontained value', { name: 'x', base: '}' }, /quote a URL/]
+	])('%s gets a suggestion for it', (_name, variable, suggestion) => {
+		const diagnostics: Array<GenerationDiagnostic> = [];
+		contain_variable(variable, diagnostics);
+		assert.lengthOf(diagnostics, 1);
+		assert.match(diagnostics[0]!.suggestion!, suggestion);
 	});
 });

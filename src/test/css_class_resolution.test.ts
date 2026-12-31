@@ -453,6 +453,34 @@ describe('resolve_composes', () => {
 			assert.notStrictEqual(result.warnings, null);
 			assert.include(result.warnings?.[0]?.message, 'empty declaration');
 		});
+
+		test('warns of an empty composes with no declaration, at any depth', () => {
+			const definitions: Record<string, CssClassDefinition> = {
+				nothing: { composes: [] },
+				own: { composes: [], declaration: 'top: 0;' }
+			};
+			const messages = (def: CssClassDefinition): Array<string> => {
+				const result = resolve_class_definition(def, 'card', resolution_context(definitions));
+				assert(result.ok);
+				return (result.warnings ?? []).map((w) => `${w.code}: ${w.message}`);
+			};
+			assert.deepEqual(messages({ composes: [] }), [
+				'class_declaration_empty: Class "card" has an empty composes array'
+			]);
+			assert.deepEqual(messages({ composes: ['nothing'] }), [
+				'class_declaration_empty: Class "nothing" has an empty composes array'
+			]);
+			assert.deepEqual(messages({ composes: ['own'] }), []);
+			// the warnings of what it composes come before its own
+			assert.deepEqual(messages({ composes: ['nothing'], declaration: ' ' }), [
+				'class_declaration_empty: Class "nothing" has an empty composes array',
+				'class_declaration_empty: Class "card" has an empty declaration'
+			]);
+			// untyped data
+			assert.deepEqual(messages({ declaration: null as never }), [
+				'class_declaration_empty: Class "card" has an empty declaration'
+			]);
+		});
 	});
 
 	describe('pre-populated resolution stack', () => {

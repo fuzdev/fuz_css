@@ -197,7 +197,8 @@ export const is_possible_css_literal = (class_name: string): boolean => {
 /**
  * Splits a class name at its colons, except those inside parentheses or a quoted
  * string. In a string a backslash escapes the next character, and parentheses don't
- * count. Empty segments are dropped, so `a::b` splits like `a:b`.
+ * count. Two colons in a row have an empty segment between them, and so does a colon at
+ * either end.
  *
  * A name with an unterminated string splits as if it held no quotes, so the
  * diagnostic it gets is the one its segments earn (an unknown modifier, or an
@@ -239,10 +240,8 @@ const split_segments = (class_name: string, quote_aware: boolean): Array<string>
 			paren_depth--;
 			current += char;
 		} else if (char === ':' && paren_depth === 0) {
-			if (current) {
-				segments.push(current);
-				current = '';
-			}
+			segments.push(current);
+			current = '';
 		} else {
 			current += char;
 		}
@@ -250,9 +249,7 @@ const split_segments = (class_name: string, quote_aware: boolean): Array<string>
 
 	if (quote !== null) return null;
 
-	if (current) {
-		segments.push(current);
-	}
+	segments.push(current);
 
 	return segments;
 };
@@ -458,7 +455,8 @@ export const parse_css_literal = (
 ): CssLiteralParseResult => {
 	const segments = extract_segments(class_name);
 
-	if (segments.length < 2) {
+	const has_empty_segment = segments.includes('');
+	if (segments.length < 2 || has_empty_segment) {
 		return {
 			ok: false,
 			error: {
@@ -466,7 +464,7 @@ export const parse_css_literal = (
 				level: 'error',
 				message: `Invalid CSS-literal syntax: expected "property:value" format`,
 				identifier: class_name,
-				suggestion: null
+				suggestion: has_empty_segment ? 'Remove the extra colon' : null
 			}
 		};
 	}

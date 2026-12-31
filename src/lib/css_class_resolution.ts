@@ -11,11 +11,12 @@
 import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 
 import type { InterpreterDiagnostic } from './diagnostics.ts';
-import type {
-	CssClassDefinition,
-	CssClassInterpreter,
-	CssClassInterpreterContext,
-	CssClassInterpretResult
+import {
+	find_definition_fault,
+	type CssClassDefinition,
+	type CssClassInterpreter,
+	type CssClassInterpreterContext,
+	type CssClassInterpretResult
 } from './css_class_definitions.ts';
 import { get_modifier } from './modifiers.ts';
 import {
@@ -152,7 +153,8 @@ export const resolve_class_name = (
 			modifiers = extracted.modifiers;
 		}
 		const base_class_name = k > 0 ? segments.slice(k).join(':') : class_name;
-		const base = resolve_base_class(base_class_name, ctx, attempt_diagnostics);
+		// `hover:` has nothing to modify, and no interpreter should be offered an empty name
+		const base = base_class_name && resolve_base_class(base_class_name, ctx, attempt_diagnostics);
 		if (base === FAILED) {
 			// after backing off a pseudo-element's name, the modifiers are out of order
 			// or in conflict whichever reading fails, so the grammar error stands for it
@@ -232,7 +234,7 @@ const resolve_base_class = (
 				level: 'error',
 				identifier: base_class_name,
 				message: `Interpreter ${String(interpreter.pattern)} returned an invalid result`,
-				suggestion: 'Return {ok: true, definition}, {ok: false, message}, or null'
+				suggestion: to_result_suggestion(result)
 			});
 			return FAILED;
 		}
@@ -264,12 +266,24 @@ const is_thenable = (value: unknown): value is PromiseLike<unknown> =>
 	'then' in value &&
 	typeof value.then === 'function';
 
+const to_result_suggestion = (result: unknown): string => {
+	const fault =
+		typeof result === 'object' &&
+		result !== null &&
+		'ok' in result &&
+		result.ok === true &&
+		'definition' in result
+			? find_definition_fault(result.definition)
+			: null;
+	return fault
+		? `The definition ${fault}`
+		: 'Return {ok: true, definition}, {ok: false, message}, or null';
+};
+
 const is_interpret_result = (value: unknown): value is CssClassInterpretResult => {
 	if (typeof value !== 'object' || value === null || !('ok' in value)) return false;
 	if (value.ok === true) {
-		return (
-			'definition' in value && typeof value.definition === 'object' && value.definition !== null
-		);
+		return 'definition' in value && find_definition_fault(value.definition) === null;
 	}
 	return value.ok === false && 'message' in value && typeof value.message === 'string';
 };
@@ -314,10 +328,10 @@ export const resolve_class_definition = (
 	class_name: string,
 	ctx: CssClassResolutionContext
 ): ResolveComposesResult => {
+	let declaration = '';
 	let warnings: Array<InterpreterDiagnostic> | null = null;
 
-	// Handle composes-based definitions
-	if ('composes' in def && def.composes) {
+	if (def.composes) {
 		const result = resolve_composes(def.composes, {
 			...ctx,
 			class_name,
@@ -325,50 +339,38 @@ export const resolve_class_definition = (
 			visited: new Map()
 		});
 		if (!result.ok) return result;
-
-		// Combine resolved declarations with explicit declaration (if present)
-		let combined = result.declaration;
-		if ('declaration' in def) {
-			const trimmed = def.declaration?.trim();
-			if (trimmed) {
-				combined = combined ? join_declarations([combined, trimmed]) : trimmed;
-			} else if (def.declaration !== undefined) {
-				// Warn about empty declaration
-				warnings = result.warnings ? [...result.warnings] : [];
-				warnings.push({
-					code: 'class_declaration_empty',
-					level: 'warning',
-					identifier: class_name,
-					message: `Class "${class_name}" has an empty declaration`,
-					suggestion: 'Remove the empty declaration property or add CSS'
-				});
-			}
-		}
-		if (!warnings && result.warnings) {
-			warnings = result.warnings;
-		}
-		return { ok: true, declaration: combined, warnings };
+		({ declaration, warnings } = result);
 	}
 
-	// Handle declaration-only definitions
-	if ('declaration' in def) {
-		const trimmed = def.declaration?.trim();
-		if (!trimmed && def.declaration !== undefined) {
-			warnings = [
-				{
-					code: 'class_declaration_empty',
-					level: 'warning',
-					identifier: class_name,
-					message: `Class "${class_name}" has an empty declaration`,
-					suggestion: 'Remove the empty declaration property or add CSS'
-				}
-			];
-		}
-		return { ok: true, declaration: trimmed ?? '', warnings };
-	}
+	const trimmed = def.declaration?.trim();
+	if (trimmed) declaration = declaration ? join_declarations([declaration, trimmed]) : trimmed;
 
-	// Ruleset definitions don't have a single declaration
-	return { ok: true, declaration: '', warnings: null };
+	const empty = to_empty_warning(def, class_name);
+	if (empty) warnings = [...(warnings ?? []), empty];
+
+	return { ok: true, declaration, warnings };
+};
+
+/** The warning for a blank `declaration`, or for an empty `composes` with no `declaration`. */
+const to_empty_warning = (
+	def: CssClassDefinition,
+	class_name: string
+): InterpreterDiagnostic | null => {
+	const warn = (what: string, suggestion: string): InterpreterDiagnostic => ({
+		code: 'class_declaration_empty',
+		level: 'warning',
+		identifier: class_name,
+		message: `Class "${class_name}" has an empty ${what}`,
+		suggestion
+	});
+	if (def.declaration !== undefined) {
+		return def.declaration?.trim() // null in untyped data
+			? null
+			: warn('declaration', 'Remove the empty declaration property or add CSS');
+	}
+	return def.composes?.length === 0
+		? warn('composes array', 'Add a class to it, or a declaration')
+		: null;
 };
 
 /** What `composes` entries resolve against, and the state that every level of nesting shares. */
@@ -551,22 +553,12 @@ const collect_composes = (
 			}
 		}
 
-		// Add the declaration if present (trimmed)
-		if ('declaration' in def) {
-			const trimmed = def.declaration?.trim();
-			if (trimmed) {
-				added.set(name, trimmed);
-			} else if (def.declaration !== undefined) {
-				// Warn about empty declaration
-				warnings ??= [];
-				warnings.push({
-					code: 'class_declaration_empty',
-					level: 'warning',
-					identifier: name,
-					message: `Class "${name}" has an empty declaration`,
-					suggestion: 'Remove the empty declaration property or add CSS'
-				});
-			}
+		const trimmed = def.declaration?.trim();
+		if (trimmed) added.set(name, trimmed);
+		const empty = to_empty_warning(def, name);
+		if (empty) {
+			warnings ??= [];
+			warnings.push(empty);
 		}
 
 		visited.set(name, added);

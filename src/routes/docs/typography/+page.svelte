@@ -21,6 +21,7 @@
 	} from '#lib/variable_data.ts';
 	import UnfinishedImplementationWarning from '#routes/docs/UnfinishedImplementationWarning.svelte';
 	import ResolvedLength from '#routes/docs/ResolvedLength.svelte';
+	import ResolvedValue from '#routes/docs/ResolvedValue.svelte';
 	import ResolvedColorCode from '#routes/docs/borders/ResolvedColorCode.svelte';
 	import RootFontSize from '#routes/docs/RootFontSize.svelte';
 
@@ -32,9 +33,6 @@
 	// @fuz-classes font-weight:100 font-weight:200 font-weight:300 font-weight:400 font-weight:500 font-weight:600 font-weight:700 font-weight:800 font-weight:900 font-weight:950 font-weight:234 font-weight:555 font-weight:997
 
 	const font_size_variants = default_variables.filter((p) => font_size_names.includes(p.name));
-
-	const computed_styles =
-		typeof window === 'undefined' ? null : window.getComputedStyle(document.documentElement);
 
 	let selected_font_weight = $state.raw(400);
 	let selected_size = $state.raw(3);
@@ -114,7 +112,7 @@
 					</StyleVariableButton>
 					<div class="row">
 						<span class="pr_sm">=</span>
-						<code>{computed_styles?.getPropertyValue('--' + font_family)}</code>
+						<code><ResolvedValue name="font_family_{font_family}" /></code>
 					</div>
 				</div>
 			{/each}
@@ -244,7 +242,7 @@
 						<div style:line-height="var(--{name})" class="button_contents font_family_mono">
 							<div>
 								{name} =
-								<code>{computed_styles?.getPropertyValue('--' + name)}</code>
+								<code><ResolvedValue {name} /></code>
 							</div>
 							<div>{name}</div>
 							<div>{name}</div>

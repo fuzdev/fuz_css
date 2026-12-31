@@ -116,6 +116,12 @@ const to_value_text = (value: unknown): string =>
 
 const CSS_NUMBER_MATCHER = new RegExp(`^${CSS_NUMBER_PATTERN}$`, 'u');
 
+/** The shorter way around the hue circle in degrees, for angles in any range. */
+export const hue_distance = (a: number, b: number): number => {
+	const turn = (((a - b) % 360) + 360) % 360;
+	return Math.min(turn, 360 - turn);
+};
+
 /**
  * Parses a CSS `<number>`, or gives `null` for any other text, one with whitespace around
  * it included. A number too large to hold gives `Infinity`.
