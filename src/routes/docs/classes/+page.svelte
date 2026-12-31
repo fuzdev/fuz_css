@@ -1464,8 +1464,9 @@ const el = document.createElement('dialog');`}
 		<p>
 			Class and element detection happens at build time via static analysis. Content created
 			dynamically at runtime (<code>document.createElement()</code>, <code>innerHTML</code>) won't
-			be detected, so hint it or <a href="#Forcing-and-excluding">force it</a> from the plugin
-			options.
+			be detected, and neither will a bare string a script sets as an element's class
+			(<code>classList.add('box')</code>, <code>className = 'box'</code>), so hint it or
+			<a href="#Forcing-and-excluding">force it</a> from the plugin options.
 		</p>
 	</TomeSection>
 

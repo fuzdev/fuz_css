@@ -84,13 +84,15 @@ hardcode spacing or color values.
 
 `class="unstyled"` opts an element out of opinionated styling (colors, borders,
 decorative properties) while keeping normalizations (font inheritance,
-border-collapse); structural elements (tables, `small`) have no opt-out.
+border-collapse); structural elements (tables, `small`) have no opt-out for
+their look, though `.unstyled` still drops a table's flow margin.
 
-Focus shows as an outline ring alone, on `:focus-visible`; ARIA state
-attributes style the elements they belong to (`aria-pressed`, `aria-current`,
-`aria-disabled` as disabled but still focusable, `aria-invalid`), and forced
-colors restate the background-only states in system colors, never with
-`forced-color-adjust: none`.
+Focus shows as an outline ring, on `:focus-visible`, and a button's or field's
+visible border takes the ring's color unless a class sets its own. Focus adds
+no fill. ARIA state attributes style the elements they belong to
+(`aria-pressed`, `aria-current`, `aria-disabled` as disabled but still
+focusable, `aria-invalid`), and forced colors restate the background-only
+states in system colors, never with `forced-color-adjust: none`.
 
 ### Themes and style variables
 
@@ -136,13 +138,13 @@ colors restate the background-only states in system colors, never with
 ### Colors
 
 - Stops run `00` (nearest the background) to `100`. **`_60` is the
-  text-safe stop**: links, chip labels, and the selected fill of a
-  `.palette_X` or `.intent_X` button use it. Unselected, that button's label
-  is `_70`, holding AA on its tinted fills. A selected button with neither
-  class fills with `shade_70`.
+  text-safe stop**: links, the label of a `.palette_X` or `.intent_X` chip,
+  and the selected fill of a button with either use it. Unselected, that
+  button's label is `_70`, holding AA on its tinted fills. A selected button
+  with neither class fills with `shade_70`.
 - A `.palette_X` colors buttons and chips only. An `.intent_X` also colors the
   text of any other element at stop 60, except form fields and a disabled
-  label.
+  label or `.menuitem`.
 - **Contrast floors** in the CSS hold `text_50` and stop 60 of every hue
   readable on a theme's ground, within limits (`CONTRAST_FLOORS`).
 - The contrast gates measure what the default styles paint, through whatever a
@@ -200,8 +202,10 @@ hosts an inline theme editor (`ThemeEditor.svelte` and
 `theme_editor_state.svelte.ts`, marked `TODO upstream to fuz_ui`).
 `vite.config.ts` declares the docs site's own generator inputs (a
 `docs_classes` list plus `additional_variables: 'all'` and
-`additional_elements: 'all'`), which lets the docs build class and variable
-names dynamically without `@fuz-classes` hints.
+`additional_elements: 'all'`), so the docs can build any variable name, and
+any class in `docs_classes`, at runtime. Another class family built there
+needs a `@fuz-classes` hint, except the `.palette_X` a button or chip takes,
+whose rules ship with it.
 
 **Important:** All the App files in ./examples/ must be kept in sync. When
 updating one, update all others with equivalent changes, and the class list in
@@ -218,16 +222,21 @@ updating one, update all others with equivalent changes, and the class list in
 ## Known limitations
 
 - **Static extraction only** - A class, element, or variable name assembled at
-  runtime isn't detected, nor is content created there
+  runtime isn't detected, nor is a bare string set as a class through the DOM
+  (`classList.add('box')`, `className = 'box'`) or content created there
   (`document.createElement`, `innerHTML`). Name it in a comment hint
   (`// @fuz-classes box row p_md`, `// @fuz-elements button input`,
   `// @fuz-variables shade_40 text_50`) or in the `additional_classes`,
   `additional_elements`, or `additional_variables` option.
-- **Knobs and the tokens derived from them resolve on `:root`**, so setting one
-  on an element (`--space_scale:0.8`) changes nothing below it, though a color
-  knob on a `.dark` or `.light` section does work. A role or token a rule reads
-  directly (`--border_color`, `--input_height`) works on an element as a hook
-  does, except where a rule on the reading element sets it.
+- **A variable computed from others resolves on `:root`**, so a knob that only
+  other variables read (`--space_scale`, `--hue_accent`) changes nothing below
+  an element it's set on, unless it's a color or shadow knob on a `.dark` or
+  `.light` section. There, set `--hue_accent` or `--hue_neutral` rather than the
+  palette letter it's bound to, which may not reach it. A variable the styles
+  read directly (`--border_color`, `--input_height`) works on an element as a
+  hook does, for whatever reads it there or below, except where a rule sets it
+  on the reading element or on a section in between. The variables and themes
+  docs pages have the detail.
 - **`--neutral_chroma` isn't clamped** to sRGB as the palette's and intents'
   chroma is (those stay in gamut unless a chroma multiplier goes above 1): at
   the default ramps some hues clip from about 0.08, and sooner with more

@@ -863,9 +863,10 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		outline-offset: var(--outline_offset);
 	}
 
-	/* the ring is the only focus signal, and `:focus-visible` keeps it to
-		keyboard focus on buttons, checkboxes, and radios - a click into a text
-		field or select still matches, so those keep it */
+	/* focus shows as the ring and a border in its color, never a fill, and
+		`:focus-visible` keeps it to keyboard focus on buttons, checkboxes, and
+		radios - a click into a text field or select still matches, so those keep
+		it */
 	:where(:is(button, input, textarea, select):not(.unstyled):focus-visible) {
 		/* follows the element color when set (an outline_* class; on buttons,
 			.palette_* and .intent_*), else the accent intent */
@@ -1007,7 +1008,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		cursor: default;
 		box-shadow: none;
 	}
-	/* hover only - focus shows as the ring alone */
+	/* hover only - focus adds no fill or shadow */
 	:where(button:not(.unstyled):not(:disabled):not([aria-disabled='true']):hover) {
 		--button_fill: var(--button_fill_hover);
 		--button_border_color: var(--button_border_color_hover);

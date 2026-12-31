@@ -41,7 +41,8 @@
 		<p>
 			A toggle button's <code>aria-pressed="true"</code> takes the same fill and stays clickable,
 			like <code>.deselectable</code>. <code>aria-disabled="true"</code> takes the disabled look but
-			keeps the button focusable. Focus shows as the outline ring alone, for keyboard focus
+			keeps the button focusable. Focus shows as the outline ring, with a visible border in the same
+			color unless a class sets its own, and no added fill, for keyboard focus
 			(<code>:focus-visible</code>), so a clicked button doesn't stay highlighted - a popover or
 			menu trigger wanting a held look while open can style its own
 			<code>[aria-expanded='true']</code>.

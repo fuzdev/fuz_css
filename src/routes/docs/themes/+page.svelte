@@ -203,8 +203,9 @@
 				<a href="#Applying-a-theme">theme</a>, or on the section too.
 			</li>
 			<li>
-				An intent's hue inherits as a number, so on a section set <code>--hue_accent</code> rather
-				than the letter it's bound to.
+				An intent's hue inherits as a number unless the theme sets it, and so does the neutral's, so
+				on a section set <code>--hue_accent</code> or <code>--hue_neutral</code> rather than the
+				letter it's bound to.
 			</li>
 			<li>
 				Put the class on a wrapper rather than on a <code>.panel</code> or another element with a

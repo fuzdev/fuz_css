@@ -117,9 +117,9 @@ export type StyleVariable = {
 			<strong>Inputs</strong> are read only by other variables. Knobs like
 			<code>--space_scale</code> and <code>--hue_accent</code> feed values that compute on
 			<code>:root</code>, and descendants inherit the results, so setting one on an ordinary element
-			changes nothing below it. The exception is a color knob on a
+			changes nothing below it. The exception is a color or shadow knob on a
 			<TomeLink slug="themes" hash="Dark-and-light-sections">dark or light section</TomeLink>, which
-			derives its colors again.
+			derives its colors and shadows again.
 		</p>
 		<p>
 			<strong>Roles and tokens</strong> are read by the styles themselves. Set one on an element, or

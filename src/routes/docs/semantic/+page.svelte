@@ -78,8 +78,9 @@
 			<button type="button" class="unstyled">unstyled button</button>
 		</p>
 		<p>
-			The opt-out is part of the selector of each rule it turns off. Tables and <code>small</code>
-			have no opt-out:
+			Tables and <code>small</code> have no opt-out for their own styles, though
+			<code>.unstyled</code> drops a table's bottom margin. The opt-out is part of the selector of
+			each rule it turns off:
 		</p>
 		<Code
 			lang="css"
@@ -188,9 +189,10 @@
 	<TomeSection>
 		<TomeSectionHeader text="Interaction and ARIA states" />
 		<p>
-			Links and form controls show focus as an outline ring, and only the ring - focus adds no fill.
-			The ring follows <code>:focus-visible</code>, so keyboard focus and a click into a text field
-			or select show it, while a mouse click on a link, button, or checkbox doesn't leave it behind.
+			Links and form controls show focus as an outline ring, and a button's or field's visible
+			border takes the ring's color unless a class sets its own. Focus adds no fill. The ring
+			follows <code>:focus-visible</code>, so keyboard focus and a click into a text field or select
+			show it, while a mouse click on a link, button, or checkbox doesn't leave it behind.
 		</p>
 		<p>The base styles read ARIA state attributes on the elements they apply to:</p>
 		<ul>

@@ -30,7 +30,7 @@
 			user-friendly styling and theme integration automatically. The defaults are low specificity
 			using <code>:where</code> so they're easy to override, and you can opt out by adding
 			<code>.unstyled</code> to an element. A few structural elements, like tables and
-			<code>small</code>, have no opt-out.
+			<code>small</code>, have no opt-out beyond a table's bottom margin.
 		</p>
 	</section>
 	<aside>

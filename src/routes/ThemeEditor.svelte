@@ -51,9 +51,10 @@
 	const to_set_by = (name: string): string | null =>
 		contrast_modifier?.variables.some((v) => v.name === name) ? contrast_modifier.name : null;
 
-	// the scheme whose slots edits write to: the one the page renders, read
-	// off the root class rather than derived from the 'auto' setting and the
-	// OS, which can disagree with what's on screen
+	// the scheme the page renders, whose slot an edit to a scheme-adaptive knob
+	// writes unless the draft has a single-scheme stance. Read off the root class
+	// rather than derived from the 'auto' setting and the OS, which can disagree
+	// with what's on screen
 	const editing_scheme: ColorScheme = $derived(root_color_scheme());
 
 	const format_gate_value = (entry: ThemeGateEntry): string => {
