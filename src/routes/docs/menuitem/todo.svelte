@@ -29,7 +29,7 @@
 <TomeContent {tome}>
 	<TomeSection>
 		<section>
-			<TomeSectionHeader text=".menu-item CSS class">
+			<TomeSectionHeader text=".menuitem CSS class">
 				<code>.menuitem</code> CSS class
 			</TomeSectionHeader>
 			<blockquote>This is experimental and may change or be removed.</blockquote>

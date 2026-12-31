@@ -134,22 +134,23 @@
 		</p>
 		<p>
 			Headings below <code>h1</code> add a top margin too, a larger multiple of
-			<code>--flow_margin</code>. A heading that opens a padded or bordered box -
-			<code>.panel</code>, <code>.pane</code>, <code>aside</code>, <code>blockquote</code>,
-			<code>fieldset</code>, <code>dialog</code>, <code>li</code>, <code>td</code>, or
-			<code>th</code> - drops it, so it sits on the box's padding instead of stacking a gap on it.
+			<code>--flow_margin</code>. A heading that opens a box or a list item - <code>.panel</code>,
+			<code>.pane</code>, <code>aside</code>, <code>blockquote</code>, <code>fieldset</code>,
+			<code>dialog</code>, <code>li</code>, <code>td</code>, or <code>th</code> - drops it, so it
+			doesn't stack a gap on the box's padding or widen the gap between items.
 		</p>
 		<p>
 			For elements not in the flow list, use the <code>.mb_flow</code> and <code>.mt_flow</code>
-			composite classes to get the same size-responsive spacing. Use <code>.mb_lg</code> when you
-			want a fixed value that ignores size composites.
+			classes to get the same size-responsive spacing. Use <code>.mb_lg</code> when you want a fixed
+			value that ignores size composites.
 		</p>
 		<aside>
 			⚠️ The <code>:not(:last-child)</code> creates unfortunate edge cases by coupling structure to
-			style, including usage with Svelte's component-level CSS variables, because it adds a wrapper
-			div. Perhaps the better global optimum is to omit the last child exception? This would add
-			unwanted margin in many cases, but perhaps that's better overall; <code>mb_0</code> removes
-			it. For now, <code>.mb_flow</code> restores the margin on a last child that needs it.
+			style, including usage with Svelte's component-level CSS variables, because it wraps the
+			component in an extra element, where the component's last element is always a last child.
+			Perhaps the better global optimum is to omit the last child exception? This would add unwanted
+			margin in many cases, but perhaps that's better overall; <code>mb_0</code> removes it. For
+			now, <code>.mb_flow</code> restores the margin on a last child that needs it.
 			<a href="https://github.com/fuzdev/fuz_css/discussions">Feedback</a> is welcome.
 		</aside>
 	</TomeSection>
@@ -171,8 +172,11 @@
 		/>
 		<p>
 			A <code>legend</code> keeps its margin, because a fieldset's legend is never a flex item and
-			no gap spaces it. <code>.box</code> and a plain <code>fieldset</code> are flex columns that
-			keep their children's flow margins.
+			no gap spaces it. Some other margins stay as well, and a gap adds to them: the right margin of
+			a checkbox or radio in a <code>label.row</code> or <code>label.row_wrap</code>, the bottom
+			margin of a <code>.title</code> in a <code>label</code>, and the left margin of a form field
+			that's <code>.inline</code> or in a <code>p</code>. <code>.box</code> and a plain
+			<code>fieldset</code> are flex columns that keep their children's flow margins.
 		</p>
 		<p>
 			A <code>dialog</code> or <code>[popover]</code> keeps the browser's <code>margin: auto</code>,

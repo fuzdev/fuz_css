@@ -112,7 +112,7 @@ When the defaults don't cover something, reach for a class:
   composites bundle properties (`row`, `box`, `panel`),
   and literals are CSS itself in `property:value` form (`justify-content:center`, `margin:0~auto`),
   with modifiers like `md:` and `hover:`.
-- **Tailwind's keyword names resolve, its own names don't:** a Tailwind project's
+- **Tailwind's keyword names resolve where fuz_css has the keyword class, but Tailwind's own names don't:** a Tailwind project's
   `flex`, `hidden`, or `sticky` gets the same CSS here,
   but `items-center` and `justify-between` generate nothing, with no warning,
   so `flex items-center` half-works. Spell those as literals (`align-items:center`).

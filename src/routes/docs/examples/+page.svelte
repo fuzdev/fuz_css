@@ -11,7 +11,7 @@
 <TomeContent {tome}>
 	<section>
 		<p>
-			The <a href={GITHUB_EXAMPLES}>example repos</a> demonstrate the <TomeLink slug="classes" />
+			The <a href={GITHUB_EXAMPLES}>example projects</a> demonstrate the <TomeLink slug="classes" />
 			system using the
 			<a href="https://github.com/fuzdev/fuz_css/blob/main/src/lib/vite_plugin_fuz_css.ts">
 				Vite plugin

@@ -58,7 +58,7 @@ if (SKIP) {
  */
 const EXPECTED_CLASSES = [
 	// From App - Class Types section (Token classes)
-	'p_md', // also used in main wrapper
+	'p_md',
 	'bg_d_20',
 	'pl_xl5',
 	'font_size_lg',

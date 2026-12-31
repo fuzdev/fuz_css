@@ -5,7 +5,7 @@ import { vite_plugin_fuz_css } from '@fuzdev/fuz_css/vite_plugin_fuz_css.ts';
 
 export default defineConfig({
 	plugins: [
-		// Plugin order doesn't matter for react (fuz_css uses enforce: 'pre')
+		// Either order works: the React plugin leaves the JSX in place for fuz_css to read
 		react(),
 		vite_plugin_fuz_css({
 			acorn_plugins: [jsx()]

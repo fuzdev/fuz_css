@@ -114,7 +114,8 @@ colors restate the background-only states in system colors, never with
 - **Variable tiers**: the knobs (`knobs.ts`), color stops, role variables,
   and tokens are what a theme sets. Between them sit internal number
   intermediates spelled with a leading underscore, plus one private input,
-  `--_contrast_preference`, which only `style.css` sets. A theme can't set
+  `--_contrast_preference`, which is 0 until `style.css` raises it for
+  `prefers-contrast: more`. A theme can't set
   one (the schema refuses it, the renderer drops it), and each is registered
   with `@property` so it computes once.
 - **One contrast knob**, `--contrast`, moves the ground toward an end and
@@ -231,7 +232,8 @@ updating one, update all others with equivalent changes, and the class list in
   chroma is (those stay in gamut unless a chroma multiplier goes above 1): at
   the default ramps some hues clip from about 0.08, and sooner with more
   contrast or a moved lightness ramp. `gate_theme` reports it for the shade and
-  text stops, not for the more strongly tinted borders, which clip first.
+  text stops, not for the more strongly tinted `--border_color_NN` stops, which
+  in light clip at the default for a cyan neutral.
 - **Few button variants** - `icon_button` and `plain` vary a button's look, and
   whether to add other variants is undecided (a TODO in
   `css_class_composites.ts`).

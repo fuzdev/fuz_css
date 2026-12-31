@@ -602,7 +602,8 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 
 	const plugin: Plugin = {
 		name: 'vite-plugin-fuz-css',
-		// Run before other plugins (like Svelte) to see original source files
+		// Run before the plugins that compile a source file, like Svelte's. Among
+		// `enforce: 'pre'` plugins the listed order decides
 		enforce: 'pre',
 
 		config(user_config) {

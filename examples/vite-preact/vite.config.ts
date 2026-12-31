@@ -5,7 +5,8 @@ import { vite_plugin_fuz_css } from '@fuzdev/fuz_css/vite_plugin_fuz_css.ts';
 
 export default defineConfig({
 	plugins: [
-		// Plugin order doesn't matter for preact (fuz_css uses enforce: 'pre')
+		// Either order works, unless you set preact's `babel` option, which compiles the JSX:
+		// then list fuz_css first
 		preact(),
 		vite_plugin_fuz_css({
 			acorn_plugins: [jsx()]

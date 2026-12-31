@@ -11,6 +11,7 @@
 	import StyleVariableButton from '@fuzdev/fuz_ui/StyleVariableButton.svelte';
 
 	import { shade_scale_variants, alpha_variants } from '#lib/variable_data.ts';
+	import { root_color_scheme } from '#routes/root_color_scheme.svelte.ts';
 
 	// @fuz-classes shade_50
 	const LIBRARY_ITEM_NAME = 'shading';
@@ -20,7 +21,7 @@
 	const get_theme_state = theme_state_context.get();
 	const theme_state = $derived(get_theme_state());
 	const toggle_color_scheme = () => {
-		theme_state.color_scheme = theme_state.color_scheme === 'light' ? 'dark' : 'light';
+		theme_state.color_scheme = root_color_scheme() === 'light' ? 'dark' : 'light';
 	};
 </script>
 

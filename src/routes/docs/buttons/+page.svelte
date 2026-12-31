@@ -36,7 +36,7 @@
 			showing a selected item in a menu. Instead of having two distinct styles of buttons with
 			outlined and filled variants, fuz_css makes outlined buttons the default, and selected buttons
 			are filled. There's also the <code>.deselectable</code> modifier class for buttons that remain
-			clickable when selected. Themes can customize this behavior.
+			clickable when selected.
 		</p>
 		<p>
 			A toggle button's <code>aria-pressed="true"</code> takes the same fill and stays clickable,

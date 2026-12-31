@@ -697,8 +697,14 @@ vite_plugin_fuz_css({
 				<li><code>.sized_md</code> - default sizing, cascade reset</li>
 				<li><code>.sized_lg</code> - larger sizing, cascading to children</li>
 				<li><code>.sized_xl</code> - largest sizing, cascading to children</li>
-				<li><code>.mb_flow</code> - flow-aware margin-bottom</li>
-				<li><code>.mt_flow</code> - flow-aware margin-top</li>
+				<li>
+					<code>.mb_flow</code> - flow-aware margin-bottom, a single-property class that orders with
+					the token classes
+				</li>
+				<li>
+					<code>.mt_flow</code> - flow-aware margin-top, a single-property class that orders with
+					the token classes
+				</li>
 				<li>
 					<code>.menuitem_content</code>, <code>.menuitem_icon</code>, <code>.menuitem_title</code>
 					- the children of a <code>.menuitem</code>
@@ -944,6 +950,10 @@ vite_plugin_fuz_css({
 				</tr>
 			</tbody>
 		</table>
+		<p>
+			Each has a <code>max-</code> form for the widths below it: <code>max-md:</code> is
+			<code>@media (width &lt; 48rem)</code>.
+		</p>
 		<Code
 			content={`<!-- stack on mobile, row on medium screens and up -->
 <div class="display:flex flex-direction:column md:flex-direction:row">
@@ -1132,8 +1142,13 @@ vite_plugin_fuz_css({
 			<li><code>.heading</code> - see <TomeLink slug="typography" /></li>
 			<li><code>.title</code> - see <TomeLink slug="forms" /></li>
 			<li>
-				<code>.row</code>, <code>.row_wrap</code> - see <TomeLink slug="layout" />,
-				<TomeLink slug="forms" />
+				<code>.row</code>, <code>.row_wrap</code>, <code>.column</code> -
+				<a href="#Composite-classes">composites</a> whose children's margins the base styles reset,
+				see <TomeLink slug="layout" />, <TomeLink slug="forms" />
+			</li>
+			<li>
+				<code>.panel</code>, <code>.pane</code> - <a href="#Composite-classes">composites</a> in
+				which an opening heading drops its top margin, see <TomeLink slug="semantic" />
 			</li>
 			<li>
 				<code>.palette_a</code> through <code>.palette_j</code> - see <TomeLink slug="buttons" />,
@@ -1210,10 +1225,13 @@ vite_plugin_fuz_css({
 			</tbody>
 		</table>
 		<p>
-			Where TailwindCSS names a class after the CSS keyword, the
-			<a href="#Keyword-classes">keyword classes</a> match it: a TailwindCSS project's
-			<code>flex</code>, <code>hidden</code>, or <code>sticky</code> resolves to the same CSS. Its
-			own names don't, and generate nothing without a warning, so
+			Where TailwindCSS names a class after a CSS keyword and fuz_css has a
+			<a href="#Keyword-classes">keyword class</a> for it, the two match: a TailwindCSS project's
+			<code>flex</code>, <code>hidden</code>, or <code>sticky</code> resolves to the same CSS. Some
+			have none, like <code>static</code>, <code>contents</code>, and <code>table</code>, which are
+			literals here (<code>position:static</code>), and <code>inline</code> is a
+			<a href="#Builtin-classes">builtin class</a> with its own meaning. TailwindCSS's own names
+			don't resolve, and generate nothing, with no warning, so
 			<code>flex items-center justify-between</code> gets <code>display: flex</code> alone - the
 			fuz_css spelling is <code>flex align-items:center justify-content:space-between</code>. A
 			modified name, like <code>md:items-center</code>, does warn.
@@ -1280,13 +1298,19 @@ vite_plugin_fuz_css({
 				<code>classnames()</code> - utility function calls, with nested arrays, objects, and calls
 			</li>
 		</ul>
+		<p>
+			String concatenation, <code>.join(' ')</code>, spread elements, other function calls, and
+			property lookups like <code>{'class={styles[key]}'}</code> aren't read. Use one of the forms
+			above, or a <a href="#Manual-hints">hint</a>.
+		</p>
 
 		<h3>Naming convention</h3>
 		<p>
-			Variables ending with <code>class</code>, <code>classes</code>, <code>className</code>,
-			<code>classNames</code>, <code>class_name</code>, <code>class_names</code>,
-			<code>classList</code>, or <code>class_list</code> (case-insensitive) are always extracted,
-			regardless of where they're used:
+			A variable declared in a script with a name ending in <code>class</code>,
+			<code>classes</code>, <code>className</code>, <code>classNames</code>,
+			<code>class_name</code>, <code>class_names</code>, <code>classList</code>, or
+			<code>class_list</code> (case-insensitive) has its initial value extracted, wherever it's
+			used:
 		</p>
 		<Code
 			lang="ts"
@@ -1297,7 +1321,8 @@ const snake_class = 'snake';
 const turtle_class_name = 'turtle';`}
 		/>
 		<p>
-			Object properties with such names are extracted too, like <code>{"{class: 'box'}"}</code>.
+			Object properties with such names are extracted too, like <code>{"{class: 'box'}"}</code>,
+			though not inside Svelte markup.
 		</p>
 
 		<h3>Usage tracking</h3>
@@ -1324,6 +1349,12 @@ const turtle_class_name = 'turtle';`}
 			<code>$derived.by()</code>. Note that standalone <code>clsx()</code> calls outside class
 			attributes don't trigger tracking - use the naming convention for those cases.
 		</p>
+		<p>
+			The naming convention and usage tracking both read a declaration's initial value alone. A
+			default in a destructuring pattern or a parameter list, a <code>{'{@const}'}</code>, a class
+			field, and a later assignment aren't read, so name those classes in a
+			<a href="#Manual-hints">hint</a>.
+		</p>
 		<aside>
 			Currently, tracking is single-file only. Cross-module analysis and more sophisticated
 			inference are potential future improvements.
@@ -1345,6 +1376,11 @@ const opacity_classes = [50, 75, 100].map((n) => \`opacity:\${n}%\`);
 const color = get_dynamic_color();`}
 			/>
 			<p>
+				A hint has to open its comment, and its names share one line, so
+				<code>/** @fuz-classes p_lg */</code> isn't one. In Svelte or HTML markup, use an HTML
+				comment: <code>{'<!-- @fuz-classes p_lg -->'}</code>.
+			</p>
+			<p>
 				A common case is iterating over variant arrays to generate demos or UI. The extractor sees
 				<code>class="shadow_alpha_{'{'}variant}"</code> but can't resolve what <code>variant</code>
 				will be at runtime:
@@ -1354,12 +1390,10 @@ const color = get_dynamic_color();`}
 				lang="svelte"
 				content={'<' +
 					`script>
-	import {shadow_alpha_variants} from '@fuzdev/fuz_css/variable_data.ts';
-
-	// @fuz-classes shadow_alpha_00 shadow_alpha_05 shadow_alpha_10 ... shadow_alpha_100
+	// @fuz-classes shadow_alpha_00 shadow_alpha_50 shadow_alpha_100
 </script>
 
-{#each shadow_alpha_variants as variant}
+{#each ['00', '50', '100'] as variant}
 	<div class="shadow_alpha_{variant}">...</div>
 {/each}`}
 			/>
@@ -1414,12 +1448,10 @@ const el = document.createElement('dialog');`}
 			lang="svelte"
 			content={'<' +
 				`script>
-	import {shade_scale_variants} from '@fuzdev/fuz_css/variable_data.ts';
-
-	// @fuz-variables shade_min shade_00 shade_05 shade_10 ... shade_100 shade_max
+	// @fuz-variables shade_00 shade_50 shade_100
 </script>
 
-{#each shade_scale_variants as variant}
+{#each ['00', '50', '100'] as variant}
 	<div style:background="var(--shade_{variant})">...</div>
 {/each}`}
 		/>
@@ -1683,11 +1715,12 @@ const grid_cols_interpreter: CssClassInterpreter = {
 			that would require 24 separate composite definitions, and <code>md:grid-cols-4</code> works
 			with no extra code. <code>grid-cols-99</code> is an error naming the message, and no other
 			interpreter is tried for it; returning <code>null</code> instead would hand the class on, so
-			<code>md:grid-cols-99</code> would reach the CSS-literal interpreter as an unknown property
-			<code>md</code>. Set <code>composite: true</code> on a returned multi-property declaration to
-			render it in the composites sublayer. Note the classes for this example could also be created
-			as composites with a helper function - fuz_css uses this strategy internally to create its
-			token classes in <ModuleLink module_path="css_class_definitions.ts" />.
+			<code>md:grid-cols-99</code> would reach the CSS-literal interpreter, which warns that there's
+			no such class for <code>md</code> to modify. Set <code>composite: true</code> on a returned
+			multi-property declaration to render it in the composites sublayer. Note the classes for this
+			example could also be created as composites with a helper function - fuz_css uses this
+			strategy internally to create its token classes in
+			<ModuleLink module_path="css_class_definitions.ts" />.
 		</p>
 		<p>Register with the Vite plugin, which runs an array of interpreters ahead of the defaults:</p>
 		<Code

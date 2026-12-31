@@ -53,7 +53,10 @@ export interface CssExtractionOptions {
 	filter_file?: FileFilter;
 	/**
 	 * Parser plugins beyond the built-in TypeScript support. React, Preact, and
-	 * Solid projects need `acorn-jsx`.
+	 * Solid projects need `acorn-jsx`. It is applied to `.ts` files too, where it
+	 * can't read a generic arrow (`<T>(a: T) => a`) or a `<T>value` cast, and it
+	 * can't read a generic arrow in a `.tsx` file (`<T,>(a: T) => a`). A file it
+	 * can't read gives no classes, with a warning.
 	 *
 	 * @example
 	 * ```ts

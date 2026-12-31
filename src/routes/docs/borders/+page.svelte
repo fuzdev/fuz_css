@@ -205,11 +205,13 @@
 	<TomeSection>
 		<TomeSectionHeader text="Outlines" />
 		<p>
-			Each border utility class has a corresponding outline variant (like <code>outline_b_50</code>,
-			<code>outline_width_4</code>, and <code>outline-style:solid</code>). The letterless classes
-			differ, though: <code>border_color_50</code> is the translucent border ramp, while
-			<code>outline_shade_50</code> is the opaque shade ramp. There are also two special outline
-			variables:
+			Each border width and color class has a corresponding outline variant (like
+			<code>outline_b_50</code> and <code>outline_width_4</code>). The letterless classes differ,
+			though: <code>border_color_50</code> is the translucent border ramp, while
+			<code>outline_shade_50</code> is the opaque shade ramp. On most elements an outline's style is
+			<code>none</code> by default, where a border's is <code>solid</code>, so pair an outline width
+			or color with <code>outline-style:solid</code>. Links, buttons, and form fields have a style
+			already. There are also two special outline variables:
 		</p>
 		<div class="border_examples outline_widths">
 			{#each outline_width_variants as outline_width_variant (outline_width_variant)}

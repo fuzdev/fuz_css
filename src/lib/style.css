@@ -267,7 +267,8 @@ Notes:
 	/*
 
 Keep hidden behavior when `display` is set.
-The `!important` makes this `hidden` behavior much higher specificity.
+The `!important` beats any `display` in an unlayered stylesheet or a later layer,
+one marked `!important` included, since importance reverses the layer order.
 Respects `hidden="until-found"` for find-in-page support.
 
 @source https://github.com/jensimmons/cssremedy
@@ -379,10 +380,10 @@ Respects `hidden="until-found"` for find-in-page support.
 	:where(:is(h1, h2, h3, h4, h5, h6, .heading) a:not(.unstyled)) {
 		font-weight: inherit;
 	}
-	/* a heading opening a padded or bordered box sits on the box's padding -
-		these boxes don't collapse a child's margin away, so the top margin
-		would stack on it. Not global: in a page's flow, the first heading of a
-		nested section keeps its gap from the content before it */
+	/* a heading that opens one of these boxes or a list item drops its top
+		margin, which would stack on the box's padding, or widen the gap above
+		the item. Not global: in a page's flow, the first heading of a nested
+		section keeps its gap from the content before it */
 	:where(
 		:is(.panel, .pane, aside, blockquote, fieldset, dialog, li, td, th)
 			> :is(h2, h3, h4, h5, h6):not(.unstyled):first-child
@@ -604,10 +605,10 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		--border_color: var(--outline_color);
 	}
 
-	/* these have no active states because they feel buggy in the browsers,
-because the active state only applies when the thumb is clicked directly,
-but not for the identical user action of clicking the track,
-so for consistent visuals we opt to include no active state */
+	/* a checkbox, radio, or range has no pressed look of its own, only the
+		`:active` outline the enabled fields share (`--outline_width_active`).
+		A range's thumb has none because it matches `:active` only when pressed
+		directly, not when the same drag starts on the track */
 	:where(input[type='checkbox']:not(.unstyled)) {
 		cursor: pointer;
 		width: var(--input_height_compact);

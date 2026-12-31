@@ -152,7 +152,9 @@
 			A role a theme pins to a literal color, like <code>border_color</code> at
 			<code>#b5b5b5</code>, doesn't follow <code>--contrast</code>, so it can fall under the high
 			contrast floors. A build gates the theme as authored and won't say so. To check it, gate the
-			composition too: <code>compile_theme(compose_themes(theme, high_contrast_theme))</code>.
+			composition too: <code>compile_theme(compose_themes(theme, high_contrast_theme))</code>. If
+			the theme references variables of your own, pass them as <code>{'{variables}'}</code>, or the
+			roles that use them go unchecked.
 		</p>
 	</TomeSection>
 	<TomeSection>
@@ -233,6 +235,7 @@
 		<Code
 			lang="ts"
 			content={`// vite.config.ts
+import {defineConfig} from 'vite';
 import {vite_plugin_fuz_css} from '@fuzdev/fuz_css/vite_plugin_fuz_css.ts';
 import {phosphor_theme} from '@fuzdev/fuz_css/themes/phosphor.ts';
 
@@ -284,6 +287,7 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 		<Code
 			lang="ts"
 			content={`// vite.config.ts
+import {defineConfig} from 'vite';
 import {vite_plugin_fuz_css} from '@fuzdev/fuz_css/vite_plugin_fuz_css.ts';
 import type {Theme} from '@fuzdev/fuz_css/variable.ts';
 
@@ -400,7 +404,8 @@ export default defineConfig({
 			</li>
 			<li>
 				<strong>Gamut</strong>: colors past sRGB, which clip. At the default chroma, moving hues or
-				palette lightness never does it. Raising <code>chroma_scale</code> above 1 can, and so can
+				palette lightness never takes a palette or intent color past it. Raising
+				<code>chroma_scale</code> or a letter's multiplier above 1 can, and so can
 				<TomeLink slug="colors" hash="Color-knobs">tinting the neutral strongly</TomeLink>. A theme
 				built on one hue often has room, so raise <code>chroma_scale</code> until this gate objects.
 			</li>

@@ -85,8 +85,9 @@
   preformatted
 					text</pre>
 		<p>
-			A <code>code</code> alone in a <code>pre</code>, as markdown renderers write a code block, is
-			one box that scrolls:
+			A <code>code</code> that is the only element in a <code>pre</code> is a block, even with text
+			beside it, so the one above takes <code>display:inline</code>. With no text beside it, as
+			markdown renderers write a code block, it's one box that scrolls:
 		</p>
 		<pre><code
 				>const a = 1;

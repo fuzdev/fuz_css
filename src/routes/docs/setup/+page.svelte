@@ -80,8 +80,9 @@ export default defineConfig({
 });`}
 		/>
 		<p>
-			Preact is the same with <code>@preact/preset-vite</code>. For Solid, list the fuz_css plugin
-			before <code>solid()</code>, as the Solid example does:
+			Preact is the same with <code>@preact/preset-vite</code>. List the fuz_css plugin before one
+			that compiles the JSX away, or it has none to read: Preact's preset does when you set its
+			<code>babel</code> option, and so does <code>solid()</code>:
 		</p>
 		<Code
 			lang="ts"
@@ -107,8 +108,9 @@ import 'virtual:fuz.css';`}
 	<TomeSection>
 		<TomeSectionHeader text="Vite with Svelte or plain HTML" />
 		<p>
-			Svelte and plain HTML/TS/JS need no parser plugin. With the Svelte plugin outside SvelteKit,
-			list the fuz_css plugin first, as the Svelte example does:
+			Svelte and plain HTML/TS/JS need no parser plugin. With the Svelte plugin either order works:
+			listed first, as here, fuz_css reads each component as written, and listed after it, as with
+			<code>sveltekit()</code> above, it reads what your preprocessors output:
 		</p>
 		<Code
 			lang="ts"
@@ -195,8 +197,10 @@ import 'virtual:fuz.css';`}
 		<p>
 			The plugin needs Vite 8 or later. It extracts classes from files as Vite processes them,
 			including from <code>node_modules</code> dependencies, and in dev it pre-scans your sources
-			and the root <code>index.html</code> at startup so the first CSS served covers them. List it
-			after any plugin that rewrites CSS in its <code>transform</code> hook.
+			and the root <code>index.html</code> at startup so the first CSS served covers them. It sets
+			<code>enforce: 'pre'</code>, so its place in the list matters only among plugins that do too:
+			list it after one whose output it should read, such as a plugin that adds <code>var()</code>
+			references to your CSS, and before one that compiles classes away, as Solid's does.
 		</p>
 		<ul>
 			<li>
@@ -317,8 +321,7 @@ import 'virtual:fuz.css';`}
 					<td>
 						<code>class="..."</code> attributes, and JS in inline scripts as in a <code>.js</code>
 						file; a page is parsed as Svelte markup, so an unescaped <code>{'{'}</code> in its text
-						or attributes, or more than one script outside any element, can fail the page with a
-						warning
+						or attributes can fail the page with a warning
 					</td>
 				</tr>
 				<tr>
