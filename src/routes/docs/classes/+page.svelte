@@ -1309,7 +1309,7 @@ vite_plugin_fuz_css({
 
 		<h3>Naming convention</h3>
 		<p>
-			A variable declared in a script with a name ending in <code>class</code>,
+			A variable declared in a script or a template with a name ending in <code>class</code>,
 			<code>classes</code>, <code>className</code>, <code>classNames</code>,
 			<code>class_name</code>, <code>class_names</code>, <code>classList</code>, or
 			<code>class_list</code> (case-insensitive) has its initial value extracted, wherever it's
@@ -1324,8 +1324,9 @@ const snake_class = 'snake';
 const turtle_class_name = 'turtle';`}
 		/>
 		<p>
-			Object properties with such names are extracted too, like <code>{"{class: 'box'}"}</code>,
-			though not inside Svelte markup.
+			Object properties with such names are extracted too, like <code>{"{class: 'box'}"}</code>, in
+			a script or in a declaration like <code>{'{@const}'}</code>, though not elsewhere in Svelte
+			markup.
 		</p>
 
 		<h3>Usage tracking</h3>
@@ -1353,9 +1354,11 @@ const turtle_class_name = 'turtle';`}
 			attributes don't trigger tracking - use the naming convention for those cases.
 		</p>
 		<p>
-			The naming convention and usage tracking both read a declaration's initial value alone. A
-			default in a destructuring pattern or a parameter list, a <code>{'{@const}'}</code>, a class
-			field, and a later assignment aren't read, so name those classes in a
+			The naming convention and usage tracking both read a declaration's initial value, and a
+			default in a destructuring pattern or a parameter list, like
+			<code>{"const {class: look = 'chip'} = $props()"}</code>. Declarations in a template count
+			too, like <code>{'{@const}'}</code> and <code>{'{#snippet}'}</code> parameters. A class field
+			and a later assignment aren't read, so name those classes in a
 			<a href="#Manual-hints">hint</a>.
 		</p>
 		<aside>

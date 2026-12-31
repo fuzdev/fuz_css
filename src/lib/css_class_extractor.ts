@@ -10,9 +10,12 @@
  * - `clsx('foo', { bar: true })` - calls to `clsx`, `cn`, and the like
  * - `const button_class = 'box'` - variables and object properties with class-related names
  * - `const foo = 'box'` with `class={foo}` - variables a class attribute names
+ * - `{ class: foo = 'box' }` - a default in a destructuring pattern or a parameter list,
+ *   by the same two rules
  *
- * In Svelte and HTML markup, calls, variables, and object properties outside a
- * class attribute aren't read.
+ * In Svelte markup, the declarations of `{@const}`, `{const}`, `{let}`, `{#snippet}`,
+ * `{#each}`, and `{#await}` are read as a script's are. Any other call, variable, or
+ * object property outside a class attribute isn't, and in HTML markup none is.
  *
  * Comment hints add what can't be detected, like a name built at runtime:
  * - `// @fuz-classes class1 class2`
@@ -147,14 +150,14 @@ const CLASS_UTILITY_FUNCTIONS = new Set([
 ]);
 
 /** Svelte 5 runes that wrap expressions we should extract from. */
-const SVELTE_RUNES = new Set(['$derived', '$state']);
+const SVELTE_RUNES = new Set(['$derived', '$state', '$bindable']);
 
 const CLASS_NAME_PATTERN = /(class|classes|class_?names?|class_?lists?)$/i;
 
 interface WalkState {
 	classes: Map<string, Array<SourceLocation>>;
 	explicit_classes: Set<string>;
-	/** Variable names found while `in_class_context`, to extract from their initializers. */
+	/** Variable names found while `in_class_context`, to extract from their initializers and defaults. */
 	tracked_vars: Set<string>;
 	/**
 	 * Variables that match `CLASS_NAME_PATTERN`, with their initializers. `walk_script`
@@ -704,7 +707,29 @@ export const extract_css_classes_with_locations = (
 // Template AST walking
 
 const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
+	/** What the markup itself declares, like `{@const}`, read after the attributes that name it. */
+	const declarations: Array<unknown> = [];
 	const visitors: Visitors<AST.SvelteNode, WalkState> = {
+		ConstTag(node, { next }) {
+			declarations.push(node.declaration);
+			next();
+		},
+		DeclarationTag(node, { next }) {
+			declarations.push(node.declaration);
+			next();
+		},
+		SnippetBlock(node, { next }) {
+			declarations.push(...node.parameters);
+			next();
+		},
+		EachBlock(node, { next }) {
+			declarations.push(node.context);
+			next();
+		},
+		AwaitBlock(node, { next }) {
+			declarations.push(node.value, node.error);
+			next();
+		},
 		// Handle regular elements - capture element name
 		RegularElement(node, { state, next }) {
 			// Track HTML element names (not components, not svelte:* elements)
@@ -768,6 +793,9 @@ const walk_template = (fragment: AST.Fragment, state: WalkState): void => {
 	};
 
 	walk(fragment as AST.SvelteNode, state, visitors);
+
+	if (state.is_html) return; // it's text there
+	for (const declaration of declarations) if (declaration) walk_script(declaration, state);
 };
 
 /**
@@ -1036,6 +1064,15 @@ const extract_from_expression = (expr: AST.SvelteNode, state: WalkState): void =
 			break;
 		}
 
+		case 'AssignmentPattern': {
+			// A default, in a pattern: extract from it, unless it's an object to destructure further
+			const node = expr as unknown as { left: { type: string }; right: unknown };
+			if (node.left.type !== 'ObjectPattern') {
+				extract_from_expression(node.right as AST.SvelteNode, state);
+			}
+			break;
+		}
+
 		case 'TSAsExpression':
 		case 'TSSatisfiesExpression':
 		case 'TSNonNullExpression':
@@ -1094,6 +1131,21 @@ const walk_script = (ast: unknown, state: WalkState): void => {
 				if (state.tracked_vars.has(name) && declarator.init) {
 					extract_from_expression(declarator.init as AST.SvelteNode, state);
 				}
+			}
+			next();
+		},
+
+		// Defaults in destructuring patterns and parameter lists
+		AssignmentPattern(node, { state, next }) {
+			const { left, right } = node as unknown as {
+				left: { type: string; name: string };
+				right: unknown;
+			};
+			if (
+				left.type === 'Identifier' &&
+				(CLASS_NAME_PATTERN.test(left.name) || state.tracked_vars.has(left.name))
+			) {
+				extract_from_expression(right as AST.SvelteNode, state);
 			}
 			next();
 		},
@@ -1178,8 +1230,8 @@ const walk_script = (ast: unknown, state: WalkState): void => {
 };
 
 /**
- * Second pass over one script, for a variable declared before the JSX that uses
- * it. `walk_script` had already passed the declaration when it tracked the name.
+ * Second pass over one script, for a variable or a parameter declared before the JSX
+ * that uses it. `walk_script` had already passed the declaration when it tracked the name.
  */
 const extract_from_tracked_vars_in_script = (ast: Node, state: WalkState): void => {
 	const find_visitors: Visitors<Node, WalkState> = {
@@ -1192,6 +1244,16 @@ const extract_from_tracked_vars_in_script = (ast: Node, state: WalkState): void 
 				declarator.init
 			) {
 				extract_from_expression(declarator.init as AST.SvelteNode, state);
+			}
+			next();
+		},
+		AssignmentPattern(node, { state, next }) {
+			const { left, right } = node as unknown as {
+				left: { type: string; name: string };
+				right: unknown;
+			};
+			if (left.type === 'Identifier' && state.tracked_vars.has(left.name)) {
+				extract_from_expression(right as AST.SvelteNode, state);
 			}
 			next();
 		}
