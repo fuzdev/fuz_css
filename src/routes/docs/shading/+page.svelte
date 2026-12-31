@@ -101,7 +101,7 @@
 	<TomeSection>
 		<TomeSectionHeader text="Surfaces" />
 		<p>
-			Two role variables fill the surfaces above the page. Use them in your own components, and a
+			Three role variables fill the surfaces above the page. Use them in your own components, and a
 			theme that restyles its surfaces restyles yours too:
 		</p>
 		<ul>
@@ -111,7 +111,11 @@
 			</li>
 			<li>
 				<code>--surface_hover</code>: a hovered row or item, the fill of a hovered table row,
-				<code>summary</code>, and <code>.menuitem</code>
+				<code>summary</code>, and <code>.menuitem</code>, and of a selected <code>.menuitem</code>
+			</li>
+			<li>
+				<code>--surface_active</code>: a pressed item, the fill of a pressed <code>summary</code> or
+				<code>.menuitem</code>, and of a selected <code>.menuitem</code> while hovered
 			</li>
 		</ul>
 		<Code
@@ -121,13 +125,19 @@
 }
 .card > li:hover {
 	background-color: var(--surface_hover);
+}
+.card > li:active {
+	background-color: var(--surface_active);
 }`}
 		/>
 		<p>
-			Both are <code>var(--ink_10)</code> by default, a translucent wash, so a surface inside a
-			surface stays visible. A theme can set an opaque color instead, to make every panel a card.
-			There a nested one shows no edge. The two match by default, so a hover shows on what's inside
-			a surface, not on the surface itself: for a clickable card, hover with <code>--ink_20</code>.
+			The first two are <code>var(--ink_10)</code> by default and the third
+			<code>var(--ink_20)</code>, translucent washes, so a surface inside a surface stays visible. A
+			theme can set an opaque <code>--surface</code> instead, to make every panel a card. There a
+			nested one shows no edge. The surface and the hover match by default, so a hover shows on
+			what's inside a surface, not on the surface itself: for a clickable card, hover with
+			<code>--surface_active</code>, where muted text falls to about 4:1, short of AA. A theme that
+			colors the hover should color the press too, or it goes back to the neutral.
 		</p>
 	</TomeSection>
 	<TomeSection>
@@ -220,8 +230,8 @@
 			</div>
 			<p class="mt_md">
 				This is useful for nested UI elements like cards within cards, or hover states inside
-				elevated containers. For those, use the roles in <a href="#Surfaces">surfaces</a>, which are
-				<code>var(--ink_10)</code> by default.
+				elevated containers. For those, use the <a href="#Surfaces">surface</a> roles, which are ink
+				overlays by default.
 			</p>
 		</TomeSection>
 	</TomeSection>
@@ -281,10 +291,7 @@
 		<Code
 			lang="css"
 			content={`/* a fainter fill than a surface, stacking on the page or a surface */
-background-color: var(--ink_05);
-
-/* a pressed row, a step past its hover */
-background-color: var(--ink_20);`}
+background-color: var(--ink_05);`}
 		/>
 		<p>
 			<strong>Use <code>shade_NN</code></strong> when you need explicit, predictable opaque

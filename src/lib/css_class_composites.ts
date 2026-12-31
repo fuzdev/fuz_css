@@ -371,7 +371,7 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				/* a selected button's label is the inverse for its solid fill, so over
 					this light one it returns to the text color, hovered or not */
 				--button_text_color: var(--text_color);
-				background-color: var(--ink_10);
+				background-color: var(--surface_hover);
 			}
 			.menuitem.selected {
 				cursor: default;
@@ -402,11 +402,11 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 				background-color: var(--surface_hover);
 			}
 			.menuitem:where(:not(:disabled):not([aria-disabled='true'])):active {
-				background-color: var(--ink_20);
+				background-color: var(--surface_active);
 			}
 			/* hover deepens the selected fill */
 			.menuitem:is(.selected, [aria-pressed='true']):where(:not(:disabled):not([aria-disabled='true'])):hover {
-				background-color: var(--ink_20);
+				background-color: var(--surface_active);
 			}
 			.menuitem.plain {
 				border: none;

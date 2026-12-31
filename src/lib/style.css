@@ -1156,7 +1156,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		background-color: var(--surface_hover);
 	}
 	:where(summary:active:not(.unstyled)) {
-		background-color: var(--ink_20);
+		background-color: var(--surface_active);
 	}
 	:where(details[open] > summary:not(.unstyled)) {
 		margin-bottom: var(--space_md);

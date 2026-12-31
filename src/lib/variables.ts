@@ -720,7 +720,12 @@ export const default_variables: Array<StyleVariable> = [
 	{
 		name: 'surface_hover',
 		base: 'var(--ink_10)',
-		summary: 'the fill of a hovered row or item, over whatever holds it'
+		summary: 'the fill of a hovered row or item, or a selected item, over whatever holds it'
+	},
+	{
+		name: 'surface_active',
+		base: 'var(--ink_20)',
+		summary: 'the fill of a pressed item, or a hovered selected one, a step past the hover'
 	},
 	// the floating `.pane` and the embedded `.panel`
 	{

@@ -27,6 +27,7 @@ import {
 import { create_theme_resolver } from '#lib/theme_resolver.ts';
 import type { StyleVariable } from '#lib/variable.ts';
 import { base_theme } from '#lib/themes/base.ts';
+import { high_contrast_theme } from '#lib/themes/high_contrast.ts';
 import { zine_theme } from '#lib/themes/zine.ts';
 import { default_variables } from '#lib/variables.ts';
 import {
@@ -801,7 +802,7 @@ describe('authored ink overlays', () => {
 describe('authored fills', () => {
 	const fill_subjects = (report: ThemeGateReport): Array<string> =>
 		report.entries
-			.filter((e) => / on (?:surface(?:_hover)?|input_fill)$/u.test(e.subject))
+			.filter((e) => / on (?:surface(?:_hover|_active)?|input_fill)$/u.test(e.subject))
 			.map((e) => e.subject);
 	const tones = [
 		...palette_variants.map((letter) => `palette_${letter}_60`),
@@ -833,6 +834,25 @@ describe('authored fills', () => {
 				report.entries.filter((e) => !e.subject.endsWith(` on ${fill}`)),
 				base_report.entries
 			);
+		}
+	});
+
+	test('an authored surface_active is held as a surface inside a surface', () => {
+		const report = check({ name: 'surface_active', base: '#fff' });
+		// muted text isn't promised there, as on a nested surface
+		const expected = ['text_80', ...tones].map((name) => `${name} on surface_active`);
+		assert.sameMembers(fill_subjects(report), [...expected, ...expected]);
+		// its own default passes, at high contrast too, where a single surface asks for more
+		for (const theme of [base_theme, high_contrast_theme]) {
+			const { passed, entries } = gate_theme({
+				...theme,
+				variables: [...theme.variables, { name: 'surface_active', base: 'var(--ink_20)' }]
+			});
+			assert.isTrue(passed, theme.name);
+			const tone = entries.find((e) => e.subject === 'accent_60 on surface_active');
+			assert.strictEqual(tone?.threshold, GATE_TONE_TEXT, theme.name);
+			const body = entries.find((e) => e.subject === 'text_80 on surface_active');
+			assert.strictEqual(body?.threshold, GATE_BODY_TEXT, theme.name);
 		}
 	});
 

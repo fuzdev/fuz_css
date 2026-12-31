@@ -5,6 +5,7 @@ import { describe, test, assert } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseCss, type AST } from 'svelte/compiler';
 
+import { default_variables } from '#lib/variables.ts';
 import { css_class_composites } from '#lib/css_class_composites.ts';
 
 // the interaction and accessibility states in the base styles and composites,
@@ -1155,6 +1156,41 @@ describe('forced colors', () => {
 			),
 			'var(--surface_hover)'
 		);
+		// selected matches hovered, so a theme's hover color doesn't leave it gray
+		assert.strictEqual(
+			fill_of(
+				flatten_rules(composite_css('menuitem')),
+				".menuitem:is(.selected, [aria-pressed='true'])"
+			),
+			'var(--surface_hover)'
+		);
+	});
+
+	test('presses paint the pressed role, and so does a hovered selected item', () => {
+		const active = (rules: Array<FlatRule>): Array<string> =>
+			rules
+				.filter((r) => r.declarations.get('background-color') === 'var(--surface_active)')
+				.map((r) => r.selector);
+		assert.deepEqual(active(base_rules), [':where(summary:active:not(.unstyled))']);
+		assert.deepEqual(active(flatten_rules(composite_css('menuitem'))), [
+			".menuitem:where(:not(:disabled):not([aria-disabled='true'])):active",
+			".menuitem:is(.selected, [aria-pressed='true']):where(:not(:disabled):not([aria-disabled='true'])):hover"
+		]);
+		// a mouse press hovers too, so the later rule wins
+		for (const rules of [base_rules, flatten_rules(composite_css('menuitem'))]) {
+			const fill = (value: string): number =>
+				rules.findIndex(
+					(r) =>
+						/^(?!.*selected).*(?:summary|menuitem).*:(?:hover|active)/u.test(r.selector) &&
+						r.declarations.get('background-color') === `var(--${value})`
+				);
+			assert.isAbove(fill('surface_active'), fill('surface_hover'));
+			assert.isAtLeast(fill('surface_hover'), 0);
+		}
+		// and a step apart by default, or a press shows nothing
+		const role = (name: string) => default_variables.find((v) => v.name === name)?.base;
+		assert.strictEqual(role('surface_hover'), 'var(--ink_10)');
+		assert.strictEqual(role('surface_active'), 'var(--ink_20)');
 	});
 
 	test('.panel and .pane draw their edge, which forced colors otherwise strip', () => {

@@ -316,9 +316,18 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		leverage: 'sm'
 	},
 	{
-		// the fill of a hovered table row, `summary`, or `.menuitem`, gated as
-		// `surface` is once a theme sets it
+		// the fill of a hovered table row, `summary`, or `.menuitem`, and of a selected
+		// `.menuitem`, gated as `surface` is once a theme sets it
 		name: 'surface_hover',
+		kind: 'color',
+		axis: 'color',
+		leverage: 'sm'
+	},
+	{
+		// the fill of a pressed `summary` or `.menuitem`, and of a hovered selected
+		// one; set it with a colored `surface_hover`, or a press goes back to the
+		// neutral. Body and colored text are gated on it once a theme sets it
+		name: 'surface_active',
 		kind: 'color',
 		axis: 'color',
 		leverage: 'sm'

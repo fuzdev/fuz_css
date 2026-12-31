@@ -147,7 +147,11 @@ export type StyleVariable = {
 			<li><code>--surface</code> - the fill of <code>.panel</code> and <code>aside</code></li>
 			<li>
 				<code>--surface_hover</code> - the fill of a hovered table row, <code>summary</code>, and
-				<code>.menuitem</code>
+				<code>.menuitem</code>, and of a selected <code>.menuitem</code>
+			</li>
+			<li>
+				<code>--surface_active</code> - the fill of a pressed <code>summary</code> or
+				<code>.menuitem</code>, and of a selected <code>.menuitem</code> while hovered
 			</li>
 			<li><code>--input_fill</code> - a form field's background</li>
 			<li>

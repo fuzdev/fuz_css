@@ -1573,7 +1573,8 @@
 			var(--shadow_inset_bottom_sm)
 				color-mix(in oklab, var(--shadow_color_highlight) var(--shadow_alpha_40), transparent);
 		--surface: var(--ink_10); /* the fill of an embedded surface like a `.panel` or `aside`, a translucent ink step over whatever holds it */
-		--surface_hover: var(--ink_10); /* the fill of a hovered row or item, over whatever holds it */
+		--surface_hover: var(--ink_10); /* the fill of a hovered row or item, or a selected item, over whatever holds it */
+		--surface_active: var(--ink_20); /* the fill of a pressed item, or a hovered selected one, a step past the hover */
 		--pane_shadow: var(--shadow_bottom_md)
 			color-mix(in oklab, var(--shadow_color_umbra) var(--shadow_alpha_50), transparent); /* the shadow under a floating `.pane` */
 		--panel_shadow: none; /* the shadow of an embedded `.panel`, none by default */
@@ -3213,6 +3214,7 @@
 				var(--hue_neutral)
 		);
 		--surface: var(--ink_10);
+		--surface_active: var(--ink_20);
 		--surface_hover: var(--ink_10);
 		--text_00: oklch(
 			var(--text_lightness_00) calc(var(--neutral_chroma) * var(--_chroma_shape_00))

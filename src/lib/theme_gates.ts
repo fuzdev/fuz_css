@@ -68,7 +68,8 @@ import {
 
 /**
  * AAA body text: `--text_color` (`text_80` by default) on `shade_00`/`05`/`10`,
- * and on `--surface`, `--surface_hover`, and `--input_fill` where a theme authors them.
+ * and on `--surface`, `--surface_hover`, `--surface_active`, and `--input_fill` where a
+ * theme authors them.
  */
 export const GATE_BODY_TEXT = 7;
 /**
@@ -114,7 +115,8 @@ export const GATE_SELECTED_TEXT = 4.5;
  * - single: `ink_05` (`code`) and `ink_10` (a `.panel`, an `aside`, a hovered row or
  *   summary) over `shade_00`, the raised `shade_10`, and an authored `--surface` or
  *   `--surface_hover`
- * - nested: `ink_10` over that `ink_10`, and over `shade_10`
+ * - nested: `ink_10` over that `ink_10`, and over `shade_10`, and an authored
+ *   `--surface_active`, which is as deep by default
  *
  * The pairings:
  *
@@ -453,7 +455,7 @@ const is_neutral_button_fill = (ground: PairingGround): ground is NeutralButtonF
 	ground in NEUTRAL_BUTTON_FILLS;
 
 /** The fill variables gated only when the theme authors them. */
-const AUTHORED_FILLS = ['surface', 'surface_hover', 'input_fill'] as const;
+const AUTHORED_FILLS = ['surface', 'surface_hover', 'surface_active', 'input_fill'] as const;
 type AuthoredFill = (typeof AUTHORED_FILLS)[number];
 const is_authored_fill = (ground: PairingGround): ground is AuthoredFill =>
 	(AUTHORED_FILLS as ReadonlyArray<string>).includes(ground);
@@ -593,7 +595,7 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 /**
  * The role variables the contrast gates follow to whatever color a theme points
  * them at, such as `text_color` and `link_color`. The grounds they follow the same
- * way, `selection_color`, `surface`, `surface_hover`, and `input_fill`, aren't listed.
+ * way, `selection_color`, the `surface` roles, and `input_fill`, aren't listed.
  */
 export const theme_gate_role_names: ReadonlyArray<string> = [
 	...new Set(PAIRING_GATES.map((gate) => gate.color))
@@ -633,10 +635,10 @@ const NO_VISITS: ReadonlySet<string> = new Set();
  * Some of what the default styles paint isn't gated, such as:
  *
  * - `caret_color`, `scrollbar_thumb_color`, and `backdrop_color`
- * - on an authored `surface` or `surface_hover`: a border, a button, the focus ring,
- *   disabled text, and a repointed `link_color`
- * - an authored `surface` or `surface_hover` over another surface, since each is measured
- *   over the page
+ * - on an authored `surface`, `surface_hover`, or `surface_active`: a border, a button,
+ *   the focus ring, disabled text, and a repointed `link_color`
+ * - an authored one of those over another surface, since each is measured over the page
+ * - muted text on an authored `surface_active`, as on a nested surface
  * - on a field's `input_fill`: its border, its placeholder, and a checkbox's or radio's
  *   mark
  * - selected text other than body text (`GATE_TEXT_SELECTION`)
@@ -1257,6 +1259,15 @@ export const gate_theme = (theme: Theme): ThemeGateReport => {
 						grounds: SURFACE_FILLS,
 						threshold: GATE_TONE_TEXT,
 						high_contrast_threshold: GATE_TONE_TEXT_HIGH_CONTRAST
+					},
+					`${label}_60`
+				);
+				push_pairing(
+					{
+						color: `${label}_60`,
+						relation: 'on',
+						grounds: ['surface_active'],
+						threshold: GATE_TONE_TEXT
 					},
 					`${label}_60`
 				);
