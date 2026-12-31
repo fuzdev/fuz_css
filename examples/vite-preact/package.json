@@ -13,7 +13,6 @@
   "devDependencies": {
     "@fuzdev/fuz_css": "file:../..",
     "@preact/preset-vite": "^2",
-    "acorn-jsx": "^5",
     "typescript": "^5",
     "vite": "^8"
   }

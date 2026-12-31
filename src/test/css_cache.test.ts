@@ -10,14 +10,12 @@ import {
 	save_cached_extraction,
 	delete_cached_extraction,
 	from_cached_extraction,
-	to_extraction_cache_key,
 	to_cache_version,
 	load_extraction_versions,
 	find_package_version,
 	type CachedExtraction
 } from '#lib/css_cache.ts';
 import type { SourceLocation, ExtractionDiagnostic } from '#lib/diagnostics.ts';
-import type { AcornPlugin } from '#lib/css_plugin_options.ts';
 import { extract_file_cached } from '#lib/extract_file_cached.ts';
 import { default_fs_deps } from '#lib/deps_defaults.ts';
 import { create_mock_fs_state, create_mock_fs_deps } from './fixtures/mock_deps.ts';
@@ -44,7 +42,6 @@ const CACHE_DIR = join(PROJECT_ROOT, '.fuz/cache/css');
 const make_cached = (overrides: Partial<CachedExtraction> = {}): CachedExtraction => ({
 	v: to_cache_version(),
 	content_hash: 'test-hash',
-	extraction_key: null,
 	classes: null,
 	explicit_classes: null,
 	diagnostics: null,
@@ -83,7 +80,6 @@ const save_and_load = async (
 	await save_cached_extraction(deps, {
 		cache_path,
 		content_hash,
-		extraction_key: null,
 		extraction: {
 			classes,
 			explicit_classes,
@@ -561,7 +557,6 @@ describe('cache functions with mock deps', () => {
 		await save_cached_extraction(mock_deps, {
 			cache_path,
 			content_hash: 'abc123',
-			extraction_key: null,
 			extraction: { ...EMPTY_EXTRACTION, classes }
 		});
 		const loaded = await load_cached_extraction(mock_deps, cache_path);
@@ -586,7 +581,6 @@ describe('cache functions with mock deps', () => {
 		await save_cached_extraction(mock_deps, {
 			cache_path,
 			content_hash: 'hash',
-			extraction_key: null,
 			extraction: EMPTY_EXTRACTION
 		});
 		assert.isTrue(state.files.has(cache_path));
@@ -602,7 +596,6 @@ describe('cache functions with mock deps', () => {
 		await save_cached_extraction(mock_deps, {
 			cache_path: '/test.json',
 			content_hash: 'hash',
-			extraction_key: null,
 			extraction: EMPTY_EXTRACTION
 		});
 
@@ -612,57 +605,33 @@ describe('cache functions with mock deps', () => {
 	});
 });
 
-describe('the extraction configuration key', () => {
-	const plugin_a = ((Parser: unknown) => Parser) as unknown as AcornPlugin;
-	const plugin_b = ((Parser: unknown) => ({ Parser })) as unknown as AcornPlugin;
-
-	test('the default configuration has no key', () => {
-		assert.isNull(to_extraction_cache_key(undefined, undefined));
-		assert.isNull(to_extraction_cache_key([], ''));
-	});
-
-	test('plugins and the salt each change the key', () => {
-		const keys = [
-			to_extraction_cache_key([plugin_a], undefined),
-			to_extraction_cache_key([plugin_b], undefined),
-			to_extraction_cache_key([plugin_a, plugin_b], undefined),
-			to_extraction_cache_key([plugin_a], 'v2'),
-			to_extraction_cache_key(undefined, 'v2')
-		];
-		assert.strictEqual(new Set(keys).size, keys.length);
-		assert.notInclude(keys, null);
-		for (const key of keys) assert.match(key!, /^[0-9a-f]{16}$/);
-		assert.strictEqual(
-			to_extraction_cache_key([plugin_a], 'v2'),
-			to_extraction_cache_key([plugin_a], 'v2')
-		);
-	});
-
-	test('an entry cached under another configuration misses', async () => {
-		const state = create_mock_fs_state();
-		const mock_deps = create_mock_fs_deps(state);
+describe('extract_file_cached', () => {
+	test('reads an entry for the same content, and extracts for any other', async () => {
+		const mock_deps = create_mock_fs_deps(create_mock_fs_state());
 		const cache_path = '/mock/cache/App.tsx.json';
-		const content = 'export const x = <div class="box" />;';
-		// cached as if a plugin-less parse had produced nothing
+		// an entry unlike what the content gives, to tell the two apart
 		await save_cached_extraction(mock_deps, {
 			cache_path,
 			content_hash: 'hash',
-			extraction_key: null,
 			extraction: EMPTY_EXTRACTION
 		});
-		const read = (extraction_key: string | null) =>
+		const read = (content_hash: string) =>
 			extract_file_cached({
 				deps: mock_deps,
-				content,
-				content_hash: 'hash',
-				extraction_key,
+				content: 'export const x = <div class="box" />;',
+				content_hash,
 				cache_path,
 				filename: 'App.tsx'
 			});
-		assert.isTrue((await read(null)).from_cache);
-		const miss = await read(to_extraction_cache_key(undefined, 'jsx'));
+		const hit = await read('hash');
+		assert.isTrue(hit.from_cache);
+		assert.isNull(hit.cache_path_to_write);
+		assert.isNull(hit.extraction.classes);
+
+		const miss = await read('other');
 		assert.isFalse(miss.from_cache);
 		assert.strictEqual(miss.cache_path_to_write, cache_path);
+		assert.deepEqual([...miss.extraction.classes!.keys()], ['box']);
 	});
 });
 
@@ -727,7 +696,6 @@ describe('the cache version', () => {
 		await save_cached_extraction(mock_deps, {
 			cache_path,
 			content_hash: 'hash',
-			extraction_key: null,
 			extraction: EMPTY_EXTRACTION
 		});
 		assert.isNotNull(await load_cached_extraction(mock_deps, cache_path));

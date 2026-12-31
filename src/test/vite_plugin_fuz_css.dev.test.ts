@@ -165,6 +165,20 @@ describe('vite_plugin_fuz_css dev pre-scan', () => {
 		});
 	});
 
+	test('a prescan of the wrong shape fails creation', () => {
+		for (const [prescan, got] of [
+			['lib', "the string 'lib'"],
+			[null, 'null'],
+			[5, 'number'],
+			[['src', 5], 'an entry of type number']
+		] as const) {
+			assert.throws(
+				() => vite_plugin_fuz_css({ prescan: prescan as never }),
+				`The prescan option must be a boolean or an array of directories, got ${got}`
+			);
+		}
+	});
+
 	test('prescan: false leaves the first serve without utility classes', async () => {
 		const server = await create_dev_server({ prescan: false });
 		try {

@@ -9,6 +9,7 @@
  * @module
  */
 
+import { to_type_label } from './option_labels.ts';
 import type { DiagnosticCode } from './diagnostics.ts';
 import type { ClassDefinitionsOption } from './css_plugin_options.ts';
 import {
@@ -495,9 +496,6 @@ export const resolve_class_definitions = (
 	assert_definition_entries(option);
 	return { ...css_class_definitions, ...option };
 };
-
-const to_type_label = (value: unknown): string =>
-	value === null ? 'null' : Array.isArray(value) ? 'an array' : typeof value;
 
 /**
  * Throws for an interpreter among the definitions, where it would never run, and for an

@@ -1,34 +1,10 @@
 import { assert } from 'vitest';
 
 import { type ExtractionResult, extract_from_ts } from '#lib/css_class_extractor.ts';
-import type { AcornPlugin } from '#lib/css_plugin_options.ts';
 
-/**
- * Cached JSX plugin to avoid repeated async imports.
- * Initialized lazily on first use via `create_jsx_extractor()`.
- */
-let cached_jsx_plugin: AcornPlugin | null = null;
-
-/**
- * Creates an extractor function pre-configured with acorn-jsx plugin.
- * Caches the plugin import for efficiency across tests.
- *
- * @example
- * ```ts
- * const extract_jsx = await create_jsx_extractor();
- * const result = extract_jsx('const App = () => <div className="foo" />');
- * ```
- */
-export const create_jsx_extractor = async (): Promise<
-	(source: string, file?: string) => ExtractionResult
-> => {
-	if (!cached_jsx_plugin) {
-		const jsx_module = await import('acorn-jsx');
-		cached_jsx_plugin = jsx_module.default();
-	}
-	const plugin = cached_jsx_plugin;
-	return (source: string, file = 'test.tsx') => extract_from_ts(source, file, [plugin]);
-};
+/** Extracts from JSX source, which a `.tsx` or `.jsx` file name selects. */
+export const extract_jsx = (source: string, file = 'test.tsx'): ExtractionResult =>
+	extract_from_ts(source, file);
 
 /**
  * Helper to assert extracted class names match expected values.

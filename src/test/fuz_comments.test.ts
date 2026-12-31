@@ -6,7 +6,7 @@
  * names.
  */
 
-import { test, describe, beforeAll, assert } from 'vitest';
+import { test, describe, assert } from 'vitest';
 
 import { extract_from_svelte, extract_from_ts } from '#lib/css_class_extractor.ts';
 import {
@@ -15,7 +15,7 @@ import {
 	assert_no_explicit_variables,
 	assert_diagnostic,
 	svelte_script,
-	create_jsx_extractor
+	extract_jsx
 } from './css_class_extractor_test_helpers.ts';
 
 //
@@ -109,12 +109,6 @@ export const x = 1;
 });
 
 describe('@fuz-elements in JSX', () => {
-	let extract_jsx: Awaited<ReturnType<typeof create_jsx_extractor>>;
-
-	beforeAll(async () => {
-		extract_jsx = await create_jsx_extractor();
-	});
-
 	test('extracts elements from JSX file', () => {
 		const result = extract_jsx(`
 // @fuz-elements dialog details
@@ -206,12 +200,6 @@ export const x = 1;
 });
 
 describe('@fuz-variables in JSX', () => {
-	let extract_jsx: Awaited<ReturnType<typeof create_jsx_extractor>>;
-
-	beforeAll(async () => {
-		extract_jsx = await create_jsx_extractor();
-	});
-
 	test('extracts variables from JSX file', () => {
 		const result = extract_jsx(`
 // @fuz-variables border_width_5 border_width_6

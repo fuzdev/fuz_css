@@ -2,7 +2,7 @@ import { test, assert, describe } from 'vitest';
 
 import { extract_from_html, extract_from_svelte } from '#lib/css_class_extractor.ts';
 
-import { assert_elements, create_jsx_extractor } from './css_class_extractor_test_helpers.ts';
+import { assert_elements, extract_jsx } from './css_class_extractor_test_helpers.ts';
 
 const element_cases = [
 	{
@@ -159,8 +159,7 @@ describe('element detection', () => {
 	});
 
 	// the style rule index has its element names in lowercase
-	test('a camelCase SVG element is detected in lowercase', async () => {
-		const extract_jsx = await create_jsx_extractor();
+	test('a camelCase SVG element is detected in lowercase', () => {
 		const markup = '<svg><linearGradient></linearGradient></svg>';
 		for (const result of [
 			extract_from_html(markup),

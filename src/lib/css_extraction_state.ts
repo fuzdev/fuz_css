@@ -11,13 +11,8 @@ import { hash as crypto_hash } from 'node:crypto';
 
 import type { CssClasses } from './css_classes.ts';
 import { extract_file_cached } from './extract_file_cached.ts';
-import {
-	save_cached_extraction,
-	delete_cached_extraction,
-	to_extraction_cache_key
-} from './css_cache.ts';
+import { save_cached_extraction, delete_cached_extraction } from './css_cache.ts';
 import { extract_css_variables } from './css_variable_utils.ts';
-import type { AcornPlugin } from './css_plugin_options.ts';
 import type { FsDeps } from './deps.ts';
 
 export interface CssExtractionStateOptions {
@@ -32,9 +27,6 @@ export interface CssExtractionStateOptions {
 	 */
 	cache_writes: () => boolean;
 	deps: FsDeps;
-	acorn_plugins?: Array<AcornPlugin>;
-	/** Folded into the cache key - see `CssExtractionOptions.cache_salt`. */
-	cache_salt?: string;
 }
 
 /**
@@ -57,8 +49,6 @@ export class CssExtractionState {
 	readonly #get_cache_path: (id: string) => string | null;
 	readonly #cache_writes: () => boolean;
 	readonly #deps: FsDeps;
-	readonly #acorn_plugins: Array<AcornPlugin> | undefined;
-	readonly #extraction_key: string | null;
 	readonly #hashes: Map<string, string> = new Map();
 	/**
 	 * The `var(--*)` names each file references, unfiltered: a reference is
@@ -74,8 +64,6 @@ export class CssExtractionState {
 		this.#get_cache_path = options.get_cache_path;
 		this.#cache_writes = options.cache_writes;
 		this.#deps = options.deps;
-		this.#acorn_plugins = options.acorn_plugins;
-		this.#extraction_key = to_extraction_cache_key(options.acorn_plugins, options.cache_salt);
 	}
 
 	/**
@@ -120,10 +108,8 @@ export class CssExtractionState {
 			deps: this.#deps,
 			content: code,
 			content_hash: hash,
-			extraction_key: this.#extraction_key,
 			cache_path: this.#get_cache_path(id),
-			filename: id,
-			acorn_plugins: this.#acorn_plugins
+			filename: id
 		});
 
 		// deleted or re-ingested during the cache read - recording this result
@@ -141,7 +127,6 @@ export class CssExtractionState {
 			const cache_write = save_cached_extraction(this.#deps, {
 				cache_path: cache_path_to_write,
 				content_hash: hash,
-				extraction_key: this.#extraction_key,
 				extraction
 			}).catch(() => {
 				// a failed cache write only costs a re-extraction later

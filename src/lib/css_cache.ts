@@ -1,8 +1,7 @@
 /**
  * The on-disk cache of per-file CSS class extractions, one JSON file per
- * source file. An entry is reused only while three things match: its version
- * (`to_cache_version`), the source's content hash, and the configuration key
- * (`to_extraction_cache_key`).
+ * source file. An entry is reused only while its version (`to_cache_version`) and
+ * the source's content hash both match.
  *
  * @internal
  *
@@ -18,7 +17,6 @@ import { ensure_end } from '@fuzdev/fuz_util/string.ts';
 
 import type { SourceLocation, ExtractionDiagnostic } from './diagnostics.ts';
 import type { ExtractionData } from './css_class_extractor.ts';
-import type { AcornPlugin } from './css_plugin_options.ts';
 import type { FsDeps } from './deps.ts';
 import { is_ci } from './ci.ts';
 
@@ -123,7 +121,7 @@ export const load_extraction_versions = (): Record<string, string> => {
  *
  * In a checkout of fuz_css itself the version doesn't move between commits.
  * After changing what extraction produces, clear `.fuz/cache/css` and each
- * example's own `.fuz` directory, or set `cache_salt`.
+ * example's own `.fuz` directory.
  */
 export const to_cache_version = (
 	versions: Record<string, string> = load_extraction_versions()
@@ -132,27 +130,11 @@ export const to_cache_version = (
 		.map(([name, version]) => `${name}@${version}`)
 		.join(' ');
 
-/**
- * The part of the cache key that comes from configuration: a digest of the
- * acorn plugins' source text and the consumer's `cache_salt`, or `null` when
- * neither is set.
- */
-export const to_extraction_cache_key = (
-	acorn_plugins: Array<AcornPlugin> | undefined,
-	cache_salt: string | undefined
-): string | null => {
-	const parts = (acorn_plugins ?? []).map((plugin) => 'plugin:' + plugin.toString());
-	if (cache_salt) parts.push('salt:' + cache_salt);
-	return parts.length ? to_cache_digest(parts.join('\0')) : null;
-};
-
 /** The cache file's JSON for one source file. An empty collection is stored as `null`. */
 export interface CachedExtraction {
 	/** The `to_cache_version` the entry was written with - any other misses */
 	v: string;
 	content_hash: string;
-	/** The configuration part of the key (`to_extraction_cache_key`), or null for the default */
-	extraction_key: string | null;
 	/** Each class name with the locations it was found at. */
 	classes: Array<[string, Array<SourceLocation>]> | null;
 	/** From `@fuz-classes` comments. */
@@ -209,8 +191,8 @@ export const get_file_cache_path = (
 /**
  * Loads a cache entry, or `null` when it's missing, unreadable, or written
  * under another `to_cache_version`, so a bad entry is re-extracted rather than
- * reported. The caller still has to compare the entry's `content_hash` and
- * `extraction_key` with the current ones.
+ * reported. The caller still has to compare the entry's `content_hash` with
+ * the current one.
  */
 export const load_cached_extraction = async (
 	deps: FsDeps,
@@ -237,8 +219,6 @@ export interface SaveCachedExtractionOptions {
 	/** Absolute path to the cache file. */
 	cache_path: string;
 	content_hash: string;
-	/** The configuration part of the key, from `to_extraction_cache_key`. */
-	extraction_key: string | null;
 	extraction: ExtractionData;
 }
 
@@ -250,7 +230,7 @@ export const save_cached_extraction = async (
 	deps: FsDeps,
 	options: SaveCachedExtractionOptions
 ): Promise<void> => {
-	const { cache_path, content_hash, extraction_key, extraction } = options;
+	const { cache_path, content_hash, extraction } = options;
 	// Convert to null if empty to save allocation on load
 	const classes_array =
 		extraction.classes && extraction.classes.size > 0
@@ -272,7 +252,6 @@ export const save_cached_extraction = async (
 	const data: CachedExtraction = {
 		v: to_cache_version(),
 		content_hash,
-		extraction_key,
 		classes: classes_array,
 		explicit_classes: explicit_array,
 		diagnostics: diagnostics_array,

@@ -24,19 +24,17 @@
  * theme, and is checked against it.
  *
  * Some options that another one leaves without effect, such as `theme` with
- * `imported: 'theme'`, throw when the generator is created.
+ * `imported: 'theme'`, throw when the generator is created. So does a wrong type for
+ * most options, but not for `filter_file`, `cache_dir`, `on_error`, or `on_warning`,
+ * which aren't checked.
  *
  * @module
  */
-
-import type { Parser } from 'acorn';
 
 import type { FileFilter } from './file_filter.ts';
 import type { CssClassDefinition, CssClassInterpreter } from './css_class_definitions.ts';
 import type { StyleVariable, Theme } from './variable.ts';
 import type { FsDeps } from './deps.ts';
-
-export type AcornPlugin = (BaseParser: typeof Parser) => typeof Parser;
 
 export interface CssExtractionOptions {
 	/**
@@ -44,35 +42,13 @@ export interface CssExtractionOptions {
 	 * project root. It replaces the default, `filter_file_default`, which takes
 	 * `.svelte`, `.html`, `.ts`, `.js`, `.tsx`, `.jsx`, and `.css` files, and skips
 	 * tests and `.gen.` files. A `.css` file is scanned only for the variables it
-	 * references.
+	 * references. JSX is read in `.tsx` and `.jsx` files only.
 	 *
 	 * An id can carry a query. A Svelte component's styles come as
 	 * `Foo.svelte?svelte&type=style&lang.css`, which the default skips because
 	 * `Foo.svelte` already covers them.
 	 */
 	filter_file?: FileFilter;
-	/**
-	 * Parser plugins beyond the built-in TypeScript support. React, Preact, and
-	 * Solid projects need `acorn-jsx`. It is applied to `.ts` files too, where it
-	 * can't read a generic arrow (`<T>(a: T) => a`) or a `<T>value` cast, and it
-	 * can't read a generic arrow in a `.tsx` file (`<T,>(a: T) => a`). A file it
-	 * can't read gives no classes, with a warning.
-	 *
-	 * @example
-	 * ```ts
-	 * import jsx from 'acorn-jsx';
-	 * vite_plugin_fuz_css({ acorn_plugins: [jsx()] });
-	 * ```
-	 */
-	acorn_plugins?: Array<AcornPlugin>;
-	/**
-	 * A string added to the extraction cache key. Change it to re-extract every
-	 * file after changing only an acorn plugin's options
-	 * (`jsx({allowNamespaces: false})`), which the key can't see. The key
-	 * already covers file content, the source text of `acorn_plugins`, and the
-	 * installed versions of fuz_css and its parsers.
-	 */
-	cache_salt?: string;
 }
 
 export type ClassDefinitionsOption =
@@ -143,6 +119,9 @@ export type VariablesOption =
 	| ((defaults: Array<StyleVariable>) => Array<StyleVariable>)
 	| null
 	| undefined;
+
+/** Names in an array or a set. A lone string is refused, since it would be read as its letters. */
+export type NameList = ReadonlyArray<string> | ReadonlySet<string>;
 
 export interface CssOutputOptions {
 	/**
@@ -296,31 +275,31 @@ export interface CssOutputOptions {
 	 * bundled. With `imported: 'base'` the theme still carries the variables its
 	 * rules read.
 	 */
-	additional_classes?: Iterable<string>;
+	additional_classes?: NameList;
 	/**
 	 * Elements to include base styles for whether or not they're detected, such as
 	 * ones made with `document.createElement()`. `'all'` includes every base rule.
 	 * A name no rule targets is ignored, so a typo is silent.
 	 */
-	additional_elements?: Iterable<string> | 'all';
+	additional_elements?: NameList | 'all';
 	/**
 	 * Theme variables to include whether or not they're referenced, or `'all'`. A
 	 * name the theme lacks is the error `variable_unknown`, so define the app's own
 	 * in `variables` first.
 	 */
-	additional_variables?: Iterable<string> | 'all';
+	additional_variables?: NameList | 'all';
 	/**
 	 * Classes to leave out, for false positives from extraction. Wins over
 	 * `additional_classes` and `@fuz-classes` hints.
 	 */
-	exclude_classes?: Iterable<string>;
+	exclude_classes?: NameList;
 	/**
 	 * Elements to leave out of the base styles. Wins over `additional_elements`,
 	 * `'all'` included. A rule still ships if it targets a class in use or another
 	 * included element, or if it always ships (see `base_css`), like one on `body`.
 	 * Under `additional_elements: 'all'`, a rule that targets any class ships.
 	 */
-	exclude_elements?: Iterable<string>;
+	exclude_elements?: NameList;
 	/**
 	 * Variables to leave out of the theme, along with the dependencies only they
 	 * pull in. Wins over `additional_variables`, `'all'` included, and
@@ -335,7 +314,7 @@ export interface CssOutputOptions {
 	 * exclude_variables: ['font_family_sans']
 	 * ```
 	 */
-	exclude_variables?: Iterable<string>;
+	exclude_variables?: NameList;
 }
 
 export interface CssDiagnosticsOptions {

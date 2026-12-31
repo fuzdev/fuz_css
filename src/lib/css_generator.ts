@@ -15,10 +15,11 @@ import { resolve_class_interpreters } from './css_class_interpreters.ts';
 import { resolve_variables_option } from './variable_graph.ts';
 import { load_css_properties } from './css_literal.ts';
 import { is_ci } from './ci.ts';
+import { to_type_label, to_value_label } from './option_labels.ts';
 import { default_fs_deps } from './deps_defaults.ts';
 import { CssClasses } from './css_classes.ts';
 import { create_diagnostic_dispatcher, type DiagnosticSink } from './diagnostics.ts';
-import type { CssGeneratorBaseOptions, ImportedOption } from './css_plugin_options.ts';
+import type { CssGeneratorBaseOptions, ImportedOption, NameList } from './css_plugin_options.ts';
 import { default_variables } from './variables.ts';
 
 export interface CssRenderInput {
@@ -52,9 +53,7 @@ export interface CssGenerator {
 }
 
 /** Collects an include option into a set, keeping `'all'` as is. */
-const to_option_set = (
-	option: Iterable<string> | 'all' | undefined
-): Set<string> | 'all' | undefined => {
+const to_option_set = (option: NameList | 'all' | undefined): Set<string> | 'all' | undefined => {
 	if (option === undefined) return undefined;
 	if (option === 'all') return 'all';
 	return new Set(option);
@@ -84,7 +83,25 @@ const assert_theme_waivers = (theme_waivers: unknown): void => {
 };
 
 /**
- * Throws for a `base_css`, `imported`, or `theme_waivers` value of the wrong shape, then
+ * Throws for a list of names that isn't an array or set of strings. A lone string would
+ * otherwise read as a list of its letters.
+ */
+const assert_name_list = (option: string, value: unknown, takes_all: boolean): void => {
+	if (value === undefined || (takes_all && value === 'all')) return;
+	const expected = `The ${option} option must be ${takes_all ? "'all' or " : ''}a list of strings, got`;
+	if (!Array.isArray(value) && !(value instanceof Set)) {
+		throw new Error(`${expected} ${to_value_label(value)}`);
+	}
+	for (const name of value as Iterable<unknown>) {
+		if (typeof name !== 'string') {
+			throw new Error(`${expected} an entry of type ${to_type_label(name)}`);
+		}
+	}
+};
+
+/**
+ * Throws for a `base_css`, `imported`, `theme`, `theme_waivers`, `additional_*`, or
+ * `exclude_*` value of the wrong shape, then
  * for some options that another one leaves without effect. Checked in order, so
  * the first contradiction is the one named.
  */
@@ -107,7 +124,21 @@ const assert_options_consistent = (options: CssGeneratorBaseOptions): void => {
 			}`
 		);
 	}
+	if (theme != null && (typeof theme !== 'object' || Array.isArray(theme))) {
+		throw new Error(`The theme option must be a theme object or null, got ${to_type_label(theme)}`);
+	}
 	assert_theme_waivers(options.theme_waivers);
+	for (const option of [
+		'additional_classes',
+		'exclude_classes',
+		'exclude_elements',
+		'exclude_variables'
+	] as const) {
+		assert_name_list(option, options[option], false);
+	}
+	for (const option of ['additional_elements', 'additional_variables'] as const) {
+		assert_name_list(option, options[option], true);
+	}
 	const base_imported = imported === 'base' || imported === 'all';
 	const theme_imported = imported === 'theme' || imported === 'all';
 	const imported_label = `imported: '${imported}'`;
@@ -231,7 +262,6 @@ export const create_css_generator = (
 	const include_base = sources.base === 'bundled';
 	const include_theme = sources.theme === 'bundled';
 
-	// collected once, so an option given as a one-shot iterable serves every render
 	const additional_class_set = additional_classes ? new Set(additional_classes) : undefined;
 	const exclude_class_set = exclude_classes ? new Set(exclude_classes) : undefined;
 	const additional_element_set = to_option_set(additional_elements);

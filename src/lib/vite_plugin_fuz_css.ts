@@ -40,6 +40,7 @@ import { each_concurrent } from '@fuzdev/fuz_util/async.ts';
 import { ensure_end } from '@fuzdev/fuz_util/string.ts';
 
 import { create_css_generator } from './css_generator.ts';
+import { to_type_label, to_value_label } from './option_labels.ts';
 import { CssExtractionState } from './css_extraction_state.ts';
 import { DEFAULT_CACHE_DIR, create_cache_path_resolver } from './css_cache.ts';
 import type { FsDeps, FsSearchDeps } from './deps.ts';
@@ -205,6 +206,21 @@ export interface VitePluginFuzCssOptions extends CssGeneratorBaseOptions {
 }
 
 /**
+ * Throws for a `prescan` that isn't a boolean or an array of strings. A lone directory would
+ * otherwise be ignored and the default scanned.
+ */
+const assert_prescan = (prescan: unknown): void => {
+	if (typeof prescan === 'boolean') return;
+	const expected = 'The prescan option must be a boolean or an array of directories, got';
+	if (!Array.isArray(prescan)) throw new Error(`${expected} ${to_value_label(prescan)}`);
+	for (const dir of prescan as Array<unknown>) {
+		if (typeof dir !== 'string') {
+			throw new Error(`${expected} an entry of type ${to_type_label(dir)}`);
+		}
+	}
+};
+
+/**
  * Creates the Vite plugin that serves the generated CSS as `virtual:fuz.css`.
  *
  * @returns several plugin objects that share state, because the build passes and
@@ -228,12 +244,12 @@ export interface VitePluginFuzCssOptions extends CssGeneratorBaseOptions {
 export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Array<Plugin> => {
 	const {
 		filter_file = filter_file_default,
-		acorn_plugins,
-		cache_salt,
 		cache_dir = DEFAULT_CACHE_DIR,
 		deps = { ...default_fs_deps, ...default_fs_search_deps },
 		prescan = true
 	} = options;
+
+	assert_prescan(prescan);
 
 	// `configResolved` runs before any hook that logs, so `logger` is set by the
 	// time these are called
@@ -266,9 +282,7 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 		css_classes: generator.create_css_classes(),
 		get_cache_path: (id) => get_cache_path?.(id) ?? null,
 		cache_writes: () => cache_writes,
-		deps,
-		acorn_plugins,
-		cache_salt
+		deps
 	});
 
 	/**
@@ -587,8 +601,8 @@ export const vite_plugin_fuz_css = (options: VitePluginFuzCssOptions = {}): Arra
 		// pre-scan, so nothing has been served that an ingest could outdate
 		await each_concurrent([...file_ids], PRESCAN_CONCURRENCY, async (id) => {
 			// Per-file isolation: `each_concurrent` is fail-fast, so an uncaught
-			// throw (a custom deps or acorn plugin, not parse errors - those
-			// become diagnostics) would silently skip every remaining file;
+			// throw (from a custom `deps`, not a parse error, which becomes a
+			// diagnostic) would silently skip every remaining file;
 			// transform() ingests independently and this matches that.
 			try {
 				if (await ingest_file_from_disk(id)) file_count++;

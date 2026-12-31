@@ -1,18 +1,8 @@
-import { test, assert, describe, beforeAll } from 'vitest';
+import { test, assert, describe } from 'vitest';
 
-import type { ExtractionResult } from '#lib/css_class_extractor.ts';
+import { extract_css_classes_with_locations } from '#lib/css_class_extractor.ts';
 
-import { class_names_equal, create_jsx_extractor } from './css_class_extractor_test_helpers.ts';
-
-/**
- * JSX extractor with acorn-jsx plugin pre-configured.
- * Initialized once before all tests via beforeAll().
- */
-let extract_jsx: (source: string, file?: string) => ExtractionResult;
-
-beforeAll(async () => {
-	extract_jsx = await create_jsx_extractor();
-});
+import { class_names_equal, extract_jsx } from './css_class_extractor_test_helpers.ts';
 
 describe('JSX className attribute (React)', () => {
 	test('extracts from static className', () => {
@@ -273,16 +263,6 @@ const Component = ({ opacity }) => (
 		// Template literal fragments like 'opacity:' and '%' are NOT extracted
 		class_names_equal(result, ['dynamic-opacity', 'opacity:50%']);
 	});
-
-	test('fails gracefully without jsx plugin on TSX files', async () => {
-		// This test still needs direct import to test the no-plugin case
-		const { extract_from_ts } = await import('#lib/css_class_extractor.ts');
-		const source = `const Button = () => <button className="btn">Click</button>;`;
-		const result = extract_from_ts(source, 'component.tsx');
-		assert.isNull(result.classes);
-		assert.isNotNull(result.diagnostics);
-		assert.strictEqual(result.diagnostics[0]!.level, 'warning');
-	});
 });
 
 describe('JSX variable tracking', () => {
@@ -496,5 +476,51 @@ const App = () => (
 		const result = extract_jsx(source);
 		// No lowercase elements, so elements should be null
 		assert.isNull(result.elements);
+	});
+});
+
+describe('the parser a file name selects', () => {
+	// a file that fails to parse loses all its classes
+	test('a JSX file reads the TypeScript that looks like JSX', () => {
+		for (const source of [
+			'const f = <T,>(a: T): T => a; const A = () => <p class="box" />;',
+			'const f = <const T,>(a: T): T => a; const A = () => <p class="box" />;',
+			'const A = () => <Select<string> className="box" />;',
+			'const A = (p) => <p class="box">{...p.children}</p>;'
+		]) {
+			for (const filename of ['A.tsx', 'A.jsx']) {
+				const result = extract_css_classes_with_locations(source, { filename });
+				assert.isNull(result.diagnostics, source);
+				class_names_equal(result, ['box']);
+			}
+		}
+	});
+
+	// a Vite id can keep its query when a custom `filter_file` accepts it
+	test('a JSX file name with a query is still JSX', () => {
+		for (const filename of ['A.tsx?split=a', 'A.jsx?split=a']) {
+			const result = extract_css_classes_with_locations('const A = <p className="box" />;', {
+				filename
+			});
+			assert.isNull(result.diagnostics, filename);
+			class_names_equal(result, ['box']);
+		}
+	});
+
+	test('a .ts or .js file reads a generic arrow and a cast, not JSX', () => {
+		for (const filename of ['a.ts', 'a.js']) {
+			const result = extract_css_classes_with_locations(
+				"const f = <T>(a: T): T => a; const g = <T extends object>(a: T): T => a; const n = <string>m; const box_classes = 'box';",
+				{ filename }
+			);
+			assert.isNull(result.diagnostics, filename);
+			class_names_equal(result, ['box']);
+			const jsx = extract_css_classes_with_locations('const A = <p class="box" />;', { filename });
+			assert.deepEqual(
+				jsx.diagnostics?.map((d) => d.code),
+				['file_parse_failed'],
+				filename
+			);
+		}
 	});
 });

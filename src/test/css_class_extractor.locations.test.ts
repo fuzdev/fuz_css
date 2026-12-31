@@ -5,7 +5,7 @@ import { extract_from_svelte, extract_from_ts, SourceIndex } from '#lib/css_clas
 import {
 	assert_class_at_line,
 	assert_class_locations,
-	create_jsx_extractor
+	extract_jsx
 } from './css_class_extractor_test_helpers.ts';
 import { loc } from './test_helpers.ts';
 
@@ -119,7 +119,6 @@ describe('one location for each place a class is written', () => {
 		['a call in an attribute', `const x = <p className={clsx('a')} />;`, 30]
 	];
 	test.each(once_cases)('%s', async (_label, source, column) => {
-		const extract_jsx = await create_jsx_extractor();
 		assert.deepEqual(extract_jsx(source, 'a.tsx').classes?.get('a'), [loc('a.tsx', 1, column)]);
 	});
 

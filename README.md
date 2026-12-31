@@ -54,8 +54,7 @@ Then import its virtual module once, from your root layout or entry file:
 import 'virtual:fuz.css';
 ```
 
-For JSX (React, Preact, Solid), install `acorn-jsx`
-and pass it as `vite_plugin_fuz_css({acorn_plugins: [jsx()]})`.
+JSX (React, Preact, Solid) is read in `.tsx` and `.jsx` files with the same plugin.
 The [setup docs](https://css.fuz.dev/docs/setup) cover each framework
 and the TypeScript declaration for the virtual module.
 

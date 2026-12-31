@@ -62,21 +62,18 @@ import 'virtual:fuz.css';`}
 	<TomeSection>
 		<TomeSectionHeader text="Vite with React, Preact, or Solid" />
 		<p>
-			JSX needs a parser plugin, which you install yourself:
-			<a href="https://github.com/acornjs/acorn-jsx"><code>acorn-jsx</code></a>, passed through the
-			<DeclarationLink name="CssExtractionOptions">acorn_plugins</DeclarationLink> option.
+			JSX is read in <code>.tsx</code> and <code>.jsx</code> files, with no setup beyond the plugin:
 		</p>
-		<Code lang={null} content="npm i -D @fuzdev/fuz_css acorn-jsx" />
+		<Code lang={null} content="npm i -D @fuzdev/fuz_css" />
 		<Code
 			lang="ts"
 			content={`// vite.config.ts
 import {defineConfig} from 'vite';
 import react from '@vitejs/plugin-react';
-import jsx from 'acorn-jsx';
 import {vite_plugin_fuz_css} from '@fuzdev/fuz_css/vite_plugin_fuz_css.ts';
 
 export default defineConfig({
-	plugins: [react(), vite_plugin_fuz_css({acorn_plugins: [jsx()]})],
+	plugins: [react(), vite_plugin_fuz_css()],
 });`}
 		/>
 		<p>
@@ -84,10 +81,7 @@ export default defineConfig({
 			that compiles the JSX away, or it has none to read: Preact's preset does when you set its
 			<code>babel</code> option, and so does <code>solid()</code>:
 		</p>
-		<Code
-			lang="ts"
-			content={`plugins: [vite_plugin_fuz_css({acorn_plugins: [jsx()]}), solid()],`}
-		/>
+		<Code lang="ts" content={`plugins: [vite_plugin_fuz_css(), solid()],`} />
 		<p>Then import the virtual module in your entry file:</p>
 		<Code
 			lang="ts"
@@ -100,17 +94,18 @@ import 'virtual:fuz.css';`}
 			<TomeLink slug="classes" hash="Class-detection">class detection</TomeLink>.
 		</p>
 		<p>
-			The <code>acorn_plugins</code> option accepts any Acorn-compatible plugin, so other syntax
-			extensions can be supported the same way.
+			In a JSX file, write a generic arrow that has one type parameter with a trailing comma,
+			<code>{'<T,>(a: T) => a'}</code>. Without it, even with <code>extends</code>, the file fails
+			to parse and gives no classes, with a warning.
 		</p>
 	</TomeSection>
 
 	<TomeSection>
 		<TomeSectionHeader text="Vite with Svelte or plain HTML" />
 		<p>
-			Svelte and plain HTML/TS/JS need no parser plugin. With the Svelte plugin either order works:
-			listed first, as here, fuz_css reads each component as written, and listed after it, as with
-			<code>sveltekit()</code> above, it reads what your preprocessors output:
+			Plain HTML/TS/JS needs only <code>vite_plugin_fuz_css()</code>. With the Svelte plugin either
+			order works: listed first, as here, fuz_css reads each component as written, and listed after
+			it, as with <code>sveltekit()</code> above, it reads what your preprocessors output:
 		</p>
 		<Code
 			lang="ts"
@@ -204,9 +199,6 @@ import 'virtual:fuz.css';`}
 		</p>
 		<ul>
 			<li>
-				<code>acorn_plugins</code> - required for JSX frameworks, e.g. <code>acorn-jsx</code>
-			</li>
-			<li>
 				<code>additional_classes</code> - classes to always include (for dynamic patterns that can't
 				be statically extracted)
 			</li>
@@ -244,11 +236,6 @@ import 'virtual:fuz.css';`}
 			<li>
 				<code>cache_dir</code> - cache location; defaults to <code>.fuz/cache/css</code>; unused on
 				CI, and read but not written in Vite's <code>test</code> mode (Vitest's default)
-			</li>
-			<li>
-				<code>cache_salt</code> - a string folded into the cache key; change it when only an acorn
-				plugin's options change, since the key already covers file content, the plugins, and the
-				installed versions of fuz_css and its parsers
 			</li>
 			<li>
 				<code>prescan</code> - dev-only scan of sources at server startup; <code>true</code>
@@ -332,22 +319,25 @@ import 'virtual:fuz.css';`}
 				<tr>
 					<td>React / JSX</td>
 					<td>full</td>
-					<td>with <code>acorn-jsx</code> plugin - <code>className</code></td>
+					<td>in <code>.tsx</code> and <code>.jsx</code> files - <code>className</code></td>
 				</tr>
 				<tr>
 					<td>Preact</td>
 					<td>full</td>
-					<td>with <code>acorn-jsx</code> plugin - <code>class</code></td>
+					<td>in <code>.tsx</code> and <code>.jsx</code> files - <code>class</code></td>
 				</tr>
 				<tr>
 					<td>Solid</td>
 					<td>full</td>
-					<td>with <code>acorn-jsx</code> plugin - <code>class</code>, <code>classList</code></td>
+					<td>
+						in <code>.tsx</code> and <code>.jsx</code> files - <code>class</code>,
+						<code>classList</code>
+					</td>
 				</tr>
 				<tr>
 					<td>Vue JSX</td>
 					<td>full</td>
-					<td>with <code>acorn-jsx</code> plugin - <code>class</code></td>
+					<td>in <code>.tsx</code> and <code>.jsx</code> files - <code>class</code></td>
 				</tr>
 				<tr>
 					<td>Vue SFC, Angular, etc.</td>

@@ -58,7 +58,6 @@ const plant_entry = async (): Promise<string> => {
 	const entry: CachedExtraction = {
 		v: to_cache_version(),
 		content_hash: crypto_hash('sha256', code),
-		extraction_key: null,
 		classes: [[PLANTED_CLASS, [{ file: variant_path, line: 1, column: 1 }]]],
 		explicit_classes: null,
 		diagnostics: null,

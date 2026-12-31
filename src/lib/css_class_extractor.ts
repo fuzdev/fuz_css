@@ -31,7 +31,6 @@ import { tsPlugin } from '@sveltejs/acorn-typescript';
 import { to_error_message } from '@fuzdev/fuz_util/error.ts';
 
 import { type SourceLocation, type ExtractionDiagnostic } from './diagnostics.ts';
-import type { AcornPlugin } from './css_plugin_options.ts';
 import { css_value_is_contained } from './css_containment.ts';
 
 //
@@ -86,17 +85,6 @@ export interface ExtractCssClassesOptions {
 	 * @default '<unknown>'
 	 */
 	filename?: string;
-	/**
-	 * Acorn plugins for TS/JS files, applied after the TypeScript one. JSX fails
-	 * to parse without `acorn-jsx`.
-	 *
-	 * @example
-	 * ```ts
-	 * import jsx from 'acorn-jsx';
-	 * extract_css_classes(source, { filename: 'App.tsx', acorn_plugins: [jsx()] });
-	 * ```
-	 */
-	acorn_plugins?: Array<AcornPlugin>;
 }
 
 //
@@ -622,23 +610,27 @@ const extract_fuz_comments_from_script = (
 };
 
 /**
- * Extracts from a TS or JS file, parsed as a module. JSX needs `acorn-jsx` in
- * `acorn_plugins`.
+ * Matches a JSX file's name, or a Vite id with a query (`App.tsx?foo`). JSX reads `<T>` as a
+ * tag, so other files are parsed without it.
  */
-export const extract_from_ts = (
-	source: string,
-	file = '<unknown>',
-	acorn_plugins?: Array<AcornPlugin>
-): ExtractionResult => {
+const JSX_FILE_MATCHER = /\.[jt]sx(?:\?|$)/;
+
+/**
+ * Extracts from a TS or JS file, parsed as a module. JSX is read when `file` ends in
+ * `.tsx` or `.jsx`, and fails to parse otherwise.
+ *
+ * In a JSX file, a generic arrow with one type parameter needs a trailing comma,
+ * `<T,>(a: T) => a`, unless it is `async`. Without it, even `<T extends object>(a: T) => a`,
+ * which TypeScript accepts, fails the file.
+ */
+export const extract_from_ts = (source: string, file = '<unknown>'): ExtractionResult => {
 	// acorn counts a byte order mark as a column of line 1, which an editor doesn't show
-	if (source.charCodeAt(0) === 0xfeff) return extract_from_ts(source.slice(1), file, acorn_plugins);
+	if (source.charCodeAt(0) === 0xfeff) return extract_from_ts(source.slice(1), file);
 
 	let ast: Node;
 	let comments: Array<ScriptComment>;
 	try {
-		// Use acorn with TypeScript plugin, plus any additional plugins (e.g., jsx)
-		const plugins: Array<AcornPlugin> = [tsPlugin(), ...(acorn_plugins ?? [])];
-		const parser = plugins.reduce((p, plugin) => plugin(p), Parser);
+		const parser = Parser.extend(tsPlugin({ jsx: JSX_FILE_MATCHER.test(file) }));
 		({ ast, comments } = parse_script((options) => parser.parse(source, options), 'module'));
 	} catch (err) {
 		return empty_extraction_result([
@@ -679,13 +671,13 @@ export const extract_css_classes = (
  *
  * Anything else, a missing `filename` included, is read as Svelte, and when that
  * finds no classes the TS/JS result is returned in its place, dropping everything
- * the Svelte one found.
+ * the Svelte one found. JSX is read only for a `.tsx` or `.jsx` `filename`.
  */
 export const extract_css_classes_with_locations = (
 	source: string,
 	options: ExtractCssClassesOptions = {}
 ): ExtractionResult => {
-	const { filename, acorn_plugins } = options;
+	const { filename } = options;
 	const ext = filename ? filename.slice(filename.lastIndexOf('.')) : '';
 	const file = filename ?? '<unknown>';
 
@@ -694,7 +686,7 @@ export const extract_css_classes_with_locations = (
 	} else if (ext === '.html') {
 		return extract_from_html(source, file);
 	} else if (ext === '.ts' || ext === '.js' || ext === '.tsx' || ext === '.jsx') {
-		return extract_from_ts(source, file, acorn_plugins);
+		return extract_from_ts(source, file);
 	} else if (ext === '.css') {
 		// a stylesheet has no classes or elements to extract - its `var(--*)`
 		// references are detected by the variable scan every file gets
@@ -706,7 +698,7 @@ export const extract_css_classes_with_locations = (
 	if (svelte_result.classes) {
 		return svelte_result;
 	}
-	return extract_from_ts(source, file, acorn_plugins);
+	return extract_from_ts(source, file);
 };
 
 // Template AST walking
@@ -1146,7 +1138,7 @@ const walk_script = (ast: unknown, state: WalkState): void => {
 		},
 
 		// JSX elements (React/Preact/Solid) - extract class-related attributes and element names
-		// These are only present when acorn-jsx plugin is used
+		// These are only present in a `.tsx` or `.jsx` file
 		JSXElement(node, { state, next }) {
 			const element = node as unknown as {
 				openingElement: {

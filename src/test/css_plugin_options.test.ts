@@ -24,7 +24,6 @@ describe('shared options interface', () => {
 		const base_options: CssGeneratorBaseOptions = {
 			// CssExtractionOptions
 			filter_file: () => true,
-			acorn_plugins: [],
 			// CssClassOptions
 			class_definitions: {},
 			class_interpreters: [],

@@ -7,6 +7,7 @@
 
 import type { CssClassInterpreter } from './css_class_definitions.ts';
 import type { ClassInterpretersOption } from './css_plugin_options.ts';
+import { to_type_label } from './option_labels.ts';
 import {
 	is_possible_css_literal,
 	parse_css_literal,
@@ -58,7 +59,8 @@ export const css_class_interpreters: Array<CssClassInterpreter> = [css_literal_i
  * The interpreters in effect for a `class_interpreters` option
  * (`CssClassOptions.class_interpreters`).
  *
- * @throws Error if a callback returns something other than an array
+ * @throws Error for an option of the wrong type, a callback that returns something other than an
+ * array, or an entry that isn't an interpreter
  */
 export const resolve_class_interpreters = (
 	option: ClassInterpretersOption
@@ -67,13 +69,34 @@ export const resolve_class_interpreters = (
 		const result: unknown = option([...css_class_interpreters]);
 		if (!Array.isArray(result)) {
 			throw new Error(
-				`The class_interpreters callback must return an array of interpreters, got ${
-					result === null ? 'null' : typeof result
-				}`
+				`The class_interpreters callback must return an array of interpreters, got ${to_type_label(result)}`
 			);
 		}
+		assert_interpreters(result);
 		return result as Array<CssClassInterpreter>;
 	}
 	if (option === null) return [];
-	return option ? [...option, ...css_class_interpreters] : css_class_interpreters;
+	if (option === undefined) return css_class_interpreters;
+	if (!Array.isArray(option)) {
+		throw new Error(
+			`The class_interpreters option must be an array of interpreters, a callback, or null, got ${to_type_label(option)}`
+		);
+	}
+	assert_interpreters(option);
+	return [...option, ...css_class_interpreters];
+};
+
+/**
+ * Throws for an entry without a RegExp `pattern` and an `interpret` function, which could
+ * otherwise fail a render, or only the classes it matches.
+ */
+const assert_interpreters = (interpreters: Array<unknown>): void => {
+	for (const [index, entry] of interpreters.entries()) {
+		const { pattern, interpret } = (entry ?? {}) as Partial<CssClassInterpreter>;
+		if (!(pattern instanceof RegExp) || typeof interpret !== 'function') {
+			throw new Error(
+				`class_interpreters entry ${index} must have a RegExp pattern and an interpret function`
+			);
+		}
+	}
 };

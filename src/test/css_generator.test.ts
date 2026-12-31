@@ -734,6 +734,32 @@ describe('class options over the defaults', () => {
 				);
 			}
 		});
+
+		test('the wrong type fails creation', () => {
+			for (const [value, got] of [
+				[false, 'boolean'],
+				['', 'string'],
+				[5, 'number'],
+				[grid_cols_interpreter, 'object']
+			] as const) {
+				assert.throws(
+					() => create({ class_interpreters: value as never }),
+					`The class_interpreters option must be an array of interpreters, a callback, or null, got ${got}`
+				);
+			}
+		});
+
+		test('an entry that is not an interpreter fails creation', () => {
+			const { pattern, interpret } = grid_cols_interpreter;
+			for (const entry of [5, null, { pattern }, { interpret }, { pattern: 'a', interpret }]) {
+				for (const class_interpreters of [[entry], () => [entry]]) {
+					assert.throws(
+						() => create({ class_interpreters: class_interpreters as never }),
+						'class_interpreters entry 0 must have a RegExp pattern and an interpret function'
+					);
+				}
+			}
+		});
 	});
 });
 
@@ -794,37 +820,47 @@ describe('include and exclude options', () => {
 		exclude_variables: ['link_color']
 	} as const;
 
-	/** Wraps a list in a one-shot iterable, which a second iteration finds empty. */
-	const one_shot = (items: ReadonlyArray<string>): Iterable<string> =>
-		(function* () {
-			yield* items;
-		})();
-
-	test('a one-shot iterable serves every render', async () => {
-		const render_twice = async (options: CssGeneratorBaseOptions): Promise<Array<string>> => {
-			const generator = create_css_generator(options, { error: () => {}, warn: () => {} });
-			await generator.ensure_ready();
-			const css_classes = generator.create_css_classes();
-			css_classes.add('App.svelte', extract_from_svelte(SOURCE, 'App.svelte'));
-			return [0, 1].map(() => generator.render({ css_classes, detected_css_variables: [] }));
-		};
-		const [expected] = await render_twice(OPTIONS);
-		assert_css_contains(expected!, 'button');
-		assert.include(expected!, '.p_md');
-		assert.notInclude(expected!, '.p_lg');
-		assert.include(expected!, '--palette_d_50:');
+	test('an array and a set render the same', async () => {
+		const { css: expected } = await render_source(SOURCE, OPTIONS);
+		assert_css_contains(expected, 'button');
+		assert.include(expected, '.p_md');
+		assert.notInclude(expected, '.p_lg');
+		assert.include(expected, '--palette_d_50:');
 		// excluded, and nothing else in the base styles declares it
-		assert.notInclude(expected!, '--link_color:');
+		assert.notInclude(expected, '--link_color:');
 
-		const rendered = await render_twice({
-			additional_classes: one_shot(OPTIONS.additional_classes),
-			exclude_classes: one_shot(OPTIONS.exclude_classes),
-			additional_elements: one_shot(OPTIONS.additional_elements),
-			exclude_elements: one_shot(OPTIONS.exclude_elements),
-			additional_variables: one_shot(OPTIONS.additional_variables),
-			exclude_variables: one_shot(OPTIONS.exclude_variables)
-		});
-		assert.deepEqual(rendered, [expected, expected]);
+		const sets = Object.fromEntries(
+			Object.entries(OPTIONS).map(([option, names]) => [option, new Set<string>(names)])
+		);
+		assert.strictEqual((await render_source(SOURCE, sets)).css, expected);
+	});
+
+	test('the wrong shape fails creation', () => {
+		// a lone string would otherwise read as a list of its letters
+		for (const [value, got] of [
+			['table', "the string 'table'"],
+			[null, 'null'],
+			[{}, 'object'],
+			[5, 'number'],
+			[['a', 5], 'an entry of type number']
+		] as const) {
+			for (const option of Object.keys(OPTIONS)) {
+				const all = option === 'additional_elements' || option === 'additional_variables';
+				assert.throws(
+					() =>
+						create_css_generator({ [option]: value as never }, { error: () => {}, warn: () => {} }),
+					`The ${option} option must be ${all ? "'all' or " : ''}a list of strings, got ${got}`
+				);
+			}
+		}
+		assert.throws(
+			() =>
+				create_css_generator(
+					{ exclude_elements: 'all' as never },
+					{ error: () => {}, warn: () => {} }
+				),
+			"The exclude_elements option must be a list of strings, got the string 'all'"
+		);
 	});
 
 	test('with variables: null, an excluded variable is defined elsewhere, not dangling', async () => {
@@ -843,6 +879,20 @@ describe('include and exclude options', () => {
 });
 
 describe('a baked theme', () => {
+	test('the wrong type fails creation', () => {
+		for (const [theme, got] of [
+			[5, 'number'],
+			[false, 'boolean'],
+			['phosphor', 'string'],
+			[[], 'an array']
+		] as const) {
+			assert.throws(
+				() => create_css_generator({ theme: theme as never }, { error: () => {}, warn: () => {} }),
+				`The theme option must be a theme object or null, got ${got}`
+			);
+		}
+	});
+
 	// the baked sublayer's block, which only the utility classes follow
 	const to_overlay = (css: string): string => {
 		const start = css.indexOf('@layer fuz.theme.baked');
