@@ -333,7 +333,7 @@ describe('the default bundle pulls each knob chain a base rule reads', () => {
 			'control_radius',
 			'border_radius_sm',
 			'border_radius_min',
-			'radius_scale'
+			'border_radius_scale'
 		]) {
 			assert.isTrue(declared(css, name), name);
 		}

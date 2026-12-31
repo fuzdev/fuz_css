@@ -47,11 +47,7 @@ export const FONT_SIZES: Readonly<Record<'xs' | 'sm' | 'md', number>> = {
 	md: 1.6
 };
 
-export const font_family_variants = [
-	'font_family_sans',
-	'font_family_serif',
-	'font_family_mono'
-] as const;
+export const font_family_variants = ['sans', 'serif', 'mono'] as const;
 
 /**
  * The standard numeric scale used across multiple variable families, from 00
@@ -158,7 +154,7 @@ export const DISTANCES: Readonly<Record<DistanceVariant, number>> = {
 export type BorderRadiusVariant = ArrayElement<typeof border_radius_variants>;
 export const border_radius_variants = ['xs3', 'xs2', 'xs', 'sm', 'md', 'lg', 'xl'] as const;
 
-/** Border radii in rem, before the `--radius_scale` multiplier. */
+/** Border radii in rem, before the `--border_radius_scale` multiplier. */
 export const BORDER_RADII: Readonly<Record<BorderRadiusVariant, number>> = {
 	xs3: 0.3,
 	xs2: 0.5,
@@ -377,14 +373,14 @@ export const color_scheme_variants = ['light', 'dark'] as const;
 export const outline_width_variants = ['focus', 'active'] as const;
 
 export type DurationVariant = ArrayElement<typeof duration_variants>;
-export const duration_variants = [1, 2, 3, 4, 5, 6] as const;
+export const duration_variants = ['xs', 'sm', 'md', 'lg', 'xl', 'xl2'] as const;
 
 /** Transition durations in seconds, from a UI beat to a slow ambient sweep. */
 export const DURATIONS: Readonly<Record<DurationVariant, number>> = {
-	1: 0.08,
-	2: 0.2,
-	3: 0.5,
-	4: 1,
-	5: 1.5,
-	6: 3
+	xs: 0.08,
+	sm: 0.2,
+	md: 0.5,
+	lg: 1,
+	xl: 1.5,
+	xl2: 3
 };

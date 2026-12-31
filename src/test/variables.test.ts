@@ -242,8 +242,17 @@ test('border radii scale per tier over a floor, and controls read their own radi
 	for (const size of border_radius_variants) {
 		assert.strictEqual(
 			by_name.get(`border_radius_${size}`)?.base,
-			`max(var(--border_radius_min), calc(${BORDER_RADII[size]}rem * var(--radius_scale)))`
+			`max(var(--border_radius_min), calc(${BORDER_RADII[size]}rem * var(--border_radius_scale)))`
 		);
 	}
 	assert.strictEqual(by_name.get('control_radius')?.base, 'var(--border_radius_sm)');
+});
+
+// remove with the names, once the installed fuz_ui reads the sizes
+test('the numbered durations the installed fuz_ui reads follow the sizes', () => {
+	const to_base = (name: string) => default_variables.find((v) => v.name === name)?.base;
+	assert.deepEqual(
+		[1, 2, 3, 4, 5, 6].map((n) => to_base(`duration_${n}`)),
+		['xs', 'sm', 'md', 'lg', 'xl', 'xl2'].map((size) => `var(--duration_${size})`)
+	);
 });

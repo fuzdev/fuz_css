@@ -32,7 +32,7 @@ export const guestbook_theme: Theme = {
 		{ name: 'button_border_style_active', base: 'inset' },
 		{ name: 'border_width', base: 'var(--border_width_2)' },
 		// the bevel is the depth, so the corners square off and shadows go flat
-		{ name: 'radius_scale', base: '0' },
+		{ name: 'border_radius_scale', base: '0' },
 		{ name: 'shadow_alpha_scale', base: '0' },
 		// desktop density: packed tighter than the default (leading is decoupled
 		// from space_scale, so the body leading pin is the theme's own)

@@ -1453,7 +1453,7 @@
 			var(--text_lightness_100) calc(var(--neutral_chroma) * var(--_chroma_shape_100))
 				var(--hue_neutral)
 		);
-		--text_disabled: var(--text_40);
+		--text_color_disabled: var(--text_40);
 		--background_image: none;
 		--font_family_sans:
 			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif,
@@ -1544,15 +1544,15 @@
 		--outline_style: solid;
 		--outline_color: var(--accent_50);
 		--outline_offset: 1px; /* the gap between an element border and its focus ring */
-		--radius_scale: 1; /* 0 is sharp, below 1 is squarer, above 1 is rounder */
+		--border_radius_scale: 1; /* 0 is sharp, below 1 is squarer, above 1 is rounder */
 		--border_radius_min: 0rem; /* the smallest radius any tier rounds to */
-		--border_radius_xs3: max(var(--border_radius_min), calc(0.3rem * var(--radius_scale)));
-		--border_radius_xs2: max(var(--border_radius_min), calc(0.5rem * var(--radius_scale)));
-		--border_radius_xs: max(var(--border_radius_min), calc(0.8rem * var(--radius_scale)));
-		--border_radius_sm: max(var(--border_radius_min), calc(1.3rem * var(--radius_scale)));
-		--border_radius_md: max(var(--border_radius_min), calc(2.1rem * var(--radius_scale)));
-		--border_radius_lg: max(var(--border_radius_min), calc(3.4rem * var(--radius_scale)));
-		--border_radius_xl: max(var(--border_radius_min), calc(5.5rem * var(--radius_scale)));
+		--border_radius_xs3: max(var(--border_radius_min), calc(0.3rem * var(--border_radius_scale)));
+		--border_radius_xs2: max(var(--border_radius_min), calc(0.5rem * var(--border_radius_scale)));
+		--border_radius_xs: max(var(--border_radius_min), calc(0.8rem * var(--border_radius_scale)));
+		--border_radius_sm: max(var(--border_radius_min), calc(1.3rem * var(--border_radius_scale)));
+		--border_radius_md: max(var(--border_radius_min), calc(2.1rem * var(--border_radius_scale)));
+		--border_radius_lg: max(var(--border_radius_min), calc(3.4rem * var(--border_radius_scale)));
+		--border_radius_xl: max(var(--border_radius_min), calc(5.5rem * var(--border_radius_scale)));
 		--control_radius: var(--border_radius_sm); /* the corner radius of buttons and form fields */
 		--button_border_style: var(--border_style);
 		--button_border_style_active: var(--button_border_style); /* the pressed border style, e.g. `inset` against an `outset` rest state */
@@ -1640,12 +1640,18 @@
 		--icon_size_xl: 128px;
 		--icon_size_xl2: 192px;
 		--icon_size_xl3: 256px;
-		--duration_1: 0.08s;
-		--duration_2: 0.2s;
-		--duration_3: 0.5s;
-		--duration_4: 1s;
-		--duration_5: 1.5s;
-		--duration_6: 3s;
+		--duration_xs: 0.08s;
+		--duration_sm: 0.2s;
+		--duration_md: 0.5s;
+		--duration_lg: 1s;
+		--duration_xl: 1.5s;
+		--duration_xl2: 3s;
+		--duration_1: var(--duration_xs); /* use duration_xs, since this name goes in a later release */
+		--duration_2: var(--duration_sm); /* use duration_sm, since this name goes in a later release */
+		--duration_3: var(--duration_md); /* use duration_md, since this name goes in a later release */
+		--duration_4: var(--duration_lg); /* use duration_lg, since this name goes in a later release */
+		--duration_5: var(--duration_xl); /* use duration_xl, since this name goes in a later release */
+		--duration_6: var(--duration_xl2); /* use duration_xl2, since this name goes in a later release */
 		--disabled_opacity: 60%;
 	}
 	:root.dark {
@@ -3258,7 +3264,7 @@
 				var(--hue_neutral)
 		);
 		--text_color: var(--text_80);
-		--text_disabled: var(--text_40);
+		--text_color_disabled: var(--text_40);
 	}
 
 	.light:not(:root) {

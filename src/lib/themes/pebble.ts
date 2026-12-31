@@ -4,7 +4,7 @@ import { render_shadow_css } from '../shadow_css.ts';
 /**
  * The river pebble.
  *
- * At the default `--input_height`, a button or field is a pill only while `radius_scale` is at
+ * At the default `--input_height`, a button or field is a pill only while `border_radius_scale` is at
  * least `space_scale`, because its corner radius and half its height are the same length before
  * scaling.
  */
@@ -19,7 +19,7 @@ export const pebble_theme: Theme = {
 		// worn round, the controls most of all: surfaces soften a step past the
 		// default while buttons and fields take a tier up the ladder, which at
 		// their height is a pill
-		{ name: 'radius_scale', base: '1.25' },
+		{ name: 'border_radius_scale', base: '1.25' },
 		{ name: 'control_radius', base: 'var(--border_radius_md)' },
 		// deeper than the default (the alpha steps below stay under the point
 		// where this scale would saturate them)

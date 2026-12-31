@@ -27,7 +27,7 @@ export const phosphor_theme: Theme = {
 		// marks a title in bold
 		{ name: 'type_scale_ratio', base: '1.15' },
 		{ name: 'heading_font_weight', base: '700' },
-		{ name: 'radius_scale', base: '0' },
+		{ name: 'border_radius_scale', base: '0' },
 		// emissive depth: the shadow colors turn to phosphor light, and buttons
 		// carry a centered halo that brightens on hover and turns inward when
 		// pressed
@@ -42,8 +42,8 @@ export const phosphor_theme: Theme = {
 		// instant: terminal chrome doesn't ease - the three shortest duration
 		// tokens zero out, for the transitions a consumer times with them, while
 		// the longer tiers keep their timing
-		{ name: 'duration_1', base: '0s' },
-		{ name: 'duration_2', base: '0s' },
-		{ name: 'duration_3', base: '0s' }
+		{ name: 'duration_xs', base: '0s' },
+		{ name: 'duration_sm', base: '0s' },
+		{ name: 'duration_md', base: '0s' }
 	]
 };

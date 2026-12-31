@@ -42,6 +42,13 @@ Notes:
 				user turned off - in a layer it outranks every normal declaration on these elements,
 				layered or not, while any other element can still set its own duration. The
 				sections are here because a theme declares its variables on them too */
+			--duration_xl2: initial !important;
+			--duration_xl: initial !important;
+			--duration_lg: initial !important;
+			--duration_md: initial !important;
+			--duration_sm: initial !important;
+			--duration_xs: initial !important;
+			/* TODO remove with the numbered names in `variables.ts` */
 			--duration_6: initial !important;
 			--duration_5: initial !important;
 			--duration_4: initial !important;
@@ -877,7 +884,7 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 		)
 	) {
 		cursor: default;
-		color: var(--text_disabled);
+		color: var(--text_color_disabled);
 	}
 
 	:where(button:not(.unstyled)) {

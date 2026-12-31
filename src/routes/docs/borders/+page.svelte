@@ -233,7 +233,7 @@
 		<TomeSectionHeader text="Border radius" />
 		<p>
 			Radius variables have <TomeLink slug="classes" hash="Token-classes">token classes</TomeLink>.
-			Each tier is the base radius times <code>--radius_scale</code>, floored at
+			Each tier is the base radius times <code>--border_radius_scale</code>, floored at
 			<code>--border_radius_min</code>. Buttons and form fields other than checkboxes and radios
 			read <code>--control_radius</code> (the <code>sm</code> tier by default), so a theme can round
 			its controls apart from its panels:

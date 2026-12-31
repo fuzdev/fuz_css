@@ -349,7 +349,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 	...palette_variants.map((l) => chroma_multiplier(`palette_${l}_chroma_scale`)),
 	// shape
 	{
-		name: 'radius_scale',
+		name: 'border_radius_scale',
 		kind: 'number',
 		axis: 'shape',
 		leverage: 'lg',
@@ -357,7 +357,7 @@ export const theme_knobs: ReadonlyArray<ThemeKnob> = [
 		step: 0.05
 	},
 	{
-		// a floor under every radius tier, which radius_scale can't express
+		// a floor under every radius tier, which border_radius_scale can't express
 		name: 'border_radius_min',
 		kind: 'length',
 		axis: 'shape',

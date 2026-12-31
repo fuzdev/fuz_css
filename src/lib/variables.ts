@@ -540,7 +540,7 @@ export const default_variables: Array<StyleVariable> = [
 	{ name: 'text_color', base: 'var(--text_80)' },
 	...lightness_ramp_variables('text'),
 	...neutral_scale_variables('text'),
-	{ name: 'text_disabled', base: 'var(--text_40)' },
+	{ name: 'text_color_disabled', base: 'var(--text_40)' },
 
 	/* decoration */
 	// on the page background (`:root`), for gradient skies, vignettes, and textures
@@ -653,12 +653,12 @@ export const default_variables: Array<StyleVariable> = [
 		"sharp"/"soft"/"pill" is one knob move while per-element tiers survive;
 		pinning an individual token opts that tier out of the scale */
 	{
-		name: 'radius_scale',
+		name: 'border_radius_scale',
 		base: '1',
 		summary: '0 is sharp, below 1 is squarer, above 1 is rounder'
 	},
 	// a floor under every tier, so a theme can lift the small corners onto a
-	// common radius while `radius_scale` compresses the rest; a length, since
+	// common radius while `border_radius_scale` compresses the rest; a length, since
 	// `max()` can't compare a unitless 0 against the rem tiers
 	{
 		name: 'border_radius_min',
@@ -667,7 +667,7 @@ export const default_variables: Array<StyleVariable> = [
 	},
 	...border_radius_variants.map((size) => ({
 		name: `border_radius_${size}`,
-		base: `max(var(--border_radius_min), calc(${BORDER_RADII[size]}rem * var(--radius_scale)))`
+		base: `max(var(--border_radius_min), calc(${BORDER_RADII[size]}rem * var(--border_radius_scale)))`
 	})),
 	// the radius controls (buttons, text inputs, selects, textareas) read,
 	// apart from the surface tiers, so a theme rounds its controls without
@@ -764,9 +764,15 @@ export const default_variables: Array<StyleVariable> = [
 	})),
 
 	/* durations */
-	// TODO maybe change the scale from xs-xl, and add an xs here around 0.04s or 0.03s (2 frames at 60fps)
+	// TODO maybe add an xs2 around 0.04s or 0.03s (2 frames at 60fps)
 	// TODO docs
-	...duration_variants.map((n) => ({ name: `duration_${n}`, base: `${DURATIONS[n]}s` })),
+	...duration_variants.map((size) => ({ name: `duration_${size}`, base: `${DURATIONS[size]}s` })),
+	// TODO remove these numbered names once the installed fuz_ui reads the sizes
+	...duration_variants.map((size, i) => ({
+		name: `duration_${i + 1}`,
+		base: `var(--duration_${size})`,
+		summary: `use duration_${size}, since this name goes in a later release`
+	})),
 
 	{ name: 'disabled_opacity', base: '60%' }
 ];

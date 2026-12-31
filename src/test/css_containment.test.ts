@@ -143,7 +143,7 @@ describe('the theme boundary', () => {
 		variables: [
 			{ name: 'chroma_scale', base: '1; } </style><script>alert(1)</script>' },
 			{ name: 'neutral_chroma', base: '0.02', summary: 'x */ body { display: none } /*' },
-			{ name: 'radius_scale', base: '0.5' }
+			{ name: 'border_radius_scale', base: '0.5' }
 		]
 	};
 
@@ -160,7 +160,7 @@ describe('the theme boundary', () => {
 		assert.notInclude(css, 'display: none');
 		assert.notInclude(css, '--chroma_scale');
 		assert.include(css, '--neutral_chroma: 0.02;');
-		assert.include(css, '--radius_scale: 0.5;');
+		assert.include(css, '--border_radius_scale: 0.5;');
 	});
 
 	test('the renderer drops a variable whose name escapes', () => {

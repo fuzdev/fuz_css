@@ -119,7 +119,7 @@ describe('Theme', () => {
 			name: 't',
 			variables: [
 				{ name: 'chroma_scale', base: '1' },
-				{ name: 'radius_scale', base: '1', dark: '1' }
+				{ name: 'border_radius_scale', base: '1', dark: '1' }
 			]
 		});
 		assert(!result.ok);
@@ -130,7 +130,7 @@ describe('Theme', () => {
 		// the parse builds a hundred issues, so the same-slot variable's builds none
 		const variables = [
 			...Array.from({ length: 100 }, (_, i) => ({ name: `Bad${i}`, base: 'x' })),
-			{ name: 'radius_scale', base: '1', dark: '1' }
+			{ name: 'border_radius_scale', base: '1', dark: '1' }
 		];
 		const result = s.parse(Theme, { name: 't', variables });
 		assert(!result.ok);

@@ -385,7 +385,7 @@ export const css_class_composites: Record<string, CssClassDefinition | undefined
 			/* a disabled one dims, with the content that paints --text_color; a
 				button already dims by its opacity */
 			.menuitem:is(:disabled, [aria-disabled='true']):where(:not(button:not(.unstyled))) {
-				--text_color: var(--text_disabled);
+				--text_color: var(--text_color_disabled);
 				color: var(--text_color);
 				@media (forced-colors: active) {
 					--text_color: GrayText;

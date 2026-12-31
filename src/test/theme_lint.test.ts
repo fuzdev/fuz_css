@@ -265,7 +265,7 @@ describe('lint_theme', () => {
 				variables: [
 					{ name: 'hue_positive', base: 'var(--hue_j)' },
 					{ name: 'button_border_style', base: 'var(--border_style)' },
-					{ name: 'duration_1', base: 'var(--duration_2)' }
+					{ name: 'duration_xs', base: 'var(--duration_sm)' }
 				]
 			}),
 			[]
@@ -274,17 +274,17 @@ describe('lint_theme', () => {
 
 	test('a time knob takes milliseconds, range-checked in seconds', () => {
 		assert.deepEqual(
-			lint_theme({ name: 't', variables: [{ name: 'duration_1', base: '80ms' }] }),
+			lint_theme({ name: 't', variables: [{ name: 'duration_xs', base: '80ms' }] }),
 			[]
 		);
 		const issues = lint_theme({
 			name: 't',
-			variables: [{ name: 'duration_1', base: '90000ms' }]
+			variables: [{ name: 'duration_xs', base: '90000ms' }]
 		});
 		assert.isTrue(
 			issues.some(
 				(i) =>
-					i.level === 'warning' && i.code === 'value_out_of_range' && i.variable === 'duration_1'
+					i.level === 'warning' && i.code === 'value_out_of_range' && i.variable === 'duration_xs'
 			)
 		);
 	});
@@ -1043,7 +1043,7 @@ describe('lint_theme codes', () => {
 			'value_invalid'
 		],
 		['a hue', { name: 't', variables: [{ name: 'hue_a', base: '20deg' }] }, 'value_invalid'],
-		['a time', { name: 't', variables: [{ name: 'duration_1', base: 'fast' }] }, 'value_invalid'],
+		['a time', { name: 't', variables: [{ name: 'duration_xs', base: 'fast' }] }, 'value_invalid'],
 		[
 			'an enum',
 			{ name: 't', variables: [{ name: 'border_style', base: 'wavy' }] },

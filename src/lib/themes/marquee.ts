@@ -32,6 +32,6 @@ export const marquee_theme: Theme = {
 		// tube bends: the small tiers lift onto a rounded floor and the ladder
 		// above it compresses to about half, so no corner is sharp
 		{ name: 'border_radius_min', base: '0.5rem' },
-		{ name: 'radius_scale', base: '0.54' }
+		{ name: 'border_radius_scale', base: '0.54' }
 	]
 };

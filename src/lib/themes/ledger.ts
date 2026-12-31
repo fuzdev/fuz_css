@@ -18,7 +18,7 @@ export const ledger_theme: Theme = {
 		// decoupled from space_scale - the pin is the theme's own)
 		{ name: 'space_scale', base: '0.85' },
 		{ name: 'line_height_md', base: '1.4' },
-		{ name: 'radius_scale', base: '0.5' },
+		{ name: 'border_radius_scale', base: '0.5' },
 		{ name: 'shadow_alpha_scale', base: '0.5' },
 		{ name: 'heading_font_family', base: 'var(--font_family_sans)' },
 		{ name: 'heading_font_weight', base: '600' },

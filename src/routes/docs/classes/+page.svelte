@@ -321,7 +321,7 @@
 				<li>
 					<span class="code_chips">
 						{#each font_family_variants as font_family (font_family)}
-							<code>.{font_family}</code>
+							<code>.font_family_{font_family}</code>
 						{/each}
 					</span>
 				</li>

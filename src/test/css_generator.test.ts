@@ -245,7 +245,7 @@ describe('the OS preference mappings', () => {
 	const SOURCE = '<button>b</button><a href="/">a</a>';
 	const ROOT_MAPPINGS = [
 		'@media (prefers-reduced-motion)',
-		'--duration_1: initial !important',
+		'--duration_xs: initial !important',
 		'@media (prefers-contrast: more)',
 		'--_contrast_preference: 0.5'
 	];
@@ -1116,12 +1116,15 @@ describe('theme_waivers', () => {
 
 	test('a new failure reports alone', async () => {
 		const warnings = await warnings_of({
-			theme: { ...BRAND, variables: [...PINS, { name: 'text_disabled', base: 'var(--shade_10)' }] },
+			theme: {
+				...BRAND,
+				variables: [...PINS, { name: 'text_color_disabled', base: 'var(--shade_10)' }]
+			},
 			theme_waivers: WAIVERS
 		});
 		assert.lengthOf(warnings, 1);
 		assert.include(warnings[0], '[theme_gate_failed]');
-		assert.include(warnings[0], 'text_disabled');
+		assert.include(warnings[0], 'text_color_disabled');
 		assert.notInclude(warnings[0], 'border_color');
 	});
 

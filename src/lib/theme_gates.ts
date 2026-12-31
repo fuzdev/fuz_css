@@ -75,7 +75,7 @@ export const GATE_BODY_TEXT = 7;
  * scheme, links and muted text fall below this ratio.
  */
 export const GATE_TEXT_SELECTION = 4.5;
-/** Disabled text's floor: `--text_disabled` (`text_40` by default) on `shade_00`. */
+/** Disabled text's floor: `--text_color_disabled` (`text_40` by default) on `shade_00`. */
 export const GATE_DISABLED_TEXT = 3;
 /**
  * AA muted text: `text_50` on `shade_00` and on the single surfaces of
@@ -539,7 +539,7 @@ const PAIRING_GATES: ReadonlyArray<PairingGate> = [
 	// selected-control inverse text on the neutral selected fill, at rest and hovered
 	{ color: 'text_00', relation: 'on', grounds: ['70'], threshold: GATE_SELECTED_TEXT },
 	{ color: 'text_min', relation: 'on', grounds: ['70'], threshold: GATE_SELECTED_TEXT },
-	{ color: 'text_disabled', relation: 'on', grounds: ['00'], threshold: GATE_DISABLED_TEXT },
+	{ color: 'text_color_disabled', relation: 'on', grounds: ['00'], threshold: GATE_DISABLED_TEXT },
 	{
 		color: BORDER_ROLE,
 		relation: 'vs',

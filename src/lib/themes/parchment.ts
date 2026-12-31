@@ -35,6 +35,6 @@ export const parchment_theme: Theme = {
 		{ name: 'border_style', base: 'double' },
 		{ name: 'border_width', base: 'var(--border_width_3)' },
 		// rectilinear but not brutal - the page corner, softened a hair
-		{ name: 'radius_scale', base: '0.5' }
+		{ name: 'border_radius_scale', base: '0.5' }
 	]
 };

@@ -501,7 +501,7 @@ describe('composite anchors and disabled composites', () => {
 
 describe('disabled menu items', () => {
 	const rules = flatten_rules(composite_css('menuitem'));
-	const DISABLED = 'var(--text_disabled)';
+	const DISABLED = 'var(--text_color_disabled)';
 
 	test('a disabled .menuitem takes the disabled color, for itself and the content that reads it', () => {
 		for (const html of [
@@ -537,7 +537,7 @@ describe('disabled menu items', () => {
 
 describe('label states', () => {
 	const resolve = resolve_base;
-	const DISABLED = 'var(--text_disabled)';
+	const DISABLED = 'var(--text_color_disabled)';
 
 	test('a label is disabled by its class or by an input, textarea, or select it wraps', () => {
 		for (const html of [
@@ -673,7 +673,7 @@ describe('sections', () => {
 			['<button class="unstyled dark"></button>', 'var(--text_color)'],
 			['<select class="unstyled light"></select>', 'var(--text_color)'],
 			['<label class="dark selected"></label>', 'var(--accent_60)'],
-			['<label class="dark disabled"></label>', 'var(--text_disabled)']
+			['<label class="dark disabled"></label>', 'var(--text_color_disabled)']
 		] as const) {
 			assert.strictEqual(resolve_base(html).get('color'), color, html);
 		}

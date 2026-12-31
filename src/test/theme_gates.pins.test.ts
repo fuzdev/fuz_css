@@ -386,7 +386,7 @@ describe('role variables', () => {
 			[...theme_gate_role_names],
 			[
 				'text_color',
-				'text_disabled',
+				'text_color_disabled',
 				'border_color',
 				'link_color',
 				'link_color_selected',
@@ -426,7 +426,7 @@ describe('role variables', () => {
 		// where each role's pairing lives while the role is at its default
 		const default_subjects: Record<string, string> = {
 			text_color: 'text_80 on shade_00',
-			text_disabled: 'text_40 on shade_00',
+			text_color_disabled: 'text_40 on shade_00',
 			// the derived default has no stop to name, so its entry names the role
 			border_color: 'border_color vs shade_00',
 			link_color: 'accent_60 on shade_00',
@@ -464,8 +464,8 @@ describe('role variables', () => {
 	});
 
 	test('a repointed disabled text role fails where its target washes out', () => {
-		const report = check({ name: 'text_disabled', base: 'var(--text_20)' });
-		assert.isFalse(get_entry(report, 'contrast', 'light', 'text_disabled on shade_00').pass);
+		const report = check({ name: 'text_color_disabled', base: 'var(--text_20)' });
+		assert.isFalse(get_entry(report, 'contrast', 'light', 'text_color_disabled on shade_00').pass);
 		assert.isUndefined(find_entry(report, 'contrast', 'light', 'text_40 on shade_00'));
 	});
 
@@ -547,7 +547,7 @@ describe('role variables', () => {
 	});
 
 	test('a role follows a chain of roles, and a cycle is unchecked', () => {
-		const chain = check({ name: 'text_color', base: 'var(--text_disabled)' });
+		const chain = check({ name: 'text_color', base: 'var(--text_color_disabled)' });
 		assert.deepEqual(chain.unchecked, []);
 		assert.strictEqual(
 			get_entry(chain, 'contrast', 'light', 'text_color on shade_00').value,

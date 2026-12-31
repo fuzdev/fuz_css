@@ -289,7 +289,11 @@ test('the reduced-motion mapping disables every duration and outranks themes', (
 	const rule = index.rules.find((r) => r.css.includes('prefers-reduced-motion'));
 	assert(rule);
 	for (const variant of duration_variants) {
-		assert.include(rule.css, `--duration_${variant}: initial !important;`, String(variant));
+		assert.include(rule.css, `--duration_${variant}: initial !important;`);
+	}
+	// the numbered names too, which a theme can still set
+	for (let i = 1; i <= duration_variants.length; i++) {
+		assert.include(rule.css, `--duration_${i}: initial !important;`);
 	}
 });
 
@@ -305,7 +309,7 @@ test('the reduced-motion mapping reaches every element a theme declares its dura
 	const theme_selectors = to_selectors(
 		render_theme_style({
 			name: 'slow',
-			variables: [{ name: 'duration_1', base: '9s', dark: '8s' }]
+			variables: [{ name: 'duration_xs', base: '9s', dark: '8s' }]
 		})
 	).filter((selector) => !/^:root(?![\w-])/.test(selector));
 	assert.isAbove(theme_selectors.length, 0, 'the theme renders on sections too');
@@ -525,7 +529,7 @@ test('the label states ship in bundled output with label', () => {
 	});
 	assert.include(base_css, "label:not(.unstyled):has(input[type='radio']:checked)");
 	assert.include(base_css, ':has(:is(input, textarea, select):is(:disabled,');
-	assert.include(base_css, 'color: var(--text_disabled);');
+	assert.include(base_css, 'color: var(--text_color_disabled);');
 });
 
 test('untargetable base rules are core, so bundled output always ships them', () => {

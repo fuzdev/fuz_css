@@ -108,8 +108,8 @@
 					style:font-weight={selected_font_weight}
 					style:font-size="var(--{font_size_names[selected_size - 1]})"
 				>
-					<StyleVariableButton name={font_family}>
-						<span class={font_family}>{font_family}</span>
+					<StyleVariableButton name="font_family_{font_family}">
+						<span class="font_family_{font_family}">font_family_{font_family}</span>
 					</StyleVariableButton>
 					<div class="row">
 						<span class="pr_sm">=</span>
@@ -190,7 +190,7 @@
 				<code>text_10</code>-<code>text_30</code> - faint marks that don't need to be read:
 				watermarks
 			</li>
-			<li><code>text_40</code> - disabled text: <code>--text_disabled</code></li>
+			<li><code>text_40</code> - disabled text: <code>--text_color_disabled</code></li>
 			<li>
 				<code>text_50</code> - muted text, like captions and hints: the first stop that holds AA
 				contrast (4.5:1)
@@ -226,7 +226,7 @@
 			{/each}
 		</div>
 	</TomeSection>
-	<!-- <section> 'text_disabled'</section> -->
+	<!-- <section> 'text_color_disabled'</section> -->
 	<TomeSection>
 		<TomeSectionHeader text="Line heights" />
 		<aside>Learn more about <MdnLink path="Web/CSS/line-height" />.</aside>

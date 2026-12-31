@@ -19,7 +19,7 @@ export const zine_theme: Theme = {
 		// line carries the structure: heavier, opaque, high-contrast rules
 		{ name: 'border_width', base: 'var(--border_width_2)' },
 		{ name: 'border_color', base: 'var(--text_60)' },
-		{ name: 'radius_scale', base: '0' },
+		{ name: 'border_radius_scale', base: '0' },
 		{ name: 'shadow_alpha_scale', base: '0' },
 		// heavy grotesque headings - the sans stack, because the default serif
 		// stack has no weight past bold for one heading weight to reach
@@ -33,8 +33,8 @@ export const zine_theme: Theme = {
 		// print doesn't ease - the three shortest duration tokens zero out, for
 		// the transitions a consumer times with them, while the longer tiers
 		// keep their timing
-		{ name: 'duration_1', base: '0s' },
-		{ name: 'duration_2', base: '0s' },
-		{ name: 'duration_3', base: '0s' }
+		{ name: 'duration_xs', base: '0s' },
+		{ name: 'duration_sm', base: '0s' },
+		{ name: 'duration_md', base: '0s' }
 	]
 };

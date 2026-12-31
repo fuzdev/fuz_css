@@ -66,8 +66,8 @@
 			<TomeLink slug="colors" hash="Color-knobs">knobs</TomeLink> feed ramp stops and ramp stops
 			feed color stops, all computed in pure CSS
 			(<code>calc()</code>/<code>pow()</code>/<code>oklch()</code>). Scale knobs like
-			<code>radius_scale</code> derive other families the same way, and a derived token or color
-			stop can still be pinned as an escape hatch. The ramp stops in between are internal
+			<code>border_radius_scale</code> derive other families the same way, and a derived token or
+			color stop can still be pinned as an escape hatch. The ramp stops in between are internal
 			(<code>--_palette_lightness_30</code>), so a theme can't set them. See
 			<TomeLink slug="themes" /> for setting the rest.
 		</p>
