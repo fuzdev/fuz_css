@@ -31,7 +31,7 @@
     "#routes/*": "./src/routes/*"
   },
   "engines": {
-    "node": ">=24.14"
+    "node": ">=26.15"
   },
   "dependencies": {
     "@sveltejs/acorn-typescript": "^1.0.12",
