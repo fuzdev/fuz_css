@@ -82,11 +82,10 @@
 	<TomeSection>
 		<TomeSectionHeader text="Themes" />
 		<p>
-			A theme is a set of <em>knob</em> values, not a stylesheet: plain data naming
-			<TomeLink slug="variables" />, where a handful of high-leverage knobs (hue angles,
-			<code>chroma_scale</code>, the lightness curves - see <TomeLink slug="colors" />) reshape
-			everything derived from them. Selecting a theme applies it to this whole website and loads its
-			knobs into the <a href="#Theme-editor">editor</a> below.
+			A theme is plain data that sets <TomeLink slug="variables" />. Some of them, like the hue
+			angles, <code>chroma_scale</code>, and the lightness curves, are <em>knobs</em> that feed many
+			others - see <TomeLink slug="colors" />. Selecting a theme applies it to this whole website
+			and loads its knobs into the <a href="#Theme-editor">editor</a> below.
 		</p>
 		<!-- the controls get their own right-justified row above the picker and
 			preview, so they can reach left over the picker without forcing a wrap -->
@@ -124,26 +123,26 @@
 	<TomeSection>
 		<TomeSectionHeader text="Contrast" />
 		<p>
-			Text holds its contrast without a setting. Muted text (<code>text_50</code>) and up reads at
-			4.5:1 or better on the page and on any one surface above it.
+			By default, muted text (<code>text_50</code>) and stronger stops have at least 4.5:1 contrast
+			on the page and on any one surface above it.
 			<TomeLink slug="colors" hash="#Palette-variables">Colored text</TomeLink> at stop 60 and up
-			also reads on a surface inside a surface. The CSS solves both from the ground a theme picks. A
-			theme can still fall short with a ground near mid lightness, a text color, color stop, or
-			<code>surface</code> it sets directly, a chroma scale above 1, or a very strong
-			<code>--neutral_chroma</code>, so <code>gate_theme</code> measures the result.
+			also has it on a surface inside a surface. The CSS adjusts both kinds of text to the theme's
+			<em>ground</em>, the background of the page. A theme can still fall short with a ground near
+			mid lightness, a text color, color stop, or <code>surface</code> it sets directly, a chroma
+			scale above 1, or a very strong <code>--neutral_chroma</code>, so <code>gate_theme</code>
+			measures the result.
 		</p>
 		<p>
-			<code>--contrast</code> strengthens whatever theme it sits on, from 0 to 1. The page ground
-			moves toward white in light or near-black in dark, text and control borders move away from it,
-			and the surfaces above the page stay close to it. It's a knob, so a theme may set its own.
+			<code>--contrast</code> raises a theme's contrast, from 0 to 1. The page ground moves toward
+			white in light or near-black in dark, text and control borders move away from it, and the
+			surfaces above the page stay close to it. A theme can set its own value.
 		</p>
 		<p>
-			The contrast picker above composes the high contrast modifier over the picked theme, as
-			<code>compose_themes(theme, high_contrast_theme)</code> does in code with the modifier from
-			<ModuleLink module_path="themes/high_contrast.ts" />, so every theme gets a high contrast
-			variant for free. It sets <code>--contrast</code> to 0.5, replacing the theme's own value,
-			which raises neutral text to 7:1 and colored text to 6:1, and it underlines links, all but the
-			current page's.
+			The contrast picker above applies the high contrast modifier to the picked theme. In code,
+			that's <code>compose_themes(theme, high_contrast_theme)</code>, with the modifier from
+			<ModuleLink module_path="themes/high_contrast.ts" />. It works with any theme. It sets
+			<code>--contrast</code> to 0.5, replacing the theme's own value, which raises neutral text to
+			7:1 and colored text to 6:1, and it underlines links, except the current page's.
 		</p>
 		<p>
 			A reader whose OS asks for more contrast (<MdnLink path="Web/CSS/@media/prefers-contrast" />)
@@ -151,65 +150,62 @@
 			applies, so a theme can go further but can't turn the preference down.
 		</p>
 		<p>
-			A role a theme pins to a literal color, like <code>border_color</code> at
-			<code>#b5b5b5</code>, doesn't follow <code>--contrast</code>, so it can fall under the high
-			contrast floors. A build gates the theme as authored and won't say so. To check it, gate the
-			composition too: <code>compile_theme(compose_themes(theme, high_contrast_theme))</code>. If
-			the theme references variables of your own, pass them as <code>{'{variables}'}</code>, or the
-			roles that use them go unchecked.
+			A variable that a theme sets to a literal color, like <code>border_color</code> at
+			<code>#b5b5b5</code>, doesn't follow <code>--contrast</code>, so it can be too weak at high
+			contrast. A build checks only the theme as authored, so check the high contrast version too:
+			<code>compile_theme(compose_themes(theme, high_contrast_theme))</code>. If the theme
+			references variables of your own, pass them as <code>{'{variables}'}</code>, or the colors
+			that use them go unchecked.
 		</p>
 	</TomeSection>
 	<TomeSection>
 		<TomeSectionHeader text="Color scheme" />
 		<p>
 			Light and dark are color schemes within a theme (<MdnLink path="Web/CSS/color-scheme" />), not
-			separate themes: each variable carries a <code>base</code> value that applies in both and an
-			optional <code>dark</code> value that replaces it in dark mode, so any theme can implement
-			dark mode. The scheme follows <MdnLink path="Web/CSS/@media/prefers-color-scheme" /> by
-			default. To set it manually, add the <code>dark</code> or <code>light</code> class to the root
-			<code>html</code> element, or use a component like
+			separate themes. Each variable has a <code>base</code> value that applies in both and an
+			optional <code>dark</code> value that replaces it in dark mode. The scheme follows
+			<MdnLink path="Web/CSS/@media/prefers-color-scheme" /> by default. To set it manually, add the
+			<code>dark</code> or <code>light</code> class to the root <code>html</code> element, or use a
+			component like
 			<a href="https://github.com/fuzdev/fuz_ui/blob/main/src/lib/ColorSchemeInput.svelte">
 				<code>ColorSchemeInput</code>
-			</a>
-			(the picker at the top of this page) from the companion Svelte library
+			</a> (the picker at the top of this page) from the companion Svelte library
 			<a href="https://ui.fuz.dev/">fuz_ui</a>.
 		</p>
 		<p>
-			A theme can instead take a single-scheme stance with <code>scheme: 'light' | 'dark'</code>:
-			its one appearance renders in both color schemes, and <code>color-scheme</code> is pinned to
-			match. The phosphor and marquee themes are dark-only this way, since a CRT and a lit sign have
-			no daytime appearance. Every other theme is dual-scheme, parchment included, whose dark
-			appearance is the same page by candlelight.
+			A theme can instead be single-scheme, with <code>scheme: 'light' | 'dark'</code>. It looks the
+			same in both color schemes, and <code>color-scheme</code> is set to match. The phosphor and
+			marquee themes are dark-only, and every other theme supports both.
 		</p>
 	</TomeSection>
 	<TomeSection>
 		<TomeSectionHeader text="Dark and light sections" />
 		<p>
-			The same <code>dark</code> and <code>light</code> classes work on any other element, which
-			then renders as a page in that scheme would, whatever the page around it is. The section
-			paints its own ground and text color, and the theme, its links, controls, and shadows all
-			follow. Switch this page's scheme and the samples keep theirs:
+			Put the <code>dark</code> or <code>light</code> class on any element besides the root to make
+			a section with its own color scheme. Its background, text, links, controls, and shadows all
+			use that scheme, whatever the page around it uses. Switch this page's scheme and the samples
+			keep theirs:
 		</p>
 		<GroundSamples />
 		<p>
-			Color knobs set on the section re-derive everything inside it, as the third sample does, so a
-			brand color becomes a ground with three of them. Text on it still reads unless the color is
-			near mid lightness, since its contrast is solved from the section's own ground. Use
-			<code>light</code> for a light brand color and <code>dark</code> for a dark one. Sections
-			nest, and the innermost class wins.
+			Color knobs set on a section recompute every color inside it. The third sample uses three of
+			them to give it a green background. Text stays readable on a brand color used this way, unless
+			the color is near mid lightness. Use <code>light</code> for a light brand color and
+			<code>dark</code> for a dark one. Sections nest, and the innermost class wins.
 		</p>
 		<ul>
 			<li>
 				Hues, chroma scales, and <code>--contrast</code> inherit from the page. Variables that
 				depend on the scheme, like <code>--shade_lightness_00</code> or <code>--link_color</code>,
-				start over from the theme, as does anything else the theme sets. So one your own CSS sets on
-				<code>:root</code> may not reach a section. Set it in a
+				are reset to the theme's values, and so is any other variable the theme sets. A value your
+				own CSS sets on <code>:root</code> may therefore not reach a section, so set it in a
 				<a href="#Applying-a-theme">theme</a>, or on the section too.
 			</li>
 			<li>
-				An intent's hue inherits as a number unless the theme sets it, and so does the neutral's, so
-				on a section set <code>--hue_accent</code> or <code>--hue_neutral</code> rather than the
-				letter it's bound to.
+				To change the accent or neutral hue in a section, set <code>--hue_accent</code> or
+				<code>--hue_neutral</code> rather than the palette letter it's bound to. Unless the theme
+				sets that hue, the section inherits its computed number, so changing the letter has no
+				effect on it. The other intents work the same way.
 			</li>
 			<li>
 				Put the class on a wrapper rather than on a <code>.panel</code> or another element with a
@@ -219,9 +215,7 @@
 				The <code>dark:</code> and <code>light:</code> class modifiers follow the page's scheme, not
 				a section's.
 			</li>
-			<li>
-				Under a theme with a single-scheme stance, a section keeps the theme's one appearance.
-			</li>
+			<li>In a single-scheme theme, a section keeps the theme's one appearance.</li>
 		</ul>
 	</TomeSection>
 	<TomeSection>
@@ -234,8 +228,8 @@
 			rest.
 		</p>
 		<p>
-			Pass a theme to the <TomeLink slug="setup">Vite plugin</TomeLink> and its values bake into the
-			generated CSS - no runtime rendering, no JS shipped, and the output stays tree-shaken:
+			To apply a theme at build time, pass it to the <TomeLink slug="setup">Vite plugin</TomeLink>.
+			The values your code uses go into the generated CSS, with no JS at runtime:
 		</p>
 		<Code
 			lang="ts"
@@ -247,11 +241,11 @@ import {phosphor_theme} from '@fuzdev/fuz_css/themes/phosphor.ts';
 export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_theme})]});`}
 		/>
 		<p>
-			The theme's variables replace the defaults by name, so it composes with the
-			<code>variables</code> option, and a stance mirrors the configured variables. They also render
-			into the <code>fuz.theme.baked</code> cascade layer, above the OS preference mappings and with
-			<code>color-scheme</code> pinned for a stance, so a baked theme behaves the same as one
-			applied at runtime.
+			The theme's variables replace the defaults of the same name, and you can use it with the
+			<code>variables</code> option. They render into the <code>fuz.theme.baked</code> cascade
+			layer, above the OS preference mappings, so a baked theme behaves the same as one applied at
+			runtime. A single-scheme theme also applies its scheme's values to the variables you
+			configure, and sets <code>color-scheme</code> to match.
 		</p>
 		<p>
 			For runtime switching - a picker, or a theme loaded per user - use <code>ThemeRoot</code> from
@@ -265,18 +259,15 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 		</p>
 		<p>
 			Outside Svelte, <code>render_theme_style(theme)</code> in
-			<ModuleLink module_path="theme.ts" /> returns the same CSS for any framework. Resolve a
-			single-scheme theme first: <code>resolve_theme_stance(theme)</code> returns it with a
-			<code>scheme_mirror</code> beside it, ready for <code>render_theme_style(resolved)</code>. The
-			mirror is computed where the theme renders, so a saved theme stays plain data and never
-			carries a stale copy.
+			<ModuleLink module_path="theme.ts" /> returns the same CSS for any framework. For a
+			single-scheme theme, call <code>render_theme_style(resolve_theme_stance(theme))</code>. Save
+			the theme itself, not the resolved result.
 		</p>
 		<p>
-			Knobs take effect at the root: the derived color stops compute on <code>:root</code> and
-			descendants inherit the result, so setting a knob like <code>--chroma_scale</code> on an
-			ordinary element changes nothing below it. Set knobs through a theme, or color knobs on a
-			<a href="#Dark-and-light-sections">dark or light section</a>. When some other subtree needs
-			its own color,
+			Set knobs in a theme, or set color knobs on a
+			<a href="#Dark-and-light-sections">dark or light section</a>. On any other element, a knob
+			like <code>--chroma_scale</code> changes nothing below it, because the colors are computed on
+			<code>:root</code>. To give another subtree its own color,
 			<TomeLink slug="variables" hash="Where-a-variable-works">
 				set the variable its styles read
 			</TomeLink> there instead.
@@ -285,9 +276,9 @@ export default defineConfig({plugins: [vite_plugin_fuz_css({theme: phosphor_them
 	<TomeSection>
 		<TomeSectionHeader text="A brand theme" />
 		<p>
-			A brand is a <code>theme</code> plus your own <code>variables</code>. The theme turns
-			fuz_css's knobs, and <code>variables</code> declares the brand's own colors for the theme and
-			your CSS to reference:
+			To give an app its brand's look, use two options together. <code>theme</code> sets fuz_css's
+			variables, and <code>variables</code> declares the brand's own colors, for the theme and your
+			CSS to reference:
 		</p>
 		<Code
 			lang="ts"
@@ -340,11 +331,12 @@ export default defineConfig({
 				<code>shade_lightness_00</code> and <code>shade_chroma_00</code> are the page itself.
 			</li>
 			<li>
-				<strong>Dark</strong>: a <code>base</code> value applies in both schemes, so give the
-				ground's lightness both slots. The lint warns when it has only one, and names the default's
-				dark value to copy. A role given only a base color keeps it in dark too. The gates catch
-				that where they measure the role, like <code>text_color</code> or <code>surface</code>, and
-				nothing does for one like <code>caret_color</code>.
+				<strong>Dark</strong>: a <code>base</code> value applies in both schemes, so set both
+				<code>base</code> and <code>dark</code> for the ground's lightness. The lint warns when it
+				has only one, and names the default's dark value to copy. Other colors with only a
+				<code>base</code> value keep it in dark too. The gates catch that for the variables they
+				measure, like <code>text_color</code> or <code>surface</code>, but not for others, like
+				<code>caret_color</code>.
 			</li>
 			<li>
 				<strong>Fonts</strong>: <code>@font-face</code> stays in your CSS, and the theme points
@@ -352,11 +344,11 @@ export default defineConfig({
 				text) at the faces. <code>heading_font_weight</code> gives every heading one weight.
 			</li>
 			<li>
-				<strong>Brand colors</strong>: a role that points at one, like <code>border_color</code>
-				above, is measured by the <a href="#Checking-a-theme">gates</a>, and no longer follows
-				<a href="#Contrast"><code>--contrast</code></a>. A brand hairline often sits below the
-				border floor, which the build reports as a warning. Retune it, or accept it with
-				<code>theme_waivers</code>.
+				<strong>Brand colors</strong>: a variable set to one, like <code>border_color</code> above,
+				no longer follows <a href="#Contrast"><code>--contrast</code></a>. The
+				<a href="#Checking-a-theme">gates</a> measure the ones they cover, <code>border_color</code>
+				included. A brand's color for thin borders often has too little contrast, which the build
+				reports as a warning. Change it, or accept it with <code>theme_waivers</code>.
 			</li>
 		</ul>
 		<p>
@@ -372,10 +364,10 @@ export default defineConfig({
 	<TomeSection>
 		<TomeSectionHeader text="Theme editor" />
 		<p>
-			Drag a knob and the whole page rethemes live. Extreme values can make the page hard to read,
-			which is an honest signal, not a bug. Every edit updates a temporary "{UNSAVED_THEME_NAME}"
-			theme in the picker above; it survives navigating away and back, but copy the
-			<code>Theme</code> object from the output below to keep it.
+			Drag a knob to change the theme of the whole page. Extreme values can make the page hard to
+			read. Every edit updates a temporary "{UNSAVED_THEME_NAME}" theme in the picker above. It
+			survives navigating away and back, but to keep it, copy the <code>Theme</code> object from the
+			output below.
 		</p>
 		<ThemeEditor {editor} />
 	</TomeSection>
@@ -403,10 +395,10 @@ export default defineConfig({
 				<strong>Contrast</strong>: text, links, borders, fills, and colored labels against the page
 				and the surfaces above it, body text while it's selected, and text on a
 				<code>surface</code>, <code>surface_hover</code>, <code>surface_active</code>, or
-				<code>input_fill</code> the theme sets. On <code>surface_active</code> that leaves out muted
-				text, and on <code>input_fill</code> it's body text alone. The CSS already holds muted and
-				colored text to these, so a failure usually points at a color the theme sets directly. A
-				role is measured at whatever the theme points it to, and a failure names it, as in
+				<code>input_fill</code> the theme sets. Muted text isn't measured on
+				<code>surface_active</code>, and on <code>input_fill</code> only body text is measured. The
+				CSS already meets these for muted and colored text, so a failure usually points at a color
+				the theme sets directly. A failure names the two colors, as in
 				<code>border_color vs shade_00</code>.
 			</li>
 			<li>
@@ -422,12 +414,12 @@ export default defineConfig({
 			</li>
 		</ul>
 		<p>
-			A value the gates need but can't evaluate, or one that leaves them no finite number to measure
-			like a lightness curve of 0, lands in <code>unchecked</code> instead of passing unread. Write
-			a hue, lightness, chroma, curve, or contrast knob as a plain number, and a color as hex,
-			<code>transparent</code>, or an <code>oklch(L C H)</code> literal. An exact <code>var()</code>
-			reference to a value of the same kind works for either. To hold a theme to the gates in a
-			test:
+			The report's <code>unchecked</code> lists values the gates need but can't evaluate, and ones
+			that leave nothing to measure, like a lightness curve of 0. The gates can evaluate a hue,
+			lightness, chroma, curve, or contrast knob written as a plain number, and a color written as
+			hex, <code>transparent</code>, or an <code>oklch(L C H)</code> literal. An exact
+			<code>var()</code> reference to a value of the same kind works for either. To run the gates in
+			a test:
 		</p>
 		<Code
 			lang="ts"

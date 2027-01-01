@@ -69,13 +69,13 @@
 			<code>--border_style</code> is global - asides, blockquotes, table rows, form fields, and
 			<code>.selectable</code> all read it. Buttons take <code>--button_border_style</code> instead
 			(defaulting to <code>var(--border_style)</code>), and swap to
-			<code>--button_border_style_active</code> while pressed. Only buttons change border style
-			while pressed, so only they get the pair.
+			<code>--button_border_style_active</code> while pressed.
 		</p>
 		<p>
-			That pair makes beveled chrome expressible, since <MdnLink path="Web/CSS/border-style" />'s
-			<code>inset</code> and <code>outset</code> derive their light and dark edges from the border
-			color. Raised buttons that press in, over sunken fields:
+			With the two button variables, a theme can make beveled controls, because
+			<MdnLink path="Web/CSS/border-style" />'s <code>inset</code> and <code>outset</code> draw
+			light and dark edges from the border color. For raised buttons that press in, and sunken
+			fields:
 		</p>
 		<Code
 			lang="ts"
@@ -85,13 +85,13 @@
 	{name: 'button_border_style_active', base: 'inset'} // that press in
 ]`}
 		/>
-		<p>The <TomeLink slug="themes">guestbook</TomeLink> theme is built on exactly this.</p>
+		<p>The <TomeLink slug="themes">guestbook</TomeLink> theme does this.</p>
 	</TomeSection>
 	<TomeSection>
 		<TomeSectionHeader text="Tinted alpha borders" />
 		<p>
-			The <code>border_color_NN</code> variables provide tinted alpha borders that integrate with
-			the theme. They use <code>hue_neutral</code> for cohesion.
+			The <code>border_color_NN</code> variables are translucent border colors tinted with the
+			theme's <code>hue_neutral</code>.
 		</p>
 		<div class="border_examples border_colors">
 			{#each alpha_variants as v (v)}
@@ -121,8 +121,7 @@
 				have <code>outline_shade_NN</code> and the palette and intent border classes are opaque.
 			</UnfinishedImplementationWarning>
 			<p>
-				For opaque borders, use <TomeLink slug="shading">shade</TomeLink> variables directly. This
-				avoids alpha transparency. Use a
+				For opaque borders, use <TomeLink slug="shading">shade</TomeLink> variables directly, with a
 				<TomeLink slug="classes" hash="Literal-classes">literal class</TomeLink> like
 				<code>border-color:var(--shade_30)</code>, or CSS:
 			</p>

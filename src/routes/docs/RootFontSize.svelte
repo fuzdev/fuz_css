@@ -19,10 +19,10 @@
 	browser's initial font size: the <code>sm:</code> breakpoint's <code>40rem</code> is 640px.
 </p>
 <p>
-	Coming from Tailwind, whose spacing scale assumes a 16px <code>rem</code> (<code>p-4</code> is
-	<code>1rem</code>, 16px): here 16px is <code>1.6rem</code>, and the spacing tokens carry the scale
-	(<code>p_xl</code> is 16px at the defaults). A pasted Tailwind <code>rem</code> length comes out
-	at 62.5% of its size.
+	Tailwind's spacing scale assumes a 16px <code>rem</code>, so its <code>p-4</code> is
+	<code>1rem</code>, or 16px. Here 16px is <code>1.6rem</code>, and the spacing tokens carry the
+	scale (<code>p_xl</code> is 16px at the defaults). A <code>rem</code> length pasted from Tailwind
+	comes out at 62.5% of its size.
 </p>
 <Code
 	lang="css"

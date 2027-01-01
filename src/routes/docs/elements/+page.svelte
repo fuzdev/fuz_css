@@ -24,12 +24,11 @@
 <TomeContent {tome}>
 	<section>
 		<p>
-			fuz_css applies default styles to semantic HTML elements in its
-			<SourceFileLink path="style.css">reset stylesheet</SourceFileLink>. The styles use
-			<TomeLink slug="variables" /> and include appropriate spacing, so plain HTML gets
-			user-friendly styling and theme integration automatically. The defaults are low specificity
-			using <code>:where</code> so they're easy to override, and you can opt out by adding
-			<code>.unstyled</code> to an element. A few structural elements, like tables and
+			fuz_css styles semantic HTML elements in its
+			<SourceFileLink path="style.css">base stylesheet</SourceFileLink>. The styles use
+			<TomeLink slug="variables" />, so plain HTML follows the theme, and they include spacing. They
+			have low specificity, using <code>:where</code>, so they're easy to override, and you can opt
+			out by adding <code>.unstyled</code> to an element. A few structural elements, like tables and
 			<code>small</code>, have no opt-out beyond a table's bottom margin.
 		</p>
 	</section>
@@ -60,9 +59,10 @@
 		<p><a class="selected" href={resolve('/docs')}>a link</a> with <code>.selected</code></p>
 		<p>
 			The current page's link, marked by <code>.selected</code> or <code>aria-current</code>, takes
-			the text color and the weight around it, with no underline until hovered, even in a theme that
-			underlines links. Inside a heading, or with a class that sets the link's color or weight (a
-			chip, an intent), only what's left marks it, so a component marks it on its own anchor.
+			the text color and the weight around it, and has no underline until hovered, even in a theme
+			that underlines links. In a heading, every link takes the heading's weight, so weight doesn't
+			mark the current one. A class that sets the link's color or weight (a chip, an intent)
+			overrides that part. Where the current link is hard to tell apart, style it yourself.
 		</p>
 		<p><a class="unstyled" href={resolve('/docs')}>a link</a> with <code>.unstyled</code></p>
 	</TomeSection>
@@ -86,8 +86,9 @@
 					text</pre>
 		<p>
 			A <code>code</code> that is the only element in a <code>pre</code> is a block, even with text
-			beside it, so the one above takes <code>display:inline</code>. With no text beside it, as
-			markdown renderers write a code block, it's one box that scrolls:
+			beside it, so the one above uses <code>display:inline</code>. A code block as markdown
+			renderers write it, with only the <code>code</code> in the <code>pre</code>, is one box that
+			scrolls:
 		</p>
 		<pre><code
 				>const a = 1;

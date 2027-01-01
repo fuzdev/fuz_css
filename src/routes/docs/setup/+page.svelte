@@ -29,7 +29,7 @@
 		</p>
 		<Code lang={null} content="npm i -D @fuzdev/fuz_css" />
 		<p>
-			Working setups for each framework live in the repo's
+			Working setups for Svelte, React, Preact, and Solid are in the repo's
 			<a href="https://github.com/fuzdev/fuz_css/tree/main/examples">examples</a>.
 		</p>
 	</section>
@@ -54,8 +54,8 @@ export default defineConfig({
 import 'virtual:fuz.css';`}
 		/>
 		<p>
-			A build doesn't extract <code>src/app.html</code>, only dev does, so list the classes used
-			only there in <code>additional_classes</code>.
+			A build doesn't scan <code>src/app.html</code>, though dev does, so list the classes used only
+			there in <code>additional_classes</code>.
 		</p>
 	</TomeSection>
 
@@ -77,9 +77,9 @@ export default defineConfig({
 });`}
 		/>
 		<p>
-			Preact is the same with <code>@preact/preset-vite</code>. List the fuz_css plugin before one
-			that compiles the JSX away, or it has none to read: Preact's preset does when you set its
-			<code>babel</code> option, and so does <code>solid()</code>:
+			For Preact, use <code>@preact/preset-vite</code>. If a plugin compiles the JSX away, list the
+			fuz_css plugin before it. That includes <code>solid()</code>, and Preact's preset when you set
+			its <code>babel</code> option:
 		</p>
 		<Code lang="ts" content={`plugins: [vite_plugin_fuz_css(), solid()],`} />
 		<p>Then import the virtual module in your entry file:</p>
@@ -94,18 +94,18 @@ import 'virtual:fuz.css';`}
 			<TomeLink slug="classes" hash="Class-detection">class detection</TomeLink>.
 		</p>
 		<p>
-			In a JSX file, write a generic arrow that has one type parameter with a trailing comma,
+			In a JSX file, a generic arrow function with one type parameter needs a trailing comma,
 			<code>{'<T,>(a: T) => a'}</code>. Without it, even with <code>extends</code>, the file fails
-			to parse and gives no classes, with a warning.
+			to parse and its classes are skipped, with a warning.
 		</p>
 	</TomeSection>
 
 	<TomeSection>
 		<TomeSectionHeader text="Vite with Svelte or plain HTML" />
 		<p>
-			Plain HTML/TS/JS needs only <code>vite_plugin_fuz_css()</code>. With the Svelte plugin either
-			order works: listed first, as here, fuz_css reads each component as written, and listed after
-			it, as with <code>sveltekit()</code> above, it reads what your preprocessors output:
+			Plain HTML/TS/JS needs only <code>vite_plugin_fuz_css()</code>. With the Svelte plugin, either
+			order works. Listed first, as here, fuz_css reads each component as written. Listed after it,
+			as with <code>sveltekit()</code> above, fuz_css reads what your preprocessors output:
 		</p>
 		<Code
 			lang="ts"
@@ -141,18 +141,18 @@ import 'virtual:fuz.css';`}
 			That's the full semantic styling and every style variable, including the
 			<TomeLink slug="classes" hash="Builtin-classes">builtin classes</TomeLink> like
 			<code>selected</code> and <code>palette_a</code>. Utility classes need the plugin, since
-			they're generated from your source, and so does baking a
-			<TomeLink slug="themes">theme</TomeLink> in; without it, write the variables into your own
-			CSS. Pin a version in the URL so a release can't change your page.
+			they're generated from your source. To use a <TomeLink slug="themes">theme</TomeLink> without
+			the plugin, write its variables into your own CSS. Pin a version in the URL so a release can't
+			change your page.
 		</p>
 	</TomeSection>
 
 	<TomeSection>
 		<TomeSectionHeader text="TypeScript" />
 		<p>
-			Declare the virtual module once, in a dedicated declaration file like
-			<code>src/fuz_css.d.ts</code> (not the <code>app.d.ts</code> SvelteKit creates, which its
-			<code>export {'{}'}</code> makes a module):
+			Declare the virtual module once, in its own declaration file like
+			<code>src/fuz_css.d.ts</code>. SvelteKit's <code>app.d.ts</code> doesn't work, because its
+			<code>export {'{}'}</code> makes it a module:
 		</p>
 		<Code
 			lang="ts"
@@ -164,9 +164,9 @@ declare module 'virtual:fuz.css';`}
 	<TomeSection>
 		<TomeSectionHeader text="Utility-only mode" />
 		<p>
-			The <code>virtual:fuz.css</code> import alone is all most projects need. Projects that import
-			fuz_css's full stylesheets themselves say so with <code>imported</code>, so neither layer
-			ships twice and hints are still checked against them:
+			Most projects need only the <code>virtual:fuz.css</code> import. If you import fuz_css's full
+			stylesheets yourself, set <code>imported</code> so they don't ship twice but hints are still
+			checked against them:
 		</p>
 		<Code
 			lang="ts"
@@ -193,8 +193,8 @@ import 'virtual:fuz.css';`}
 			The plugin needs Vite 8 or later. It extracts classes from files as Vite processes them,
 			including from <code>node_modules</code> dependencies, and in dev it pre-scans your sources
 			and the root <code>index.html</code> at startup so the first CSS served covers them. It sets
-			<code>enforce: 'pre'</code>, so its place in the list matters only among plugins that do too:
-			list it after one whose output it should read, such as a plugin that adds <code>var()</code>
+			<code>enforce: 'pre'</code>, so its place in the list matters only among plugins that do too.
+			List it after a plugin whose output it should read, such as one that adds <code>var()</code>
 			references to your CSS, and before one that compiles classes away, as Solid's does.
 		</p>
 		<ul>
@@ -257,12 +257,14 @@ import 'virtual:fuz.css';`}
 			<li>
 				<code>imported</code> - <code>'base'</code>, <code>'theme'</code>, or <code>'all'</code>
 				when the app imports fuz_css's own <code>style.css</code>, <code>theme.css</code>, or both
-				itself, so that layer doesn't ship; <code>'all'</code> is utility-only mode. Its layer's own
-				options fail creation alongside it
+				itself, which leaves them out of the output; <code>'all'</code> is utility-only mode.
+				Options for a layer left out this way, like <code>base_css</code> or <code>theme</code>, are
+				an error
 			</li>
 			<li>
 				<code>theme</code> - a <TomeLink slug="themes" hash="Applying-a-theme">theme</TomeLink> to
-				bake into the generated CSS, overlaid onto <code>variables</code> last-wins by name
+				bake into the generated CSS, where its values replace those in <code>variables</code> with
+				the same name
 			</li>
 			<li>
 				<code>theme_waivers</code> - the gate failures and lint warnings, of the theme or of
@@ -282,7 +284,7 @@ import 'virtual:fuz.css';`}
 			</li>
 			<li>
 				<code>exclude_variables</code> - variables to leave out of theme output even when
-				referenced, which also declares them defined elsewhere for the base styles
+				referenced, for when something else defines them
 			</li>
 		</ul>
 	</TomeSection>
@@ -354,7 +356,7 @@ import 'virtual:fuz.css';`}
 			The <DeclarationLink name="CssOutputOptions">additional_classes</DeclarationLink> option is an
 			escape hatch for classes that can't be statically detected, see
 			<TomeLink slug="classes" hash="Forcing-and-excluding">forcing and excluding</TomeLink>.
-			Angular and Vue's single-file components aren't supported; we could revisit this if there's
+			Angular and Vue's single-file components aren't supported, though that could change if there's
 			demand.
 		</p>
 	</TomeSection>

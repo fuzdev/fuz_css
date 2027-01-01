@@ -66,8 +66,8 @@
 	<TomeSection>
 		<TomeSectionHeader text="Intent chips" />
 		<p>
-			An <TomeLink slug="colors" hash="#Intent-classes">intent class</TomeLink> tints a chip from
-			the intent's own scale, for a chip whose color means something, like a status:
+			Use an <TomeLink slug="colors" hash="#Intent-classes">intent class</TomeLink> when a chip's
+			color means something, like a status:
 		</p>
 		<Code content={`<span class="chip intent_positive">passing</span>`} />
 		<div class="row_wrap gap_xs">

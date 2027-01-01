@@ -10,9 +10,9 @@
 	elements space themselves.
 </p>
 <p>
-	<a href={resolve('/docs/themes')}>Themes</a> are a handful of knobs, not a stylesheet. Hues,
-	lightness curves, and scales re-derive every color and size in plain CSS, which also keeps text
-	readable on whatever ground a theme picks. Try the
+	A <a href={resolve('/docs/themes')}>theme</a> sets a few inputs, called knobs, like hues,
+	lightness curves, and scales. Most colors and sizes are computed from them in plain CSS, which
+	also adjusts text to stay readable on the page background a theme picks. Try the
 	<a href="{resolve('/docs/themes')}#Theme-editor">theme editor</a>, and
 	<a href="{resolve('/docs/themes')}#Checking-a-theme">check your own themes</a> for contrast and
 	color gamut with the same functions the shipped ones are tested with.

@@ -9,10 +9,10 @@ Semantic HTML looks finished with zero classes:
 headings, links, buttons, forms, tables, and callouts come styled,
 and block elements space themselves.
 
-Themes are a handful of knobs, not a stylesheet.
-Hues, lightness curves, and scales re-derive every color and size in plain CSS,
-which also keeps text readable on whatever ground a theme picks,
-and you can check your own themes for contrast and color gamut
+A theme sets a few inputs, called knobs, like hues, lightness curves, and scales.
+Most colors and sizes are computed from them in plain CSS,
+which also adjusts text to stay readable on the page background a theme picks.
+You can check your own themes for contrast and color gamut
 with the same functions the shipped ones are tested with.
 
 A Vite plugin generates one stylesheet holding only the variables, base styles,
@@ -111,11 +111,11 @@ When the defaults don't cover something, reach for a class:
   composites bundle properties (`row`, `box`, `panel`),
   and literals are CSS itself in `property:value` form (`justify-content:center`, `margin:0~auto`),
   with modifiers like `md:` and `hover:`.
-- **Tailwind's keyword names resolve where fuz_css has the keyword class, but Tailwind's own names don't:** a Tailwind project's
-  `flex`, `hidden`, or `sticky` gets the same CSS here,
-  but `items-center` and `justify-between` generate nothing, with no warning,
-  so `flex items-center` half-works. Spell those as literals (`align-items:center`).
-  A modified name, like `md:items-center`, does warn.
+- **Only some Tailwind class names work:** the ones that are also fuz_css keyword classes,
+  like `flex`, `hidden`, and `sticky`, give the same CSS here,
+  but `items-center` and `justify-between` generate nothing, with no warning.
+  Write those as literals (`align-items:center`).
+  A name with a modifier, like `md:items-center`, does warn.
 - **Tokens, keywords, and literals beat composites:** composites render in a lower cascade layer,
   so `panel shadow_md` gets the medium shadow whatever the class order.
 

@@ -47,12 +47,11 @@
 	<TomeSection>
 		<TomeSectionHeader text="The shade scale" />
 		<p>
-			The shade scale is the primary system for backgrounds and surfaces. The numbered shades
-			between the ends are tinted by the theme's <code>hue_neutral</code> and
-			<code>neutral_chroma</code> for visual cohesion; the ends are untinted by default, and
-			<code>--shade_chroma_00</code> tints the ground and the surfaces raised off it. The scale also
-			includes two untinted extremes (<code>shade_min</code> and <code>shade_max</code>) for maximum
-			contrast needs.
+			The shade scale is for backgrounds and surfaces. The numbered shades are tinted by the theme's
+			<code>hue_neutral</code> and <code>neutral_chroma</code>, except for the two ends, which are
+			untinted by default. <code>--shade_chroma_00</code> tints the ground and the surfaces raised
+			off it. The scale also has two extremes that are never tinted, <code>shade_min</code> and
+			<code>shade_max</code>, for maximum contrast.
 		</p>
 		<div class="swatch">
 			{#each shade_scale_variants as shade (shade)}
@@ -134,12 +133,16 @@
 		<Code content={`<li class="hover:surface_hover active:surface_active">...</li>`} />
 		<p>
 			The first two are <code>var(--ink_10)</code> by default and the third
-			<code>var(--ink_20)</code>, translucent washes, so a surface inside a surface stays visible. A
-			theme can set an opaque <code>--surface</code> instead, to make every panel a card. There a
-			nested one shows no edge. The surface and the hover match by default, so a hover shows on
-			what's inside a surface, not on the surface itself: for a clickable card, hover with
-			<code>--surface_active</code>, where muted text falls to about 4:1, short of AA. A theme that
-			colors the hover should color the press too, or it goes back to the neutral.
+			<code>var(--ink_20)</code>. These are translucent, so a surface inside a surface stays
+			visible. A theme can set an opaque <code>--surface</code> instead, but then a nested surface
+			doesn't stand out from the one around it.
+		</p>
+		<p>
+			<code>--surface</code> and <code>--surface_hover</code> match by default, so hovering a
+			surface itself shows no change. For a clickable card, hover with
+			<code>--surface_active</code>, though muted text on it falls to about 4:1, short of AA. A
+			theme that sets <code>--surface_hover</code> should set <code>--surface_active</code> too, or
+			a pressed item goes back to the neutral color.
 		</p>
 	</TomeSection>
 	<TomeSection>
@@ -201,10 +204,7 @@
 		</TomeSection>
 		<TomeSection>
 			<TomeSectionHeader text="Stacking behavior" />
-			<p>
-				Unlike the opaque shade scale, alpha overlays <strong>stack</strong> when nested. Each layer
-				adds more contrast:
-			</p>
+			<p>Each nested overlay adds more contrast:</p>
 			<Code
 				content={`<div class="ink_10 p_sm">
 	<div class="ink_10 p_sm">
@@ -231,9 +231,8 @@
 				</div>
 			</div>
 			<p class="mt_md">
-				This is useful for nested UI elements like cards within cards, or hover states inside
-				elevated containers. For those, use the <a href="#Surfaces">surface</a> roles, which are ink
-				overlays by default.
+				For nested UI, like cards within cards or hover states inside a container, use the
+				<a href="#Surfaces">surface</a> roles, which are ink overlays by default.
 			</p>
 		</TomeSection>
 	</TomeSection>
@@ -243,9 +242,9 @@
 	<TomeSection>
 		<TomeSectionHeader text="Darken/lighten alpha overlays" />
 		<p>
-			The non-adaptive <code>darken_NN</code> and <code>lighten_NN</code> variables provide
-			consistent darkening or lightening regardless of color scheme. These are the underlying
-			primitives that <code>paper</code> and the stronger <code>ink</code> steps reference.
+			The <code>darken_NN</code> and <code>lighten_NN</code> variables darken or lighten the same
+			way in both color schemes. <code>paper</code> and the stronger <code>ink</code> steps are
+			defined with them.
 		</p>
 		<TomeSection>
 			<TomeSectionHeader text="Darken" />
@@ -276,8 +275,8 @@
 		<TomeSection>
 			<TomeSectionHeader text="Visual balance" />
 			<p>
-				Both scales are tuned for visual balance, not mathematical spacing: 0%, 3%, 6%, 12%, 21%,
-				32%, 45%, 65%, 80%, 89%, 96%, 98%, 100%. This provides visually even steps across the range.
+				Both scales use the same alphas, chosen so that the steps look even: 0%, 3%, 6%, 12%, 21%,
+				32%, 45%, 65%, 80%, 89%, 96%, 98%, 100%.
 			</p>
 		</TomeSection>
 	</TomeSection>

@@ -27,30 +27,28 @@
 <TomeContent {tome}>
 	<section>
 		<p>
-			fuz_css's colors are <em>derived</em>: a handful of high-leverage
-			<TomeLink slug="colors" hash="Color-knobs">knobs</TomeLink> produce every color
-			<TomeLink slug="variables" /> in pure CSS, in the <MdnLink path="Web/CSS/color_value/oklch" />
-			colorspace, adapting to the <MdnLink path="Web/CSS/color-scheme" /> automatically. OKLCH
-			lightness is perceptually uniform (equal lightness reads equally light in every hue), so
-			rotating a hue knob is safe: contrast and visual weight hold.
+			Most of fuz_css's color <TomeLink slug="variables" /> are computed in CSS from a few inputs,
+			called <TomeLink slug="colors" hash="Color-knobs">knobs</TomeLink>. The colors use the
+			<MdnLink path="Web/CSS/color_value/oklch" /> colorspace and adapt to the
+			<MdnLink path="Web/CSS/color-scheme" />. In OKLCH, equal lightness looks equally light in
+			every hue, so changing a hue keeps the contrast and visual weight.
 		</p>
 		<p>
-			Hues use letters so themes can reassign colors without breaking semantics ("a" is blue by
-			default but could be any color). Meaning attaches through the intent knobs layered on top:
+			Hues are named with letters so that a theme can change a color without making its name wrong
+			("a" is blue by default but could be any color). The intent knobs give them meaning:
 			<code>--hue_accent</code> (links, focus, selection, selected states - what other systems call
 			"primary") defaults to <code>--hue_a</code>, <code>--hue_negative</code> to
-			<code>--hue_c</code>, and so on. Retarget an intent to move just that meaning; rotate a letter
-			to move the palette.
+			<code>--hue_c</code>, and so on. Change an intent to recolor only that meaning, or a letter to
+			recolor everything that uses it.
 		</p>
 	</section>
 	<TomeSection>
 		<TomeSectionHeader text="Hue variables" />
 		<p>
-			Hue variables contain a single OKLCH <MdnLink path="Web/CSS/hue" /> angle. Because lightness
-			and chroma are shared across all hues at each stop, the scales are interchangeable: setting a
-			hue alone is enough, no per-hue tuning required. The one deliberate exception is the per-slot
-			chroma multiplier - the brown slot ships muted because no hue angle renders brown at full
-			palette chroma.
+			Hue variables contain a single OKLCH <MdnLink path="Web/CSS/hue" /> angle. Every hue has the
+			same lightness and chroma at each stop, so setting the angle is enough to change a color. The
+			exception is brown (<code>f</code>), which has less chroma, because no hue angle looks brown
+			at full palette chroma.
 		</p>
 		<p>
 			Hue variables are also useful to construct custom colors not covered by the palette. For
@@ -71,22 +69,20 @@
 		<TomeSectionHeader text="Palette variables" />
 		<p>
 			Each hue has intensity variants from subtle to bold (00, 05, 10, 20, ..., 80, 90, 95, 100),
-			with 50 at the middle of the ramp. The 60 variant is the text-safe stop: links, the labels of
-			colored <TomeLink slug="chips" />, and a selected <code>.palette_X</code> button's fill use
-			it. <code>.palette_X</code> <TomeLink slug="buttons" /> label at 70, one step further, since
-			their own tint deepens behind the label as it's hovered and pressed. <code>gate_theme</code>
-			holds all of these pairings to AA.
+			with 50 at the middle of the ramp. Stop 60 is the first that's safe for text: links, the
+			labels of colored <TomeLink slug="chips" />, and the fill of a selected
+			<code>.palette_X</code> button use it. The labels of <code>.palette_X</code>
+			<TomeLink slug="buttons" /> use 70, because the tint behind them gets stronger on hover and
+			press. <code>gate_theme</code> checks all of these for AA contrast.
 		</p>
 		<p>
-			From 60 up, a color reads as text on the page, on inline <code>code</code>, a
+			Stops 60 and up are readable as text on the page, on inline <code>code</code>, a
 			<code>.panel</code>, an <code>aside</code>, a hovered row, or <code>shade_10</code>, and on a
-			panel inside any of those. The CSS solves this from the theme's own ground, for every hue:
-			stop 60 is the stronger of the theme's ramp and the lightness that reaches 4.5:1 on the
-			hardest of those surfaces, and the stops past it shift to keep their order. High contrast
-			raises it to 6:1 on a single surface, about 7.5:1 on the page in light. A theme can still fall
-			short with a ground near mid lightness, a text color, color stop, or <code>surface</code> it
-			sets directly, a chroma scale above 1, or a very strong <code>--neutral_chroma</code>, so
-			<code>gate_theme</code> measures the result.
+			panel inside any of those. For every hue, the CSS strengthens stop 60 if needed to reach 4.5:1
+			on all of these, and shifts the stops past it to keep their order. High contrast raises it to
+			6:1 on a single surface, about 7.5:1 on the page in light. Some themes can still fall short,
+			so <code>gate_theme</code> measures the result - see
+			<TomeLink slug="themes" hash="Contrast">theme contrast</TomeLink>.
 		</p>
 		<p>
 			Palette variables work for both text and backgrounds through utility classes:
@@ -125,10 +121,10 @@
 			{/each}.
 		</p>
 		<p>
-			Reach for an intent when the color carries meaning, like an error or a success, and for a
-			letter when it's only a color, so a theme can move the meaning without recoloring every use of
-			the letter. The classes follow the palette's: <code>.positive_50</code> sets the text color
-			and <code>.bg_positive_50</code> the background, and the border, outline, and shadow families
+			Use an intent when the color has a meaning, like an error or a success, and a letter when it
+			doesn't. A theme can then recolor the meaning without recoloring every use of the letter. The
+			classes follow the palette's: <code>.positive_50</code> sets the text color and
+			<code>.bg_positive_50</code> the background, and the border, outline, and shadow families
 			follow too: <code>.border_negative_50</code>, <code>.outline_accent_60</code>,
 			<code>.shadow_negative_40</code>. For text that carries the meaning, the
 			<a href="#Intent-classes">intent classes</a> below pick the stop for you.
@@ -143,10 +139,9 @@
 		<TomeSectionHeader text="Intent classes" />
 		<p>
 			<code>.intent_accent</code>, <code>.intent_positive</code>, <code>.intent_negative</code>,
-			<code>.intent_caution</code>, and <code>.intent_info</code> say what an element means, and the
-			element decides how to show it. On most elements the class colors the text at stop 60, the
-			stop that reads as text on the page and the surfaces above it, so an error message needs no
-			stop picked:
+			<code>.intent_caution</code>, and <code>.intent_info</code> color an element by its meaning.
+			On most elements, the class sets the text color to stop 60, which is readable on the page and
+			the surfaces above it:
 		</p>
 		<Code content={`<p class="intent_negative">Couldn't save that.</p>`} />
 		{#each intent_variants as intent (intent)}
@@ -158,11 +153,11 @@
 		{/each}
 		<p>
 			On a <TomeLink slug="buttons" hash="#Intent-buttons">button</TomeLink> or a
-			<TomeLink slug="chips" hash="#Intent-chips">chip</TomeLink> an intent looks the way a
-			<code>.palette_X</code> class does, in the intent's own scale, so a theme that moves the
-			meaning to another hue moves them too. Form fields (<code>input</code>, <code>textarea</code>,
-			<code>select</code>) ignore the class and keep the text people type, and
-			<code>aria-invalid="true"</code> already marks an invalid field negative.
+			<TomeLink slug="chips" hash="#Intent-chips">chip</TomeLink>, an intent class works like a
+			<code>.palette_X</code> class, with the intent's colors. Form fields (<code>input</code>,
+			<code>textarea</code>, <code>select</code>) ignore it, so typed text keeps its color. To mark
+			a field as invalid, use <code>aria-invalid="true"</code>, which makes its border and focus
+			ring negative.
 		</p>
 		<p>
 			Color alone says nothing to assistive technology, so pair an intent with words or ARIA - a
@@ -171,19 +166,20 @@
 			<code>label</code>, link, or control keeps its own color.
 		</p>
 		<p>
-			<code>.palette_X</code> and <code>.intent_X</code> are the tone classes: each puts its own
-			scale in effect as a tone, the <code>--tone_10</code>, <code>--tone_60</code>, and
-			<code>--tone_70</code> stops, and each component reads the stops it needs, so the element
-			picks the stop rather than the author. A <code>.palette_X</code> colors buttons and chips
-			only, while an <code>.intent_X</code> colors any element. Buttons and chips ship the rules for
-			every tone class, so a class name built at runtime colors them, but text needs a
-			<code>@fuz-classes</code> hint naming the intents a computed name
-			(<code>{'intent_{kind}'}</code>) can produce.
+			The <code>.palette_X</code> and <code>.intent_X</code> classes set <code>--tone_10</code>,
+			<code>--tone_60</code>, and <code>--tone_70</code> to stops of their scale, and each component
+			reads the stops it needs. A <code>.palette_X</code> class colors only buttons and chips, while
+			an <code>.intent_X</code> class also colors the text of other elements, except form fields and
+			disabled labels.
 		</p>
 		<p>
-			The intents are a closed set. For a meaning fuz_css doesn't name, use a palette letter
-			(<code>.palette_d</code>): an intent of your own would have no hue knob for a theme to move,
-			so the letter says everything it could.
+			A class name built at runtime, like <code>{'intent_{kind}'}</code>, colors a button or chip
+			without a hint, because buttons and chips include the rules for all of these classes. For
+			text, add a <code>@fuz-classes</code> hint naming each intent it can produce.
+		</p>
+		<p>
+			You can't add intents of your own, because a theme would have no knob for their hue. For a
+			meaning fuz_css doesn't name, use a palette letter (<code>.palette_d</code>).
 		</p>
 	</TomeSection>
 	<section class="box">
@@ -192,8 +188,8 @@
 	<TomeSection>
 		<TomeSectionHeader text="Color knobs" />
 		<p>
-			The knobs are the <TomeLink slug="themes">theme</TomeLink> API, and the first few carry most
-			themes:
+			A <TomeLink slug="themes">theme</TomeLink> sets these knobs, and the first few are enough for
+			most themes:
 		</p>
 		<ul>
 			<li>
@@ -203,13 +199,13 @@
 				deriving its full stop scale (<code>--accent_00</code> … <code>--accent_100</code>)
 			</li>
 			<li>
-				<code>--hue_neutral</code> + <code>--neutral_chroma</code> - the temperature and strength of
-				the surface, text, and border tints (the neutral intent, whose scales are the shade and text
-				ramps). Shadow tints take the hue alone. The chroma isn't clamped as the palette's is: at
-				the default ramps some hues, cyans first, clip from about 0.08, and sooner with more
-				contrast or a moved lightness ramp. <code>gate_theme</code> reports it for the shade and
-				text stops, not for the <code>border_color_NN</code> stops, which carry more of the tint, so
-				in light a cyan neutral clips them even at the default
+				<code>--hue_neutral</code> + <code>--neutral_chroma</code> - the hue and strength of the
+				tint in surfaces, text, and borders. Shadows use only the hue. This chroma isn't clamped as
+				the palette's is, so a strong tint can clip: at the default ramps some hues, cyans first,
+				clip from about 0.08, and sooner with more contrast or a moved lightness ramp.
+				<code>gate_theme</code> reports it for the shade and text stops, but not for the
+				<code>border_color_NN</code> stops. Those are tinted more strongly, so in light a cyan
+				neutral clips them even at the default
 			</li>
 			<li>
 				<code>--chroma_scale</code> - one multiplier from grayscale (0) through calm (1) to vivid
@@ -244,16 +240,15 @@
 				<code>var(--palette_f_60)</code>, and so on)
 			</li>
 			<li>
-				<code>--hue_a</code> … <code>--hue_j</code> - the palette letters' angles. Rotating one
-				recolors every use of that letter, so registered themes leave them alone and move intents
-				instead
+				<code>--hue_a</code> … <code>--hue_j</code> - the palette letters' angles. Changing one
+				recolors every use of that letter, so most themes change intents instead
 			</li>
 		</ul>
 		<p>
 			The intermediate values between the knobs and the color stops are internal, spelled with a
 			leading underscore (<code>--_palette_lightness_30</code>, <code>--_palette_chroma_50</code>,
-			…). A theme can't set them - it steers the ramps through these knobs, and can still pin an
-			individual color stop like <code>--palette_a_50</code>.
+			…). A theme can't set them, but it can set an individual color stop like
+			<code>--palette_a_50</code>.
 		</p>
 		<Code
 			lang="ts"

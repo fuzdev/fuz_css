@@ -39,12 +39,11 @@
 			clickable when selected.
 		</p>
 		<p>
-			A toggle button's <code>aria-pressed="true"</code> takes the same fill and stays clickable,
-			like <code>.deselectable</code>. <code>aria-disabled="true"</code> takes the disabled look but
-			keeps the button focusable. Focus shows as the outline ring, with a visible border in the same
-			color unless a class sets its own, and no added fill, for keyboard focus
-			(<code>:focus-visible</code>), so a clicked button doesn't stay highlighted - a popover or
-			menu trigger wanting a held look while open can style its own
+			A toggle button with <code>aria-pressed="true"</code> looks selected and stays clickable, like
+			<code>.deselectable</code>. A button with <code>aria-disabled="true"</code> looks disabled but
+			stays focusable. Keyboard focus (<code>:focus-visible</code>) shows as an outline ring, with a
+			visible border in the same color unless a class sets its own. A clicked button doesn't stay
+			highlighted, so if you want a popover or menu trigger to look held while it's open, style
 			<code>[aria-expanded='true']</code>.
 		</p>
 		<div class="mb_xs">
@@ -79,9 +78,9 @@
 	<TomeSection>
 		<TomeSectionHeader text="Palette buttons" />
 		<p>
-			<code>.palette_a</code> through <code>.palette_j</code> color a button with a palette hue: its
-			border, focus ring, and fill tint take stop 60, and its label stop 70, which holds AA contrast
-			on the tint at rest, hovered, and pressed.
+			<code>.palette_a</code> through <code>.palette_j</code> color a button with a palette hue:
+			stop 60 for its border, focus ring, and fill tint, and stop 70 for its label, which has AA
+			contrast on the tint at rest, hovered, and pressed.
 		</p>
 		{#each palette_variants as c (c)}
 			{@const palette_name = `palette_${c}`}
@@ -121,12 +120,12 @@
 	<TomeSection>
 		<TomeSectionHeader text="Intent buttons" />
 		<p>
-			An <TomeLink slug="colors" hash="#Intent-classes">intent class</TomeLink> colors a button the
-			way a <code>.palette_X</code> class does, from the intent's own scale:
-			<code>.intent_accent</code>, <code>.intent_positive</code>, <code>.intent_negative</code>,
-			<code>.intent_caution</code>, and <code>.intent_info</code>. Reach for one when the color
-			means something, like a destructive action, so a theme that moves the meaning to another hue
-			moves the button too, and for a letter when the color is only a color.
+			An <TomeLink slug="colors" hash="#Intent-classes">intent class</TomeLink> works like a
+			<code>.palette_X</code> class, with an intent's colors: <code>.intent_accent</code>,
+			<code>.intent_positive</code>, <code>.intent_negative</code>, <code>.intent_caution</code>,
+			and <code>.intent_info</code>. Use one when the color means something, like a destructive
+			action, so that the button follows a theme that changes that meaning's color. Otherwise use a
+			palette letter.
 		</p>
 		<Code content={`<button class="intent_negative">delete</button>`} />
 		<div class="column align-items:flex-start gap_xs">

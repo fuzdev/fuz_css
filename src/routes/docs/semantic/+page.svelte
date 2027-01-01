@@ -18,9 +18,9 @@
 	<section>
 		<p>
 			fuz_css styles HTML elements in its
-			<SourceFileLink path="style.css">reset stylesheet</SourceFileLink>, so semantic markup gets
-			themed and color-scheme-aware styling automatically - utility classes optional. The goal is to
-			be accessible and attractive out of the box, minimal yet extensible.
+			<SourceFileLink path="style.css">base stylesheet</SourceFileLink>, so semantic markup follows
+			the theme and color scheme without any classes. The defaults aim to be accessible, attractive,
+			minimal, and easy to extend.
 		</p>
 	</section>
 
@@ -110,8 +110,8 @@
 	<TomeSection>
 		<TomeSectionHeader text="Document flow by default" />
 		<p>
-			Block elements get <code>margin-bottom</code> via <code>:not(:last-child)</code>, creating
-			natural vertical rhythm without trailing margins.
+			Block elements get <code>margin-bottom</code> via <code>:not(:last-child)</code>, which spaces
+			them without a trailing margin.
 		</p>
 		<Code
 			lang="css"
@@ -129,18 +129,17 @@
 			elements and headings.
 		</p>
 		<p>
-			Some elements take a multiple of <code>--flow_margin</code> instead of the whole step. List
-			items in a styled <code>ul</code> or <code>ol</code> sit two space steps below it -
-			<code>--space_sm</code> by default - so items group tighter than the blocks around the list,
-			and a <code>section</code> or <code>hr</code> takes a large multiple as the page-level gap.
-			All scale with the size composites.
+			Some elements use a multiple of <code>--flow_margin</code>. List items in a styled
+			<code>ul</code> or <code>ol</code> have a smaller margin than the blocks around the list,
+			<code>--space_sm</code> by default. A <code>section</code> or <code>hr</code> has a much
+			larger one, as the page-level gap. All of them scale with the size composites.
 		</p>
 		<p>
-			Headings below <code>h1</code> add a top margin too, a larger multiple of
-			<code>--flow_margin</code>. A heading that opens a box or a list item - <code>.panel</code>,
+			Headings below <code>h1</code> also have a top margin, larger than their bottom one. It's
+			removed when the heading is the first child of a box or list item (<code>.panel</code>,
 			<code>.pane</code>, <code>aside</code>, <code>blockquote</code>, <code>fieldset</code>,
-			<code>dialog</code>, <code>li</code>, <code>td</code>, or <code>th</code> - drops it, so it
-			doesn't stack a gap on the box's padding or widen the gap between items.
+			<code>dialog</code>, <code>li</code>, <code>td</code>, or <code>th</code>), where it would add
+			to the padding or the gap between items.
 		</p>
 		<p>
 			For elements not in the flow list, use the <code>.mb_flow</code> and <code>.mt_flow</code>
@@ -174,19 +173,18 @@
 }`}
 		/>
 		<p>
-			A <code>legend</code> keeps its margin, because a fieldset's legend is never a flex item and
-			no gap spaces it. The bottom margin of a <code>.title</code> in a <code>label</code> stays as
-			well, and a gap adds to it. A <code>label.row</code> or <code>label.row_wrap</code> has a
-			column gap of its own, which spaces a checkbox or radio from its text until a gap class
-			replaces it. <code>.box</code> and a plain <code>fieldset</code> are flex columns that keep
-			their children's flow margins.
+			A <code>legend</code> keeps its margin, because it's never a flex item, so no gap spaces it. A
+			<code>.title</code> in a <code>label</code> keeps its bottom margin too, and a gap adds to it.
+			A <code>label.row</code> or <code>label.row_wrap</code> has a default column gap between a
+			checkbox or radio and its text, which a gap class replaces. <code>.box</code> and a plain
+			<code>fieldset</code> are also flex columns, but they keep their children's flow margins.
 		</p>
 		<p>
 			A <code>dialog</code> or <code>[popover]</code> keeps the browser's <code>margin: auto</code>,
-			inside a stack too, so a modal or a popover with no placement of its own opens in the center
-			of the viewport. A margin you set replaces it, on the sides you set. Unless
-			<code>.unstyled</code>, both paint the page's ground and text color, and leave padding,
-			borders, and shadows to you.
+			even inside a <code>.row</code> or <code>.column</code>, so by default a modal or a popover
+			opens in the center of the viewport. A margin you set replaces it, on the sides you set.
+			Unless <code>.unstyled</code>, both get the page's background and text color, but no padding,
+			border, or shadow.
 		</p>
 	</TomeSection>
 
@@ -216,10 +214,10 @@
 			</li>
 			<li>
 				<code>aria-disabled="true"</code> or <code>disabled</code> on a <code>.menuitem</code>,
-				<code>.selectable</code>, or <code>.clickable</code> drops the pointer cursor and the hover
-				change, and a <code>.clickable</code>'s focus change. A <code>.menuitem</code> also takes
-				<code>--text_color_disabled</code>, unless it's a button with its default styles, which dims
-				as any disabled button does.
+				<code>.selectable</code>, or <code>.clickable</code> removes its pointer cursor and hover
+				effect, and a <code>.clickable</code>'s focus effect. The text of a <code>.menuitem</code>
+				also takes <code>--text_color_disabled</code>, unless it's a button with its default styles,
+				which dims like any other disabled button.
 			</li>
 			<li>
 				a <code>label</code> wrapping an <code>input</code>, <code>textarea</code>, or
@@ -231,15 +229,26 @@
 			</li>
 		</ul>
 		<p>
-			Under forced colors (Windows High Contrast), the states painted only by a background are
-			restated in system colors: a checked radio, a range, and the edges of <code>.panel</code> and
-			<code>.pane</code> in the text color, and selection - selected and pressed buttons,
-			<code>.menuitem</code>, <code>.selectable</code> - as a <code>Highlight</code> border and
-			inner band that becomes a double <code>Highlight</code> ring when focused, while a focus ring
-			alone stays the text color. An invalid field draws a dashed outline inside its border until
-			its focus ring shows, and a disabled <code>label</code> or <code>.menuitem</code> takes
-			<code>GrayText</code>. The text of a selected element keeps the system's color, and so do
-			icons drawn in <code>currentColor</code>. Selects get their native arrow back.
+			Under forced colors (Windows High Contrast), some states are redrawn in system colors, mostly
+			the ones that only a background shows:
+		</p>
+		<ul>
+			<li>
+				a checked radio, a range, and the edges of <code>.panel</code> and <code>.pane</code> use
+				the text color
+			</li>
+			<li>
+				a selected or pressed button, <code>.menuitem</code>, or <code>.selectable</code> gets a
+				<code>Highlight</code> border and inner band, which becomes a double <code>Highlight</code>
+				ring when focused. A focus ring alone uses the text color.
+			</li>
+			<li>an invalid field gets a dashed outline inside its border, until its focus ring shows</li>
+			<li>a disabled <code>label</code> or <code>.menuitem</code> uses <code>GrayText</code></li>
+			<li>a <code>select</code> gets its native arrow back</li>
+		</ul>
+		<p>
+			The text of a selected element keeps the system's color, and so do icons drawn in
+			<code>currentColor</code>.
 		</p>
 	</TomeSection>
 

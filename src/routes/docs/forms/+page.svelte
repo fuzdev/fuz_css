@@ -44,12 +44,14 @@
 		</p>
 		<p>
 			A single <code>select</code> draws its arrow in the text color, so it follows the color scheme
-			and the disabled look; list boxes (<code>multiple</code>, or a <code>size</code> above 1) have
-			none. <code>aria-invalid="true"</code> turns a control's border and focus ring negative, and
-			<code>aria-disabled="true"</code> gives it the disabled look while keeping it focusable. A
-			disabled checkbox or radio takes the default cursor, and a <code>label</code> wrapping a
-			disabled <code>input</code>, <code>textarea</code>, or <code>select</code> dims and drops the
-			pointer with it.
+			and the disabled look. List boxes (<code>multiple</code>, or a <code>size</code> above 1) have
+			no arrow.
+		</p>
+		<p>
+			<code>aria-invalid="true"</code> makes a control's border and focus ring negative.
+			<code>aria-disabled="true"</code> makes it look disabled but stay focusable. A
+			<code>label</code> wrapping a disabled <code>input</code>, <code>textarea</code>, or
+			<code>select</code> dims with it, and neither shows a pointer cursor.
 		</p>
 		<Code content={`<input aria-invalid="true" />\n<input aria-disabled="true" />`} />
 		<div class="width_atmost_sm">
@@ -89,9 +91,9 @@
 </form>`}
 		/>
 		<p>
-			Inside a <code>label</code>, <code>.title</code> styles the caption. <code>.inline</code> on a
-			field or button sets it in the line of text at a compact height, as being inside a
-			<code>p</code> does.
+			Inside a <code>label</code>, <code>.title</code> styles the caption. <code>.inline</code> puts
+			a field or button in the line of text at a compact height, which is the default inside a
+			<code>p</code>.
 		</p>
 		<div class="width_atmost_sm">
 			<form>
@@ -191,11 +193,10 @@
 			</fieldset>
 		</form>
 		<aside>
-			The above are wrapped with: <Code content={`<label class="row">`} inline />, and a label
-			wrapping a disabled control dims by itself. <code>.disabled</code> is the explicit form, for a
-			label that points at its control with <code>for</code> or a group dimmed as a whole:
-			<Code content={`<label class="row disabled">`} inline />. A <code>label.row_wrap</code> takes
-			the same styles, for a label whose content wraps.
+			The above are wrapped with: <Code content={`<label class="row">`} inline />. A label wrapping
+			a disabled control dims by itself. Add <code>.disabled</code> when the label points at its
+			control with <code>for</code>: <Code content={`<label class="row disabled">`} inline />. A
+			<code>label.row_wrap</code> takes the same styles, for a label whose content wraps.
 		</aside>
 	</TomeSection>
 
@@ -229,9 +230,9 @@
 			</fieldset>
 		</form>
 		<aside>
-			A checked radio's label drops the pointer, as the radio does, since clicking it changes
-			nothing. <code>.selected</code> is the opt-in accent for a settled choice, and it colors the
-			label alone, not the control inside. A disabled label stays disabled when it's also selected.
+			A checked radio and its label have no pointer cursor, since clicking them changes nothing. To
+			give a label the accent color, add <code>.selected</code>, which colors only the label, not
+			the control inside. A disabled label still looks disabled when it's selected.
 		</aside>
 	</TomeSection>
 

@@ -90,15 +90,18 @@
 	<TomeSection>
 		<TomeSectionHeader text="Font families" />
 		<p>
-			These three are the <em>stacks</em>, and each keeps meaning what it says. Body text renders in
-			<code>--font_family</code> (default <code>var(--font_family_sans)</code>), so a theme that
-			wants serif or mono body text retargets it rather than redefining a stack. Headings take
-			<code>--heading_font_family</code> (default <code>var(--font_family_serif)</code>), and
-			<code>--heading_letter_spacing</code> (default <code>normal</code>) sets their tracking, where
-			an <code>em</code> value follows each heading's size. Headings <code>h1</code> to
-			<code>h3</code> are regular weight and <code>h4</code> to <code>h6</code> bold, the two
-			weights the default heading family ships; <code>--heading_font_weight</code> gives every
-			heading, <code>.heading</code> included, one weight.
+			There are three font stacks, listed below. Body text uses <code>--font_family</code> (default
+			<code>var(--font_family_sans)</code>), so to make it serif or mono, a theme changes that
+			variable and leaves the stacks as they are.
+		</p>
+		<p>
+			Headings use <code>--heading_font_family</code> (default
+			<code>var(--font_family_serif)</code>), and <code>--heading_letter_spacing</code> (default
+			<code>normal</code>) sets their tracking. An <code>em</code> value there follows each
+			heading's size. <code>h1</code> to <code>h3</code> are regular weight and <code>h4</code> to
+			<code>h6</code> are bold, the two weights the default heading family has.
+			<code>--heading_font_weight</code> gives every heading one weight, <code>.heading</code>
+			included.
 		</p>
 		<div>
 			{#each font_family_variants as font_family (font_family)}
@@ -121,12 +124,11 @@
 	<TomeSection>
 		<TomeSectionHeader text="Font sizes" />
 		<p>
-			Two knobs set the sizes. <code>--font_size_scale</code> multiplies every size, body text
-			(<code>md</code>) and the smaller sizes included, so a
-			<TomeLink slug="themes">theme</TomeLink> can enlarge reading text while small text keeps its
-			proportion to it. The sizes above <code>md</code> also step by one ratio,
-			<code>--type_scale_ratio</code>, which flattens or opens up the whole heading hierarchy
-			without moving body text.
+			Two knobs set the sizes. <code>--font_size_scale</code> multiplies all of them, so a
+			<TomeLink slug="themes">theme</TomeLink> can enlarge body text (<code>md</code>) with
+			everything else in proportion. <code>--type_scale_ratio</code> is the ratio between the sizes
+			above <code>md</code>. It makes the heading sizes closer together or further apart without
+			changing body text.
 		</p>
 		<RootFontSize />
 		<form class="width_atmost_sm">
@@ -178,10 +180,9 @@
 	<TomeSection>
 		<TomeSectionHeader text="Text colors">Text colors</TomeSectionHeader>
 		<p>
-			The text scale (<code>text_00</code> through <code>text_100</code>) provides tinted neutral
-			colors optimized for text legibility. The scale uses "prominence" semantics for light and dark
-			modes: low numbers are subtle, high numbers are strong. This matches the
-			<TomeLink slug="shading">shade scale</TomeLink> pattern.
+			The text scale (<code>text_00</code> through <code>text_100</code>) has tinted neutral colors
+			for text. As in the <TomeLink slug="shading">shade scale</TomeLink>, low numbers are subtle
+			and high numbers are strong, in both light and dark mode.
 		</p>
 		<ul>
 			<li><code>text_00</code> - surface-side endpoint: essentially invisible on surface</li>
@@ -195,23 +196,22 @@
 				first stop that holds AA contrast (4.5:1)
 			</li>
 			<li><code>text_80</code> - default body text: <code>--text_color</code></li>
-			<li><code>text_90</code>-<code>text_100</code> - high emphasis/headings</li>
+			<li><code>text_90</code>-<code>text_100</code> - high emphasis, stronger than body text</li>
 			<li>
 				<code>text_min</code>/<code>text_max</code> - knockout text (pure white/black without tint)
 			</li>
 		</ul>
 		<p>
-			From <code>text_50</code> up, the scale reads on the page and on any one surface above it:
-			inline <code>code</code>, a <code>.panel</code>, or <code>shade_10</code>. That's part of the
-			CSS rather than a rule to follow. The stop is at least as strong as the theme's own ground
-			calls for, and at high contrast it rises to 7:1. On a surface inside a surface, like a panel
-			in a panel, use <code>text_60</code>.
+			Stops <code>text_50</code> and up are readable on the page and on any one surface above it:
+			inline <code>code</code>, a <code>.panel</code>, or <code>shade_10</code>. The CSS strengthens
+			<code>text_50</code> if the theme's page background needs it, and at high contrast it rises to
+			7:1. On a surface inside a surface, like a panel in a panel, use <code>text_60</code>.
 		</p>
 		<p>
-			Three role variables name a use instead of a step: <code>--text_color</code>,
-			<code>--text_muted</code>, and <code>--text_color_disabled</code>. Prefer them in your own
-			CSS, and the <code>.text_muted</code> class to <code>.text_50</code>, so a theme that repoints
-			one reaches your text too.
+			Three variables are named for their use: <code>--text_color</code>, <code>--text_muted</code>,
+			and <code>--text_color_disabled</code>. Prefer them in your own CSS, and
+			<code>.text_muted</code> over <code>.text_50</code>, so that your text follows a theme that
+			changes them.
 		</p>
 		<p>
 			The text scale is separate from the shade scale because text and backgrounds have different
@@ -275,13 +275,12 @@
 			{/each}
 		</div>
 		<UnfinishedImplementationWarning>
-			Here, size composites adjust the vertical rhythm by setting <code>--flow_margin</code>, not
-			the text size. Paragraph text keeps its fixed size, and headings keep their own sizes to
-			preserve hierarchy; only controls like buttons, fields, and chips read the composite's
-			<code>--font_size</code>. A bare <code>.heading</code> is the exception: it reads the current
-			<code>--font_size</code>, so <code>.heading.sized_lg</code> or a <code>--font_size</code>
-			literal tiers it. Scaling headers and prose with size composites is under consideration,
-			design feedback is welcome.
+			Size composites change the spacing of text but not its size. Paragraphs and <code>h1</code> to
+			<code>h6</code> keep their own sizes, while controls like buttons, fields, and chips use the
+			composite's <code>--font_size</code>. So does <code>.heading</code> on any other element, so
+			<code>.heading.sized_lg</code> or a <code>--font_size</code> literal sizes it. Scaling
+			headings and prose with size composites is under consideration, and design feedback is
+			welcome.
 		</UnfinishedImplementationWarning>
 	</TomeSection>
 

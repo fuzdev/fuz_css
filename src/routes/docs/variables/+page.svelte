@@ -54,22 +54,19 @@
 			</li>
 		</ul>
 		<p>
-			Variables also provide an interface that's generally secure for user-generated content, if
-			you're into that kind of thing.
+			Themes can come from your users, if you're into that kind of thing. <code>parse_theme</code>
+			refuses a theme with a value that could break out of its CSS declaration or the
+			<code>&lt;style&gt;</code> element, and <code>render_theme_style</code> leaves such a value
+			out. A theme can still make the page unreadable, or load an image from any URL through a
+			variable like <code>background_image</code>, so check for those yourself.
 		</p>
 		<p>
-			The result is a flexible system that aligns with modern CSS to deliver high-capability UX and
-			DX with low overhead.
-		</p>
-		<p>
-			Most color variables are <em>derived</em>:
-			<TomeLink slug="colors" hash="Color-knobs">knobs</TomeLink> feed ramp stops and ramp stops
-			feed color stops, all computed in pure CSS
-			(<code>calc()</code>/<code>pow()</code>/<code>oklch()</code>). Scale knobs like
-			<code>border_radius_scale</code> derive other families the same way, and a derived token or
-			color stop can still be pinned as an escape hatch. The ramp stops in between are internal
-			(<code>--_palette_lightness_30</code>), so a theme can't set them. See
-			<TomeLink slug="themes" /> for setting the rest.
+			Most color variables are computed in CSS from a few others, called
+			<TomeLink slug="colors" hash="Color-knobs">knobs</TomeLink>. Scale knobs like
+			<code>border_radius_scale</code> do the same for other families. A
+			<TomeLink slug="themes">theme</TomeLink> can set the knobs, and it can also set a computed
+			variable directly. The values in between, like <code>--_palette_lightness_30</code>, are
+			internal, so a theme can't set them.
 		</p>
 		<p>
 			In <TomeLink slug="classes" hash="What-gets-included">bundled mode</TomeLink>, only the
@@ -123,7 +120,7 @@ export type StyleVariable = {
 		</p>
 		<p>
 			<strong>Roles and tokens</strong> are read by the styles themselves. Set one on an element, or
-			in a component's styles, and what reads it there and below follows:
+			in a component's styles, to change the styles that read it there and below:
 		</p>
 		<ul>
 			<li>
@@ -161,11 +158,11 @@ export type StyleVariable = {
 			</li>
 		</ul>
 		<p>
-			A rule that sets the variable on an element beats a value inherited from above. Links and
-			buttons set <code>--text_color</code>, a <code>.palette_a</code> or
+			Some elements set these variables themselves, which overrides a value inherited from above.
+			Links and buttons set <code>--text_color</code>, a <code>.palette_a</code> or
 			<code>.intent_negative</code> button sets its border and outline colors, and a dark or light
-			section starts its colors over. Set the variable on that element instead. Another variable
-			derived from yours doesn't follow either: <code>--accent_50</code> on an element leaves
+			section resets its colors. For those, set the variable on the element itself. Variables
+			computed from yours don't change either: <code>--accent_50</code> on an element leaves
 			<code>--outline_color</code> as the root computed it.
 		</p>
 		<p>
@@ -181,15 +178,14 @@ export type StyleVariable = {
 			so they have no <code>:root</code> default. Set one on an element to retune what reads it
 			there, with a literal class like <code>--flow_margin:0</code> or in a component's styles - the
 			<code>sized_*</code> composites work this way, setting <code>--flow_margin</code> and
-			<code>--font_size</code> for their subtree. Where nothing sets a hook, its read falls back to
-			the value listed. A <em>local</em> hook is declared by the rule that reads it, so a value
-			reaches it only from a rule on the same element.
+			<code>--font_size</code> for their subtree. If nothing sets a hook, its fallback below
+			applies. A <em>local</em> hook is declared by the rule that reads it, so setting it works only
+			on the same element, not on an ancestor.
 		</p>
 		<p>
-			Hooks aren't theme variables: from a theme's root, an inherited hook retunes every element
-			that reads it and a local one reaches nothing, so <code>lint_theme</code> warns on a theme
-			that sets one. Themes turn the knobs instead. The catalog is
-			<ModuleLink module_path="style_hooks.ts" />.
+			Hooks aren't theme variables. In a theme, a hook would change every element that reads it, and
+			a local one would change nothing, so <code>lint_theme</code> warns on a theme that sets one.
+			Use the knobs instead. The full list is in <ModuleLink module_path="style_hooks.ts" />.
 		</p>
 		<table>
 			<thead>

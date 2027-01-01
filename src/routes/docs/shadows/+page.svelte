@@ -42,9 +42,9 @@
 	<TomeSection>
 		<TomeSectionHeader text="Umbra" />
 		<p>
-			Umbras are adaptive shadows that darken in light mode and lighten in dark mode. This is the
-			default shadow behavior, creating natural depth perception in both color schemes. In light
-			mode umbra is untinted (pure black); in dark mode it's tinted toward <code>hue_neutral</code>.
+			Umbras are the default shadows. They're adaptive: they darken in light mode and lighten in
+			dark mode. In light mode they're untinted (pure black), and in dark mode they're tinted toward
+			<code>hue_neutral</code>.
 		</p>
 		<form><ColorSchemeInput /></form>
 		{@render shadow_examples('umbra')}
@@ -75,9 +75,9 @@
 	<TomeSection>
 		<TomeSectionHeader text="Shroud" />
 		<p>
-			Shrouds are non-adaptive shadows that darken in both light and dark mode. Unlike glow, shroud
-			is untinted (pure black) because dark shadows typically don't benefit from tinting. This
-			asymmetry is intentional but subject to change.
+			Shrouds are non-adaptive shadows that darken in both light and dark mode. Unlike glows,
+			they're untinted (pure black), because dark shadows typically don't benefit from tinting. This
+			may change.
 		</p>
 		<form><ColorSchemeInput /></form>
 		<div class="panel lighten_30 p_md">
@@ -91,9 +91,9 @@
 			<code>--button_shadow</code> (with <code>_hover</code> and <code>_active</code>), a floating
 			<code>.pane</code> from <code>--pane_shadow</code>, and an embedded <code>.panel</code> from
 			<code>--panel_shadow</code>, which is <code>none</code> unless a theme lifts its panels. A
-			shadow shape class like <code>shadow_md</code> on the same element still wins, but a shadow
-			color or alpha class alone doesn't tint them, since the variables name their shadow colors
-			outright. Set on a button, <code>--button_shadow</code> holds through hover and press.
+			shadow shape class like <code>shadow_md</code> on the same element overrides them. A shadow
+			color or alpha class alone has no effect on them, since each variable includes its color. If
+			you set <code>--button_shadow</code> on a button, it also applies on hover and press.
 		</p>
 	</TomeSection>
 	<TomeSection>
