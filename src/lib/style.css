@@ -483,7 +483,9 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 	}
 
 	:where(code:not(.unstyled)) {
-		white-space: pre-wrap;
+		/* keeps spaces as `pre-wrap` does, but one that ends a line takes up room
+			rather than hanging past the edge with the background behind it */
+		white-space: break-spaces;
 		/* breaks a long token only when it would overflow its line, without
 			shrinking the min-content width of the box around it */
 		overflow-wrap: break-word;
