@@ -244,6 +244,11 @@ const b = 2;</code
 			Tables get collapsed borders, aligned headers, cell padding, and a row hover. Table styles are
 			still basic, and cell padding doesn't yet respond to the size composites.
 		</p>
+		<p>
+			A table can be wider than a small screen, and then it widens the page. To scroll it instead,
+			wrap it in a <code>div</code> with <code>overflow-x:auto</code>. A <code>div</code> around a
+			lone table takes over the table's bottom margin.
+		</p>
 		<Code
 			content={`<table>
 	<thead>

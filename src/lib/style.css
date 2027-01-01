@@ -421,6 +421,8 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 */
 	/* TODO other elements */
 	/* checkboxes and radios are expected to be nested inside a `label`, thus no bottom margin */
+	/* a `div` around a lone table, as one that scrolls it, takes the margin that
+		the table itself loses there as a `:last-child` */
 	:where(
 		:is(
 			p,
@@ -440,7 +442,8 @@ currently can break based on DOM structure - https://developer.mozilla.org/en-US
 			blockquote,
 			aside,
 			nav,
-			legend
+			legend,
+			div:has(> table:only-child)
 		):not(:last-child):not(.unstyled)
 	) {
 		margin-bottom: var(--flow_margin, var(--space_lg));
